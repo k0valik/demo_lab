@@ -52,12 +52,18 @@ async function extractAsset(platform, dest, { log = () => {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-ffmpeg-'));
   try {
     if (platform === 'win32') {
-      const quote = s => `'${s.replace(/'/g, "''")}'`;
-      execFileSync(
-        'powershell',
-        ['-NoProfile', '-Command', `Expand-Archive -LiteralPath ${quote(asset.file)} -DestinationPath ${quote(tmp)} -Force`],
-        { windowsHide: true, stdio: 'pipe' }
-      );
+      // Windows' bundled bsdtar handles zip files and reports errors with a non-zero exit code
+      // (unlike Windows PowerShell 5.1's Expand-Archive, which can leave a partial extraction).
+      try {
+        execFileSync('tar', ['-xf', asset.archive, '-C', tmp], {
+          cwd: path.dirname(asset.file),
+          windowsHide: true,
+          stdio: 'pipe'
+        });
+      } catch (e) {
+        const detail = e.stderr?.toString().trim();
+        throw new Error(`Could not extract ${asset.archive}${detail ? `: ${detail}` : ''}`);
+      }
       for (const rel of asset.files) {
         const src = path.join(tmp, asset.root, rel);
         if (!fs.existsSync(src)) throw new Error(`FFmpeg archive is missing ${rel}.`);
@@ -65,7 +71,12 @@ async function extractAsset(platform, dest, { log = () => {} } = {}) {
       }
     } else if (platform === 'linux') {
       const wanted = asset.files.map(rel => `${asset.root}/${rel}`);
-      execFileSync('tar', ['-xf', asset.file, '-C', tmp, '--strip-components=1', ...wanted], { stdio: 'pipe' });
+      try {
+        execFileSync('tar', ['-xf', asset.file, '-C', tmp, '--strip-components=1', ...wanted], { stdio: 'pipe' });
+      } catch (e) {
+        const detail = e.stderr?.toString().trim();
+        throw new Error(`Could not extract ${asset.archive}${detail ? `: ${detail}` : ''}`);
+      }
       for (const rel of asset.files) {
         const src = path.join(tmp, rel);
         if (!fs.existsSync(src)) throw new Error(`FFmpeg archive is missing ${rel}.`);
