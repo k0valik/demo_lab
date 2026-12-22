@@ -44,6 +44,12 @@ This repo was not fully bootstrapped upstream; these are the baseline tools adde
 - Actions pinned by commit SHA: `actions/checkout@v7.0.1`, `pnpm/action-setup@v6.1.1`, `actions/setup-node@v7.2.0`.
 - Steps: `pnpm install --frozen-lockfile` then `pnpm run check`; separate `audit` job runs `pnpm audit --audit-level high`.
 
+## Git push / credentials
+
+- Pushing works from the user side via `GH_TOKEN` (`repo` and `workflow` scopes). `gh auth status` may report an invalid default account entry and exit 1 even though the active `GH_TOKEN` account works.
+- The sandboxed AI jail may not receive the token, so an agent-side `git push` can fail with `could not read Username for 'https://github.com'` even though the user can push.
+- Never print, inspect, copy, or log tokens/credentials; never attempt to repair or switch auth from the agent.
+
 ## Typechecking
 
 There is no TypeScript/typechecking setup. Source is plain CommonJS JavaScript. Oxlint catches syntax/correctness issues but is not a typechecker. A future option is `tsc --allowJs --checkJs --noEmit` with JSDoc annotations or a gradual TypeScript migration; not added now because the existing dynamic/global-heavy renderer would require broad annotation work.

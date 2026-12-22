@@ -27,7 +27,8 @@ Ordered working list. Check items off as they land; keep it short.
 - [x] Add oxlint/oxfmt configs + scripts, simple-git-hooks + lint-staged pre-commit hook, and Windows/Linux CI workflow.
 - [x] Pin `electron` to `44.9.1` and add exact overrides `adm-zip 0.6.1`, `steam-appticket 2.0.1`, `protobufjs 7.6.6`; `pnpm audit --audit-level high` is clean.
 - [x] Add blocking `pnpm audit --audit-level high` CI job.
-- [ ] Push to GitHub so Dependabot can open its first update/security PRs (cannot run locally without auth).
+- [x] Push to GitHub so Dependabot/CI/CodeQL/dependency-review run (remote `main` at `0b7ee8a`; pushing works via user `GH_TOKEN`, never print credentials).
+- [ ] Check the first CI/CodeQL/Dependabot runs after push and resolve any failures.
 - [ ] Pin HLAE to an exact release version + archive SHA-256; remove `releases/latest` / size-only update behavior.
 - [ ] Remove Steam storage-unit login if not wanted, which lets us drop `steam-user`, `globaloffensive`, `steam-session` and the `adm-zip` / `protobufjs` overrides.
 - [ ] If Steam storage login stays: manually smoke-test real Steam login/storage flow with `steam-appticket 2.0.1` override.
