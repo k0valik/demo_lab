@@ -2473,7 +2473,7 @@ function registerIpc() {
       if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
       const ranked = rankForStack([raw], null);
       const h = toHighlightView(ranked[0], { tickrate: data.tickrate || 64 });
-      const identity = resolvePlayerIdentity(data, { steamid: raw.player.steamid }, h.round);
+      const identity = resolvePlayerIdentity(data, { steamid: raw.player.steamid, name: raw.player.name }, h.round);
       const player = {
         steamid: raw.player.steamid,
         name: identity?.name || raw.player.name,

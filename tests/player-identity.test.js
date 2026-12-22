@@ -95,6 +95,15 @@ test('special-character and emoji names resolve safely by steamid', () => {
   assert.equal(unmatched.steamid, '');
   assert.equal(unmatched.slot, null);
   assert.equal(unmatched.name, 'Unknown"Name;quit');
+
+  // A missing/unknown steamid falls back to the supplied display name instead of treating the
+  // steamid string itself as the player name.
+  const fallback = resolvePlayerIdentity(core, { steamid: OTHER, name: 'LegacyName' }, 4);
+  assert.equal(fallback.slot, null);
+  assert.equal(fallback.name, 'LegacyName');
+  const matchedByName = resolvePlayerIdentity(core, { steamid: OTHER, name: SPECIAL_NAME }, 4);
+  assert.equal(matchedByName.steamid, KAZSE);
+  assert.equal(matchedByName.slot, 4);
 });
 
 test('missing user ids keep the player identifiable but leave the numeric slot empty', () => {
