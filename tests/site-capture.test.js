@@ -5,17 +5,35 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  SITES, captureSite, matchesHost, allowedPopupHost, isAuthPath, keepResponse,
-  redact, redactUrl, sanitizeText, stamp, captureFilename,
+  SITES,
+  captureSite,
+  matchesHost,
+  allowedPopupHost,
+  isAuthPath,
+  keepResponse,
+  redact,
+  redactUrl,
+  sanitizeText,
+  stamp,
+  captureFilename
 } = require('../src/lib/siteCapture');
 
 const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMiJ9.mock-signature';
 const opaque = 'ABC0123456789xyz_ABC0123456789xyz';
 const letterOnly = 'aBcDeFgHiJkLmNoPqRsT'.repeat(2);
 const privateKeys = [
-  'Authorization', 'sessionId', 'tokenValue', 'x-api-key', 'refresh_token',
-  'user_session_id', 'user_access_token_value', 'x-api-key-value', 'xApiKeyValue',
-  'account.access.key.value', 'user XSRF header', 'xAPIKeyValue',
+  'Authorization',
+  'sessionId',
+  'tokenValue',
+  'x-api-key',
+  'refresh_token',
+  'user_session_id',
+  'user_access_token_value',
+  'x-api-key-value',
+  'xApiKeyValue',
+  'account.access.key.value',
+  'user XSRF header',
+  'xAPIKeyValue'
 ];
 
 test('matches a marketplace host and its subdomains', () => {
@@ -55,17 +73,30 @@ test('keeps JSON responses from eligible marketplace paths', () => {
 
 test('redacts private keys recursively and preserves trading data', () => {
   const trading = {
-    description: 'Case', tip: 5, shipping: 0, steamid: '76561198000000000',
-    price: 10, item: 'Case', tradeup: true, signed: true, ipo: false,
+    description: 'Case',
+    tip: 5,
+    shipping: 0,
+    steamid: '76561198000000000',
+    price: 10,
+    item: 'Case',
+    tradeup: true,
+    signed: true,
+    ipo: false
   };
   const input = {
-    accessToken: 'secret', client_ip: '192.0.2.1', serverIP: '192.0.2.2', ipAddress: '192.0.2.3',
-    trades: [{ ...trading, email: 'user@example.net', details: { password: 'secret', shippingAddress: 'private' } }],
+    accessToken: 'secret',
+    client_ip: '192.0.2.1',
+    serverIP: '192.0.2.2',
+    ipAddress: '192.0.2.3',
+    trades: [{ ...trading, email: 'user@example.net', details: { password: 'secret', shippingAddress: 'private' } }]
   };
   const result = redact(input);
   assert.deepEqual(result, {
-    accessToken: '[redacted]', client_ip: '[redacted]', serverIP: '[redacted]', ipAddress: '[redacted]',
-    trades: [{ ...trading, email: '[redacted]', details: { password: '[redacted]', shippingAddress: '[redacted]' } }],
+    accessToken: '[redacted]',
+    client_ip: '[redacted]',
+    serverIP: '[redacted]',
+    ipAddress: '[redacted]',
+    trades: [{ ...trading, email: '[redacted]', details: { password: '[redacted]', shippingAddress: '[redacted]' } }]
   });
   assert.notStrictEqual(result.trades, input.trades);
   assert.equal(input.trades[0].details.password, 'secret');
@@ -88,11 +119,16 @@ test('redacts credential-shaped values and preserves ordinary trade values and i
     itemId: '7c4a8d09ca3762af61e59520943dc264',
     listingId: '507f1f77bcf86cd799439011',
     offerId: '7c4a8d09ca3762af61e59520943dc26432d0d537',
-    steamid: '76561198000000000', t: '2026-01-02T03:04:05.678Z',
-    assetId: '45873210987', price: 42, float: 0.1523, item: 'AK-47 | Redline (Field-Tested)', image,
+    steamid: '76561198000000000',
+    t: '2026-01-02T03:04:05.678Z',
+    assetId: '45873210987',
+    price: 42,
+    float: 0.1523,
+    item: 'AK-47 | Redline (Field-Tested)',
+    image
   };
   assert.deepEqual(redact({ data: [{ value: jwt }, 'Bearer short-credential', opaque, letterOnly, 'abcd'.repeat(16), trading] }), {
-    data: [{ value: '[redacted]' }, '[redacted]', '[redacted]', '[redacted]', '[redacted]', trading],
+    data: [{ value: '[redacted]' }, '[redacted]', '[redacted]', '[redacted]', '[redacted]', trading]
   });
   const url = new URL(redact({ image: `${image}&value=${jwt}&secret=short` }).image);
   assert.equal(url.pathname, `/${opaque}.png`);
@@ -109,8 +145,7 @@ test('redacts credentials embedded in text and URL parameter values', () => {
   const url = new URL(redactUrl(`https://cs.money/history?${params}#${params}`));
   assert.equal(url.searchParams.get('note'), safeText);
   assert.equal(new URLSearchParams(url.hash.slice(1)).get('note'), safeText);
-  assert.equal(redactUrl('https://x.com/a#access_token=short-secret'),
-    'https://x.com/a#access_token=%5Bredacted%5D');
+  assert.equal(redactUrl('https://x.com/a#access_token=short-secret'), 'https://x.com/a#access_token=%5Bredacted%5D');
 });
 
 test('redacts private URL parameters while preserving repeated keys and trade filters', () => {
@@ -132,16 +167,22 @@ test('formats capture filenames with a UTC timestamp', () => {
 
 test('sanitizes malformed JSON and other text before keeping at most 200 KB', () => {
   const input = String.raw`{"Authorization" : "short \"secret\"", "sess\u0069onId": "private", "data": "${jwt}", "item": "Red Case",}`;
-  assert.equal(sanitizeText(input),
-    String.raw`{"Authorization": "[redacted]", "sess\u0069onId": "[redacted]", "data": "[redacted]", "item": "Red Case",}`);
+  assert.equal(
+    sanitizeText(input),
+    String.raw`{"Authorization": "[redacted]", "sess\u0069onId": "[redacted]", "data": "[redacted]", "item": "Red Case",}`
+  );
   assert.equal(sanitizeText(`invalid: Bearer abc; ${opaque}`), 'invalid: [redacted]; [redacted]');
   assert.equal(sanitizeText(`note: Bearer abc.def==, ${letterOnly}==`), 'note: [redacted], [redacted]');
-  assert.equal(sanitizeText('x-api-key-value=s&user.session.id=t&item=Case'),
-    'x-api-key-value=[redacted]&user.session.id=[redacted]&item=Case');
+  assert.equal(
+    sanitizeText('x-api-key-value=s&user.session.id=t&item=Case'),
+    'x-api-key-value=[redacted]&user.session.id=[redacted]&item=Case'
+  );
   const ids = 'tradeId=4c71bea2-0dcd-4bb0-9db0-5efcbc655416&itemId=7c4a8d09ca3762af61e59520943dc264';
   assert.equal(sanitizeText(ids), ids);
-  assert.equal(sanitizeText('note: Bearer abc.def, see https://x.com/a?access_token=s#id_token=t'),
-    'note: [redacted], see https://x.com/a?access_token=%5Bredacted%5D#id_token=%5Bredacted%5D');
+  assert.equal(
+    sanitizeText('note: Bearer abc.def, see https://x.com/a?access_token=s#id_token=t'),
+    'note: [redacted], see https://x.com/a?access_token=%5Bredacted%5D#id_token=%5Bredacted%5D'
+  );
   assert.equal(sanitizeText('{"password": "incomplete'), '[omitted]');
   assert.equal(sanitizeText("{'refresh_token': 'short'}"), '[omitted]');
   assert.equal(sanitizeText(`{"${opaque}Token": ["short"]`), '[omitted]');
@@ -157,7 +198,9 @@ test('deduplicates captures, guards window navigation, and saves sanitized netwo
   const windows = [];
   function makeContents() {
     return Object.assign(new EventEmitter(), {
-      setWindowOpenHandler(handler) { this.open = handler; },
+      setWindowOpenHandler(handler) {
+        this.open = handler;
+      }
     });
   }
   class BrowserWindow extends EventEmitter {
@@ -169,13 +212,15 @@ test('deduplicates captures, guards window navigation, and saves sanitized netwo
         isAttached: () => false,
         async sendCommand(command) {
           if (command === 'Network.getResponseBody') return { body: `{"data":"${jwt}",}` };
-        },
+        }
       });
       this.focus = t.mock.fn();
       windows.push(this);
     }
 
-    isDestroyed() { return this.destroyed === true; }
+    isDestroyed() {
+      return this.destroyed === true;
+    }
     async loadURL() {}
     close() {
       this.emit('close');
@@ -232,7 +277,9 @@ test('deduplicates captures, guards window navigation, and saves sanitized netwo
   main.close();
   const { file, count } = await capture;
   assert.equal(count, 1);
-  const { entries: [entry] } = JSON.parse(await fs.readFile(file, 'utf8'));
+  const {
+    entries: [entry]
+  } = JSON.parse(await fs.readFile(file, 'utf8'));
   assert.equal(new URL(entry.url).searchParams.get('value'), '[redacted]');
   assert.deepEqual(entry.request, { tokenValue: '[redacted]', data: '[redacted]' });
   assert.equal(entry.body, '{"data":"[redacted]",}');

@@ -17,7 +17,14 @@ const TRACK_VERSION = 2;
 const STEP = 8;
 const REC = 10;
 
-const PROJECTILES = { CSmokeGrenadeProjectile: 'smoke', CFlashbangProjectile: 'flash', CHEGrenadeProjectile: 'he', CMolotovProjectile: 'molotov', CIncendiaryGrenadeProjectile: 'molotov', CDecoyProjectile: 'decoy' };
+const PROJECTILES = {
+  CSmokeGrenadeProjectile: 'smoke',
+  CFlashbangProjectile: 'flash',
+  CHEGrenadeProjectile: 'he',
+  CMolotovProjectile: 'molotov',
+  CIncendiaryGrenadeProjectile: 'molotov',
+  CDecoyProjectile: 'decoy'
+};
 const THROWN = { smokegrenade: 'smoke', flashbang: 'flash', hegrenade: 'he', molotov: 'molotov', incgrenade: 'molotov', decoy: 'decoy' };
 const NOT_SHOTS = /grenade|flashbang|molotov|decoy|knife|bayonet|c4|taser/;
 const PATH_STEP = 2; // grenade path points every 2 ticks (plus every bounce's last point)
@@ -57,7 +64,10 @@ function readTrack(file, core, first, last, flights) {
     if (s < 0 || s >= ticks.length) continue;
     let w = 255;
     if (r.active_weapon_name) {
-      if (!weaponIndex.has(r.active_weapon_name) && weapons.length < 255) { weaponIndex.set(r.active_weapon_name, weapons.length); weapons.push(r.active_weapon_name); }
+      if (!weaponIndex.has(r.active_weapon_name) && weapons.length < 255) {
+        weaponIndex.set(r.active_weapon_name, weapons.length);
+        weapons.push(r.active_weapon_name);
+      }
       w = weaponIndex.get(r.active_weapon_name) ?? 255;
     }
     const o = (s * players.length + p) * REC;
@@ -65,19 +75,25 @@ function readTrack(file, core, first, last, flights) {
     buf.writeInt16LE(clamp(r.X), o);
     buf.writeInt16LE(clamp(r.Y), o + 2);
     buf.writeInt16LE(clamp(r.Z), o + 4);
-    buf[o + 6] = Math.round((((r.yaw || 0) % 360) + 360) % 360 / 360 * 256) & 255;
+    buf[o + 6] = Math.round((((((r.yaw || 0) % 360) + 360) % 360) / 360) * 256) & 255;
     buf[o + 7] = Math.max(0, Math.min(255, r.health || 0));
     buf[o + 8] = w;
     buf[o + 9] = 1 | (r.is_alive ? 2 : 0) | (r.team_num === 3 ? 4 : 0);
   }
   const extra = extractExtra(file, core, first, last, index, flights);
-  return { header: { version: TRACK_VERSION, step: STEP, rec: REC, firstTick: first, samples: ticks.length, players, weapons, extra }, data: buf };
+  return {
+    header: { version: TRACK_VERSION, step: STEP, rec: REC, firstTick: first, samples: ticks.length, players, weapons, extra },
+    data: buf
+  };
 }
 
 function extractExtra(file, core, first, last, index, flights) {
-  const events = parser.parseEvents(file,
+  const events = parser.parseEvents(
+    file,
     ['weapon_fire', 'player_jump', 'bomb_beginplant', 'bomb_begindefuse', 'bomb_pickup', 'bomb_dropped', 'server_cvar'],
-    ['X', 'Y', 'Z', 'pitch', 'yaw'], []);
+    ['X', 'Y', 'Z', 'pitch', 'yaw'],
+    []
+  );
   const inMatch = e => e.tick >= first && e.tick <= last;
 
   // Server settings for the round clock and the bomb timer (CS2 doesn't announce mp_c4timer when it is the default 40).
@@ -85,7 +101,7 @@ function extractExtra(file, core, first, last, index, flights) {
   for (const e of events) if (e.event_name === 'server_cvar') cvar[e.name] = parseFloat(e.value);
   const timers = {
     roundTime: Math.round(60 * (cvar.mp_roundtime_defuse || cvar.mp_roundtime || 1.92)),
-    c4: cvar.mp_c4timer || 40,
+    c4: cvar.mp_c4timer || 40
   };
 
   // Shots: [tick, player index, x, y, z, yaw]
@@ -96,21 +112,38 @@ function extractExtra(file, core, first, last, index, flights) {
     const p = index.get(e.user_steamid);
     if (p === undefined) continue;
     const w = (e.weapon || '').replace(/^weapon_/, '');
-    if (THROWN[w]) throws.push({ tick: e.tick, steamid: e.user_steamid, type: THROWN[w], weapon: w, x: e.user_X, y: e.user_Y, z: e.user_Z, pitch: e.user_pitch, yaw: e.user_yaw, used: false });
+    if (THROWN[w])
+      throws.push({
+        tick: e.tick,
+        steamid: e.user_steamid,
+        type: THROWN[w],
+        weapon: w,
+        x: e.user_X,
+        y: e.user_Y,
+        z: e.user_Z,
+        pitch: e.user_pitch,
+        yaw: e.user_yaw,
+        used: false
+      });
     else if (!NOT_SHOTS.test(w)) shots.push([e.tick, p, ri(e.user_X), ri(e.user_Y), ri(e.user_Z), r1(e.user_yaw || 0)]);
   }
 
   const jumps = new Map();
-  for (const e of events) if (e.event_name === 'player_jump' && inMatch(e)) {
-    if (!jumps.has(e.user_steamid)) jumps.set(e.user_steamid, []);
-    jumps.get(e.user_steamid).push({ tick: e.tick, pos: [r1(e.user_X), r1(e.user_Y), r1(e.user_Z)] });
-  }
+  for (const e of events)
+    if (e.event_name === 'player_jump' && inMatch(e)) {
+      if (!jumps.has(e.user_steamid)) jumps.set(e.user_steamid, []);
+      jumps.get(e.user_steamid).push({ tick: e.tick, pos: [r1(e.user_X), r1(e.user_Y), r1(e.user_Z)] });
+    }
 
-  const bomb = events.filter(e => /^bomb_/.test(e.event_name) && inMatch(e)).map(e => ({
-    tick: e.tick, type: e.event_name.slice(5), player: e.user_steamid || null,
-    pos: e.user_X == null ? null : [ri(e.user_X), ri(e.user_Y), ri(e.user_Z ?? 0)],
-    ...(e.event_name === 'bomb_begindefuse' ? { kit: !!e.haskit } : {}),
-  }));
+  const bomb = events
+    .filter(e => e.event_name.startsWith('bomb_') && inMatch(e))
+    .map(e => ({
+      tick: e.tick,
+      type: e.event_name.slice(5),
+      player: e.user_steamid || null,
+      pos: e.user_X == null ? null : [ri(e.user_X), ri(e.user_Y), ri(e.user_Z ?? 0)],
+      ...(e.event_name === 'bomb_begindefuse' ? { kit: !!e.haskit } : {})
+    }));
 
   const moves = movementAround(file, throws);
   return { timers, shots, nades: grenadePaths(file, first, last, throws, jumps, flights, moves), bomb };
@@ -125,10 +158,21 @@ function grenadePaths(file, first, last, throws, jumps, flights, moves) {
     for (let i = throws.length - 1; i >= 0; i--) {
       const t = throws[i];
       if (t.used || t.steamid !== f.steamid || t.type !== f.type || t.tick > f.t0) continue;
-      if (f.t0 - t.tick <= 96) { t.used = true; from = t; }
+      if (f.t0 - t.tick <= 96) {
+        t.used = true;
+        from = t;
+      }
       break;
     }
-    nades.push({ type: f.type, thrower: f.steamid || null, entity: f.entity, t0: f.t0, t1: f.t1, path: f.path, throw: from && throwInfo(from, jumps) });
+    nades.push({
+      type: f.type,
+      thrower: f.steamid || null,
+      entity: f.entity,
+      t0: f.t0,
+      t1: f.t1,
+      path: f.path,
+      throw: from && throwInfo(from, jumps)
+    });
   }
   addMovement(nades, moves);
   return nades;
@@ -155,7 +199,8 @@ function flightsOf(grenades, first, last) {
     // Smokes and decoys keep their entity after landing: cut the path where it stopped moving.
     let end = f.rows.length - 1;
     while (end > 0) {
-      const a = f.rows[end], b = f.rows[end - 1];
+      const a = f.rows[end],
+        b = f.rows[end - 1];
       if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 0.5) break;
       end--;
     }
@@ -165,8 +210,10 @@ function flightsOf(grenades, first, last) {
     const path = [];
     pts.forEach((r, i) => {
       // Keep every PATH_STEP-th point, the last one and any point where the direction changes sharply (bounces).
-      const prev = pts[i - 1], next = pts[i + 1];
-      const bounce = prev && next && ((r.x - prev.x) * (next.x - r.x) + (r.y - prev.y) * (next.y - r.y) + (r.z - prev.z) * (next.z - r.z)) < 0;
+      const prev = pts[i - 1],
+        next = pts[i + 1];
+      const bounce =
+        prev && next && (r.x - prev.x) * (next.x - r.x) + (r.y - prev.y) * (next.y - r.y) + (r.z - prev.z) * (next.z - r.z) < 0;
       if (i % PATH_STEP === 0 || i === pts.length - 1 || bounce) path.push(r.tick - t0, ri(r.x), ri(r.y), ri(r.z));
     });
     out.push({ type: f.type, steamid: f.steamid, entity: f.entity, t0, t1: pts.at(-1).tick, path });
@@ -182,17 +229,25 @@ function startFlights(file, first, last) {
   const { port1, port2 } = new MessageChannel();
   let w;
   try {
-    w = new Worker(path.join(__dirname, 'parseWorker.js'), { workerData: { mode: 'flights', file, first, last, port: port2, flag: flag.buffer }, transferList: [port2] });
+    w = new Worker(path.join(__dirname, 'parseWorker.js'), {
+      workerData: { mode: 'flights', file, first, last, port: port2, flag: flag.buffer },
+      transferList: [port2]
+    });
     w.unref();
     w.on('error', () => {});
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   return {
     join() {
       // The event loop is blocked meanwhile: the result comes through the port, read without it.
       while (Atomics.load(flag, 0) === 0) if (Atomics.wait(flag, 0, 0, 10 * 60000) === 'timed-out') break;
       return Atomics.load(flag, 0) === 1 ? receiveMessageOnPort(port1)?.message || null : null;
     },
-    close() { w.terminate(); port1.close(); },
+    close() {
+      w.terminate();
+      port1.close();
+    }
   };
 }
 
@@ -213,9 +268,13 @@ function flightsHelper({ file, first, last, port, flag }) {
 function throwInfo(t, jumps) {
   const jump = (jumps.get(t.steamid) || []).filter(j => j.tick <= t.tick && t.tick - j.tick <= 64).at(-1);
   return {
-    tick: t.tick, weapon: t.weapon,
-    pos: [r1(t.x), r1(t.y), r1(t.z)], pitch: r1(t.pitch || 0), yaw: r1(t.yaw || 0),
-    jumpAgo: jump ? t.tick - jump.tick : null, jumpPos: jump ? jump.pos : null,
+    tick: t.tick,
+    weapon: t.weapon,
+    pos: [r1(t.x), r1(t.y), r1(t.z)],
+    pitch: r1(t.pitch || 0),
+    yaw: r1(t.yaw || 0),
+    jumpAgo: jump ? t.tick - jump.tick : null,
+    jumpPos: jump ? jump.pos : null
   };
 }
 
@@ -229,7 +288,12 @@ function movementAround(file, throws) {
   const want = new Set();
   for (const t of throws) for (let d = -4; d <= 0; d++) want.add(t.tick + d);
   const props = ['X', 'Y', 'FIRE', 'RIGHTCLICK', 'FORWARD', 'BACK', 'LEFT', 'RIGHT', 'JUMP', 'is_walking', 'duck_amount', 'is_airborne'];
-  for (const r of parser.parseTicks(file, props, [...want].sort((a, b) => a - b))) byKey.set(`${r.tick}|${r.steamid}`, r);
+  for (const r of parser.parseTicks(
+    file,
+    props,
+    [...want].sort((a, b) => a - b)
+  ))
+    byKey.set(`${r.tick}|${r.steamid}`, r);
   return byKey;
 }
 
@@ -238,14 +302,21 @@ function addMovement(nades, byKey) {
   for (const n of thrown) {
     const t = n.throw.tick;
     const at = d => byKey.get(`${t + d}|${n.thrower}`);
-    const now = at(0), before = at(-4);
+    const now = at(0),
+      before = at(-4);
     if (!now) continue;
     const held = k => [-2, -1, 0].some(d => at(d)?.[k]);
     const keys = ['FORWARD', 'BACK', 'LEFT', 'RIGHT'].filter(held);
     const speed = before && before.X != null ? Math.round(Math.hypot(now.X - before.X, now.Y - before.Y) / (4 / 64)) : null;
     Object.assign(n.throw, {
-      left: held('FIRE'), right: held('RIGHTCLICK'), keys, jumpKey: held('JUMP'),
-      walk: !!now.is_walking, duck: now.duck_amount > 0.5, air: !!now.is_airborne, speed,
+      left: held('FIRE'),
+      right: held('RIGHTCLICK'),
+      keys,
+      jumpKey: held('JUMP'),
+      walk: !!now.is_walking,
+      duck: now.duck_amount > 0.5,
+      air: !!now.is_airborne,
+      speed
     });
   }
 }

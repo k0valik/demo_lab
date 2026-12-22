@@ -24,23 +24,37 @@ function matchSummary(core, events, steamid) {
   for (const k of core.kills) {
     if (k.attacker !== steamid || !enemyKill(k)) continue;
     const w = weaponName(k.weapon);
-    const row = weapons[w] ||= [0, 0];
+    const row = (weapons[w] ||= [0, 0]);
     row[0]++;
     if (k.headshot) row[1]++;
   }
   return {
-    map: core.map, mode: gameMode(core), totalRounds: st.rounds,
+    map: core.map,
+    mode: gameMode(core),
+    totalRounds: st.rounds,
     score: [mine.score, other?.score ?? 0],
     result: mine.score > (other?.score ?? 0) ? 'W' : mine.score < (other?.score ?? 0) ? 'L' : 'T',
     name: p.name,
-    rounds: p.rounds, kills: p.kills, deaths: p.deaths, assists: p.assists, hsKills: p.hsKills,
-    damage: p.damage, kastRounds: p.kastRounds, rating: p.rating,
-    firstKills: p.firstKills, firstDeaths: p.firstDeaths, side: p.side,
-    clutches: p.clutches, multi: p.multi, tradeKills: p.tradeKills,
-    utilityDamage: p.utilityDamage, enemiesFlashed: p.enemiesFlashed, flashAssists: p.flashAssists,
+    rounds: p.rounds,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists,
+    hsKills: p.hsKills,
+    damage: p.damage,
+    kastRounds: p.kastRounds,
+    rating: p.rating,
+    firstKills: p.firstKills,
+    firstDeaths: p.firstDeaths,
+    side: p.side,
+    clutches: p.clutches,
+    multi: p.multi,
+    tradeKills: p.tradeKills,
+    utilityDamage: p.utilityDamage,
+    enemiesFlashed: p.enemiesFlashed,
+    flashAssists: p.flashAssists,
     weapons,
     util: utilityStats(core, events)[steamid] || null, // UTIL_FIELDS (lib/utilityStats.js)
-    mates: mine.players.filter(x => x.steamid !== steamid).map(x => [x.steamid, x.name]),
+    mates: mine.players.filter(x => x.steamid !== steamid).map(x => [x.steamid, x.name])
   };
 }
 

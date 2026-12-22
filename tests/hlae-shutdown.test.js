@@ -9,17 +9,29 @@ const start = source.indexOf('  async quit(');
 const method = source.slice(start, source.indexOf('\n}', start));
 
 async function shutdown(hung) {
-  let now = 0, queries = 0, destroyed = false;
-  const commands = [], killed = [];
+  let now = 0,
+    queries = 0,
+    destroyed = false;
+  const commands = [],
+    killed = [];
   const ctx = vm.createContext({
     Date: { now: () => now },
-    sleep: async ms => { now += ms; },
-    cs2Pids: () => ++queries === 1 ? [42] : (hung ? [42, 99] : []),
-    execFileSync: (exe, args) => { assert.equal(exe, 'taskkill'); killed.push(args[1]); },
+    sleep: async ms => {
+      now += ms;
+    },
+    cs2Pids: () => (++queries === 1 ? [42] : hung ? [42, 99] : []),
+    execFileSync: (exe, args) => {
+      assert.equal(exe, 'taskkill');
+      killed.push(args[1]);
+    }
   });
   vm.runInContext(`globalThis.Session = class { ${method} };`, ctx);
   const session = new ctx.Session();
-  session.sock = { destroy: () => { destroyed = true; } };
+  session.sock = {
+    destroy: () => {
+      destroyed = true;
+    }
+  };
   session.send = async cmds => commands.push(...cmds);
   session.log = () => {};
   await session.quit({ timeoutMs: 1000 });

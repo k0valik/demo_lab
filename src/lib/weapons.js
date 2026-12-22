@@ -18,15 +18,17 @@ const BASE_OF = { m4a1: 'm4a1_silencer', hkp2000: 'usp_silencer', mp7: 'mp5sd', 
 
 function buildWeapons(core, events) {
   const { team, sideOfA } = assignTeams(core.rounds);
-  const sideOf = {};   // `${round}|${steamid}` -> side, for shots (weapon_fire rows carry no team)
+  const sideOf = {}; // `${round}|${steamid}` -> side, for shots (weapon_fire rows carry no team)
   for (const r of core.rounds) for (const [id, p] of Object.entries(r.roster)) sideOf[`${r.num}|${id}`] = p.team;
 
   const fired = new Map(); // `${tick}|${steamid}` -> weapon, only for the guns player_hurt misnames
   for (const [tick, , id, , , , w] of events.shots) if (Object.values(BASE_OF).includes(w)) fired.set(`${tick}|${id}`, w);
-  const hits = [], shotHit = new Set();
+  const hits = [],
+    shotHit = new Set();
   for (const d of events.damage) {
     if (!enemy(d.attacker, d.attackerTeam, d.victimTeam) || d.attacker === d.victim || !d.weapon) continue;
-    const shot = `${d.tick}|${d.attacker}`, first = shotHit.has(shot) ? 0 : 1;
+    const shot = `${d.tick}|${d.attacker}`,
+      first = shotHit.has(shot) ? 0 : 1;
     shotHit.add(shot);
     const weapon = BASE_OF[d.weapon] && fired.get(shot) === BASE_OF[d.weapon] ? BASE_OF[d.weapon] : d.weapon;
     hits.push([d.round, d.attacker, d.attackerTeam, weapon, d.hitgroup || 'generic', d.dmg, dist(d.attackerPos, d.victimPos), first]);
@@ -34,7 +36,8 @@ function buildWeapons(core, events) {
   const kills = [];
   for (const k of core.kills) {
     if (!enemy(k.attacker, k.attackerTeam, k.victimTeam) || k.attacker === k.victim || !k.weapon) continue;
-    const flags = (k.headshot ? 1 : 0) | (k.wallbang ? 2 : 0) | (k.smoke ? 4 : 0) | (k.noscope ? 8 : 0) | (k.blind ? 16 : 0) | (k.inAir ? 32 : 0);
+    const flags =
+      (k.headshot ? 1 : 0) | (k.wallbang ? 2 : 0) | (k.smoke ? 4 : 0) | (k.noscope ? 8 : 0) | (k.blind ? 16 : 0) | (k.inAir ? 32 : 0);
     kills.push([k.round, k.attacker, k.attackerTeam, k.weapon, flags, dist(k.attackerPos, k.victimPos)]);
   }
   const count = new Map();
@@ -42,7 +45,10 @@ function buildWeapons(core, events) {
     const key = `${round}|${id}|${w}`;
     count.set(key, (count.get(key) || 0) + 1);
   }
-  const shots = [...count].map(([key, n]) => { const [round, id, w] = key.split('|'); return [+round, id, sideOf[`${round}|${id}`] || null, w, n]; });
+  const shots = [...count].map(([key, n]) => {
+    const [round, id, w] = key.split('|');
+    return [+round, id, sideOf[`${round}|${id}`] || null, w, n];
+  });
 
   // Halves: a new one starts whenever the sides switch (2nd half, then each overtime half).
   let half = 0;

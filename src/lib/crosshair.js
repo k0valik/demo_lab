@@ -12,7 +12,13 @@
 // Both use the share-code alphabet (57 characters) and byte 0 is a checksum of the others.
 
 const DICT = 'ABCDEFGHJKLMNOPQRSTUVWXYZabcdefhijkmnopqrstuvwxyz23456789';
-const COLORS = [[250, 50, 50], [50, 250, 50], [250, 250, 50], [50, 50, 250], [50, 250, 250]]; // red, green, yellow, blue, cyan
+const COLORS = [
+  [250, 50, 50],
+  [50, 250, 50],
+  [250, 250, 50],
+  [50, 50, 250],
+  [50, 250, 250]
+]; // red, green, yellow, blue, cyan
 
 function bytesOf(chars, size) {
   let big = 0n;
@@ -48,15 +54,20 @@ function decodeCrosshair(code) {
     // CS:GO sizes are in 1/480 of the screen height ("YRES"); the static gap sits 4 units out.
     const k = 1080 / 480;
     return {
-      format: 'classic', style,
+      format: 'classic',
+      style,
       gap: Math.round(k * (int8(b[2]) / 10 + 4)) - 4,
       length: Math.max(1, Math.round(k * (b[14] / 10))),
       thickness: Math.max(1, Math.round(k * (b[12] / 10))),
-      outline: (b[10] & 8) === 8, outlineThickness: Math.max(1, Math.round(b[3] / 2)),
-      dot: ((b[13] >> 4) & 1) === 1, tStyle: ((b[13] >> 4) & 8) === 8, recoil: (b[8] >> 7) === 1,
+      outline: (b[10] & 8) === 8,
+      outlineThickness: Math.max(1, Math.round(b[3] / 2)),
+      dot: ((b[13] >> 4) & 1) === 1,
+      tStyle: ((b[13] >> 4) & 8) === 8,
+      recoil: b[8] >> 7 === 1,
       splitDistance: b[8] & 0x7f,
       raw: { gap: int8(b[2]) / 10, length: b[14] / 10, thickness: b[12] / 10 },
-      color: [...color, alphaOn ? b[7] : 255], outlineColor: [0, 0, 0, 255],
+      color: [...color, alphaOn ? b[7] : 255],
+      outlineColor: [0, 0, 0, 255]
     };
   }
   if (!/^CS[A-Za-z0-9]{44}$/.test(code)) return null;
@@ -66,38 +77,63 @@ function decodeCrosshair(code) {
   const k = 1080 / height; // these sizes are pixels at the player's own screen height
   const g = b[4] & 0x1f;
   return {
-    format: 'pixel', style: null, screenHeight: height,
+    format: 'pixel',
+    style: null,
+    screenHeight: height,
     gap: Math.round((g >= 16 ? g - 32 : g) * k),
     length: Math.max(1, Math.round(b[16] * k)),
     thickness: Math.max(1, Math.round(b[14] * k)),
-    outline: (b[13] & 1) === 1, outlineThickness: 1,
-    dot: (b[4] & 64) === 64, tStyle: (b[4] & 128) === 128, recoil: (b[4] & 32) === 32,
+    outline: (b[13] & 1) === 1,
+    outlineThickness: 1,
+    dot: (b[4] & 64) === 64,
+    tStyle: (b[4] & 128) === 128,
+    recoil: (b[4] & 32) === 32,
     splitDistance: b[18],
     raw: { gap: g >= 16 ? g - 32 : g, length: b[16], thickness: b[14] },
-    color: [b[5], b[6], b[7], b[8]], outlineColor: [b[9], b[10], b[11], b[12]],
+    color: [b[5], b[6], b[7], b[8]],
+    outlineColor: [b[9], b[10], b[11], b[12]]
   };
 }
 
 // The same crosshair, ignoring what can't be seen (so a re-saved identical crosshair isn't a "change").
 function crosshairKey(x) {
   if (!x) return '';
-  return [x.gap, x.length, x.thickness, x.outline ? x.outlineThickness : 0, +x.dot, +x.tStyle, ...x.color, ...(x.outline ? x.outlineColor : [])].join(',');
+  return [
+    x.gap,
+    x.length,
+    x.thickness,
+    x.outline ? x.outlineThickness : 0,
+    +x.dot,
+    +x.tStyle,
+    ...x.color,
+    ...(x.outline ? x.outlineColor : [])
+  ].join(',');
 }
 
 // Draws the crosshair centred in a canvas 2D context at (cx, cy); zoom multiplies the 1080p pixel sizes.
 function drawCrosshair(ctx, x, cx, cy, zoom = 1) {
   if (!x) return;
   const px = v => Math.round(v * zoom);
-  const t = Math.max(1, px(x.thickness)), len = px(x.length), gap = px(x.gap), o = x.outline ? Math.max(1, px(x.outlineThickness)) : 0;
+  const t = Math.max(1, px(x.thickness)),
+    len = px(x.length),
+    gap = px(x.gap),
+    o = x.outline ? Math.max(1, px(x.outlineThickness)) : 0;
   const rgba = c => `rgba(${c[0]},${c[1]},${c[2]},${(c[3] ?? 255) / 255})`;
   const half = Math.floor(t / 2);
   const bars = [];
   if (len > 0) {
-    bars.push([cx + gap + half + 1, cy - half, len, t], [cx - gap - half - 1 - len + (t % 2 ? 0 : 1), cy - half, len, t], [cx - half, cy + gap + half + 1, t, len]);
+    bars.push(
+      [cx + gap + half + 1, cy - half, len, t],
+      [cx - gap - half - 1 - len + (t % 2 ? 0 : 1), cy - half, len, t],
+      [cx - half, cy + gap + half + 1, t, len]
+    );
     if (!x.tStyle) bars.push([cx - half, cy - gap - half - 1 - len + (t % 2 ? 0 : 1), t, len]);
   }
   if (x.dot) bars.push([cx - half, cy - half, t, t]);
-  if (o) { ctx.fillStyle = rgba(x.outlineColor); for (const [bx, by, bw, bh] of bars) ctx.fillRect(bx - o, by - o, bw + 2 * o, bh + 2 * o); }
+  if (o) {
+    ctx.fillStyle = rgba(x.outlineColor);
+    for (const [bx, by, bw, bh] of bars) ctx.fillRect(bx - o, by - o, bw + 2 * o, bh + 2 * o);
+  }
   ctx.fillStyle = rgba(x.color);
   for (const [bx, by, bw, bh] of bars) ctx.fillRect(bx, by, bw, bh);
 }

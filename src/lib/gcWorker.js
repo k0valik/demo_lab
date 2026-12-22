@@ -11,7 +11,9 @@ const MSG = { ClientHello: 4006, ClientWelcome: 4004, RecentUserGames: 9141, Mat
 const STEAMID64_BASE = 76561197960265728n;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function out(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
+function out(obj) {
+  process.stdout.write(JSON.stringify(obj) + '\n');
+}
 
 async function main() {
   const lib = koffi.load(process.argv[2]);
@@ -61,11 +63,13 @@ async function main() {
       const size = [0];
       while (avail(gc, size)) {
         const dest = Buffer.alloc(size[0]);
-        const type = [0], got = [0];
+        const type = [0],
+          got = [0];
         if (retrieve(gc, type, dest, dest.length, got) !== 0) break;
         const msgType = (type[0] & ~PROTO_FLAG) >>> 0;
         const hdrLen = dest.readUInt32LE(4);
-        if (process.env.DEMOLAB_GC_DEBUG) process.stderr.write(`[gc] got ${msgType} (${got[0]} bytes)
+        if (process.env.DEMOLAB_GC_DEBUG)
+          process.stderr.write(`[gc] got ${msgType} (${got[0]} bytes)
 `);
         pending.push({ type: msgType, body: dest.subarray(8 + hdrLen, got[0]) });
       }
@@ -77,7 +81,10 @@ async function main() {
         pump();
         const i = pending.findIndex(m => m.type === type);
         if (i >= 0) return pending.splice(i, 1)[0];
-        if (onTick && Date.now() - lastTick > 2000) { lastTick = Date.now(); onTick(); }
+        if (onTick && Date.now() - lastTick > 2000) {
+          lastTick = Date.now();
+          onTick();
+        }
         await sleep(100);
       }
       return null;
@@ -100,4 +107,6 @@ async function main() {
   }
 }
 
-main().catch(e => out({ ok: false, error: e.message || String(e) })).finally(() => setTimeout(() => process.exit(0), 50));
+main()
+  .catch(e => out({ ok: false, error: e.message || String(e) }))
+  .finally(() => setTimeout(() => process.exit(0), 50));

@@ -10,23 +10,39 @@ async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = 
   const events = [];
   const updates = [];
   let finish;
-  const finished = new Promise(resolve => { finish = resolve; });
-  const session = { quit: async options => {
-    events.push('quit');
-    assert.equal(options.timeoutMs, 1000);
-    assert(ctx.training, 'keep the session busy until shutdown completes');
-    setImmediate(() => finish(updates.at(-1)));
-    if (quitError) throw new Error('quit failed');
-  } };
+  const finished = new Promise(resolve => {
+    finish = resolve;
+  });
+  const session = {
+    quit: async options => {
+      events.push('quit');
+      assert.equal(options.timeoutMs, 1000);
+      assert(ctx.training, 'keep the session busy until shutdown completes');
+      setImmediate(() => finish(updates.at(-1)));
+      if (quitError) throw new Error('quit failed');
+    }
+  };
   const ctx = vm.createContext({
-    training: null, recorder: null, watching: false, viewer: { session },
-    env: { csgoDir: 'csgo' }, hlae: { missingFiles: () => [] }, hlaeDir: () => 'hlae',
+    training: null,
+    recorder: null,
+    watching: false,
+    viewer: { session },
+    env: { csgoDir: 'csgo' },
+    hlae: { missingFiles: () => [] },
+    hlaeDir: () => 'hlae',
     gsiServer: () => ({ start: async () => {}, install: () => false }),
-    trainingDir: () => 'binds.json', viewerSession: async () => session,
-    log: () => {}, send: (_name, status) => {
+    trainingDir: () => 'binds.json',
+    viewerSession: async () => session,
+    log: () => {},
+    send: (_name, status) => {
       updates.push(status);
     },
-    scenarios: () => ({ save: draft => { events.push('save'); return draft; } }),
+    scenarios: () => ({
+      save: draft => {
+        events.push('save');
+        return draft;
+      }
+    }),
     runRecorder: async (_plan, io) => {
       ctx.training.rec = { me, bots };
       ctx.finishNow();
@@ -35,14 +51,17 @@ async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = 
       events.push('restore binds');
       if (error) throw new Error('recording failed');
       return { me, bots };
-    },
+    }
   });
-  vm.runInContext(main.slice(main.indexOf('async function startRecorder('), main.indexOf('// Moves the session\'s demo')), ctx);
+  vm.runInContext(main.slice(main.indexOf('async function startRecorder('), main.indexOf("// Moves the session's demo")), ctx);
   vm.runInContext(main.slice(main.indexOf('function finishNow('), main.indexOf('function syncFinishKey(')), ctx);
   await ctx.startRecorder('de_mirage');
   const status = await finished;
-  assert.equal(updates.filter(st => ['recorded', 'cancelled', 'error'].includes(st.phase)).length, 1,
-    'send the result once when finishing, without replaying it after CS2 closes');
+  assert.equal(
+    updates.filter(st => ['recorded', 'cancelled', 'error'].includes(st.phase)).length,
+    1,
+    'send the result once when finishing, without replaying it after CS2 closes'
+  );
   assert.equal(ctx.training, null);
   assert.equal(ctx.viewer, null, 'release the closed viewer session');
   return { events, status };

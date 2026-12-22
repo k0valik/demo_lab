@@ -33,7 +33,7 @@ test('setting only one dimension leaves the other at source', () => {
 test('video bitrate wins over size and derives bytes without a quality cap', () => {
   const p = plan({ height: 360, fps: 30, videoKbps: 50000 }, 1);
   assert.equal(p.videoKbps, 50000);
-  assert.equal(p.bytes, (50000 + p.audioKbps) * 1000 / 8 * 60);
+  assert.equal(p.bytes, (((50000 + p.audioKbps) * 1000) / 8) * 60);
   assert.equal(p.quality, 'excellent');
   assert.equal(p.estimated, false);
   assert.equal(p.kept, false);
@@ -68,9 +68,9 @@ test('null and zero manual settings are auto', () => {
 test('manual dimensions without size scale the best-estimate pixel rate', () => {
   const best = plan({}, 0);
   const p = plan({ height: 720, fps: 30 }, 0);
-  assert.equal(p.videoKbps, Math.round(best.videoKbps * 1280 * 720 * 30 / (1920 * 1080 * 60)));
+  assert.equal(p.videoKbps, Math.round((best.videoKbps * 1280 * 720 * 30) / (1920 * 1080 * 60)));
   assert.equal(p.audioKbps, best.audioKbps);
-  assert.equal(p.bytes, (p.videoKbps + p.audioKbps) * 1000 / 8 * 60);
+  assert.equal(p.bytes, (((p.videoKbps + p.audioKbps) * 1000) / 8) * 60);
   assert.equal(p.estimated, true);
   assert.equal(p.kept, false);
 });
@@ -78,7 +78,7 @@ test('manual dimensions without size scale the best-estimate pixel rate', () => 
 test('output width is even and follows the source aspect ratio', () => {
   const p = ffmpeg.clipPlan(0, 20, { width: 2560, height: 1080, fps: 60 }, {}, { height: 720 });
   assert.equal(p.width % 2, 0);
-  assert(Math.abs(p.width - 2560 * 720 / 1080) <= 1);
+  assert(Math.abs(p.width - (2560 * 720) / 1080) <= 1);
 });
 
 test('preferBest is used only for plain size targets', () => {
@@ -93,18 +93,25 @@ test('IPC aligns overrides with seconds and preserves plain rows', async () => {
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
   let handler;
   const ctx = vm.createContext({
-    s: () => ({ hlae: src }), library: () => ({ list: () => [] }), ffmpeg,
-    handle: (_name, fn) => { handler = fn; },
+    s: () => ({ hlae: src }),
+    library: () => ({ list: () => [] }),
+    ffmpeg,
+    handle: (_name, fn) => {
+      handler = fn;
+    }
   });
   vm.runInContext(main.slice(main.indexOf("  handle('video:sizePlan'"), main.indexOf("  handle('montage:make'")), ctx);
-  const rows = await handler({ mb: 10, seconds: [60, 60, 30, 60],
-    overrides: [null, { mb: 0 }, { height: 720, fps: 30, videoKbps: 4000 }] });
+  const rows = await handler({
+    mb: 10,
+    seconds: [60, 60, 30, 60],
+    overrides: [null, { mb: 0 }, { height: 720, fps: 30, videoKbps: 4000 }]
+  });
   assert.equal(rows[0].custom, undefined);
   assert.equal(rows[1].quality, 'best');
   assert.equal(rows[1].custom, true);
   assert.equal(rows[2].width, 1280);
   assert.equal(rows[2].videoKbps, 4000);
-  assert.equal(rows[2].bytes, 4192 * 1000 / 8 * 30);
+  assert.equal(rows[2].bytes, ((4192 * 1000) / 8) * 30);
   assert.equal(rows[3].bytes, rows[0].bytes);
   for (const row of rows) assert.equal(row.src.width, 1920);
 });

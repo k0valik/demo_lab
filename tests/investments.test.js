@@ -9,18 +9,38 @@ const { InvestmentStore } = require('../src/lib/investments');
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'investments-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const inventory = new InventoryStore(dir, { fetch: async () => { throw new Error('offline'); } });
+  const inventory = new InventoryStore(dir, {
+    fetch: async () => {
+      throw new Error('offline');
+    }
+  });
   fs.mkdirSync(inventory.dir, { recursive: true });
-  fs.writeFileSync(inventory.file('catalogue.json'), JSON.stringify({ version: 2, t: Date.now(),
-    defs: { 1: [{ name: 'Case Alpha', hash: 'Case Alpha', icon: 'case-icon' }] },
-    skins: { '7:1': [{ name: 'AK-47 | Test', hash: 'AK-47 | Test', painted: true, icon: 'skin-icon' }] },
-  }));
-  inventory.priceList = async source => ({ t: 123, p: source === 'skinport' ? { 'Case Alpha': [3] } : {
-    'Case Alpha': [10], 'Case Alpha Premium': [20], 'Other Case Alpha': [100], 'Case Beta': [40],
-  } });
+  fs.writeFileSync(
+    inventory.file('catalogue.json'),
+    JSON.stringify({
+      version: 2,
+      t: Date.now(),
+      defs: { 1: [{ name: 'Case Alpha', hash: 'Case Alpha', icon: 'case-icon' }] },
+      skins: { '7:1': [{ name: 'AK-47 | Test', hash: 'AK-47 | Test', painted: true, icon: 'skin-icon' }] }
+    })
+  );
+  inventory.priceList = async source => ({
+    t: 123,
+    p:
+      source === 'skinport'
+        ? { 'Case Alpha': [3] }
+        : {
+            'Case Alpha': [10],
+            'Case Alpha Premium': [20],
+            'Other Case Alpha': [100],
+            'Case Beta': [40]
+          }
+  });
   inventory.rates = async () => ({ t: 123, r: { USD: 1, EUR: 0.8 } });
   let queued = [];
-  inventory.queueImages = icons => { queued = icons; };
+  inventory.queueImages = icons => {
+    queued = icons;
+  };
   inventory.knownImages = icons => Object.fromEntries(icons.filter(Boolean).map(icon => [icon, `/cache/${icon}.png`]));
   const store = new InvestmentStore(dir, { inventory });
   return { dir, store, inventory, queued: () => queued };
@@ -39,8 +59,13 @@ test('add, edit, sell, un-sell and remove persist only stored fields', async t =
   assert.equal(row.feePct, 0);
   assert.equal(row.buyDate, null);
   assert.deepEqual(queued(), ['case-icon']);
-  const sold = await store.update(row.id, { sold: { price: 5, currency: 'usd', date: ' 2024-02-29 ' },
-    feePct: 150, note: ' x '.repeat(200), id: 'override', createdAt: 0 });
+  const sold = await store.update(row.id, {
+    sold: { price: 5, currency: 'usd', date: ' 2024-02-29 ' },
+    feePct: 150,
+    note: ' x '.repeat(200),
+    id: 'override',
+    createdAt: 0
+  });
   assert.equal(sold.id, row.id);
   assert.equal(sold.createdAt, row.createdAt);
   assert.deepEqual(sold.sold, { price: 5, currency: 'USD', date: '2024-02-29' });
@@ -62,13 +87,30 @@ test('add, edit, sell, un-sell and remove persist only stored fields', async t =
 
 test('input validation rejects invalid types, non-finite prices and dates without saving', async t => {
   const { store } = fixture(t);
-  for (const entry of [null, [], {}, { name: ' ' }, { name: 4 },
+  for (const entry of [
+    null,
+    [],
+    {},
+    { name: ' ' },
+    { name: 4 },
     ...[NaN, Infinity, '5', null].map(buyPrice => ({ name: 'Case Alpha', buyPrice })),
-    ...[{ qty: 1.5 }, { qty: Infinity }, { feePct: NaN }, { icon: {} }, { where: [] }, { note: null },
-      { buyCurrency: 'US' }, { buyDate: '2025-02-29' }, { buyDate: '2024-13-01' },
-      { sold: [] }, { sold: { price: Infinity } }, { sold: { price: 1, currency: 'USDD' } },
-      { sold: { price: 1, date: 'yesterday' } }].map(patch => ({ name: 'Case Alpha', buyPrice: 1, ...patch })),
-  ]) await assert.rejects(store.add(entry), Error);
+    ...[
+      { qty: 1.5 },
+      { qty: Infinity },
+      { feePct: NaN },
+      { icon: {} },
+      { where: [] },
+      { note: null },
+      { buyCurrency: 'US' },
+      { buyDate: '2025-02-29' },
+      { buyDate: '2024-13-01' },
+      { sold: [] },
+      { sold: { price: Infinity } },
+      { sold: { price: 1, currency: 'USDD' } },
+      { sold: { price: 1, date: 'yesterday' } }
+    ].map(patch => ({ name: 'Case Alpha', buyPrice: 1, ...patch }))
+  ])
+    await assert.rejects(store.add(entry), Error);
   assert.equal(store.items.length, 0);
   const row = await store.add({ name: 'Unknown', buyPrice: -2, qty: 0, feePct: -3 });
   assert.equal(row.buyPrice, 0);
@@ -84,10 +126,16 @@ test('search matches every word, ranks prefixes before prices, caps results and 
   const { store, inventory, queued } = fixture(t);
   assert.deepEqual(await store.search('a'), []);
   const rows = await store.search(' CASE alpha ');
-  assert.deepEqual(rows.map(r => r.name), ['Case Alpha Premium', 'Case Alpha', 'Other Case Alpha']);
+  assert.deepEqual(
+    rows.map(r => r.name),
+    ['Case Alpha Premium', 'Case Alpha', 'Other Case Alpha']
+  );
   assert.deepEqual(rows[1], { name: 'Case Alpha', icon: 'case-icon', priceUsd: 10 });
   assert(queued().includes('case-icon'));
-  assert.deepEqual((await store.search('alpha case')).map(r => r.name), ['Other Case Alpha', 'Case Alpha Premium', 'Case Alpha']);
+  assert.deepEqual(
+    (await store.search('alpha case')).map(r => r.name),
+    ['Other Case Alpha', 'Case Alpha Premium', 'Case Alpha']
+  );
   await assert.rejects(store.search({}), /string/);
   inventory.priceList = async () => ({ p: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Case ${i}`, [i]])) });
   assert.equal((await store.search('case')).length, 30);
@@ -98,7 +146,14 @@ test('prices follow Steam sales averaging, currency conversion, expiry and Skinp
   const { store, inventory } = fixture(t);
   const now = Date.now();
   const row = await store.add({ name: 'Case Alpha', buyPrice: 1 });
-  inventory.marketMem.set(row.name, { t: now, currency: 'EUR', prices: [[now - 2 * 864e5, 4, 4], [now, 8, 1]] });
+  inventory.marketMem.set(row.name, {
+    t: now,
+    currency: 'EUR',
+    prices: [
+      [now - 2 * 864e5, 4, 4],
+      [now, 8, 1]
+    ]
+  });
   let result = await store.get();
   assert(Math.abs(result.items[0].priceUsd - 6) < 1e-10); // weighted week: 4.8 EUR
   assert.equal(result.items[0].priceFrom, 'sales');
@@ -122,8 +177,12 @@ test('prices follow Steam sales averaging, currency conversion, expiry and Skinp
 
 test('offline prices and rates produce notes while edits and cached USD sales still work', async t => {
   const { store, inventory } = fixture(t);
-  inventory.priceList = async () => { throw new Error('prices offline'); };
-  inventory.rates = async () => { throw new Error('rates offline'); };
+  inventory.priceList = async () => {
+    throw new Error('prices offline');
+  };
+  inventory.rates = async () => {
+    throw new Error('rates offline');
+  };
   const row = await store.add({ name: 'Case Alpha', buyPrice: 1 });
   assert.equal(row.priceUsd, null);
   let result = await store.get();
@@ -141,25 +200,59 @@ test('catalogue provides wear and quality variants and is indexed once', async t
   const { store, inventory } = fixture(t);
   const name = 'StatTrak™ AK-47 | Test (Minimal Wear)';
   assert.equal((await store.add({ name, buyPrice: 1 })).icon, 'skin-icon');
-  inventory.once = () => { throw new Error('catalogue should already be indexed'); };
+  inventory.once = () => {
+    throw new Error('catalogue should already be indexed');
+  };
   assert.equal((await store.add({ name: 'AK-47 | Test (Factory New)', buyPrice: 2 })).icon, 'skin-icon');
 });
 
 function marketEntry(id, patch = {}) {
-  return { id, kind: 'buy', name: 'Case Alpha', icon: 'market-icon', qty: 1, price: 1.15,
-    fee: 0, received: null, currency: 'USD', date: '2026-01-01', time: 1767225600, assetId: null, ...patch };
+  return {
+    id,
+    kind: 'buy',
+    name: 'Case Alpha',
+    icon: 'market-icon',
+    qty: 1,
+    price: 1.15,
+    fee: 0,
+    received: null,
+    currency: 'USD',
+    date: '2026-01-01',
+    time: 1767225600,
+    assetId: null,
+    ...patch
+  };
 }
 
 test('market buys use stored row validation, prefer catalogue icons and save once without prices', async t => {
   const { store, inventory } = fixture(t);
-  inventory.priceList = async () => { assert.fail('import must not fetch prices'); };
-  inventory.rates = async () => { assert.fail('import must not fetch rates'); };
-  inventory.queueImages = () => { assert.fail('import must not queue downloads'); };
+  inventory.priceList = async () => {
+    assert.fail('import must not fetch prices');
+  };
+  inventory.rates = async () => {
+    assert.fail('import must not fetch rates');
+  };
+  inventory.queueImages = () => {
+    assert.fail('import must not queue downloads');
+  };
   let saves = 0;
   const save = store.save.bind(store);
-  store.save = (...args) => { saves++; save(...args); };
-  const entries = [marketEntry('new', { name: 'Unknown', icon: 'steam_token-123', time: 1767312000,
-    date: '2026-01-02', qty: 3, currency: 'EUR', price: 4 }), marketEntry('old')];
+  store.save = (...args) => {
+    saves++;
+    save(...args);
+  };
+  const entries = [
+    marketEntry('new', {
+      name: 'Unknown',
+      icon: 'steam_token-123',
+      time: 1767312000,
+      date: '2026-01-02',
+      qty: 3,
+      currency: 'EUR',
+      price: 4
+    }),
+    marketEntry('old')
+  ];
   assert.deepEqual(await store.importMarket(entries, { source: 'steam' }), { added: 2, sold: 0, unmatched: 0, skipped: 0 });
   assert.equal(saves, 1);
   const [old, newer] = store.items;
@@ -176,8 +269,10 @@ test('market buys use stored row validation, prefer catalogue icons and save onc
   assert.equal(newer.buyPrice, 4);
   assert.equal(newer.buyCurrency, 'EUR');
   assert.deepEqual(await store.importMarket(entries), { added: 0, sold: 0, unmatched: 0, skipped: 2 });
-  await store.importMarket([marketEntry('bad-icon', { name: 'Other', icon: 'http://invalid/image' }),
-    marketEntry('https-icon', { name: 'Other HTTPS', icon: 'https://example.com/image.png' })]);
+  await store.importMarket([
+    marketEntry('bad-icon', { name: 'Other', icon: 'http://invalid/image' }),
+    marketEntry('https-icon', { name: 'Other HTTPS', icon: 'https://example.com/image.png' })
+  ]);
   assert.equal(store.items.find(row => row.name === 'Other').icon, null);
   assert.equal(store.items.find(row => row.name === 'Other HTTPS').icon, 'https://example.com/image.png');
 });
@@ -251,8 +346,9 @@ test('market sales book seller currency and net proceeds without deducting fees 
   const { dir, store, inventory } = fixture(t);
   for (const received of [9.5, 0]) {
     const row = await store.add({ name: 'Case Alpha', buyPrice: 1, feePct: 15 });
-    await store.importMarket([marketEntry(`net-${received}`, { kind: 'sell', price: 11.5, fee: 1.5,
-      currency: 'EUR', received, receivedCurrency: 'USD' })]);
+    await store.importMarket([
+      marketEntry(`net-${received}`, { kind: 'sell', price: 11.5, fee: 1.5, currency: 'EUR', received, receivedCurrency: 'USD' })
+    ]);
     const sold = store.find(row.id);
     assert.deepEqual(sold.sold, { price: received, currency: 'USD', date: '2026-01-01' });
     assert.equal(sold.feePct, 0);
@@ -263,7 +359,8 @@ test('market sales book seller currency and net proceeds without deducting fees 
 
 test('partial market imports persist ids without advancing the completed sync boundary', async t => {
   const { dir, store, inventory } = fixture(t);
-  const old = marketEntry('old'), newer = marketEntry('new', { time: old.time + 100 });
+  const old = marketEntry('old'),
+    newer = marketEntry('new', { time: old.time + 100 });
   await store.importMarket([old], undefined, { complete: false });
   assert.equal(store.marketSyncedAt, 0);
   await store.importMarket([old]);
@@ -296,7 +393,9 @@ test('load keeps the unmerged file and a backup; without a backup it does not re
   const file = path.join(dir, 'investments.json');
   const raw = JSON.stringify({ v: 1, items: [base, { ...base, id: 'bb', buyPrice: 0.1 + 0.2 }] });
   fs.writeFileSync(file, raw);
-  t.mock.method(fs, 'copyFileSync', () => { throw new Error('disk full'); });
+  t.mock.method(fs, 'copyFileSync', () => {
+    throw new Error('disk full');
+  });
   const failed = new InvestmentStore(dir, { inventory });
   assert.equal(failed.items.length, 2);
   assert.equal(fs.readFileSync(file, 'utf8'), raw);
@@ -311,19 +410,26 @@ test('load merges identical lines once, preserving oldest identity, order, icons
   const { dir, store, inventory } = fixture(t);
   await store.add({ name: 'Case Alpha', buyPrice: 2 });
   const base = store.items[0];
-  const items = [{ ...base, id: 'aa', createdAt: 30, icon: null },
+  const items = [
+    { ...base, id: 'aa', createdAt: 30, icon: null },
     { ...base, id: 'bb', name: 'Case Beta', createdAt: 5 },
     { ...base, id: 'cc', createdAt: 10, icon: 'first-icon' },
-    { ...base, id: 'dd', createdAt: 20, icon: 'later-icon' }];
+    { ...base, id: 'dd', createdAt: 20, icon: 'later-icon' }
+  ];
   const file = path.join(dir, 'investments.json');
   fs.writeFileSync(file, JSON.stringify({ v: 1, items, marketIds: ['buy1', 'buy2'], marketSyncedAt: 123 }));
   const save = InvestmentStore.prototype.save;
-  const saves = t.mock.method(InvestmentStore.prototype, 'save', function (...args) { return save.apply(this, args); });
+  const saves = t.mock.method(InvestmentStore.prototype, 'save', function (...args) {
+    return save.apply(this, args);
+  });
   const logs = [];
   const reopened = new InvestmentStore(dir, { inventory, log: message => logs.push(message) });
   assert.equal(saves.mock.callCount(), 1);
   assert.deepEqual(logs, ['Investments: merged 2 identical lines.']);
-  assert.deepEqual(reopened.items.map(row => row.id), ['cc', 'bb']);
+  assert.deepEqual(
+    reopened.items.map(row => row.id),
+    ['cc', 'bb']
+  );
   assert.equal(reopened.items[0].createdAt, 10);
   assert.equal(reopened.items[0].qty, 3);
   assert.equal(reopened.items[0].icon, 'first-icon');
@@ -332,7 +438,10 @@ test('load merges identical lines once, preserving oldest identity, order, icons
   const cost = rows => rows.reduce((sum, row) => sum + row.buyPrice * row.qty, 0);
   assert.equal(cost(reopened.items), cost(items));
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
-    v: 1, items: reopened.items, marketIds: ['buy1', 'buy2'], marketSyncedAt: 123,
+    v: 1,
+    items: reopened.items,
+    marketIds: ['buy1', 'buy2'],
+    marketSyncedAt: 123
   });
   new InvestmentStore(dir, { inventory, log: message => logs.push(message) });
   assert.equal(saves.mock.callCount(), 1);
@@ -365,7 +474,10 @@ test('market imports fold five identical buys together and into an existing line
   assert.equal(store.items[0].qty, 8);
   assert.equal(store.items[0].id, id);
   assert.equal(store.items[0].createdAt, createdAt);
-  assert.equal(store.items.reduce((sum, row) => sum + row.buyPrice * row.qty, 0), 16);
+  assert.equal(
+    store.items.reduce((sum, row) => sum + row.buyPrice * row.qty, 0),
+    16
+  );
 });
 
 test('sales split the oldest quantity line and identical sales merge without changing totals', async t => {
@@ -387,8 +499,14 @@ test('sales split the oldest quantity line and identical sales merge without cha
   assert.match(sold.id, /^[a-f0-9]{24}$/);
   assert.notEqual(sold.id, batch.id);
   assert(sold.createdAt >= before && sold.createdAt <= Date.now());
-  assert.deepEqual(sold, { ...store.find(batch.id), id: sold.id, createdAt: sold.createdAt,
-    qty: 1, sold: { price: 4, currency: 'USD', date: '2026-01-03' }, feePct: 12.5 });
+  assert.deepEqual(sold, {
+    ...store.find(batch.id),
+    id: sold.id,
+    createdAt: sold.createdAt,
+    qty: 1,
+    sold: { price: 4, currency: 'USD', date: '2026-01-03' },
+    feePct: 12.5
+  });
   assert.equal(total(), cost);
   now++;
   await store.importMarket([{ ...sale, id: 'sale-two' }]);
@@ -402,14 +520,31 @@ test('sales split the oldest quantity line and identical sales merge without cha
 
 test('every purchase and sale field in the merge key keeps differing lines separate', async t => {
   const { store } = fixture(t);
-  const base = { name: 'Case Alpha', buyPrice: 2, buyCurrency: 'USD', buyDate: '2026-01-01',
-    where: 'shop', note: 'note', feePct: 15, sold: null };
-  const patches = [{ name: 'Case Beta' }, { buyPrice: 3 }, { buyDate: '2026-01-02' },
-    { buyCurrency: 'EUR' }, { where: 'other shop' }, { note: 'other note' }, { feePct: 0 },
-    ...[{ price: 4, currency: 'USD', date: '2026-01-03' },
+  const base = {
+    name: 'Case Alpha',
+    buyPrice: 2,
+    buyCurrency: 'USD',
+    buyDate: '2026-01-01',
+    where: 'shop',
+    note: 'note',
+    feePct: 15,
+    sold: null
+  };
+  const patches = [
+    { name: 'Case Beta' },
+    { buyPrice: 3 },
+    { buyDate: '2026-01-02' },
+    { buyCurrency: 'EUR' },
+    { where: 'other shop' },
+    { note: 'other note' },
+    { feePct: 0 },
+    ...[
+      { price: 4, currency: 'USD', date: '2026-01-03' },
       { price: 5, currency: 'USD', date: '2026-01-03' },
       { price: 4, currency: 'EUR', date: '2026-01-03' },
-      { price: 4, currency: 'USD', date: '2026-01-04' }].map(sold => ({ sold }))];
+      { price: 4, currency: 'USD', date: '2026-01-04' }
+    ].map(sold => ({ sold }))
+  ];
   await store.add(base);
   for (const patch of patches) await store.add({ ...base, ...patch });
   assert.equal(store.items.length, patches.length + 1);
@@ -421,41 +556,97 @@ test('every purchase and sale field in the merge key keeps differing lines separ
 
 test('CS.Money preview skips imported receipts and flags protected, tracked, typed and unknown items', async t => {
   const { store, queued } = fixture(t);
-  const date = '2026-01-03', dateText = 'Jan 3, 2026';
+  const date = '2026-01-03',
+    dateText = 'Jan 3, 2026';
   const importedId = 'csmoney:123:456';
-  await store.importStore([{ id: importedId, date, lines: [{ name: 'Case Alpha', qty: 1, buyPrice: 2, buyCurrency: 'USD' }] }],
-    { where: 'CS.Money' });
+  await store.importStore([{ id: importedId, date, lines: [{ name: 'Case Alpha', qty: 1, buyPrice: 2, buyCurrency: 'USD' }] }], {
+    where: 'CS.Money'
+  });
   const unknown = '10 Unknown Item';
   await store.add({ name: unknown, buyPrice: 4, buyDate: date, where: 'CS2 Store' });
   await store.add({ name: unknown, buyPrice: 4, buyDate: '2026-01-02', where: 'CS.Money' });
   await store.add({ name: 'Case Beta', buyPrice: 1, buyDate: '2025-12-30', where: 'cs money' });
-  const knownReceipt = { id: 'csmoney:123:457', date, dateText, total: 2, currency: 'USD', protected: true,
-    lines: [{ name: 'Case Alpha', qty: 1, unit: 2 }] };
-  const unknownReceipt = { ...knownReceipt, id: 'csmoney:123:458', protected: false, total: 4,
-    lines: [{ name: unknown, qty: 1, unit: 4 }] };
-  const typedReceipt = { ...knownReceipt, id: 'csmoney:123:459', protected: false, total: 1, lines: [{ name: 'Case Beta', qty: 1, unit: 1 }] };
-  const preview = await store.previewSite([{ ...knownReceipt, id: importedId }, knownReceipt, unknownReceipt, typedReceipt], { source: 'skinport' });
+  const knownReceipt = {
+    id: 'csmoney:123:457',
+    date,
+    dateText,
+    total: 2,
+    currency: 'USD',
+    protected: true,
+    lines: [{ name: 'Case Alpha', qty: 1, unit: 2 }]
+  };
+  const unknownReceipt = {
+    ...knownReceipt,
+    id: 'csmoney:123:458',
+    protected: false,
+    total: 4,
+    lines: [{ name: unknown, qty: 1, unit: 4 }]
+  };
+  const typedReceipt = {
+    ...knownReceipt,
+    id: 'csmoney:123:459',
+    protected: false,
+    total: 1,
+    lines: [{ name: 'Case Beta', qty: 1, unit: 1 }]
+  };
+  const preview = await store.previewSite([{ ...knownReceipt, id: importedId }, knownReceipt, unknownReceipt, typedReceipt], {
+    source: 'skinport'
+  });
   assert.deepEqual(preview, {
     receipts: [
-      { id: knownReceipt.id, date, dateText, total: 2, totalText: null, currency: 'USD', currencies: ['USD'], link: null,
+      {
+        id: knownReceipt.id,
+        date,
+        dateText,
+        total: 2,
+        totalText: null,
+        currency: 'USD',
+        currencies: ['USD'],
+        link: null,
         lines: [{ name: 'Case Alpha', qty: 1, unit: 2, known: true, icon: 'case-icon', priceUsd: 3 }],
-        needs: [], notes: ['tracked', 'protected'], shop: true },
-      { id: unknownReceipt.id, date, dateText, total: 4, totalText: null, currency: 'USD', currencies: ['USD'], link: null,
+        needs: [],
+        notes: ['tracked', 'protected'],
+        shop: true
+      },
+      {
+        id: unknownReceipt.id,
+        date,
+        dateText,
+        total: 4,
+        totalText: null,
+        currency: 'USD',
+        currencies: ['USD'],
+        link: null,
         lines: [{ name: unknown, qty: 1, unit: 4, known: false, icon: null, priceUsd: null }],
-        needs: [], notes: ['name', 'tracked'], shop: true },
-      { id: typedReceipt.id, date, dateText, total: 1, totalText: null, currency: 'USD', currencies: ['USD'], link: null,
+        needs: [],
+        notes: ['name', 'tracked'],
+        shop: true
+      },
+      {
+        id: typedReceipt.id,
+        date,
+        dateText,
+        total: 1,
+        totalText: null,
+        currency: 'USD',
+        currencies: ['USD'],
+        link: null,
         lines: [{ name: 'Case Beta', qty: 1, unit: 1, known: false, icon: null, priceUsd: null }],
-        needs: [], notes: ['name', 'typed'], shop: true },
+        needs: [],
+        notes: ['name', 'typed'],
+        shop: true
+      }
     ],
-    already: 1, where: 'CS.Money', images: { 'case-icon': '/cache/case-icon.png' },
+    already: 1,
+    where: 'CS.Money',
+    images: { 'case-icon': '/cache/case-icon.png' }
   });
   assert.deepEqual(queued(), ['case-icon', null, null]);
 });
 
 test('receipt import validates IDs by source and persists CS.Money deduplication', async t => {
   const { store, dir, inventory } = fixture(t);
-  const receipt = { id: 'csmoney:123:456', date: '2026-01-03',
-    lines: [{ name: 'Case Alpha', qty: 1, buyPrice: 2, buyCurrency: 'USD' }] };
+  const receipt = { id: 'csmoney:123:456', date: '2026-01-03', lines: [{ name: 'Case Alpha', qty: 1, buyPrice: 2, buyCurrency: 'USD' }] };
   const steamReceipt = { ...receipt, id: '123' };
   const options = { where: 'CS.Money' };
   await assert.rejects(store.importStore([receipt, steamReceipt], options), /receipt id/i);
@@ -470,5 +661,8 @@ test('receipt import validates IDs by source and persists CS.Money deduplication
   assert.deepEqual(await store.importStore([steamReceipt]), { added: 1, receipts: 1, skipped: 0 });
   const reopened = new InvestmentStore(dir, { inventory });
   assert.deepEqual(await reopened.importStore([receipt], options), { added: 0, receipts: 0, skipped: 1 });
-  assert.deepEqual(reopened.items.map(row => row.where), ['CS.Money', 'CS2 Store']);
+  assert.deepEqual(
+    reopened.items.map(row => row.where),
+    ['CS.Money', 'CS2 Store']
+  );
 });

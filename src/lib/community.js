@@ -10,17 +10,24 @@ const PARTITION = 'persist:steamcommunity';
 const BASE = 'https://steamcommunity.com/my/gcpd/730/';
 
 class SignedOut extends Error {
-  constructor() { super('Not signed in to Steam Community. Click "Sign in to Steam" in the Downloads tab.'); this.signedOut = true; }
+  constructor() {
+    super('Not signed in to Steam Community. Click "Sign in to Steam" in the Downloads tab.');
+    this.signedOut = true;
+  }
 }
 
 const isLoginUrl = u => /steamcommunity\.com\/login|store\.steampowered\.com\/login/.test(u);
 const isGcpdUrl = u => /steamcommunity\.com\/(id|profiles)\/[^/]+\/gcpd\/730/.test(u);
 // The Steam store keeps its own login cookie: being signed in to Steam Community does not imply it.
 const STORE_HISTORY = 'https://store.steampowered.com/account/history/';
-const isStoreHistoryUrl = u => /^https:\/\/store\.steampowered\.com\/account\/history/.test(u);
+const isStoreHistoryUrl = u => u.startsWith('https://store.steampowered.com/account/history');
 
 class StoreSignedOut extends Error {
-  constructor() { super('Not signed in to the Steam store. Sign in to read your purchase history.'); this.signedOut = true; this.store = true; }
+  constructor() {
+    super('Not signed in to the Steam store. Sign in to read your purchase history.');
+    this.signedOut = true;
+    this.store = true;
+  }
 }
 
 const STEAM_DOMAIN = /(^|\.)(steamcommunity\.com|steampowered\.com)$/;
@@ -38,10 +45,14 @@ async function persistCookie(c) {
   try {
     await session.fromPartition(PARTITION).cookies.set({
       url: `https://${host}${c.path || '/'}`,
-      name: c.name, value: c.value, path: c.path || '/',
+      name: c.name,
+      value: c.value,
+      path: c.path || '/',
       ...(c.hostOnly ? {} : { domain: c.domain }),
-      secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite || 'unspecified',
-      expirationDate: Math.floor(Date.now() / 1000) + KEEP_DAYS * 86400,
+      secure: c.secure,
+      httpOnly: c.httpOnly,
+      sameSite: c.sameSite || 'unspecified',
+      expirationDate: Math.floor(Date.now() / 1000) + KEEP_DAYS * 86400
     });
   } catch (e) {
     cookieLog(`could not keep cookie ${c.name} (${host}): ${e.message}`);
@@ -74,7 +85,12 @@ function watchCookies(log) {
 
 async function loginCookieSummary() {
   const cs = await session.fromPartition(PARTITION).cookies.get({});
-  return cs.filter(c => LOGIN_COOKIES.has(c.name)).map(c => `${c.name}@${c.domain}${c.session ? '(session)' : ''}`).join(', ') || 'none';
+  return (
+    cs
+      .filter(c => LOGIN_COOKIES.has(c.name))
+      .map(c => `${c.name}@${c.domain}${c.session ? '(session)' : ''}`)
+      .join(', ') || 'none'
+  );
 }
 
 // Opens Steam's login page (password or QR + Steam Guard happen there); resolves true once Steam has
@@ -86,29 +102,53 @@ function signIn(log = () => {}, { store = false } = {}) {
   const arrived = store ? isStoreHistoryUrl : isGcpdUrl;
   return new Promise(resolve => {
     const w = new BrowserWindow({
-      width: 520, height: 780, autoHideMenuBar: true, title: 'Sign in to Steam',
+      width: 520,
+      height: 780,
+      autoHideMenuBar: true,
+      title: 'Sign in to Steam',
       backgroundColor: '#171a21',
-      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
-    const where = u => { try { const x = new URL(u); return x.host + x.pathname; } catch { return '?'; } };
+    const where = u => {
+      try {
+        const x = new URL(u);
+        return x.host + x.pathname;
+      } catch {
+        return '?';
+      }
+    };
     let done = false;
     const finish = async ok => {
       if (done) return;
       done = true;
       if (ok) await persistCookies().catch(e => log('persistCookies failed', e.message));
       log('sign-in finished', ok, '- login cookies:', await loginCookieSummary().catch(() => '?'));
-      setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 50);
+      setTimeout(() => {
+        if (!w.isDestroyed()) w.close();
+      }, 50);
       resolve(ok);
     };
     w.webContents.on('did-navigate', (_e, url) => log('sign-in page', where(url)));
     w.webContents.on('render-process-gone', (_e, d) => log('sign-in page crashed', d.reason));
-    w.webContents.setWindowOpenHandler(({ url }) => { log('sign-in popup blocked', where(url)); return { action: 'deny' }; });
+    w.webContents.setWindowOpenHandler(({ url }) => {
+      log('sign-in popup blocked', where(url));
+      return { action: 'deny' };
+    });
     w.webContents.on('did-stop-loading', () => {
       if (!w.isDestroyed() && arrived(w.webContents.getURL())) setTimeout(() => finish(true), 300);
     });
-    w.on('closed', () => { if (!done) { done = true; log('sign-in window closed by user'); resolve(false); } });
-    w.loadURL(store ? `${STORE_HISTORY}?l=english`
-      : `https://steamcommunity.com/login/home/?goto=${encodeURIComponent('my/gcpd/730/?tab=matchhistoryscrimmage')}`);
+    w.on('closed', () => {
+      if (!done) {
+        done = true;
+        log('sign-in window closed by user');
+        resolve(false);
+      }
+    });
+    w.loadURL(
+      store
+        ? `${STORE_HISTORY}?l=english`
+        : `https://steamcommunity.com/login/home/?goto=${encodeURIComponent('my/gcpd/730/?tab=matchhistoryscrimmage')}`
+    );
   });
 }
 
@@ -194,11 +234,16 @@ const STORE_MORE = (cursor, sessionid) => `(async () => {
 })()`;
 
 class Community {
-  constructor() { this.win = null; }
+  constructor() {
+    this.win = null;
+  }
 
   window() {
     if (!this.win || this.win.isDestroyed()) {
-      this.win = new BrowserWindow({ show: false, webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true } });
+      this.win = new BrowserWindow({
+        show: false,
+        webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true }
+      });
     }
     return this.win;
   }
@@ -216,14 +261,19 @@ class Community {
   }
 
   async marketHistory({ stopBefore = 0, maxPages = 50, count = 100, delayMs = 3000, onProgress = () => {}, cancelled = () => false } = {}) {
-    const entries = [], seen = new Set();
-    let newest = 0, complete = false, note = null, start = 0;
+    const entries = [],
+      seen = new Set();
+    let newest = 0,
+      complete = false,
+      note = null,
+      start = 0;
     count = Math.max(1, Math.min(100, Math.floor(Number(count) || 100)));
     const ses = session.fromPartition(PARTITION);
     const target = 'https://steamcommunity.com/market/';
     const read = async () => {
       const response = await ses.fetch(`${target}myhistory/render/?query=&start=${start}&count=${count}&l=english&norender=1`, {
-        credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
       if (response.status === 401 || response.status === 403) throw new SignedOut();
       if (!response.ok) {
@@ -232,7 +282,11 @@ class Community {
         throw e;
       }
       let json;
-      try { json = await response.json(); } catch { throw new SignedOut(); }
+      try {
+        json = await response.json();
+      } catch {
+        throw new SignedOut();
+      }
       return { json, parsed: parsePage(json) };
     };
     try {
@@ -243,15 +297,28 @@ class Community {
           result = await read();
         } catch (e) {
           if (page === 1 && e.signedOut) {
-            await settle(this.window(), `https://login.steampowered.com/jwt/refresh?redir=${encodeURIComponent(target)}`, 12000,
-              u => /^https:\/\/steamcommunity\.com\/market\//.test(u) || isLoginUrl(u));
-            try { result = await read(); } catch (retry) { if (retry.signedOut) throw new SignedOut(); throw retry; }
+            await settle(
+              this.window(),
+              `https://login.steampowered.com/jwt/refresh?redir=${encodeURIComponent(target)}`,
+              12000,
+              u => u.startsWith('https://steamcommunity.com/market/') || isLoginUrl(u)
+            );
+            try {
+              result = await read();
+            } catch (retry) {
+              if (retry.signedOut) throw new SignedOut();
+              throw retry;
+            }
           } else if (page > 1 && (e.status || e.signedOut)) {
-            note = e.signedOut ? 'Steam sign-in expired; imported what was read so far.'
-              : e.status === 429 ? 'Steam is rate-limiting market history; imported what was read so far.'
+            note = e.signedOut
+              ? 'Steam sign-in expired; imported what was read so far.'
+              : e.status === 429
+                ? 'Steam is rate-limiting market history; imported what was read so far.'
                 : 'Steam could not read more market history; imported what was read so far.';
             break;
-          } else { throw e; }
+          } else {
+            throw e;
+          }
         }
         const { json, parsed } = result;
         for (const entry of parsed.entries) {
@@ -279,7 +346,10 @@ class Community {
       await persistCookies().catch(() => {});
       const w = this.win;
       this.win = null;
-      if (w && !w.isDestroyed()) setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 100);
+      if (w && !w.isDestroyed())
+        setTimeout(() => {
+          if (!w.isDestroyed()) w.destroy();
+        }, 100);
     }
   }
 
@@ -292,14 +362,19 @@ class Community {
     try {
       let url = await settle(w, target, 15000, landed);
       // Login token expired: ask Steam to refresh it from the long-lived "remember me" cookie.
-      if (!isStoreHistoryUrl(url)) url = await settle(w, `https://login.steampowered.com/jwt/refresh?redir=${encodeURIComponent(target)}`, 15000, landed);
+      if (!isStoreHistoryUrl(url))
+        url = await settle(w, `https://login.steampowered.com/jwt/refresh?redir=${encodeURIComponent(target)}`, 15000, landed);
       if (!isStoreHistoryUrl(url)) throw new StoreSignedOut();
       const first = await w.webContents.executeJavaScript(STORE_PAGE);
       if (!first || typeof first.html !== 'string') throw new Error('Steam returned the purchase history in an unexpected format.');
       let cursor = first.cursor;
       const currency = walletCurrency(cursor?.currency);
-      const receipts = [], seen = new Set(), skipped = { refunded: 0, unidentified: 0 };
-      let rows = 0, complete = false, note = null;
+      const receipts = [],
+        seen = new Set(),
+        skipped = { refunded: 0, unidentified: 0 };
+      let rows = 0,
+        complete = false,
+        note = null;
       const take = html => {
         const page = parseHistory(html, { currency });
         rows += page.rows;
@@ -321,18 +396,27 @@ class Community {
           break;
         }
         if (cancelled()) break;
-        if (page >= maxPages) { note = 'Your purchase history is longer than DemoLab reads in one go; the oldest purchases were not read.'; break; }
+        if (page >= maxPages) {
+          note = 'Your purchase history is longer than DemoLab reads in one go; the oldest purchases were not read.';
+          break;
+        }
         if (!first.sessionid) throw new Error('Steam returned the purchase history in an unexpected format.');
         await new Promise(r => setTimeout(r, Math.max(0, delayMs)));
         const more = await w.webContents.executeJavaScript(STORE_MORE(cursor, first.sessionid));
         if (!more || more.status !== 200 || more.unreadable) {
-          note = more?.status === 401 || more?.status === 403 ? 'Steam sign-in expired; older purchases were not read.'
-            : more?.status === 429 ? 'Steam is rate-limiting the purchase history; older purchases were not read.'
-              : 'Steam could not load more of the purchase history; older purchases were not read.';
+          note =
+            more?.status === 401 || more?.status === 403
+              ? 'Steam sign-in expired; older purchases were not read.'
+              : more?.status === 429
+                ? 'Steam is rate-limiting the purchase history; older purchases were not read.'
+                : 'Steam could not load more of the purchase history; older purchases were not read.';
           break;
         }
         // A batch without rows and with the same cursor would loop for ever.
-        if (!take(more.html) && JSON.stringify(more.cursor) === JSON.stringify(cursor)) { note = 'Steam stopped sending older purchases; they were not read.'; break; }
+        if (!take(more.html) && JSON.stringify(more.cursor) === JSON.stringify(cursor)) {
+          note = 'Steam stopped sending older purchases; they were not read.';
+          break;
+        }
         cursor = more.cursor;
       }
       return { receipts, rows, skipped, complete, note, currency };
@@ -340,7 +424,10 @@ class Community {
       await persistCookies().catch(() => {});
       const win = this.win;
       this.win = null;
-      if (win && !win.isDestroyed()) setTimeout(() => { if (!win.isDestroyed()) win.destroy(); }, 100);
+      if (win && !win.isDestroyed())
+        setTimeout(() => {
+          if (!win.isDestroyed()) win.destroy();
+        }, 100);
     }
   }
 
@@ -351,7 +438,11 @@ class Community {
       const tabs = first.tabs.filter(t => t.id && t.id !== 'matchhistoryscrimmage');
       const results = [{ tab: { id: 'matchhistoryscrimmage', label: 'Scrimmage Matches' }, ...first }];
       for (const tab of tabs) {
-        try { results.push({ tab, ...(await this.scrape(tab.id, maxLoads)) }); } catch (e) { if (e.signedOut) throw e; }
+        try {
+          results.push({ tab, ...(await this.scrape(tab.id, maxLoads)) });
+        } catch (e) {
+          if (e.signedOut) throw e;
+        }
       }
       await persistCookies().catch(() => {}); // keep any refreshed login token
       // Only matches whose replay can still be downloaded (older ones have expired on Valve's side).
@@ -360,7 +451,10 @@ class Community {
       const w = this.win;
       this.win = null;
       // Destroy on the next tick, never while a navigation callback is still running.
-      if (w && !w.isDestroyed()) setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 100);
+      if (w && !w.isDestroyed())
+        setTimeout(() => {
+          if (!w.isDestroyed()) w.destroy();
+        }, 100);
     }
   }
 }
@@ -377,12 +471,26 @@ function toEntry(tab, m) {
     fileBase: u ? `match730_${u[2]}_${u[1]}` : null,
     url: m.link,
     time: m.date ? Date.parse(m.date.replace(' GMT', 'Z').replace(' ', 'T')) : null,
-    mode, mapLabel,
+    mode,
+    mapLabel,
     score: m.score,
     rounds: m.score.length === 2 ? m.score[0] + m.score[1] : null,
     durationMin: Number.isFinite(min) ? Math.round(min + (sec || 0) / 60) : null,
-    players: m.players,
+    players: m.players
   };
 }
 
-module.exports = { Community, SignedOut, StoreSignedOut, STORE_PAGE, STORE_MORE, signIn, signOut, watchCookies, loginCookieSummary, PARTITION, EXTRACT, toEntry };
+module.exports = {
+  Community,
+  SignedOut,
+  StoreSignedOut,
+  STORE_PAGE,
+  STORE_MORE,
+  signIn,
+  signOut,
+  watchCookies,
+  loginCookieSummary,
+  PARTITION,
+  EXTRACT,
+  toEntry
+};

@@ -8,7 +8,13 @@ const parser = require('./parser');
 
 const DATA_VERSION = 2;
 const TEAM_LETTER = { 2: 'T', 3: 'CT' };
-const GRENADES = { smokegrenade_detonate: 'smoke', flashbang_detonate: 'flash', hegrenade_detonate: 'he', inferno_startburn: 'molotov', decoy_started: 'decoy' };
+const GRENADES = {
+  smokegrenade_detonate: 'smoke',
+  flashbang_detonate: 'flash',
+  hegrenade_detonate: 'he',
+  inferno_startburn: 'molotov',
+  decoy_started: 'decoy'
+};
 const EXPIRES = { smokegrenade_expired: 'smoke', inferno_expire: 'molotov' };
 const NOT_SHOTS = /grenade|flashbang|molotov|decoy|knife|bayonet|c4/;
 
@@ -20,10 +26,23 @@ function extractDemo(file) {
   const header = parser.parseHeader(file);
   const events = parser.parseEvents(
     file,
-    ['player_death', 'player_hurt', 'weapon_fire', 'player_blind', 'round_start', 'round_freeze_end', 'round_end', 'begin_new_match',
-      'bomb_planted', 'bomb_defused', 'bomb_exploded', ...Object.keys(GRENADES), ...Object.keys(EXPIRES)],
+    [
+      'player_death',
+      'player_hurt',
+      'weapon_fire',
+      'player_blind',
+      'round_start',
+      'round_freeze_end',
+      'round_end',
+      'begin_new_match',
+      'bomb_planted',
+      'bomb_defused',
+      'bomb_exploded',
+      ...Object.keys(GRENADES),
+      ...Object.keys(EXPIRES)
+    ],
     ['X', 'Y', 'Z', 'team_num'],
-    ['is_warmup_period'],
+    ['is_warmup_period']
   );
 
   const matchStart = Math.max(0, ...events.filter(e => e.event_name === 'begin_new_match').map(e => e.tick));
@@ -51,13 +70,17 @@ function extractDemo(file) {
       endTick: end.tick,
       nextStartTick: Number.isFinite(nextStartTick) ? nextStartTick : null,
       winner: end.winner, // 'T' | 'CT'
-      reason: end.reason,
+      reason: end.reason
     });
   }
 
   // Who is on which team and alive when each round goes live.
   if (rounds.length) {
-    const ticks = parser.parseTicks(file, ['team_num', 'is_alive'], rounds.map(r => r.freezeEndTick));
+    const ticks = parser.parseTicks(
+      file,
+      ['team_num', 'is_alive'],
+      rounds.map(r => r.freezeEndTick)
+    );
     const byTick = new Map();
     for (const row of ticks) {
       if (!sid(row.steamid) || !TEAM_LETTER[row.team_num]) continue;
@@ -69,36 +92,40 @@ function extractDemo(file) {
 
   const players = {};
   for (const r of rounds) for (const [id, p] of Object.entries(r.roster)) players[id] = p.name;
-  for (const p of parser.parsePlayerInfo(file)) if (sid(p.steamid) && !players[p.steamid] && TEAM_LETTER[p.team_number]) players[p.steamid] = p.name;
+  for (const p of parser.parsePlayerInfo(file))
+    if (sid(p.steamid) && !players[p.steamid] && TEAM_LETTER[p.team_number]) players[p.steamid] = p.name;
 
   const roundOf = tick => {
-    for (let i = rounds.length - 1; i >= 0; i--) if (tick >= rounds[i].startTick) return (tick < (rounds[i].nextStartTick ?? Infinity)) ? rounds[i].num : null;
+    for (let i = rounds.length - 1; i >= 0; i--)
+      if (tick >= rounds[i].startTick) return tick < (rounds[i].nextStartTick ?? Infinity) ? rounds[i].num : null;
     return null;
   };
 
-  const kills = of('player_death').map(e => ({
-    tick: e.tick,
-    round: roundOf(e.tick),
-    attacker: sid(e.attacker_steamid),
-    attackerName: e.attacker_name || null,
-    attackerTeam: TEAM_LETTER[e.attacker_team_num] || null,
-    victim: e.user_steamid,
-    victimName: e.user_name,
-    victimTeam: TEAM_LETTER[e.user_team_num] || null,
-    assister: sid(e.assister_steamid),
-    assisterTeam: TEAM_LETTER[e.assister_team_num] || null,
-    flashAssist: !!e.assistedflash,
-    weapon: e.weapon,
-    headshot: !!e.headshot,
-    noscope: !!e.noscope,
-    wallbang: (e.penetrated || 0) > 0,
-    smoke: !!e.thrusmoke,
-    blind: !!e.attackerblind,
-    inAir: !!e.attackerinair,
-    distance: e.distance,
-    attackerPos: pos(e, 'attacker'),
-    victimPos: pos(e, 'user'),
-  })).filter(k => k.round !== null);
+  const kills = of('player_death')
+    .map(e => ({
+      tick: e.tick,
+      round: roundOf(e.tick),
+      attacker: sid(e.attacker_steamid),
+      attackerName: e.attacker_name || null,
+      attackerTeam: TEAM_LETTER[e.attacker_team_num] || null,
+      victim: e.user_steamid,
+      victimName: e.user_name,
+      victimTeam: TEAM_LETTER[e.user_team_num] || null,
+      assister: sid(e.assister_steamid),
+      assisterTeam: TEAM_LETTER[e.assister_team_num] || null,
+      flashAssist: !!e.assistedflash,
+      weapon: e.weapon,
+      headshot: !!e.headshot,
+      noscope: !!e.noscope,
+      wallbang: (e.penetrated || 0) > 0,
+      smoke: !!e.thrusmoke,
+      blind: !!e.attackerblind,
+      inAir: !!e.attackerinair,
+      distance: e.distance,
+      attackerPos: pos(e, 'attacker'),
+      victimPos: pos(e, 'user')
+    }))
+    .filter(k => k.round !== null);
 
   // Damage actually dealt: an AWP body shot reports 115 even on a 30 HP player, so cap each hit at
   // the health the victim had left (tracked from the previous hit in the same round).
@@ -108,21 +135,32 @@ function extractDemo(file) {
   for (const e of of('player_hurt')) {
     const round = roundOf(e.tick);
     if (round === null) continue;
-    if (round !== curRound) { hp.clear(); curRound = round; }
+    if (round !== curRound) {
+      hp.clear();
+      curRound = round;
+    }
     const before = hp.get(e.user_steamid) ?? 100;
     const dmg = Math.max(0, Math.min(e.dmg_health || 0, before));
     hp.set(e.user_steamid, e.health ?? Math.max(0, before - dmg));
     damage.push({
-      tick: e.tick, round,
-      attacker: sid(e.attacker_steamid), attackerTeam: TEAM_LETTER[e.attacker_team_num] || null,
-      victim: e.user_steamid, victimTeam: TEAM_LETTER[e.user_team_num] || null,
-      dmg, armor: e.dmg_armor || 0, weapon: e.weapon, hitgroup: e.hitgroup,
-      attackerPos: pos(e, 'attacker'), victimPos: pos(e, 'user'),
+      tick: e.tick,
+      round,
+      attacker: sid(e.attacker_steamid),
+      attackerTeam: TEAM_LETTER[e.attacker_team_num] || null,
+      victim: e.user_steamid,
+      victimTeam: TEAM_LETTER[e.user_team_num] || null,
+      dmg,
+      armor: e.dmg_armor || 0,
+      weapon: e.weapon,
+      hitgroup: e.hitgroup,
+      attackerPos: pos(e, 'attacker'),
+      victimPos: pos(e, 'user')
     });
   }
 
   // Shots and grenade throws, as compact tuples: [tick, round, steamid, x, y, z, weapon]
-  const shots = [], throws = [];
+  const shots = [],
+    throws = [];
   for (const e of of('weapon_fire')) {
     const round = roundOf(e.tick);
     const p = pos(e, 'user');
@@ -133,24 +171,43 @@ function extractDemo(file) {
     else if (!NOT_SHOTS.test(w)) shots.push(row);
   }
 
-  const blinds = of('player_blind').map(e => ({
-    tick: e.tick, round: roundOf(e.tick),
-    attacker: sid(e.attacker_steamid), attackerTeam: TEAM_LETTER[e.attacker_team_num] || null,
-    victim: e.user_steamid, victimTeam: TEAM_LETTER[e.user_team_num] || null,
-    duration: Math.round((e.blind_duration || 0) * 100) / 100,
-    victimPos: pos(e, 'user'),
-  })).filter(b => b.round !== null);
+  const blinds = of('player_blind')
+    .map(e => ({
+      tick: e.tick,
+      round: roundOf(e.tick),
+      attacker: sid(e.attacker_steamid),
+      attackerTeam: TEAM_LETTER[e.attacker_team_num] || null,
+      victim: e.user_steamid,
+      victimTeam: TEAM_LETTER[e.user_team_num] || null,
+      duration: Math.round((e.blind_duration || 0) * 100) / 100,
+      victimPos: pos(e, 'user')
+    }))
+    .filter(b => b.round !== null);
 
-  const grenades = live.filter(e => GRENADES[e.event_name] || EXPIRES[e.event_name]).map(e => ({
-    tick: e.tick, round: roundOf(e.tick),
-    type: GRENADES[e.event_name] || EXPIRES[e.event_name], expire: !!EXPIRES[e.event_name], entity: e.entityid ?? null,
-    thrower: sid(e.user_steamid), team: TEAM_LETTER[e.user_team_num] || null,
-    pos: [r1(e.x), r1(e.y), r1(e.z)],
-  })).filter(g => g.round !== null);
+  const grenades = live
+    .filter(e => GRENADES[e.event_name] || EXPIRES[e.event_name])
+    .map(e => ({
+      tick: e.tick,
+      round: roundOf(e.tick),
+      type: GRENADES[e.event_name] || EXPIRES[e.event_name],
+      expire: !!EXPIRES[e.event_name],
+      entity: e.entityid ?? null,
+      thrower: sid(e.user_steamid),
+      team: TEAM_LETTER[e.user_team_num] || null,
+      pos: [r1(e.x), r1(e.y), r1(e.z)]
+    }))
+    .filter(g => g.round !== null);
 
-  const bomb = live.filter(e => /^bomb_/.test(e.event_name)).map(e => ({
-    tick: e.tick, round: roundOf(e.tick), type: e.event_name.slice(5), player: sid(e.user_steamid), pos: pos(e, 'user'),
-  })).filter(b => b.round !== null);
+  const bomb = live
+    .filter(e => e.event_name.startsWith('bomb_'))
+    .map(e => ({
+      tick: e.tick,
+      round: roundOf(e.tick),
+      type: e.event_name.slice(5),
+      player: sid(e.user_steamid),
+      pos: pos(e, 'user')
+    }))
+    .filter(b => b.round !== null);
 
   const core = {
     version: DATA_VERSION,
@@ -159,7 +216,7 @@ function extractDemo(file) {
     tickrate: 64,
     players: Object.entries(players).map(([steamid, name]) => ({ steamid, name })),
     rounds,
-    kills,
+    kills
   };
   return { core, events: { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb } };
 }

@@ -22,14 +22,20 @@ class AvatarStore {
     this.steamPath = steamPath;
     this.onUpdate = onUpdate;
     this.log = log;
-    try { this.index = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.index = {}; }
+    try {
+      this.index = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch {
+      this.index = {};
+    }
     this.queue = [];
     this.queued = new Set();
     this.running = 0;
     this.pausedUntil = 0;
   }
 
-  image(name) { return path.join(this.dir, name); }
+  image(name) {
+    return path.join(this.dir, name);
+  }
 
   // The pictures we already have for these players; the missing or stale ones are fetched in the
   // background and reported through onUpdate.
@@ -45,7 +51,10 @@ class AvatarStore {
       const file = e?.pic && !frame ? this.image(e.pic) : e?.hash ? this.image(`${e.hash}.jpg`) : this.steamCache(id);
       if (file && fs.existsSync(file)) out[id] = file;
       const stale = !e || now - e.t > (e.pic ? FRESH : RETRY) || (e.hash && !e.pic) || frame || (e.pic && !out[id]);
-      if (stale && !this.queued.has(id)) { this.queued.add(id); this.queue.push(id); }
+      if (stale && !this.queued.has(id)) {
+        this.queued.add(id);
+        this.queue.push(id);
+      }
     }
     this.pump();
     return out;
@@ -60,7 +69,11 @@ class AvatarStore {
   pump() {
     const wait = this.pausedUntil - Date.now();
     if (wait > 0) {
-      if (!this.resume) this.resume = setTimeout(() => { this.resume = null; this.pump(); }, wait);
+      if (!this.resume)
+        this.resume = setTimeout(() => {
+          this.resume = null;
+          this.pump();
+        }, wait);
       return;
     }
     while (this.running < PARALLEL && this.queue.length) {
@@ -68,7 +81,8 @@ class AvatarStore {
       this.running++;
       this.lookup(id)
         .catch(err => {
-          if (err.status === 429) { // Steam is throttling us: put it back and slow down
+          if (err.status === 429) {
+            // Steam is throttling us: put it back and slow down
             this.pausedUntil = Date.now() + 60e3;
             this.queue.unshift(id);
             return;
@@ -78,12 +92,15 @@ class AvatarStore {
           this.save();
           this.queued.delete(id);
         })
-        .finally(() => { this.running--; this.pump(); });
+        .finally(() => {
+          this.running--;
+          this.pump();
+        });
     }
   }
 
   async lookup(id) {
-    const url = await this.pageAvatar(id) || await this.xmlAvatar(id);
+    const url = (await this.pageAvatar(id)) || (await this.xmlAvatar(id));
     const m = url && /\/([0-9a-f]{40})(?:_full)?\.(jpe?g|png|gif|webp)$/i.exec(url);
     if (!m) throw new Error('no picture in the profile');
     const pic = `${m[1]}.${m[2].toLowerCase()}`;
@@ -128,7 +145,9 @@ class AvatarStore {
         fs.mkdirSync(this.dir, { recursive: true });
         fs.writeFileSync(`${this.file}.tmp`, JSON.stringify(this.index));
         fs.renameSync(`${this.file}.tmp`, this.file);
-      } catch (err) { this.log('avatar index:', err.message); }
+      } catch (err) {
+        this.log('avatar index:', err.message);
+      }
     }, 1000);
   }
 }

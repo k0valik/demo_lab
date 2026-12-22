@@ -98,7 +98,7 @@ contextBridge.exposeInMainWorld('api', {
   investmentUpdate: (id, patch) => call('investments:update', id, patch),
   investmentRemove: id => call('investments:remove', id),
   investmentSearch: q => call('investments:search', q),
-  investmentImportMarket: (opts) => call('investments:importMarket', opts || {}),
+  investmentImportMarket: opts => call('investments:importMarket', opts || {}),
   investmentStorePreview: () => call('investments:storePreview'),
   investmentStoreImport: selection => call('investments:storeImport', selection),
   investmentStoreReceipt: url => call('investments:storeReceipt', url),
@@ -163,5 +163,12 @@ contextBridge.exposeInMainWorld('api', {
   onUpdate: on('update:state'),
   onRecord: on('record:update'),
   onMontage: on('montage:update'),
-  fileUrl: p => 'file:///' + p.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:'),
+  fileUrl: p =>
+    'file:///' +
+    p
+      .replace(/\\/g, '/')
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')
+      .replace(/^([A-Za-z])%3A/, '$1:')
 });

@@ -14,8 +14,12 @@ test('existing geometry pack checks for missing Cobblestone but skips installed 
   const fetch = async url => {
     calls.push(url);
     if (url === 'geometry.zip') return { ok: false, status: 503 };
-    return { json: async () => url === 'manifest.json' ? { maps: ['de_cbble'] } :
-      { assets: ['geometry.zip', 'manifest.json'].map(name => ({ name, browser_download_url: name })) } };
+    return {
+      json: async () =>
+        url === 'manifest.json'
+          ? { maps: ['de_cbble'] }
+          : { assets: ['geometry.zip', 'manifest.json'].map(name => ({ name, browser_download_url: name })) }
+    };
   };
   const ensure = map => ensureGeometry(dir, fetch, undefined, map);
   await ensure('de_nuke');

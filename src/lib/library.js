@@ -7,13 +7,20 @@ class Library {
     this.dir = dir;
     // Written as clipmaker-library.json before the app was renamed.
     const old = path.join(dir, 'clipmaker-library.json');
-    if (!fs.existsSync(this.file) && fs.existsSync(old)) try { fs.renameSync(old, this.file); } catch {}
+    if (!fs.existsSync(this.file) && fs.existsSync(old))
+      try {
+        fs.renameSync(old, this.file);
+      } catch {}
   }
-  get file() { return path.join(this.dir, 'demolab-library.json'); }
+  get file() {
+    return path.join(this.dir, 'demolab-library.json');
+  }
 
   list() {
     let items = [];
-    try { items = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch {}
+    try {
+      items = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch {}
     // Drop entries whose video was deleted outside the app.
     return items.filter(c => fs.existsSync(c.file));
   }

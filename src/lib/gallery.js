@@ -25,12 +25,21 @@ const ffmpeg = require('./ffmpeg');
 
 const CATBOX_API = 'https://catbox.moe/user/api.php';
 const CATBOX_FILE = /^https:\/\/files\.catbox\.moe\/([a-z0-9]{6}\.(?:mp4|jpg|png|gif|webp|svg|json))$/;
-const TYPES = { '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TYPES = {
+  '.mp4': 'video/mp4',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json'
+};
 const QUAX_API = 'https://qu.ax/upload.php';
 const QUAX_FILE = /^[A-Za-z0-9]{3,16}$/;
-const MAX_UPLOAD = 250e6;   // qu.ax takes up to 256 MB: bigger web copies are encoded again to fit
-const DISCORD_MAX = 50e6;   // bigger web copies get a Discord copy of about 45 MB (fitToSize may land 4% over)
-const MAX_ITEMS = 20;       // keeps the link under Discord's 2000 characters, with the stats and theme
+const MAX_UPLOAD = 250e6; // qu.ax takes up to 256 MB: bigger web copies are encoded again to fit
+const DISCORD_MAX = 50e6; // bigger web copies get a Discord copy of about 45 MB (fitToSize may land 4% over)
+const MAX_ITEMS = 20; // keeps the link under Discord's 2000 characters, with the stats and theme
 const PAGE_URL = 'https://ze-chr0me.github.io/demo_lab/share/';
 const SHORT_URL = 'https://ze-chr0me.github.io/demo_lab/'; // docs/index.html sends #<id> on to the page
 const CODE_VERSION = 1;
@@ -39,11 +48,12 @@ const CODE_VERSION = 1;
 // them a page with a link to click first).
 const SHORTENERS = [
   { api: u => `https://is.gd/create.php?format=simple&url=${encodeURIComponent(u)}`, out: /^https:\/\/is\.gd\/[A-Za-z0-9_-]{1,32}$/ },
-  { api: u => `https://tinyurl.com/api-create.php?url=${encodeURIComponent(u)}`, out: /^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]{1,32}$/ },
+  { api: u => `https://tinyurl.com/api-create.php?url=${encodeURIComponent(u)}`, out: /^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]{1,32}$/ }
 ];
 // The saved short link to full, unless it came from a shortener no longer used.
 const tinyFor = (g, full) => (full && g.tiny?.link === full && SHORTENERS.some(x => x.out.test(g.tiny.url)) ? g.tiny.url : null);
-const isPageLink = url => typeof url === 'string' && (url.startsWith(SHORT_URL) || url.startsWith(PAGE_URL) || SHORTENERS.some(x => x.out.test(url)));
+const isPageLink = url =>
+  typeof url === 'string' && (url.startsWith(SHORT_URL) || url.startsWith(PAGE_URL) || SHORTENERS.some(x => x.out.test(url)));
 
 // Web copy of a clip: at most 1080p, ~6 Mbit/s (a 20 s clip is about 15 MB), starts playing before it
 // has fully loaded (faststart).
@@ -51,21 +61,50 @@ const WEB_VIDEO = {
   h264_nvenc: ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', '23', '-b:v', '6M', '-maxrate', '9M', '-bufsize', '18M'],
   h264_amf: ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'vbr_peak', '-b:v', '6M', '-maxrate', '9M'],
   h264_qsv: ['-c:v', 'h264_qsv', '-b:v', '6M', '-maxrate', '9M'],
-  libx264: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '9M', '-bufsize', '18M'],
+  libx264: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '9M', '-bufsize', '18M']
 };
 
 async function webCopy(input, output, onProgress) {
   const info = await ffmpeg.probe(input);
   const fps = Math.min(info.fps || 60, 60);
-  await ffmpeg.run(ffmpeg.path, ['-y', '-hide_banner', '-i', input,
-    '-vf', `scale=-2:'min(ih,1080)',fps=${fps}`, ...(WEB_VIDEO[ffmpeg.encoder] || WEB_VIDEO.libx264), '-pix_fmt', 'yuv420p',
-    ...(info.hasAudio ? ['-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2'] : ['-an']),
-    '-movflags', '+faststart', output], { onProgress, totalSeconds: info.duration });
+  await ffmpeg.run(
+    ffmpeg.path,
+    [
+      '-y',
+      '-hide_banner',
+      '-i',
+      input,
+      '-vf',
+      `scale=-2:'min(ih,1080)',fps=${fps}`,
+      ...(WEB_VIDEO[ffmpeg.encoder] || WEB_VIDEO.libx264),
+      '-pix_fmt',
+      'yuv420p',
+      ...(info.hasAudio ? ['-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2'] : ['-an']),
+      '-movflags',
+      '+faststart',
+      output
+    ],
+    { onProgress, totalSeconds: info.duration }
+  );
   return info;
 }
 
 function poster(input, output, at) {
-  return ffmpeg.run(ffmpeg.path, ['-y', '-hide_banner', '-ss', String(Math.max(0, at)), '-i', input, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '3', output]);
+  return ffmpeg.run(ffmpeg.path, [
+    '-y',
+    '-hide_banner',
+    '-ss',
+    String(Math.max(0, at)),
+    '-i',
+    input,
+    '-frames:v',
+    '1',
+    '-vf',
+    'scale=640:-2',
+    '-q:v',
+    '3',
+    output
+  ]);
 }
 
 // POST one file to catbox (multipart, streamed so big videos don't sit in memory). Returns the file name
@@ -73,8 +112,9 @@ function poster(input, output, at) {
 // or stops answering): those are tried again a few times before giving up.
 async function catboxUpload(file, opts = {}) {
   for (let attempt = 1; ; attempt++) {
-    try { return await catboxUploadOnce(file, opts); }
-    catch (e) {
+    try {
+      return await catboxUploadOnce(file, opts);
+    } catch (e) {
       if (!e.retry || attempt >= 3) throw e;
       await new Promise(r => setTimeout(r, 4000 * attempt));
     }
@@ -88,27 +128,51 @@ function postFile(url, fields, fileField, file, { onProgress, host, busy }) {
     const boundary = `----DemoLab${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
     const field = (name, value) => `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
     const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const head = Buffer.from(Object.entries(fields).map(([k, v]) => field(k, v)).join('') +
-      `--${boundary}\r\nContent-Disposition: form-data; name="${fileField}"; filename="${path.basename(file)}"\r\nContent-Type: ${type}\r\n\r\n`);
+    const head = Buffer.from(
+      Object.entries(fields)
+        .map(([k, v]) => field(k, v))
+        .join('') +
+        `--${boundary}\r\nContent-Disposition: form-data; name="${fileField}"; filename="${path.basename(file)}"\r\nContent-Type: ${type}\r\n\r\n`
+    );
     const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
     const size = fs.statSync(file).size;
-    const req = https.request(url, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}`, 'Content-Length': head.length + size + tail.length, 'User-Agent': 'CS2-DemoLab' },
-      timeout: 120000,
-    }, res => {
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', d => { body += d; });
-      res.on('end', () => resolve({ status: res.statusCode, body: body.trim() }));
-    });
+    const req = https.request(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': head.length + size + tail.length,
+          'User-Agent': 'CS2-DemoLab'
+        },
+        timeout: 120000
+      },
+      res => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', d => {
+          body += d;
+        });
+        res.on('end', () => resolve({ status: res.statusCode, body: body.trim() }));
+      }
+    );
     req.on('timeout', () => req.destroy(busy(`${host} stopped answering. Try again later.`)));
-    req.on('error', e => reject(/ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN/.test(e.code || '')
-      ? new Error(`Could not reach ${host} (${e.code}). Some internet providers block it: changing your DNS to 1.1.1.1 usually fixes that.`) : e));
+    req.on('error', e =>
+      reject(
+        /ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN/.test(e.code || '')
+          ? new Error(
+              `Could not reach ${host} (${e.code}). Some internet providers block it: changing your DNS to 1.1.1.1 usually fixes that.`
+            )
+          : e
+      )
+    );
     req.write(head);
     let sent = 0;
     const stream = fs.createReadStream(file);
-    stream.on('data', chunk => { sent += chunk.length; onProgress?.(sent / size); });
+    stream.on('data', chunk => {
+      sent += chunk.length;
+      onProgress?.(sent / size);
+    });
     stream.on('error', e => req.destroy(e));
     stream.on('end', () => req.end(tail));
     stream.pipe(req, { end: false });
@@ -118,10 +182,15 @@ function postFile(url, fields, fileField, file, { onProgress, host, busy }) {
 const busyError = msg => Object.assign(new Error(msg), { retry: true });
 
 async function catboxUploadOnce(file, { userhash = '', onProgress } = {}) {
-  const { status, body } = await postFile(CATBOX_API, { reqtype: 'fileupload', ...(userhash ? { userhash } : {}) }, 'fileToUpload', file, { onProgress, host: 'catbox.moe', busy: busyError });
+  const { status, body } = await postFile(CATBOX_API, { reqtype: 'fileupload', ...(userhash ? { userhash } : {}) }, 'fileToUpload', file, {
+    onProgress,
+    host: 'catbox.moe',
+    busy: busyError
+  });
   const m = CATBOX_FILE.exec(body);
   if (status === 200 && m) return m[1];
-  if ((status === 200 && !body) || status >= 500) throw busyError(`catbox.moe is busy and did not take the file (HTTP ${status}). Try again in a few minutes.`);
+  if ((status === 200 && !body) || status >= 500)
+    throw busyError(`catbox.moe is busy and did not take the file (HTTP ${status}). Try again in a few minutes.`);
   throw new Error(`catbox.moe did not take the file (HTTP ${status}${body ? `: ${body.slice(0, 160)}` : ''}).`);
 }
 
@@ -133,7 +202,9 @@ async function quaxUpload(file, { onProgress } = {}) {
     try {
       const { status, body } = await postFile(QUAX_API, { expiry: '-1' }, 'files[]', file, { onProgress, host: 'qu.ax', busy: busyError });
       let res = null;
-      try { res = JSON.parse(body); } catch {}
+      try {
+        res = JSON.parse(body);
+      } catch {}
       const id = res?.files?.[0]?.file_name;
       if (status === 200 && res?.success && QUAX_FILE.test(id || '')) return `q/${id}${ext}`;
       const msg = `qu.ax did not take the file (HTTP ${status}${res?.message ? `: ${String(res.message).slice(0, 160)}` : ''}).`;
@@ -163,7 +234,10 @@ function getText(url) {
     const req = https.get(url, { headers: { 'User-Agent': 'CS2-DemoLab' }, timeout: 15000 }, res => {
       let body = '';
       res.setEncoding('utf8');
-      res.on('data', d => { body += d; if (body.length > 4096) req.destroy(new Error('answer too long')); });
+      res.on('data', d => {
+        body += d;
+        if (body.length > 4096) req.destroy(new Error('answer too long'));
+      });
       res.on('end', () => (res.statusCode === 200 ? resolve(body.trim()) : reject(new Error(`HTTP ${res.statusCode}`))));
     });
     req.on('timeout', () => req.destroy(new Error('no answer')));
@@ -180,7 +254,9 @@ async function shortenLink(url) {
       const out = await getText(s.api(url));
       if (s.out.test(out)) return out;
       errors.push(`${host}: ${out.slice(0, 80)}`);
-    } catch (e) { errors.push(`${host}: ${e.message}`); }
+    } catch (e) {
+      errors.push(`${host}: ${e.message}`);
+    }
   }
   throw new Error(errors.join('; '));
 }
@@ -188,10 +264,22 @@ async function shortenLink(url) {
 function catboxDelete(names, userhash) {
   return new Promise((resolve, reject) => {
     const body = new URLSearchParams({ reqtype: 'deletefiles', userhash, files: names.join(' ') }).toString();
-    const req = https.request(CATBOX_API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'CS2-DemoLab' }, timeout: 30000 }, res => {
-      res.resume();
-      res.on('end', () => (res.statusCode === 200 ? resolve() : reject(new Error(`catbox.moe HTTP ${res.statusCode}`))));
-    });
+    const req = https.request(
+      CATBOX_API,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': Buffer.byteLength(body),
+          'User-Agent': 'CS2-DemoLab'
+        },
+        timeout: 30000
+      },
+      res => {
+        res.resume();
+        res.on('end', () => (res.statusCode === 200 ? resolve() : reject(new Error(`catbox.moe HTTP ${res.statusCode}`))));
+      }
+    );
     req.on('timeout', () => req.destroy(new Error('catbox.moe stopped answering.')));
     req.on('error', reject);
     req.end(body);
@@ -204,10 +292,17 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const PATTERNS = ['hex', 'tri', 'grid', 'diag', 'dots'];
 function cleanLook(look) {
   const t = look?.theme;
-  const theme = t && HEX.test(t.base || '') && HEX.test(t.accent || '') ? {
-    b: t.base, a: t.accent, d: HEX.test(t.data || '') ? t.data : undefined, p: PATTERNS.includes(t.pattern) ? t.pattern : undefined,
-    s: ['map', 'team'].includes(t.scene) ? t.scene : undefined, k: t.scene === 'team' && t.logoLook === 'lit' ? 'lit' : undefined,
-  } : undefined;
+  const theme =
+    t && HEX.test(t.base || '') && HEX.test(t.accent || '')
+      ? {
+          b: t.base,
+          a: t.accent,
+          d: HEX.test(t.data || '') ? t.data : undefined,
+          p: PATTERNS.includes(t.pattern) ? t.pattern : undefined,
+          s: ['map', 'team'].includes(t.scene) ? t.scene : undefined,
+          k: t.scene === 'team' && t.logoLook === 'lit' ? 'lit' : undefined
+        }
+      : undefined;
   const stats = look?.stats && typeof look.stats === 'object' && JSON.stringify(look.stats).length < 2400 ? look.stats : undefined;
   return { theme, stats };
 }
@@ -234,12 +329,23 @@ function payload(g) {
     st: stats,
     f: featured >= 0 ? featured : undefined,
     i: g.items.map(x => ({
-      v: x.video, p: x.thumb, t: x.title, m: x.map || undefined, d: Math.round((x.duration || 0) * 10) / 10,
-      k: x.kills || undefined, w: x.weapon || undefined, g: x.tags?.length ? x.tags : undefined,
-      r: x.round || undefined, at: x.date ? Math.round(x.date / 86400e3) : undefined, o: x.vertical ? 1 : undefined,
-      s: x.score || undefined, x: x.kind === 'montage' ? 1 : undefined, dc: x.dc || undefined,
-      kl: x.kl?.length ? x.kl : undefined, cx: x.cx || undefined,
-    })),
+      v: x.video,
+      p: x.thumb,
+      t: x.title,
+      m: x.map || undefined,
+      d: Math.round((x.duration || 0) * 10) / 10,
+      k: x.kills || undefined,
+      w: x.weapon || undefined,
+      g: x.tags?.length ? x.tags : undefined,
+      r: x.round || undefined,
+      at: x.date ? Math.round(x.date / 86400e3) : undefined,
+      o: x.vertical ? 1 : undefined,
+      s: x.score || undefined,
+      x: x.kind === 'montage' ? 1 : undefined,
+      dc: x.dc || undefined,
+      kl: x.kl?.length ? x.kl : undefined,
+      cx: x.cx || undefined
+    }))
   };
 }
 function encode(g) {
@@ -260,7 +366,16 @@ function mainWeapon(c) {
 class Gallery {
   // upload / remove: overridable for tests (default: catbox.moe, for the page's data). uploadMedia, for
   // videos and pictures: qu.ax (default) or, when upload is overridden, that.
-  constructor(dir, { upload = catboxUpload, uploadMedia = upload === catboxUpload ? quaxUpload : upload, remove = catboxDelete, shorten = shortenLink, log = () => {} } = {}) {
+  constructor(
+    dir,
+    {
+      upload = catboxUpload,
+      uploadMedia = upload === catboxUpload ? quaxUpload : upload,
+      remove = catboxDelete,
+      shorten = shortenLink,
+      log = () => {}
+    } = {}
+  ) {
     this.file = path.join(dir, 'gallery.json');
     this.upload = upload;
     this.uploadMedia = uploadMedia;
@@ -272,7 +387,9 @@ class Gallery {
 
   load() {
     let g = {};
-    try { g = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch {}
+    try {
+      g = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch {}
     return { name: '', userhash: '', items: [], ...g };
   }
   save(g) {
@@ -286,7 +403,8 @@ class Gallery {
     if (typeof showSteam === 'boolean') g.showSteam = showSteam;
     if (typeof userhash === 'string') {
       const h = userhash.trim();
-      if (h && !/^[A-Za-z0-9]{8,64}$/.test(h)) throw new Error('That does not look like a catbox user hash (letters and digits, from catbox.moe → Manage account).');
+      if (h && !/^[A-Za-z0-9]{8,64}$/.test(h))
+        throw new Error('That does not look like a catbox user hash (letters and digits, from catbox.moe → Manage account).');
       g.userhash = h;
     }
     this.save(g);
@@ -312,12 +430,18 @@ class Gallery {
       if (size > MAX_UPLOAD) {
         this.log('gallery: web copy is', Math.round(size / 1e6), 'MB, making it smaller');
         const fit = path.join(tmp, 'fit.mp4');
-        await ffmpeg.fitToSize(web, fit, MAX_UPLOAD * 0.94 / 1048576, { onProgress: p => onProgress({ step: 'Making the web version smaller…', progress: p * 0.45 }) });
+        await ffmpeg.fitToSize(web, fit, (MAX_UPLOAD * 0.94) / 1048576, {
+          onProgress: p => onProgress({ step: 'Making the web version smaller…', progress: p * 0.45 })
+        });
         fs.renameSync(fit, web);
         size = fs.statSync(web).size;
       }
-      if (size > MAX_UPLOAD) throw new Error(`The web version is ${Math.round(size / 1e6)} MB, more than can be uploaded (250 MB). Shorter clips or montages only.`);
-      let dcFile = null, dcSize = 0;
+      if (size > MAX_UPLOAD)
+        throw new Error(
+          `The web version is ${Math.round(size / 1e6)} MB, more than can be uploaded (250 MB). Shorter clips or montages only.`
+        );
+      let dcFile = null,
+        dcSize = 0;
       if (size > DISCORD_MAX) {
         dcFile = path.join(tmp, 'discord.mp4');
         await this.discordCopy(web, dcFile, p => onProgress({ step: 'Preparing the Discord version…', progress: 0.45 + p * 0.1 }));
@@ -328,23 +452,40 @@ class Gallery {
       const last = clip.kills?.at(-1)?.t;
       await poster(web, jpg, last ? last - 0.15 : (info.duration || 2) / 2).catch(() => poster(web, jpg, 0));
       const g = this.load();
-      const start = dcFile ? 0.55 : 0.45, total = size + dcSize;
+      const start = dcFile ? 0.55 : 0.45,
+        total = size + dcSize;
       const uploaded = (before, part) => p => {
         const n = before + p * part;
-        onProgress({ step: `Uploading… ${Math.round(n / 1e6)} / ${Math.round(total / 1e6)} MB`, progress: start + 0.02 + n / total * (0.98 - start) });
+        onProgress({
+          step: `Uploading… ${Math.round(n / 1e6)} / ${Math.round(total / 1e6)} MB`,
+          progress: start + 0.02 + (n / total) * (0.98 - start)
+        });
       };
       onProgress({ step: 'Uploading…', progress: start });
       const thumb = await this.uploadMedia(jpg, { userhash: g.userhash });
       const video = await this.uploadMedia(web, { userhash: g.userhash, onProgress: uploaded(0, size) });
       const dc = dcFile ? await this.uploadMedia(dcFile, { userhash: g.userhash, onProgress: uploaded(size, dcSize) }) : null;
       const item = {
-        id: clip.id, video, thumb, dc, owned: !!g.userhash && !video.startsWith('q/'), player: clip.player || '',
-        title: (clip.title || 'Highlight').slice(0, 80), kind: clip.kind, map: clip.kind === 'montage' ? '' : clip.map || '',
-        duration: info.duration || clip.duration || 0, kills: clip.killWeapons?.length || clip.kills?.length || 0,
-        weapon: clip.kind === 'montage' ? null : mainWeapon(clip), tags: (clip.tags || []).slice(0, 3).map(t => String(t).slice(0, 24)),
-        round: clip.round || 0, date: clip.matchDate || clip.createdAt || Date.now(), score: Math.round(clip.score || 0),
-        vertical: (info.height || 0) > (info.width || 0), publishedAt: Date.now(),
-        ...extra, ctx: true,
+        id: clip.id,
+        video,
+        thumb,
+        dc,
+        owned: !!g.userhash && !video.startsWith('q/'),
+        player: clip.player || '',
+        title: (clip.title || 'Highlight').slice(0, 80),
+        kind: clip.kind,
+        map: clip.kind === 'montage' ? '' : clip.map || '',
+        duration: info.duration || clip.duration || 0,
+        kills: clip.killWeapons?.length || clip.kills?.length || 0,
+        weapon: clip.kind === 'montage' ? null : mainWeapon(clip),
+        tags: (clip.tags || []).slice(0, 3).map(t => String(t).slice(0, 24)),
+        round: clip.round || 0,
+        date: clip.matchDate || clip.createdAt || Date.now(),
+        score: Math.round(clip.score || 0),
+        vertical: (info.height || 0) > (info.width || 0),
+        publishedAt: Date.now(),
+        ...extra,
+        ctx: true
       };
       const now = this.load();
       now.items = [item, ...now.items.filter(x => x.id !== item.id)];
@@ -360,7 +501,7 @@ class Gallery {
 
   // A smaller copy of a web copy for Discord, about 45 MB.
   discordCopy(input, output, onProgress) {
-    return ffmpeg.fitToSize(input, output, DISCORD_MAX * 0.9 / 1048576, { onProgress });
+    return ffmpeg.fitToSize(input, output, (DISCORD_MAX * 0.9) / 1048576, { onProgress });
   }
 
   // For a clip published before Discord copies (item.dc undefined): none needed when its video is small
@@ -369,9 +510,14 @@ class Gallery {
   async addDiscordCopy(id, file) {
     const item = this.load().items.find(x => x.id === id);
     if (!item || item.dc !== undefined || this.busy) return;
-    const size = await remoteSize(item.video.startsWith('q/') ? `https://qu.ax/dc/${item.video.slice(2)}` : `https://files.catbox.moe/${item.video}`);
+    const size = await remoteSize(
+      item.video.startsWith('q/') ? `https://qu.ax/dc/${item.video.slice(2)}` : `https://files.catbox.moe/${item.video}`
+    );
     if (size == null) return;
-    if (size <= DISCORD_MAX || !file || !fs.existsSync(file)) { this.patch(id, { dc: null }); return; }
+    if (size <= DISCORD_MAX || !file || !fs.existsSync(file)) {
+      this.patch(id, { dc: null });
+      return;
+    }
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-gallery-'));
     this.busy = id;
     try {
@@ -390,7 +536,11 @@ class Gallery {
   // remembered by file name and size: pictures { 'name:size': 'q/AbC12.png' } (assets: the same, on
   // catbox, from before; used until the qu.ax one is there).
   assetKey(file) {
-    try { return file && fs.existsSync(file) ? `${path.basename(file)}:${fs.statSync(file).size}` : null; } catch { return null; }
+    try {
+      return file && fs.existsSync(file) ? `${path.basename(file)}:${fs.statSync(file).size}` : null;
+    } catch {
+      return null;
+    }
   }
   assetIds({ avatarFile, artFile } = {}) {
     const g = this.load();
@@ -399,7 +549,10 @@ class Gallery {
   }
   picturesMissing(files = {}) {
     const p = this.load().pictures || {};
-    return [files.avatarFile, files.artFile].some(f => { const k = this.assetKey(f); return k && !p[k]; });
+    return [files.avatarFile, files.artFile].some(f => {
+      const k = this.assetKey(f);
+      return k && !p[k];
+    });
   }
   // Uploads the ones not on qu.ax yet. Failures are only logged: the page works without them.
   async syncAssets(files = {}) {
@@ -412,7 +565,9 @@ class Gallery {
         g.pictures = { ...g.pictures, [key]: id };
         this.save(g);
         this.log('gallery: uploaded', key, id);
-      } catch (e) { this.log('gallery: picture upload failed', key, e.message); }
+      } catch (e) {
+        this.log('gallery: picture upload failed', key, e.message);
+      }
     }
     return this.assetIds(files);
   }
@@ -426,7 +581,15 @@ class Gallery {
     this.save(g);
     let deleted = false;
     if (item.owned && g.userhash) {
-      try { await this.removeFiles([item.video, item.thumb].filter(x => x && !x.startsWith('q/')), g.userhash); deleted = true; } catch (e) { this.log('gallery: catbox delete failed', e.message); }
+      try {
+        await this.removeFiles(
+          [item.video, item.thumb].filter(x => x && !x.startsWith('q/')),
+          g.userhash
+        );
+        deleted = true;
+      } catch (e) {
+        this.log('gallery: catbox delete failed', e.message);
+      }
     }
     return { removed: true, deleted };
   }
@@ -445,7 +608,10 @@ class Gallery {
   patch(id, fields) {
     const g = this.load();
     const item = g.items.find(x => x.id === id);
-    if (item) { Object.assign(item, fields); this.save(g); }
+    if (item) {
+      Object.assign(item, fields);
+      this.save(g);
+    }
     return g;
   }
 
@@ -532,4 +698,17 @@ class Gallery {
   }
 }
 
-module.exports = { Gallery, encode, decode, payload, cleanLook, catboxUpload, quaxUpload, shortenLink, isPageLink, PAGE_URL, SHORT_URL, MAX_ITEMS };
+module.exports = {
+  Gallery,
+  encode,
+  decode,
+  payload,
+  cleanLook,
+  catboxUpload,
+  quaxUpload,
+  shortenLink,
+  isPageLink,
+  PAGE_URL,
+  SHORT_URL,
+  MAX_ITEMS
+};

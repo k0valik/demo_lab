@@ -15,7 +15,8 @@ const fs = require('fs');
 const path = require('path');
 
 const DIR = 'scripts/ai/demolab';
-const HEAD = '<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->\n';
+const HEAD =
+  '<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->\n';
 
 // Enemies the bot sees, remembered for a moment (what "shoot once it sees them" reacts to).
 const VISION = `{
@@ -88,9 +89,15 @@ const FACE = `{
 }`;
 
 function tree(level, busy, idle = FACE, also = null, prep = null) {
-	const more = [also].flat().filter(Boolean).map(x => `,
-				{ type = "decorator_repeat" child = ${x} }`).join('');
-	const main = `{
+  const more = [also]
+    .flat()
+    .filter(Boolean)
+    .map(
+      x => `,
+				{ type = "decorator_repeat" child = ${x} }`
+    )
+    .join('');
+  const main = `{
 			type = "parallel"
 			children =
 			[
@@ -98,7 +105,7 @@ function tree(level, busy, idle = FACE, also = null, prep = null) {
 				{ type = "decorator_repeat" child = { type = "selector" children = [ ${busy ? `${busy}, ` : ''}${idle} ] } }${more}
 			]
 		}`;
-	return `${HEAD}{
+  return `${HEAD}{
 	config = "${DIR}/config_${level}.kv3"
 	root =
 	{
@@ -115,7 +122,7 @@ const LEVELS = [
   [0.6, 0.1, 12, 25, 0.9, 0.55, 0.1],
   [0.35, 0.08, 7, 10, 0.75, 0.32, 0.15],
   [0.18, 0.05, 4, 3, 0.6, 0.18, 0.2],
-  [0.1, 0.02, 3, 1, 0.45, 0.08, 0.3],
+  [0.1, 0.02, 3, 1, 0.45, 0.08, 0.3]
 ];
 function config(level) {
   const [lerp, dev, penalty, ready, aimMax, reaction, burst] = LEVELS[level];
@@ -179,18 +186,21 @@ function installBrains(csgoDir, level = 2) {
     [`config_${level}.kv3`]: config(level),
     'hold.kv3': tree(level, ATTACK),
     'still.kv3': tree(level, null),
-    'strafe.kv3': tree(level, DODGE),
+    'strafe.kv3': tree(level, DODGE)
   };
   for (const [name, text] of Object.entries(files)) {
     const file = path.join(dir, name);
-    try { if (fs.readFileSync(file, 'utf8') === text) continue; } catch {}
+    try {
+      if (fs.readFileSync(file, 'utf8') === text) continue;
+    } catch {}
     fs.writeFileSync(file, text);
   }
   return { hold: `${DIR}/hold.kv3`, still: `${DIR}/still.kv3`, strafe: `${DIR}/strafe.kv3` };
 }
 
 const v3 = p => p.map(n => (+n).toFixed(1)).join(' ');
-const moveTo = (p, eps, walk = false) => `{ type = "action_move_to" destination = "${v3(p)}" movement_type = "BT_ACTION_MOVETO_${walk ? 'WALK' : 'RUN'}" route_type = "BT_ACTION_MOVETO_FASTEST_ROUTE" arrival_epsilon = ${eps} auto_look_adjust = 0 }`;
+const moveTo = (p, eps, walk = false) =>
+  `{ type = "action_move_to" destination = "${v3(p)}" movement_type = "BT_ACTION_MOVETO_${walk ? 'WALK' : 'RUN'}" route_type = "BT_ACTION_MOVETO_FASTEST_ROUTE" arrival_epsilon = ${eps} auto_look_adjust = 0 }`;
 // the stop at each end of a jiggle: around bot.jigglePause seconds (0.25 when not set), a bit random
 const pause = bot => {
   const t = bot.jigglePause ?? 0.25;
@@ -203,14 +213,16 @@ const pause = bot => {
 // the direction it had from its spawn, before being moved.
 const holdAngle = bot => {
   const look = `{ type = "action_look_at" input_location = "${v3(bot.look)}" }`;
-  return bot.jiggleAt ? `{
+  return bot.jiggleAt
+    ? `{
 	type = "parallel"
 	children =
 	[
 		{ type = "sequencer" children = [ { type = "action_wait" wait_time_min = 2 wait_time_max = 2 }, { type = "decorator_repeat" child = { type = "sequencer" children = [ ${moveTo(bot.jiggleAt[0], 8, bot.jiggleWalk)}, ${pause(bot)}, ${moveTo(bot.jiggleAt[1], 8, bot.jiggleWalk)}, ${pause(bot)} ] } } ] },
 		{ type = "decorator_repeat" child = ${look} }
 	]
-}` : look;
+}`
+    : look;
 };
 // Hearing (every scenario bot; bot.hear: how far, in world units, 1200 when not set): the enemy noises around it (footsteps,
 // shots, reloads, as the game's own bots hear them: scripts/ai/modules/bt_memorize_noises.kv3), kept
@@ -244,7 +256,8 @@ const REACT = `{
 }`;
 
 // Its gun instead of the default one (weapon id without "weapon_", e.g. "awp"), once, when it joins.
-const loadout = weapon => `{ type = "decorator_succeed" child = { type = "action_acquire_items" items = [ "item_assaultsuit", "weapon_knife", "weapon_${weapon}" ] remove_all_items = 1 } },
+const loadout =
+  weapon => `{ type = "decorator_succeed" child = { type = "action_acquire_items" items = [ "item_assaultsuit", "weapon_knife", "weapon_${weapon}" ] remove_all_items = 1 } },
 	{ type = "decorator_succeed" child = { type = "action_equip_weapon" weapon = "BEST" } }`;
 
 // One tree per scenario bot: [{ pos, look, shoot, crouch, weapon, jiggleAt, jigglePause, jiggleWalk, level, hear }]
@@ -254,7 +267,7 @@ function installScenarioBrains(csgoDir, level, bots) {
   const lv = l => Math.max(0, Math.min(3, Math.round(l)));
   const dir = path.join(csgoDir, ...DIR.split('/'));
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of fs.readdirSync(dir)) if (/^sc_/.test(f)) fs.rmSync(path.join(dir, f), { force: true });
+  for (const f of fs.readdirSync(dir)) if (f.startsWith('sc_')) fs.rmSync(path.join(dir, f), { force: true });
   for (const l of new Set(bots.map(b => lv(b.level ?? level)))) fs.writeFileSync(path.join(dir, `config_${l}.kv3`), config(l));
   const tag = Date.now().toString(36);
   return bots.map((b, i) => {

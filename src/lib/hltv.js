@@ -15,14 +15,25 @@ const MAX_PLAYERS = 80;
 const PAGE_TIMEOUT = 90000; // includes the time you may need for the Cloudflare check
 
 const day = t => new Date(t).toISOString().slice(0, 10);
-const num = s => { const v = parseFloat(String(s ?? '').replace(/[^\d.+-]/g, '')); return Number.isFinite(v) ? v : null; };
+const num = s => {
+  const v = parseFloat(String(s ?? '').replace(/[^\d.+-]/g, ''));
+  return Number.isFinite(v) ? v : null;
+};
 
 // HLTV's labels (they change with rating versions) -> our stat keys.
 const LABELS = [
-  [/^rating/i, 'rating'], [/damage\s*\/\s*round|^adr$/i, 'adr'], [/^kast/i, 'kast'], [/headshot/i, 'hs'],
-  [/^k\/d ratio|^k\/d$/i, 'kd'], [/^kills\s*\/\s*round|^kpr$/i, 'kpr'], [/^deaths\s*\/\s*round|^dpr$/i, 'dpr'],
-  [/^assists\s*\/\s*round/i, 'apr'], [/grenade\s*dmg|utility\s*dmg|utility damage/i, 'utilDmg'],
-  [/^maps played/i, 'maps'], [/^rounds played/i, 'rounds'], [/opening.*success|opening kill ratio|opening success/i, 'openWin'],
+  [/^rating/i, 'rating'],
+  [/damage\s*\/\s*round|^adr$/i, 'adr'],
+  [/^kast/i, 'kast'],
+  [/headshot/i, 'hs'],
+  [/^k\/d ratio|^k\/d$/i, 'kd'],
+  [/^kills\s*\/\s*round|^kpr$/i, 'kpr'],
+  [/^deaths\s*\/\s*round|^dpr$/i, 'dpr'],
+  [/^assists\s*\/\s*round/i, 'apr'],
+  [/grenade\s*dmg|utility\s*dmg|utility damage/i, 'utilDmg'],
+  [/^maps played/i, 'maps'],
+  [/^rounds played/i, 'rounds'],
+  [/opening.*success|opening kill ratio|opening success/i, 'openWin']
 ];
 function statsFromPairs(pairs) {
   const out = {};
@@ -54,27 +65,43 @@ const SCRAPE = `(() => {
 })()`;
 
 class Hltv {
-  constructor(file) { this.file = file; this.running = null; }
+  constructor(file) {
+    this.file = file;
+    this.running = null;
+  }
 
   get() {
-    try { return JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { return null; }
+    try {
+      return JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch {
+      return null;
+    }
   }
 
   async refresh({ log = () => {}, onProgress = () => {} } = {}) {
     if (this.running) return this.running;
-    this.running = this._refresh(log, onProgress).finally(() => { this.running = null; });
+    this.running = this._refresh(log, onProgress).finally(() => {
+      this.running = null;
+    });
     return this.running;
   }
 
   async _refresh(log, onProgress) {
     const w = new BrowserWindow({
-      width: 1100, height: 800, show: true, autoHideMenuBar: true, title: 'Reading HLTV stats…', backgroundColor: '#1f1f1f',
-      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+      width: 1100,
+      height: 800,
+      show: true,
+      autoHideMenuBar: true,
+      title: 'Reading HLTV stats…',
+      backgroundColor: '#1f1f1f',
+      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const ua = w.webContents.getUserAgent().replace(/\s(Electron|cs2-demolab|CS2 DemoLab)\/\S+/gi, '');
     let closed = false;
-    w.on('closed', () => { closed = true; });
+    w.on('closed', () => {
+      closed = true;
+    });
     const page = async (url, ready) => {
       if (closed) throw new Error('The HLTV window was closed.');
       await w.loadURL(url, { userAgent: ua }).catch(() => {});
@@ -89,15 +116,29 @@ class Hltv {
       throw new Error(`HLTV did not load ${url}`);
     };
     try {
-      const end = Date.now(), start = end - 91 * 864e5;
+      const end = Date.now(),
+        start = end - 91 * 864e5;
       const range = `startDate=${day(start)}&endDate=${day(end)}&rankingFilter=Top30`;
       onProgress({ step: 'players', done: 0, total: 1 });
       const list = await page(`${SITE}/stats/players?${range}`, r => r.rows.length > 5);
-      const ratingCol = Math.max(0, list.head.findIndex(h => /rating/i.test(h)));
-      const players = list.rows.filter(r => /\/stats\/players\/\d+\//.test(r.href)).map(r => {
-        const [, id, slug] = /\/stats\/players\/(\d+)\/([^/?#]+)/.exec(r.href);
-        return { id: +id, slug, name: r.name, team: r.team, country: r.flag, stats: { rating: num(r.cells[ratingCol >= 0 ? ratingCol : r.cells.length - 1]) } };
-      }).slice(0, MAX_PLAYERS);
+      const ratingCol = Math.max(
+        0,
+        list.head.findIndex(h => /rating/i.test(h))
+      );
+      const players = list.rows
+        .filter(r => /\/stats\/players\/\d+\//.test(r.href))
+        .map(r => {
+          const [, id, slug] = /\/stats\/players\/(\d+)\/([^/?#]+)/.exec(r.href);
+          return {
+            id: +id,
+            slug,
+            name: r.name,
+            team: r.team,
+            country: r.flag,
+            stats: { rating: num(r.cells[ratingCol >= 0 ? ratingCol : r.cells.length - 1]) }
+          };
+        })
+        .slice(0, MAX_PLAYERS);
       log(`hltv: ${players.length} players listed`);
       for (let i = 0; i < players.length; i++) {
         const p = players[i];
@@ -106,18 +147,26 @@ class Hltv {
         try {
           const r = await page(`${SITE}/stats/players/${p.id}/${p.slug}?${range}`, x => x.pairs.length > 3);
           p.stats = { ...p.stats, ...statsFromPairs(r.pairs) };
-        } catch (e) { log('hltv player', p.name, e.message); }
+        } catch (e) {
+          log('hltv player', p.name, e.message);
+        }
       }
       onProgress({ step: 'teams', done: players.length, total: players.length });
       let teams = [];
       try {
         const t = await page(`${SITE}/stats/teams?${range}`, r => r.rows.length > 5);
-        const rc = t.head.findIndex(h => /rating/i.test(h)), kdc = t.head.findIndex(h => /^k\/d$/i.test(h));
-        teams = t.rows.filter(r => /\/stats\/teams\/\d+\//.test(r.href)).map(r => ({
-          id: +/\/stats\/teams\/(\d+)/.exec(r.href)[1], name: r.name,
-          stats: { rating: num(r.cells[rc >= 0 ? rc : r.cells.length - 1]), kd: kdc >= 0 ? num(r.cells[kdc]) : null },
-        }));
-      } catch (e) { log('hltv teams', e.message); }
+        const rc = t.head.findIndex(h => /rating/i.test(h)),
+          kdc = t.head.findIndex(h => /^k\/d$/i.test(h));
+        teams = t.rows
+          .filter(r => /\/stats\/teams\/\d+\//.test(r.href))
+          .map(r => ({
+            id: +/\/stats\/teams\/(\d+)/.exec(r.href)[1],
+            name: r.name,
+            stats: { rating: num(r.cells[rc >= 0 ? rc : r.cells.length - 1]), kd: kdc >= 0 ? num(r.cells[kdc]) : null }
+          }));
+      } catch (e) {
+        log('hltv teams', e.message);
+      }
       const data = { t: Date.now(), from: day(start), to: day(end), players: players.filter(p => Object.keys(p.stats).length > 1), teams };
       if (!data.players.length) throw new Error('HLTV gave no player stats.');
       fs.mkdirSync(path.dirname(this.file), { recursive: true });

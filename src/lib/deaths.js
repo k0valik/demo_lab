@@ -20,17 +20,25 @@ const { enemyKill } = require('./stats');
 const { weaponName } = require('./highlights');
 
 const DEATHS_VERSION = 1;
-const TRADE_SECONDS = 5;   // same as the scoreboard's trades
-const ALONE_DIST = 1100;   // units: about the farthest a teammate can still trade from
-const SUPPORT_DIST = 900;  // a team grenade this close to the duel counts as support
+const TRADE_SECONDS = 5; // same as the scoreboard's trades
+const ALONE_DIST = 1100; // units: about the farthest a teammate can still trade from
+const SUPPORT_DIST = 900; // a team grenade this close to the duel counts as support
 const LOW_HP = 40;
-const CAUGHT_DEG = 15;    // crosshair this far from the killer's head when they appeared: about the worst 1 in 4 engagements
+const CAUGHT_DEG = 15; // crosshair this far from the killer's head when they appeared: about the worst 1 in 4 engagements
 const MISTAKES = ['alone', 'untraded', 'nades', 'dry', 'flashed', 'teamflash', 'lowhp', 'caught', 'late'];
 const INFO = ['outaimed', 'crossfire', 'unseen', 'hitfirst', 'opening'];
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0));
 const near = (p, q, d) => !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1]) <= d;
-const nadeName = n => ({ 'Smoke Grenade': 'smoke', Flashbang: 'flash', 'High Explosive Grenade': 'HE', Molotov: 'molotov', 'Incendiary Grenade': 'incendiary', 'Decoy Grenade': 'decoy' })[n] || n;
+const nadeName = n =>
+  ({
+    'Smoke Grenade': 'smoke',
+    Flashbang: 'flash',
+    'High Explosive Grenade': 'HE',
+    Molotov: 'molotov',
+    'Incendiary Grenade': 'incendiary',
+    'Decoy Grenade': 'decoy'
+  })[n] || n;
 
 // facts: <id>.rounds.json (needs killState, ROUNDS_VERSION 2); aim: <id>.aim.json or null.
 function reviewDeaths(core, events, facts, aim, steamid) {
@@ -61,7 +69,11 @@ function reviewDeaths(core, events, facts, aim, steamid) {
     // ---- trades and who was around
     const mates = Object.entries(state?.pos || {}).filter(([id]) => id !== steamid && r.roster[id]?.team === side);
     const nearest = pos && mates.length ? Math.min(...mates.map(([, p]) => dist(p, pos))) : null;
-    const trade = killer ? kills.find(t => t.tick > k.tick && t.tick - k.tick <= TRADE_SECONDS * tr && enemyKill(t) && t.victim === killer && t.attackerTeam === side) : null;
+    const trade = killer
+      ? kills.find(
+          t => t.tick > k.tick && t.tick - k.tick <= TRADE_SECONDS * tr && enemyKill(t) && t.victim === killer && t.attackerTeam === side
+        )
+      : null;
     const late = k.tick > r.endTick;
     if (late) tags.push('late');
     else if (killer && !trade && mates.length) tags.push(nearest != null && nearest > ALONE_DIST ? 'alone' : 'untraded');
@@ -76,15 +88,23 @@ function reviewDeaths(core, events, facts, aim, steamid) {
     if (opening) {
       tags.push('opening');
       if (side === 'T') {
-        const supported = events.grenades.some(g => !g.expire && g.round === k.round && g.team === side && g.type !== 'decoy'
-          && g.tick <= k.tick && k.tick - g.tick <= (g.type === 'smoke' ? 18 : 3) * tr
-          && (near(g.pos, pos, SUPPORT_DIST) || near(g.pos, killerPos, SUPPORT_DIST)));
+        const supported = events.grenades.some(
+          g =>
+            !g.expire &&
+            g.round === k.round &&
+            g.team === side &&
+            g.type !== 'decoy' &&
+            g.tick <= k.tick &&
+            k.tick - g.tick <= (g.type === 'smoke' ? 18 : 3) * tr &&
+            (near(g.pos, pos, SUPPORT_DIST) || near(g.pos, killerPos, SUPPORT_DIST))
+        );
         if (!supported) tags.push('dry');
       }
     }
 
     // ---- blind
-    const blind = events.blinds.filter(b => b.victim === steamid && b.duration >= 0.7 && b.tick <= k.tick && k.tick <= b.tick + b.duration * tr)
+    const blind = events.blinds
+      .filter(b => b.victim === steamid && b.duration >= 0.7 && b.tick <= k.tick && k.tick <= b.tick + b.duration * tr)
       .sort((a, b) => b.duration - a.duration)[0];
     let flashedBy = null;
     if (blind) {
@@ -100,7 +120,9 @@ function reviewDeaths(core, events, facts, aim, steamid) {
     hp = Math.max(1, hp);
     if (hp < LOW_HP && !late) tags.push('lowhp');
     const recent = dmg.filter(d => k.tick - d.tick <= 4 * tr);
-    const hurtBy = new Set(recent.filter(d => d.victim === steamid && d.attacker && d.attackerTeam && d.attackerTeam !== side).map(d => d.attacker));
+    const hurtBy = new Set(
+      recent.filter(d => d.victim === steamid && d.attacker && d.attackerTeam && d.attackerTeam !== side).map(d => d.attacker)
+    );
     if (hurtBy.size >= 2) tags.push('crossfire');
     const mineOnKiller = killer ? recent.filter(d => d.attacker === steamid && d.victim === killer) : [];
     const theirsOnMe = killer ? recent.filter(d => d.attacker === killer && d.victim === steamid) : [];
@@ -112,19 +134,35 @@ function reviewDeaths(core, events, facts, aim, steamid) {
     if (eng && killer && !late) {
       const seen = eng.filter(e => e[1] === killer && e[0] <= k.tick && k.tick - e[0] <= 15 * tr);
       const lost = seen.filter(e => k.tick - e[0] <= 5 * tr && e[5] === 2 && e[6] === 2).at(-1);
-      if (lost) { xhair = Math.round(lost[2] * 10) / 10; tags.push(xhair >= CAUGHT_DEG ? 'caught' : 'outaimed'); }
-      else if (!seen.length && !blind && !k.wallbang && !k.smoke) tags.push('unseen');
+      if (lost) {
+        xhair = Math.round(lost[2] * 10) / 10;
+        tags.push(xhair >= CAUGHT_DEG ? 'caught' : 'outaimed');
+      } else if (!seen.length && !blind && !k.wallbang && !k.smoke) tags.push('unseen');
     }
 
     const place = facts?.killPlaces?.[i] && facts.killPlaces[i][1] >= 0 ? facts.places[facts.killPlaces[i][1]] : null;
     out.push({
-      round: k.round, tick: k.tick, clock: Math.max(0, Math.round((k.tick - r.freezeEndTick) / tr)), side,
-      killer, killerName: killer ? names[killer] || k.attackerName : k.attacker === steamid ? 'yourself' : k.attackerName || 'the world',
-      weapon: weaponName(k.weapon), headshot: k.headshot, wallbang: k.wallbang, smoke: k.smoke, place,
-      tags, hp, nearest: nearest == null ? null : Math.round(nearest), matesAlive: mates.length,
-      nades: nades.map(nadeName), flashedBy, xhair, dmgFirst,
-      traded: trade ? { by: names[trade.attacker] || trade.attackerName, after: Math.round((trade.tick - k.tick) / tr * 10) / 10 } : null,
-      won: r.winner === side,
+      round: k.round,
+      tick: k.tick,
+      clock: Math.max(0, Math.round((k.tick - r.freezeEndTick) / tr)),
+      side,
+      killer,
+      killerName: killer ? names[killer] || k.attackerName : k.attacker === steamid ? 'yourself' : k.attackerName || 'the world',
+      weapon: weaponName(k.weapon),
+      headshot: k.headshot,
+      wallbang: k.wallbang,
+      smoke: k.smoke,
+      place,
+      tags,
+      hp,
+      nearest: nearest == null ? null : Math.round(nearest),
+      matesAlive: mates.length,
+      nades: nades.map(nadeName),
+      flashedBy,
+      xhair,
+      dmgFirst,
+      traded: trade ? { by: names[trade.attacker] || trade.attackerName, after: Math.round(((trade.tick - k.tick) / tr) * 10) / 10 } : null,
+      won: r.winner === side
     });
   });
   return { rounds: core.rounds.length, deaths: out, measured: !!eng };

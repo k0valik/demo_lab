@@ -12,11 +12,20 @@
 const Scene = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const root = document.querySelector('.theme-art');
-  const el = (cls, tag = 'div') => { const e = document.createElement(tag); e.className = cls; return e; };
-  const photo = el('sc-photo'), sharp = el('sc-img'), soft = el('sc-img soft');
-  const patWrap = el('sc-pattern-wrap'), pattern = el('sc-pattern');
-  const glowA = el('sc-glow a'), glowB = el('sc-glow b');
-  const logoWrap = el('sc-logo'), logo = el('', 'img');
+  const el = (cls, tag = 'div') => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    return e;
+  };
+  const photo = el('sc-photo'),
+    sharp = el('sc-img'),
+    soft = el('sc-img soft');
+  const patWrap = el('sc-pattern-wrap'),
+    pattern = el('sc-pattern');
+  const glowA = el('sc-glow a'),
+    glowB = el('sc-glow b');
+  const logoWrap = el('sc-logo'),
+    logo = el('', 'img');
   const shade = el('sc-shade');
   photo.append(sharp, soft);
   patWrap.append(pattern);
@@ -30,19 +39,34 @@ const Scene = (() => {
   document.body.append(defs);
 
   // ---------- Patterns (SVG tiles in the accent color) ----------
-  const HEX_R = 46, HEX_W = Math.sqrt(3) * HEX_R;
+  const HEX_R = 46,
+    HEX_W = Math.sqrt(3) * HEX_R;
   const PATTERNS = {
-    hex: { w: HEX_W, h: 3 * HEX_R, d: `M${HEX_W / 2} 0L${HEX_W} ${HEX_R / 2}V${1.5 * HEX_R}L${HEX_W / 2} ${2 * HEX_R}L0 ${1.5 * HEX_R}V${HEX_R / 2}ZM${HEX_W / 2} ${2 * HEX_R}V${3 * HEX_R}` },
-    tri: { w: 64, h: 64 * Math.sqrt(3), d: (() => { const w = 64, r = w * Math.sqrt(3) / 2; return `M0 0L${w} ${2 * r}M${w} 0L0 ${2 * r}M${w / 2} 0L${w} ${r}M0 ${r}L${w / 2} ${2 * r}M${w / 2} 0L0 ${r}M${w} ${r}L${w / 2} ${2 * r}M0 0H${w}M0 ${r}H${w}`; })() },
+    hex: {
+      w: HEX_W,
+      h: 3 * HEX_R,
+      d: `M${HEX_W / 2} 0L${HEX_W} ${HEX_R / 2}V${1.5 * HEX_R}L${HEX_W / 2} ${2 * HEX_R}L0 ${1.5 * HEX_R}V${HEX_R / 2}ZM${HEX_W / 2} ${2 * HEX_R}V${3 * HEX_R}`
+    },
+    tri: {
+      w: 64,
+      h: 64 * Math.sqrt(3),
+      d: (() => {
+        const w = 64,
+          r = (w * Math.sqrt(3)) / 2;
+        return `M0 0L${w} ${2 * r}M${w} 0L0 ${2 * r}M${w / 2} 0L${w} ${r}M0 ${r}L${w / 2} ${2 * r}M${w / 2} 0L0 ${r}M${w} ${r}L${w / 2} ${2 * r}M0 0H${w}M0 ${r}H${w}`;
+      })()
+    },
     grid: { w: 56, h: 56, d: 'M0 0H56M0 0V56M24 28H32M28 24V32' },
     diag: { w: 30, h: 30, d: 'M-8 38L38 -8M-8 8L8 -8M22 38L38 22' },
-    dots: { w: 26, h: 26, dots: true },
+    dots: { w: 26, h: 26, dots: true }
   };
   const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   function patternTile(kind, color) {
     const p = PATTERNS[kind];
     if (!p) return null;
-    const body = p.dots ? `<circle cx="${p.w / 2}" cy="${p.h / 2}" r="1.6" fill="${color}"/>` : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
+    const body = p.dots
+      ? `<circle cx="${p.w / 2}" cy="${p.h / 2}" r="1.6" fill="${color}"/>`
+      : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
     return { ...p, url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}">${body}</svg>`) };
   }
 
@@ -56,10 +80,18 @@ const Scene = (() => {
   function neonFilter(id, color, k = 1, look = 'neon') {
     // Glows follow the size; lines (w) stop thinning below k = 0.7, else on a small preview the edges
     // inside a logo get thinner than a pixel and vanish, leaving a bare outline or specks.
-    const f = n => +(n * k).toFixed(2), w = n => +(n * Math.max(k, 0.7)).toFixed(2);
+    const f = n => +(n * k).toFixed(2),
+      w = n => +(n * Math.max(k, 0.7)).toFixed(2);
     let node = defs.querySelector(`#${id}`);
-    if (!node) { node = document.createElementNS('http://www.w3.org/2000/svg', 'filter'); node.id = id; defs.append(node); }
-    node.setAttribute('x', '-30%'); node.setAttribute('y', '-30%'); node.setAttribute('width', '160%'); node.setAttribute('height', '160%');
+    if (!node) {
+      node = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+      node.id = id;
+      defs.append(node);
+    }
+    node.setAttribute('x', '-30%');
+    node.setAttribute('y', '-30%');
+    node.setAttribute('width', '160%');
+    node.setAttribute('height', '160%');
     node.setAttribute('color-interpolation-filters', 'sRGB');
     const outline = `
       <feMorphology in="SourceAlpha" operator="dilate" radius="${w(2.2)}" result="dil"/>
@@ -71,7 +103,9 @@ const Scene = (() => {
       <feGaussianBlur in="line" stdDeviation="${f(16)}" result="g2"/>
       <feMorphology in="lines" operator="erode" radius="${w(0.9)}" result="thin"/>
       <feFlood flood-color="#fff" flood-opacity=".55"/><feComposite in2="thin" operator="in" result="core"/>`;
-    node.innerHTML = look === 'lit' ? `${outline}
+    node.innerHTML =
+      look === 'lit'
+        ? `${outline}
       <feMerge result="lines"><feMergeNode in="ring"/></feMerge>${tube}
       <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="lum0"/>
       <feComponentTransfer in="lum0" result="lum"><feFuncA type="gamma" amplitude="1.25" exponent="1.15" offset="0.04"/></feComponentTransfer>
@@ -82,7 +116,7 @@ const Scene = (() => {
       <feFlood flood-color="#fff" flood-opacity=".45"/><feComposite in2="hot" operator="in" result="hotCore"/>
       <feFlood flood-color="${color}" flood-opacity=".07"/><feComposite in2="SourceAlpha" operator="in" result="fill"/>
       <feMerge><feMergeNode in="g2"/><feMergeNode in="g2"/><feMergeNode in="fill"/><feMergeNode in="litGlow"/><feMergeNode in="lit"/><feMergeNode in="hotCore"/><feMergeNode in="g1"/><feMergeNode in="line"/><feMergeNode in="core"/></feMerge>`
-      : `${outline}
+        : `${outline}
       <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="lum"/>
       <feComponentTransfer in="lum" result="lumT"><feFuncA type="discrete" tableValues="0 0 1 1 1"/></feComponentTransfer>
       <feMorphology in="lumT" operator="dilate" radius="${w(1.2)}" result="ld"/>
@@ -122,7 +156,11 @@ const Scene = (() => {
       bins[Math.min(11, Math.floor(l * 12))]++;
     }
     if (!area) return 'neon';
-    const top3 = bins.slice().sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
+    const top3 = bins
+      .slice()
+      .sort((a, b) => b - a)
+      .slice(0, 3)
+      .reduce((a, b) => a + b, 0);
     const tones = bins.filter(n => n >= area * 0.03).length;
     // A detailed drawing (ENCE's face, The MongolZ) has many edges between its light and dark parts (cut
     // where the neon look cuts them); drawn as tubes they turn into a tangle. Flat logos stay under ~16
@@ -132,7 +170,13 @@ const Scene = (() => {
       for (let x = 1; x < N - 1; x++) {
         const l = lum[y * N + x];
         if (l < 0) continue;
-        if ([1, -1, N, -N].some(d => { const m = lum[y * N + x + d]; return m >= 0 && (m >= 0.4) !== (l >= 0.4); })) edges++;
+        if (
+          [1, -1, N, -N].some(d => {
+            const m = lum[y * N + x + d];
+            return m >= 0 && m >= 0.4 !== l >= 0.4;
+          })
+        )
+          edges++;
       }
     }
     return tones >= 6 || 1 - top3 / area > 0.22 || edges / Math.sqrt(area) > 22 ? 'lit' : 'neon';
@@ -142,23 +186,40 @@ const Scene = (() => {
   const urlCache = new Map(); // 'shot:de_mirage_2' / 'team:vita' → file URL (or null if missing)
   function resolve(key, load) {
     if (urlCache.has(key)) return Promise.resolve(urlCache.get(key));
-    const p = load().then(file => (file ? api.fileUrl(file) : null)).catch(() => null);
+    const p = load()
+      .then(file => (file ? api.fileUrl(file) : null))
+      .catch(() => null);
     urlCache.set(key, p);
-    return p.then(u => { urlCache.set(key, u); return u; });
+    return p.then(u => {
+      urlCache.set(key, u);
+      return u;
+    });
   }
   const shotUrl = (shot, thumb = false) => resolve(`shot:${shot}${thumb ? ':thumb' : ''}`, () => api.artShot(shot, thumb));
   const teamUrl = code => resolve(`team:${code}`, () => api.artTeam(code));
   const mapIconUrl = map => resolve(`icon:${map}`, () => api.artMapIcon(map));
   const looks = new Map(); // team code → Promise of 'neon' | 'lit'
   const teamLook = code => {
-    if (!looks.has(code)) looks.set(code, api.artTeamSvg(code).then(svg => (svg ? measureLook(svg) : 'neon')).catch(() => 'neon'));
+    if (!looks.has(code))
+      looks.set(
+        code,
+        api
+          .artTeamSvg(code)
+          .then(svg => (svg ? measureLook(svg) : 'neon'))
+          .catch(() => 'neon')
+      );
     return looks.get(code);
   };
   let artList = null;
   const list = () => (artList ||= api.themeArt().catch(() => null));
 
   // ---------- Applying a theme ----------
-  let kind = 'pattern', tileH = 1, token = 0, shownPhoto = '', shownLogo = '', logoLook = 'neon';
+  let kind = 'pattern',
+    tileH = 1,
+    token = 0,
+    shownPhoto = '',
+    shownLogo = '',
+    logoLook = 'neon';
   // t: { base, accent, scene: 'map' | 'team' | 'pattern', shot, map, logo, pattern, photoUrl, logoUrl, logoLook }
   // onResolved(patch) is called with the picture URLs and the logo's look once known, so the caller can
   // cache them.
@@ -170,7 +231,12 @@ const Scene = (() => {
     document.documentElement.dataset.scene = kind;
     const tile = patternTile(t.pattern, t.accent);
     patWrap.hidden = !tile;
-    if (tile) { pattern.style.backgroundImage = tile.url; pattern.style.backgroundSize = `${tile.w}px ${tile.h}px`; tileH = tile.h; pattern.style.setProperty('--tile-h', `${tile.h}px`); }
+    if (tile) {
+      pattern.style.backgroundImage = tile.url;
+      pattern.style.backgroundSize = `${tile.w}px ${tile.h}px`;
+      tileH = tile.h;
+      pattern.style.setProperty('--tile-h', `${tile.h}px`);
+    }
 
     const showPhoto = (url, radar = false) => {
       if (my !== token || url === shownPhoto) return;
@@ -189,7 +255,10 @@ const Scene = (() => {
     if (!photo.hidden) {
       if (t.photoUrl) showPhoto(t.photoUrl);
       shotUrl(t.shot).then(u => {
-        if (u) { showPhoto(u); if (u !== t.photoUrl) onResolved?.({ photoUrl: u }); }
+        if (u) {
+          showPhoto(u);
+          if (u !== t.photoUrl) onResolved?.({ photoUrl: u });
+        }
         // No CS2 picture (CS2 not found): the radar instead, faint, like a map print.
         else if (!t.photoUrl) showPhoto(`radar/${t.map}.png`, true);
       });
@@ -200,47 +269,74 @@ const Scene = (() => {
       // The logo fades in once both the picture and its look are known (no flash of the wrong look).
       let lookKnown = !!t.logoLook;
       if (t.logoLook) logoLook = t.logoLook;
-      const setFilter = () => { logo.style.filter = neonFilter('sc-neon', t.accent, logoSize() / 300, logoLook); logoWrap.dataset.look = logoLook; };
-      const reveal = () => { if (my === token && lookKnown && logo.dataset.loaded) logo.classList.add('ready'); };
+      const setFilter = () => {
+        logo.style.filter = neonFilter('sc-neon', t.accent, logoSize() / 300, logoLook);
+        logoWrap.dataset.look = logoLook;
+      };
+      const reveal = () => {
+        if (my === token && lookKnown && logo.dataset.loaded) logo.classList.add('ready');
+      };
       setFilter();
       const showLogo = url => {
         if (my !== token || !url || url === shownLogo) return;
         shownLogo = url;
         logo.classList.remove('ready');
         logo.dataset.loaded = '';
-        logo.onload = () => { logo.dataset.loaded = '1'; reveal(); };
+        logo.onload = () => {
+          logo.dataset.loaded = '1';
+          reveal();
+        };
         logo.src = url;
       };
       if (t.logoUrl) showLogo(t.logoUrl);
-      teamUrl(t.logo).then(u => { if (u) { showLogo(u); if (u !== t.logoUrl) onResolved?.({ logoUrl: u }); } });
+      teamUrl(t.logo).then(u => {
+        if (u) {
+          showLogo(u);
+          if (u !== t.logoUrl) onResolved?.({ logoUrl: u });
+        }
+      });
       teamLook(t.logo).then(look => {
         if (my !== token) return;
         lookKnown = true;
-        if (look !== logoLook) { logoLook = look; setFilter(); }
+        if (look !== logoLook) {
+          logoLook = look;
+          setFilter();
+        }
         if (look !== t.logoLook) onResolved?.({ logoLook: look });
         reveal();
       });
-    } else { shownLogo = ''; logo.removeAttribute('src'); }
+    } else {
+      shownLogo = '';
+      logo.removeAttribute('src');
+    }
     paint(cur, true);
   }
   const logoSize = () => Math.round(Math.min(innerHeight * 0.74, innerWidth * 0.42, 760));
 
   // ---------- Scrolling ----------
   // Any scroll container that fills most of the window drives the scene (pages, the match detail).
-  let target = 0, cur = 0, raf = 0;
-  document.addEventListener('scroll', e => {
-    const s = e.target;
-    if (!(s instanceof Element) || s.clientHeight < innerHeight * 0.45 || s.closest('.demo-list')) return;
-    target = s.scrollTop;
-    kick();
-  }, { capture: true, passive: true });
+  let target = 0,
+    cur = 0,
+    raf = 0;
+  document.addEventListener(
+    'scroll',
+    e => {
+      const s = e.target;
+      if (!(s instanceof Element) || s.clientHeight < innerHeight * 0.45 || s.closest('.demo-list')) return;
+      target = s.scrollTop;
+      kick();
+    },
+    { capture: true, passive: true }
+  );
   // After switching pages: follow the scroll position of the page now showing.
   function follow(view) {
     const s = [view, ...view.querySelectorAll('.detail-scroll')].find(x => x.scrollHeight > x.clientHeight + 1);
     target = s ? s.scrollTop : 0;
     kick();
   }
-  function kick() { if (!raf) raf = requestAnimationFrame(step); }
+  function kick() {
+    if (!raf) raf = requestAnimationFrame(step);
+  }
   function step() {
     raf = 0;
     cur = reduced.matches ? target : cur + (target - cur) * 0.16;
@@ -259,13 +355,19 @@ const Scene = (() => {
     }
     pattern.style.transform = `translate3d(0, ${(-((y * 0.14) % tileH)).toFixed(1)}px, 0)`;
     glowA.style.transform = `translate3d(0, ${(-Math.min(y * 0.32, vh * 0.5)).toFixed(1)}px, 0)`;
-    glowB.style.transform = `translate3d(0, ${(Math.min(y * 0.12, vh * 0.2)).toFixed(1)}px, 0) scale(${(1 + 0.25 * p).toFixed(3)})`;
+    glowB.style.transform = `translate3d(0, ${Math.min(y * 0.12, vh * 0.2).toFixed(1)}px, 0) scale(${(1 + 0.25 * p).toFixed(3)})`;
     if (kind === 'team') {
       logoWrap.style.transform = `translate3d(${(-30 * p).toFixed(1)}px, ${(-Math.min(y * 0.3, vh * 0.3)).toFixed(1)}px, 0) rotate(${(-7 * p).toFixed(2)}deg) scale(${(1 - 0.14 * p).toFixed(3)})`;
     }
   }
   addEventListener('resize', () => {
-    if (kind === 'team' && logo.style.filter) logo.style.filter = neonFilter('sc-neon', getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), logoSize() / 300, logoLook);
+    if (kind === 'team' && logo.style.filter)
+      logo.style.filter = neonFilter(
+        'sc-neon',
+        getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+        logoSize() / 300,
+        logoLook
+      );
     logoWrap.style.setProperty('--size', `${logoSize()}px`);
     paint(cur, true);
   });

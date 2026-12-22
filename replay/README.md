@@ -11,20 +11,20 @@ or set `CS2_GAME_DIR` to that folder.
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| Space | Play or pause |
-| Left / Right | Seek five seconds |
-| Shift + Left / Right | Pause and step one tick |
-| Up / Down | Previous or next round |
-| Drag the timeline | Scrub within the round |
-| Click a gold tick | Go to the attacker's POV two seconds before the kill |
-| 1 through 0 | Choose a player in dropdown order |
-| Tab / Shift + Tab | Next or previous living player |
-| F | Toggle free camera at the current eye position |
-| Drag in free camera | Look around |
-| WASD, Q / E, Shift | Fly, descend / ascend, boost |
-| H / F11 | Toggle cinema mode / fullscreen |
+| Input                | Action                                               |
+| -------------------- | ---------------------------------------------------- |
+| Space                | Play or pause                                        |
+| Left / Right         | Seek five seconds                                    |
+| Shift + Left / Right | Pause and step one tick                              |
+| Up / Down            | Previous or next round                               |
+| Drag the timeline    | Scrub within the round                               |
+| Click a gold tick    | Go to the attacker's POV two seconds before the kill |
+| 1 through 0          | Choose a player in dropdown order                    |
+| Tab / Shift + Tab    | Next or previous living player                       |
+| F                    | Toggle free camera at the current eye position       |
+| Drag in free camera  | Look around                                          |
+| WASD, Q / E, Shift   | Fly, descend / ascend, boost                         |
+| H / F11              | Toggle cinema mode / fullscreen                      |
 
 Turn off **Follow alive** to stay with the selected player after death. Use the speed buttons
 to play at 0.25× through 8×.

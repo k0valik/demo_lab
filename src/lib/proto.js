@@ -1,7 +1,9 @@
 // Minimal protobuf wire-format reader/writer — enough for the few Game Coordinator messages we use.
 
 function readVarint(buf, pos) {
-  let result = 0n, shift = 0n, b;
+  let result = 0n,
+    shift = 0n,
+    b;
   do {
     if (pos >= buf.length) throw new Error('Truncated varint');
     b = buf[pos++];
@@ -18,17 +20,22 @@ function decode(buf) {
   while (pos < buf.length) {
     let key;
     [key, pos] = readVarint(buf, pos);
-    const field = Number(key >> 3n), wire = Number(key & 7n);
+    const field = Number(key >> 3n),
+      wire = Number(key & 7n);
     let value;
     if (wire === 0) [value, pos] = readVarint(buf, pos);
-    else if (wire === 1) { value = buf.readBigUInt64LE(pos); pos += 8; }
-    else if (wire === 2) {
+    else if (wire === 1) {
+      value = buf.readBigUInt64LE(pos);
+      pos += 8;
+    } else if (wire === 2) {
       let len;
       [len, pos] = readVarint(buf, pos);
       value = buf.subarray(pos, pos + Number(len));
       pos += Number(len);
-    } else if (wire === 5) { value = buf.readUInt32LE(pos); pos += 4; }
-    else throw new Error(`Unsupported wire type ${wire}`);
+    } else if (wire === 5) {
+      value = buf.readUInt32LE(pos);
+      pos += 4;
+    } else throw new Error(`Unsupported wire type ${wire}`);
     (fields[field] ||= []).push(value);
   }
   return fields;
@@ -39,8 +46,14 @@ function ints(values) {
   if (!values) return [];
   const out = [];
   for (const v of values) {
-    if (Buffer.isBuffer(v)) { let p = 0, x; while (p < v.length) { [x, p] = readVarint(v, p); out.push(Number(BigInt.asIntN(32, x))); } }
-    else out.push(Number(BigInt.asIntN(32, BigInt(v))));
+    if (Buffer.isBuffer(v)) {
+      let p = 0,
+        x;
+      while (p < v.length) {
+        [x, p] = readVarint(v, p);
+        out.push(Number(BigInt.asIntN(32, x)));
+      }
+    } else out.push(Number(BigInt.asIntN(32, BigInt(v))));
   }
   return out;
 }
@@ -48,7 +61,12 @@ function ints(values) {
 function writeVarint(n) {
   let v = BigInt(n);
   const out = [];
-  do { let b = Number(v & 0x7fn); v >>= 7n; if (v) b |= 0x80; out.push(b); } while (v);
+  do {
+    let b = Number(v & 0x7fn);
+    v >>= 7n;
+    if (v) b |= 0x80;
+    out.push(b);
+  } while (v);
   return Buffer.from(out);
 }
 

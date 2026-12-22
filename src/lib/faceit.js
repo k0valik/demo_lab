@@ -16,7 +16,13 @@ const HISTORY_SIZE = 30;
 const ROOM_TIMEOUT = 15 * 60000;
 
 const ses = () => session.fromPartition(PARTITION);
-const isFaceitPage = u => { try { return /(^|\.)faceit\.com$/.test(new URL(u).hostname); } catch { return false; } };
+const isFaceitPage = u => {
+  try {
+    return /(^|\.)faceit\.com$/.test(new URL(u).hostname);
+  } catch {
+    return false;
+  }
+};
 const roomUrl = matchId => `${SITE}/en/cs2/room/${matchId}`;
 const prettyMap = id => (id || '').replace(/^(de|cs|ar)_/, '').replace(/^./, c => c.toUpperCase());
 // What the history endpoint expects: ISO time with a "+0000" suffix.
@@ -24,7 +30,11 @@ const stamp = t => new Date(t).toISOString().replace(/\.\d+Z$/, '+0000');
 
 async function api(url) {
   const res = await ses().fetch(url, { credentials: 'include', headers: { accept: 'application/json' } });
-  if (res.status === 401 || res.status === 403) { const e = new Error('Not signed in to FACEIT.'); e.signedOut = true; throw e; }
+  if (res.status === 401 || res.status === 403) {
+    const e = new Error('Not signed in to FACEIT.');
+    e.signedOut = true;
+    throw e;
+  }
   if (res.status === 429) throw new Error('FACEIT is rate limiting requests. Try again in a minute.');
   if (!res.ok) throw new Error(`FACEIT answered HTTP ${res.status}.`);
   const j = await res.json();
@@ -46,14 +56,24 @@ async function me() {
 // A player's CS2 level and Elo, from the public profile (no sign-in needed). null when there's no such player.
 async function player(nickname) {
   if (!nickname) return null;
-  const res = await ses().fetch(`${SITE}/api/users/v1/nicknames/${encodeURIComponent(nickname)}`, { headers: { accept: 'application/json' } });
+  const res = await ses().fetch(`${SITE}/api/users/v1/nicknames/${encodeURIComponent(nickname)}`, {
+    headers: { accept: 'application/json' }
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`FACEIT answered HTTP ${res.status}.`);
   const u = (await res.json())?.payload;
   if (!u?.id) return null;
   const g = u.games?.cs2 || null;
-  return { id: u.id, nickname: u.nickname, avatar: u.avatar || '', country: u.country || '',
-    level: g?.skill_level || 0, elo: g?.faceit_elo || 0, steamid: g?.game_id || '', region: g?.region || '' };
+  return {
+    id: u.id,
+    nickname: u.nickname,
+    avatar: u.avatar || '',
+    country: u.country || '',
+    level: g?.skill_level || 0,
+    elo: g?.faceit_elo || 0,
+    steamid: g?.game_id || '',
+    region: g?.region || ''
+  };
 }
 
 // Opens faceit.com; resolves with the account once FACEIT says you are signed in, or null if you
@@ -61,8 +81,12 @@ async function player(nickname) {
 function signIn(log = () => {}) {
   return new Promise(resolve => {
     const w = new BrowserWindow({
-      width: 1100, height: 820, autoHideMenuBar: true, title: 'Sign in to FACEIT', backgroundColor: '#1f1f1f',
-      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+      width: 1100,
+      height: 820,
+      autoHideMenuBar: true,
+      title: 'Sign in to FACEIT',
+      backgroundColor: '#1f1f1f',
+      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     let done = false;
     const finish = account => {
@@ -70,14 +94,18 @@ function signIn(log = () => {}) {
       done = true;
       clearInterval(poll);
       log('FACEIT sign-in finished', account ? account.nickname || account.id : 'without an account');
-      setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 50);
+      setTimeout(() => {
+        if (!w.isDestroyed()) w.close();
+      }, 50);
       resolve(account);
     };
     const poll = setInterval(async () => {
       const a = await me().catch(() => null);
       if (a) finish(a);
     }, 2500);
-    w.on('closed', async () => { if (!done) finish(await me().catch(() => null)); });
+    w.on('closed', async () => {
+      if (!done) finish(await me().catch(() => null));
+    });
     w.loadURL(`${SITE}/en/login`).catch(() => {});
   });
 }
@@ -97,10 +125,13 @@ async function matchInfo(matchId) {
   const time = Date.parse(p.startedAt || p.configuredAt || '') || null;
   return {
     url: p.demoURLs?.[0] || null,
-    map, mapLabel: map ? prettyMap(map) : '',
+    map,
+    mapLabel: map ? prettyMap(map) : '',
     score: score.every(Number.isFinite) ? score : [],
-    players, time, competition: p.competitionName || '',
-    finished: p.status ? p.status === 'FINISHED' : true,
+    players,
+    time,
+    competition: p.competitionName || '',
+    finished: p.status ? p.status === 'FINISHED' : true
   };
 }
 
@@ -108,7 +139,9 @@ async function matchInfo(matchId) {
 // check: its details don't change, so only new matches cost a match request.
 async function fetchMatches(playerId, known = () => null) {
   const now = Date.now();
-  const list = await api(`${SITE}/api/match-history/v5/players/${encodeURIComponent(playerId)}/history/?from=${encodeURIComponent(stamp(now - HISTORY_DAYS * 86400000))}&to=${encodeURIComponent(stamp(now))}&page=0&size=${HISTORY_SIZE}`);
+  const list = await api(
+    `${SITE}/api/match-history/v5/players/${encodeURIComponent(playerId)}/history/?from=${encodeURIComponent(stamp(now - HISTORY_DAYS * 86400000))}&to=${encodeURIComponent(stamp(now))}&page=0&size=${HISTORY_SIZE}`
+  );
   const items = Array.isArray(list) ? list : list?.items || [];
   const out = [];
   for (const m of items) {
@@ -116,17 +149,31 @@ async function fetchMatches(playerId, known = () => null) {
     if (!matchId || (m.game && m.game !== 'cs2')) continue;
     const id = `faceit_${matchId}`;
     const old = known(id);
-    if (old?.mapLabel) { out.push(old); continue; }
+    if (old?.mapLabel) {
+      out.push(old);
+      continue;
+    }
     let info;
-    try { info = await matchInfo(matchId); } catch (e) { if (e.signedOut) throw e; continue; }
+    try {
+      info = await matchInfo(matchId);
+    } catch (e) {
+      if (e.signedOut) throw e;
+      continue;
+    }
     if (!info.finished) continue;
     out.push({
-      source: 'faceit', id, fileBase: id, matchid: matchId, url: info.url, room: roomUrl(matchId),
+      source: 'faceit',
+      id,
+      fileBase: id,
+      matchid: matchId,
+      url: info.url,
+      room: roomUrl(matchId),
       time: info.time || Date.parse(m.startedAt || m.started_at || '') || null,
       mode: info.competition ? `FACEIT ${info.competition}` : 'FACEIT',
-      mapLabel: info.mapLabel, score: info.score,
+      mapLabel: info.mapLabel,
+      score: info.score,
       rounds: info.score.length === 2 ? info.score[0] + info.score[1] : null,
-      players: info.players,
+      players: info.players
     });
     await new Promise(r => setTimeout(r, 300)); // FACEIT's limits are shared with its own pages
   }
@@ -140,7 +187,7 @@ async function unpack(src, dest) {
   fs.readSync(fd, head, 0, 4, 0);
   fs.closeSync(fd);
   const steps = [fs.createReadStream(src)];
-  if (head.readUInt32LE(0) === 0xFD2FB528) steps.push(zlib.createZstdDecompress());
+  if (head.readUInt32LE(0) === 0xfd2fb528) steps.push(zlib.createZstdDecompress());
   else if (head[0] === 0x1f && head[1] === 0x8b) steps.push(zlib.createGunzip());
   const part = dest + '.part';
   try {
@@ -169,8 +216,7 @@ class Faceit {
     if (this.hooked) return;
     this.hooked = true;
     ses().on('will-download', (_e, item, wc) => {
-      const room = [...this.rooms.values()].find(r => !r.win.isDestroyed() && r.win.webContents === wc)
-        || [...this.rooms.values()].pop(); // started from a popup of the room
+      const room = [...this.rooms.values()].find(r => !r.win.isDestroyed() && r.win.webContents === wc) || [...this.rooms.values()].pop(); // started from a popup of the room
       if (!room) return;
       this.save(room, item);
     });
@@ -180,13 +226,23 @@ class Faceit {
   open(entry) {
     this.hook();
     const old = this.rooms.get(entry.matchid);
-    if (old && !old.win.isDestroyed()) { old.win.show(); old.win.focus(); return; }
+    if (old && !old.win.isDestroyed()) {
+      old.win.show();
+      old.win.focus();
+      return;
+    }
     const w = new BrowserWindow({
-      width: 1280, height: 860, autoHideMenuBar: true, title: 'FACEIT – click "Watch demo"', backgroundColor: '#1f1f1f',
-      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+      width: 1280,
+      height: 860,
+      autoHideMenuBar: true,
+      title: 'FACEIT – click "Watch demo"',
+      backgroundColor: '#1f1f1f',
+      webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     const room = { win: w, entry, downloads: 0, active: 0 };
-    room.timer = setTimeout(() => { if (!room.active && !w.isDestroyed()) w.close(); }, ROOM_TIMEOUT);
+    room.timer = setTimeout(() => {
+      if (!room.active && !w.isDestroyed()) w.close();
+    }, ROOM_TIMEOUT);
     this.rooms.set(entry.matchid, room);
     // The demo link may open in a new tab: download it from this window instead.
     w.webContents.setWindowOpenHandler(({ url }) => {
@@ -236,7 +292,10 @@ class Faceit {
       const target = path.join(dir, base + '.dem');
       try {
         await unpack(raw, target);
-        if (entry.time) try { fs.utimesSync(target, new Date(), new Date(entry.time)); } catch {}
+        if (entry.time)
+          try {
+            fs.utimesSync(target, new Date(), new Date(entry.time));
+          } catch {}
         this.events.onDone?.(entry.id, target);
       } catch (e) {
         this.events.onError?.(entry.id, `Could not unpack the demo: ${e.message}`);

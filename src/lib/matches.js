@@ -12,7 +12,11 @@ const bz2 = require('unbzip2-stream');
 const { decode, ints } = require('./proto');
 
 function clientVersion(csgoDir) {
-  try { return /ClientVersion=(\d+)/.exec(fs.readFileSync(path.join(csgoDir, 'steam.inf'), 'utf8'))[1]; } catch { return ''; }
+  try {
+    return /ClientVersion=(\d+)/.exec(fs.readFileSync(path.join(csgoDir, 'steam.inf'), 'utf8'))[1];
+  } catch {
+    return '';
+  }
 }
 
 // Runs the GC request in a child process (Steam shows "playing CS2" only while it runs).
@@ -22,19 +26,29 @@ function requestList(env) {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(__dirname, 'gcWorker.js'), dll, clientVersion(env.csgoDir)], {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SteamAppId: '730', SteamGameId: '730' },
-      windowsHide: true,
+      windowsHide: true
     });
     let out = '';
-    const timer = setTimeout(() => { p.kill(); reject(new Error('Timed out talking to Steam.')); }, 90000);
-    p.stdout.on('data', d => { out += d; });
-    p.on('error', e => { clearTimeout(timer); reject(e); });
+    const timer = setTimeout(() => {
+      p.kill();
+      reject(new Error('Timed out talking to Steam.'));
+    }, 90000);
+    p.stdout.on('data', d => {
+      out += d;
+    });
+    p.on('error', e => {
+      clearTimeout(timer);
+      reject(e);
+    });
     p.on('close', () => {
       clearTimeout(timer);
       const line = out.trim().split('\n').pop();
       try {
         const r = JSON.parse(line);
         r.ok ? resolve(r) : reject(new Error(r.error));
-      } catch { reject(new Error('Unexpected answer from the Steam helper.')); }
+      } catch {
+        reject(new Error('Unexpected answer from the Steam helper.'));
+      }
     });
   });
 }
@@ -51,7 +65,11 @@ function parseMatch(b64) {
   const m = decode(raw);
   const rounds = (m[5] || []).map(decode);
   const last = rounds[rounds.length - 1] || {};
-  const url = [...rounds].reverse().map(r => r[3]?.[0]?.toString()).find(u => u && /^https?:\/\//.test(u)) || null;
+  const url =
+    [...rounds]
+      .reverse()
+      .map(r => r[3]?.[0]?.toString())
+      .find(u => u && /^https?:\/\//.test(u)) || null;
   let fileBase = null;
   if (url) {
     const u = /replay(\d+)\.valve\.net\/730\/([0-9_]+)\.dem/.exec(url);
@@ -63,13 +81,14 @@ function parseMatch(b64) {
     id: fileBase || m[1]?.[0]?.toString(),
     matchid: m[1]?.[0]?.toString(),
     time: m[2] ? Number(m[2][0]) * 1000 : null,
-    url, fileBase,
+    url,
+    fileBase,
     score: ints(last[12]),
     rounds: rounds.length,
     durationMin: last[15] ? Math.round(Number(last[15][0]) / 60) : null,
     maxRounds,
     mode: modeName(maxRounds),
-    raw: b64,
+    raw: b64
   };
 }
 
@@ -86,9 +105,14 @@ class MatchDownloader {
     this.emit = emit;
     this.findExisting = findExisting;
     this.state = { matches: [], lastCheck: null, downloaded: {} };
-    try { this.state = { ...this.state, ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) }; } catch {}
+    try {
+      this.state = { ...this.state, ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) };
+    } catch {}
     // Entries saved by older versions were keyed by GC match id only.
-    for (const m of this.state.matches) { m.id ||= m.fileBase || m.matchid; m.source ||= 'gc'; }
+    for (const m of this.state.matches) {
+      m.id ||= m.fileBase || m.matchid;
+      m.source ||= 'gc';
+    }
     this.queue = [];
     this.active = null;
     this.checking = false;
@@ -109,7 +133,9 @@ class MatchDownloader {
     }
   }
 
-  replaysDir() { return path.join(this.getEnv().csgoDir, 'replays'); }
+  replaysDir() {
+    return path.join(this.getEnv().csgoDir, 'replays');
+  }
 
   // 'downloaded' | 'removed' (you deleted/moved it after a download; never re-fetched automatically)
   // | 'queued' | 'downloading' | 'available' | 'expired'
@@ -121,7 +147,8 @@ class MatchDownloader {
     if (this.localFile(m)) return 'downloaded';
     if (!m.url) return 'expired';
     const name = m.fileBase + '.dem';
-    if (this.state.downloaded[m.id] || this.state.downloaded[m.matchid] || fs.existsSync(path.join(this.replaysDir(), name + '.info'))) return 'removed';
+    if (this.state.downloaded[m.id] || this.state.downloaded[m.matchid] || fs.existsSync(path.join(this.replaysDir(), name + '.info')))
+      return 'removed';
     return 'available';
   }
 
@@ -145,7 +172,7 @@ class MatchDownloader {
       lastCheck: this.state.lastCheck,
       checking: this.checking,
       progress: this.active ? { id: this.active.id, ...this.active.progress } : this.externalProgress(),
-      matches: this.state.matches.map(m => ({ ...m, raw: undefined, status: this.status(m), file: this.localFile(m) })),
+      matches: this.state.matches.map(m => ({ ...m, raw: undefined, status: this.status(m), file: this.localFile(m) }))
     };
   }
 
@@ -155,12 +182,20 @@ class MatchDownloader {
     const byId = new Map(this.state.matches.map(m => [m.id, m]));
     for (const e of entries) {
       const old = byId.get(e.id);
-      byId.set(e.id, old ? {
-        ...old, ...e,
-        raw: e.raw || old.raw, matchid: e.matchid || old.matchid,
-        mode: e.source === 'community' ? e.mode : (old.source === 'community' ? old.mode : e.mode),
-        mapLabel: e.mapLabel || old.mapLabel, players: e.players || old.players,
-      } : e);
+      byId.set(
+        e.id,
+        old
+          ? {
+              ...old,
+              ...e,
+              raw: e.raw || old.raw,
+              matchid: e.matchid || old.matchid,
+              mode: e.source === 'community' ? e.mode : old.source === 'community' ? old.mode : e.mode,
+              mapLabel: e.mapLabel || old.mapLabel,
+              players: e.players || old.players
+            }
+          : e
+      );
     }
     this.state.matches = [...byId.values()].sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 150);
   }
@@ -175,7 +210,11 @@ class MatchDownloader {
       const fresh = [];
       for (const [name, run] of Object.entries(sources)) {
         if (!run) continue;
-        try { fresh.push(...await run()); } catch (e) { notes.push(`${SOURCE_NAMES[name] || name}: ${e.message}`); }
+        try {
+          fresh.push(...(await run()));
+        } catch (e) {
+          notes.push(`${SOURCE_NAMES[name] || name}: ${e.message}`);
+        }
       }
       if (!fresh.length && notes.length) throw new Error(notes.join('\n'));
       const before = new Set(this.state.matches.filter(m => this.status(m) !== 'available').map(m => m.id));
@@ -246,20 +285,35 @@ class MatchDownloader {
     const target = path.join(dir, m.fileBase + '.dem');
     const part = target + '.part';
     const res = await get(m.url);
-    if (res.statusCode === 404) { res.resume(); throw new Error('Valve has deleted this demo (they expire after a few weeks).'); }
-    if (res.statusCode !== 200) { res.resume(); throw new Error(`Download failed (HTTP ${res.statusCode}).`); }
+    if (res.statusCode === 404) {
+      res.resume();
+      throw new Error('Valve has deleted this demo (they expire after a few weeks).');
+    }
+    if (res.statusCode !== 200) {
+      res.resume();
+      throw new Error(`Download failed (HTTP ${res.statusCode}).`);
+    }
     const total = Number(res.headers['content-length']) || 0;
-    let received = 0, lastEmit = 0;
+    let received = 0,
+      lastEmit = 0;
     const counter = new Transform({
       transform: (chunk, _enc, cb) => {
         received += chunk.length;
         this.active.progress = { received, total };
-        if (Date.now() - lastEmit > 400) { lastEmit = Date.now(); this.emit({ progress: { id: m.id, received, total } }); }
+        if (Date.now() - lastEmit > 400) {
+          lastEmit = Date.now();
+          this.emit({ progress: { id: m.id, received, total } });
+        }
         cb(null, chunk);
-      },
+      }
     });
     try {
-      await pipeline(res, counter, /\.bz2$/i.test(m.url) ? bz2() : new Transform({ transform: (c, _e, cb) => cb(null, c) }), fs.createWriteStream(part));
+      await pipeline(
+        res,
+        counter,
+        /\.bz2$/i.test(m.url) ? bz2() : new Transform({ transform: (c, _e, cb) => cb(null, c) }),
+        fs.createWriteStream(part)
+      );
       fs.renameSync(part, target);
     } catch (e) {
       fs.rmSync(part, { force: true });
@@ -268,7 +322,10 @@ class MatchDownloader {
     if (m.raw) fs.writeFileSync(target + '.info', Buffer.from(m.raw, 'base64'));
     // Without a .info file (Steam Community downloads) the file date is all that survives if the
     // match drops out of matches.json, so make it the match date rather than the download date.
-    else if (m.time) try { fs.utimesSync(target, new Date(), new Date(m.time)); } catch {}
+    else if (m.time)
+      try {
+        fs.utimesSync(target, new Date(), new Date(m.time));
+      } catch {}
     return target;
   }
 }
@@ -277,12 +334,17 @@ const SOURCE_NAMES = { gc: 'Valve match list', community: 'Steam Community', fac
 
 function get(url, redirects = 3) {
   return new Promise((resolve, reject) => {
-    (url.startsWith('https') ? https : http).get(url, { timeout: 30000 }, res => {
-      if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
-        res.resume();
-        resolve(get(new URL(res.headers.location, url).toString(), redirects - 1));
-      } else resolve(res);
-    }).on('error', reject).on('timeout', function () { this.destroy(new Error('Connection timed out')); });
+    (url.startsWith('https') ? https : http)
+      .get(url, { timeout: 30000 }, res => {
+        if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
+          res.resume();
+          resolve(get(new URL(res.headers.location, url).toString(), redirects - 1));
+        } else resolve(res);
+      })
+      .on('error', reject)
+      .on('timeout', function () {
+        this.destroy(new Error('Connection timed out'));
+      });
   });
 }
 
