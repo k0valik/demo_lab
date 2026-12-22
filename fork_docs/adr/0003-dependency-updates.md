@@ -15,14 +15,14 @@ The repo-vet scan found known vulnerabilities in transitive npm dependencies (`a
 - CI includes a blocking `pnpm audit --audit-level high` job; current baseline is clean after `electron 44.9.1` and exact overrides in `pnpm-workspace.yaml`.
 - Immediate fixes from the scan:
   - Pin `electron` >= 44.9.1 and refresh lockfile for `undici` >= 7.30.1, `semver` >= 7.8.6.
-  - Remove Steam storage-unit login and Steam GC/Community match downloading (ADR-0013) to drop `steam-user`/`globaloffensive`/`steam-session`/`koffi`/`unbzip2-stream` and the `adm-zip` + nested `protobufjs 6.11.6` findings; keep the exact overrides only while those dependencies remain.
+  - Keep Steam storage-unit login, inventory/investments, user comparison and Steam GC/Community match downloading (ADR-0013/0015), so keep the Steam stack (`steam-session`, `steam-user`, `globaloffensive`, `koffi`, `unbzip2-stream`) and the exact overrides (`adm-zip 0.6.1`, `protobufjs 7.6.6`, `steam-appticket 2.0.1`). Real Steam login/storage flow still needs a manual smoke test with the `steam-appticket` override.
 - Re-scan after major changes.
 
 ## Consequences
 
 - Update PR noise is accepted as long as CI is fast and useful.
 - Exact pinning means every bump is an explicit version change, not a floating range.
-- Removing the Steam stack should let the `adm-zip`/`protobufjs`/`steam-appticket` overrides disappear; verify shared usage before deleting.
+- Removal scope is CS.Money/FACEIT plus upstream auto-updater detachment (ADR-0004/0015); the Steam dependency stack and overrides stay while Steam login/inventory/download remain.
 
 ## See also
 

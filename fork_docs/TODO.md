@@ -6,9 +6,9 @@ Ordered working list. Check items off as they land; keep it short.
 
 - [x] Unzip and review the repo-vet bundle.
 - [x] Record architecture, vetting outcome, dependency findings and fork plan in `fork_docs/`.
-- [x] Document intended product scope, highlight pipeline/candidate model, review workflow, replay/map strategy and DaVinci handoff (ADRs 0010–0014 + design docs).
+- [x] Document intended product scope, highlight pipeline/candidate model, team-wide roster generation, review workflow, replay/map strategy and DaVinci handoff (ADRs 0010–0016 + design docs).
 - [ ] Confirm final product/display name and whether the app keeps the `DemoLab` name or becomes a k0valik-branded name.
-- [ ] Confirm the final removal list in [`remove-list.md`](remove-list.md) (especially inventory/investments, Steam storage login + GC/Community download, training, gallery/sharing, Rust 3D viewer).
+- [x] Confirm removal scope: CS.Money, FACEIT, and upstream auto-updater detachment only; keep Steam login/inventory/user comparison and other inherited features (ADR-0004/0015).
 
 ## Phase 1 — detach and rebrand
 
@@ -17,8 +17,7 @@ Ordered working list. Check items off as they land; keep it short.
 - [ ] Update `package.json` / `pnpm-lock.yaml` identity: `name`, `author`, `repository`, `build.appId`, `productName`, shortcut/artifact names (final naming TBD).
 - [ ] Update `scripts/release.js` (uses updater `REPO`/title) and `src/main.js` `shell:github` link.
 - [ ] Decide whether to rename userData (`%APPDATA%\cs2-demolab`) and output folder names. No migration code unless explicitly wanted; few users, no backwards compatibility.
-- [ ] Update functional upstream URLs only where needed (gallery/GitHub Pages if kept, docs links). Docs can retain upstream naming; do not mass-replace history/README prose.
-- [ ] Remove or repoint `docs/share` / gallery URLs if the gallery feature is kept or stripped.
+- [ ] Update functional upstream URLs only where needed (gallery/GitHub Pages and other retained features stay; docs links). Docs can retain upstream naming; do not mass-replace history/README prose.
 
 ## Phase 2 — dependencies and automation
 
@@ -31,31 +30,30 @@ Ordered working list. Check items off as they land; keep it short.
 - [x] Push to GitHub so Dependabot/CI/CodeQL/dependency-review run (remote `main` at `0b7ee8a`; pushing works via user `GH_TOKEN`, never print credentials).
 - [ ] Check the first CI/CodeQL/Dependabot runs after push and resolve any failures.
 - [ ] Pin HLAE to an exact release version + archive SHA-256; remove `releases/latest` / size-only update behavior.
-- [ ] Remove Steam storage-unit login + Steam GC/Community match download (confirm), which lets us drop `steam-user`, `globaloffensive`, `steam-session`, `koffi`, `unbzip2-stream` and the `adm-zip` / `protobufjs` / `steam-appticket` overrides.
-- [ ] If Steam storage login stays: manually smoke-test real Steam login/storage flow with `steam-appticket 2.0.1` override.
+- [ ] Manually smoke-test real Steam login/storage flow with the `steam-appticket 2.0.1` override (Steam login/inventory/download remain per ADR-0015).
 - [ ] Let Dependabot handle future bumps; verify its PRs pass `pnpm check` + audit.
 
-## Phase 3 — strip upstream features
+## Phase 3 — narrow removal scope
 
-- [ ] Remove CS.Money integration (`csmoneyHistory.js`, CS.Money site capture path, UI/IPC/settings/tests).
-- [ ] Remove FACEIT integration (`faceit.js`, main/preload/settings/renderer references, downloader source, notifications).
-- [ ] Disable/remove upstream auto-updater and HLAE auto-update unless explicitly kept with hash verification.
-- [ ] Remove other confirmed out-of-scope features from [`remove-list.md`](remove-list.md), including their tests, IPC handlers, preload methods and dependencies.
-- [ ] Clean dead code and unused dependencies immediately after removals (no compatibility shims).
+- [ ] Remove CS.Money integration (`csmoneyHistory.js`, CS.Money site capture path, investments UI/IPC/settings/tests, endpoints/partitions).
+- [ ] Remove FACEIT integration (`faceit.js`, main/preload/settings/renderer references, downloader source, notifications, room/capture paths).
+- [ ] Disable/remove upstream auto-updater; never leave `Ze-Chr0ME/demo_lab` in packaged builds.
+- [ ] Keep retained inherited features working: Steam storage login, inventory/investments/marketplaces, user comparison, Steam GC/Community download, training/scenarios, gallery/sharing, HLTV, 3D viewer, themes. Do not iterate/redesign them unless they block core work or have a security issue (ADR-0015).
+- [ ] Clean dead code/deps specific to CS.Money/FACEIT only; keep Steam dependency stack and overrides.
 
-## Phase 4 — intended review/highlight product
+## Phase 4 — intended review/highlight product (active focus)
 
 - [x] Write ADRs/design docs for the analysis pipeline/candidate model, local ingestion/archive, review workflow, 2D replay/maps and DaVinci handoff.
-- [ ] Add local demo archive workflow (configurable archive folder/copy-on-import, metadata; keep local replays folder scanning). See ADR-0013.
+- [ ] Add local demo archive workflow (configurable archive folder/copy-on-import, metadata; keep local replays folder scanning + Steam download). See ADR-0013.
 - [ ] Add normalized parser adapter seam around `parser.js`; keep Rust NAPI initially; fix stale `45ca85a` comment. See ADR-0006.
 - [ ] Implement candidate layer (moment + sequence candidates, multiple per round, clip suggestions) alongside/evolving `highlights.js`; tests for multiple moments in one round. See ADR-0011.
-- [ ] Add SteamID64 roster config and configurable scoring weights/thresholds; preserve existing signals and add high-value missing ones (fast multikills, first-bullet, low-health, entry, teammate/utility context).
+- [ ] **Rework highlights from single-player/logged-in-user to team-wide tracked roster:** separate roster config from `settings.steamId`; generate candidates for all tracked players present in each demo from shared facts; update `analysis`/`buildHighlights` orchestration, `highlights:all`, `demos:list`, auto-processing summaries, renderer player filters, recording jobs/library metadata and tests for multiple tracked players/queueing. See ADR-0016.
+- [ ] Add SteamID64 tracked-roster config and configurable scoring weights/thresholds; preserve existing signals and add high-value missing ones (fast multikills, first-bullet, low-health, entry, teammate/utility context).
 - [ ] Add local feedback (good / not interesting / missed) and calibrate defaults on real friendly demos.
-- [ ] Evolve review UI: candidate queue with tags/metrics/evidence/confidence/timestamps, filters, jump to 2D replay/CS2, manual selection; preserve match review/aim/integrity context.
+- [ ] Evolve review UI: team-wide candidate queue across all tracked players with tags/metrics/evidence/confidence/timestamps, player/team filters, jump to 2D replay/CS2, manual selection; preserve match review/aim/integrity context.
 - [ ] Update recording jobs/library to consume candidate segments + metadata; add local DaVinci handoff manifest (JSON/CSV; investigate EDL/FCPXML later).
-- [ ] Validate 2D radar map coverage against the friend group's demo corpus; add missing maps via `scripts/extract-radars.js`; confirm Rush support and 3D viewer removal. See [`replay-and-maps.md`](replay-and-maps.md).
-- [ ] Split monolithic `src/main.js` and renderer `app.js` into domain modules around demos/library, analysis/candidates, review, recording and settings.
-- [ ] Remove UI/IPC/settings that no longer serve the friend workflow.
+- [ ] Validate 2D radar map coverage against the friend group's demo corpus; add missing maps via `scripts/extract-radars.js`; confirm Rush support. See [`replay-and-maps.md`](replay-and-maps.md).
+- [ ] Split monolithic `src/main.js` and renderer `app.js` into domain modules around demos/library, analysis/candidates, review, recording and settings without stripping retained features.
 
 ## Phase 5 — parser, CI, web investigation
 
@@ -66,6 +64,6 @@ Ordered working list. Check items off as they land; keep it short.
 
 ## Later / keep in mind
 
-- [ ] Rust `replay/` is WIP and does not compile per upstream commit message. Current preference: remove/defer (ADR-0012). If kept, revisit unmaintained crate advisories and add Cargo checks.
+- [ ] Rust `replay/` 3D viewer is inherited/frozen (WIP/noncompiling upstream); do not remove or add Cargo CI unless we start touching it (ADR-0015).
 - [ ] Add license/security policy only if the fork is made public and it actually matters.
 - [ ] Re-scan after major changes; the original repo-vet assessment expires 2026-12-29.

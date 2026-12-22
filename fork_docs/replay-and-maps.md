@@ -1,6 +1,6 @@
 # Replay and map strategy
 
-Status: design note for ADR-0012. The standard 2D radar replay is the review replay; the standalone 3D viewer is out of the initial scope.
+Status: design note for ADR-0012. The standard 2D radar replay is the review replay; the standalone 3D viewer is an inherited/frozen feature, not an active development target.
 
 ## Standard 2D radar replay (keep)
 
@@ -26,11 +26,11 @@ Status: design note for ADR-0012. The standard 2D radar replay is the review rep
 - Decide whether Rush support is needed for this group; if not, the Rush-specific radar/patch surface can potentially shrink later (do not remove prematurely while parser rebuild depends on it).
 - Confirm offline/asset regeneration workflow for development on Linux (radar extraction itself requires CS2/Source2Viewer on Windows, but generated assets are committed).
 
-## Standalone 3D viewer (defer/remove)
+## Standalone 3D viewer (inherited/frozen)
 
 - `replay/` is a separate Rust application (`eframe`/`glow`/`awpy`/`heatel`) that reconstructs Dust II geometry/materials; `replay3d.js`, `Start 3D Replay.bat` and a packaging `extraResources` entry wire it into the app.
 - It is Dust II-specific and WIP/noncompiling per upstream commit message; supporting more maps is a much larger effort than 2D radar metadata.
-- Current direction: keep it out of initial scope; remove it unless 3D becomes central to the friend's review workflow (ADR-0004/0012). If removed, also remove its packaging hook, scripts, Cargo dependency surface and docs references.
+- Current direction: leave it as an inherited/frozen feature (ADR-0015). Do not expand, fix or remove it unless it blocks the core demo workflow or has a security issue; no Cargo CI by default.
 
 ## Visibility and geometry caveats
 
@@ -44,4 +44,4 @@ Status: design note for ADR-0012. The standard 2D radar replay is the review rep
 - Which maps appear in the group's demos, and are any missing from `maps.json`?
 - Is Rush still played? If not, simplify Rush-specific radar/parser handling when rebuilding the parser.
 - Should geometry be bundled/pinned for offline use, or remain an explicit on-demand download?
-- Remove the 3D viewer completely, or leave the code dormant? Current preference: remove (ADR-0004).
+- Leave the 3D viewer dormant as-is? Current preference: keep inherited/frozen, do not iterate (ADR-0015).

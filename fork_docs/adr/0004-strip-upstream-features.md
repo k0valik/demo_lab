@@ -1,52 +1,44 @@
-# ADR-0004: Strip upstream features out of scope
+# ADR-0004: Removal scope — CS.Money, FACEIT and upstream updater
 
-- **Status:** proposed (confirmed removals + recommended candidates)
+- **Status:** accepted — scope clarified by ADR-0015
 - **Date:** 2026-12-22
-- **Updated:** 2026-12-22 — scope expanded from the friend workflow conversation
+- **Updated:** 2026-12-22 — limited removal scope; inherited features remain
 
 ## Context
 
-The fork's direction is demo review + highlight generation for a 3–5 friend stack, with final editing in DaVinci Resolve. Upstream carries inventory/investments, marketplaces, FACEIT, Steam download/storage login, training/scenarios, gallery/sharing, HLTV comparison, a WIP 3D replay and auto-update machinery. Keeping them adds UI, IPC, dependencies, credential/session surfaces and maintenance cost.
+The fork keeps the app in a centralized "my Counter-Strike 2" shape. Steam storage-unit login, inventory/investments, user comparison, match downloads, training/scenarios, gallery/sharing, HLTV comparison, the 3D viewer and other upstream features are useful or harmless and should remain.
 
-The friend manually downloads demos in CS2 after games; local folders + an archive are enough. The standard 2D radar replay is already map-independent and worth keeping; the Dust II-only 3D Rust viewer is not.
+The user does not use CS.Money or FACEIT. The upstream auto-updater must still not target `Ze-Chr0ME/demo_lab` for security/fork-detachment reasons.
 
 ## Decision
 
-Confirmed to remove:
+Confirmed removals:
 
-- CS.Money integration.
-- FACEIT integration.
-- Upstream auto-updater (remove or repoint to k0valik; removal preferred).
+- **CS.Money integration** — `src/lib/csmoneyHistory.js`, CS.Money path in `siteCapture.js`/investments UI, main/preload IPC, settings, tests.
+- **FACEIT integration** — `src/lib/faceit.js`, FACEIT downloader source/notifications/room opening, main/preload/settings/renderer references.
+- **Upstream auto-updater** — disable/remove it (preferred), or repoint only to `k0valik/demo_lab` with exact-pinned/hashed releases. Never leave `Ze-Chr0ME/demo_lab` in packaged builds.
 
-Recommended removals from the intended workflow (confirm during stripping):
+Retained inherited features (freeze; see ADR-0015):
 
-- Inventory/investments/marketplaces and Steam storage-unit login (also removes vulnerable transitive deps).
-- Steam GC/Community match discovery/downloading and persistent Steam cookie partitions; local CS2 replays folder + configured folders are the ingestion path (ADR-0013).
-- Training/scenarios/utility lineups and GSI/bot-brain writes into CS2.
-- Public gallery/sharing/hosting, short links and cloud uploads; keep local clip export only if useful.
-- HLTV/pro comparison; keep friend-lobby comparison if useful.
-- Rust 3D replay (`replay/`, `replay3d.js`, `Start 3D Replay.bat`, packaging hook); defer/remove per ADR-0012.
-- Themes/theme art if not worth the code.
+- Steam storage-unit login and Steam GC/Community match discovery/downloading.
+- Inventory/investments/marketplaces other than CS.Money, and user comparison/profile features.
+- Training/scenarios/utility lineups/GSI/bot brains.
+- Gallery/sharing/short links.
+- HLTV/pro comparison.
+- Standalone Rust 3D viewer and themes/theme art.
+- Standard 2D radar replay, parser/analysis pipeline, HLAE/recorder/ffmpeg, clip library, settings.
 
-Keep for now:
-
-- Demo parsing/analysis pipeline, normalized parser adapter and parse-once cache.
-- Match review views, aim/integrity context, **standard 2D radar replay** and map extraction tooling.
-- Highlight detection/candidate model, HLAE/recorder/ffmpeg clip generation, local clip library and DaVinci handoff manifest.
-- Basic settings, local folder scanning/archive and output folder handling.
-
-Every removal must prune module + tests + main IPC + preload + renderer + settings + dependencies together.
+Removal rules: prune module + tests + main IPC + preload + renderer + settings + download/capture paths together; do not strip unrelated inherited features. Keep Steam dependencies/overrides since Steam login/inventory/download remain.
 
 ## Consequences
 
-- Smaller app, fewer deps, less credential/session handling and network surface.
-- Some UI/docs/tests will be deleted; no compatibility shims.
-- Removing the Steam stack drops `steam-session`, `steam-user`, `globaloffensive`, `koffi`, `unbzip2-stream` and related overrides once shared use is verified.
-- Exact removal scope will be finalized in [`../remove-list.md`](../remove-list.md).
+- Much smaller removal diff than a demo-only strip; useful features remain.
+- CS.Money/FACEIT code paths and their network/capture references disappear.
+- Inherited features are not active development targets; fix only breakage caused by core work or security issues.
+- Auto-updater no longer couples friend builds to upstream.
 
 ## See also
 
 - [`../remove-list.md`](../remove-list.md)
-- [`../product-direction.md`](../product-direction.md)
-- [`0012-2d-replay-and-map-strategy.md`](0012-2d-replay-and-map-strategy.md)
+- [`0015-active-development-focus.md`](0015-active-development-focus.md)
 - [`0013-local-demo-ingestion-and-archive.md`](0013-local-demo-ingestion-and-archive.md)

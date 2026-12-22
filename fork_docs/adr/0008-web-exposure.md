@@ -27,7 +27,7 @@ Keep `src/lib` demo pipeline headless-capable (avoid Electron dependencies in pa
 - Upload size limits, filename sanitization, no arbitrary file read/write via API.
 - Auth/session and HTTPS if exposed beyond localhost.
 - Linux container needs a Linux demoparser build; Windows parser binary is not reusable.
-- Do not carry over Steam/marketplace cookie partitions (those features are being removed).
+- If a web split is ever pursued, keep retained desktop Steam/marketplace credentials and cookie partitions out of the browser service.
 
 ## Consequences
 

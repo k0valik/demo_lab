@@ -40,7 +40,7 @@ Goal: make this clearly `k0valik`'s fork and remove the ability for upstream rel
 
 ### URLs / docs
 
-- `docs/share/index.html`, `docs/index.html`, `src/lib/gallery.js`: GitHub Pages and raw radar URLs currently point at `ze-chr0me.github.io/demo_lab` and `raw.githubusercontent.com/Ze-Chr0ME/demo_lab`. Update only if gallery/sharing stays; otherwise remove with the feature.
+- `docs/share/index.html`, `docs/index.html`, `src/lib/gallery.js`: GitHub Pages and raw radar URLs currently point at `ze-chr0me.github.io/demo_lab` and `raw.githubusercontent.com/Ze-Chr0ME/demo_lab`. Gallery/sharing remains as an inherited feature; update functional links/URLs when rebranding, without redesigning it.
 - `README.md` release/download links point upstream; replace with fork links or remove until a fork release exists.
 - `README.md` mention of `%APPDATA%\cs2-demoLab` etc. can be updated when paths change.
 - `docs/` screenshots/feature docs can stay upstream-named for now (per user), except where they would mislead about downloads/updates/support.

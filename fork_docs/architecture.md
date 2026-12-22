@@ -1,6 +1,6 @@
 # Architecture (current baseline + intended direction)
 
-Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlight detection, clip recording and a lot of surrounding features. The fork shrinks this around local demo review + highlight discovery/recording for a friend group, with DaVinci Resolve as the external editor.
+Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlight detection, clip recording and surrounding "my CS2" features. The fork stays a centralized app (Steam login/inventory/comparison/etc. remain) but active development focuses on local demo review + highlight discovery/recording for a friend group, with DaVinci Resolve as the external editor.
 
 ## Runtime shape (current)
 
@@ -9,8 +9,8 @@ Electron main process (src/main.js, ~2.4k lines)
   ├─ preload (src/preload.js) — contextBridge `window.api`
   ├─ renderer (src/renderer/index.html + app.js + page modules) — contextIsolation, no nodeIntegration, strict CSP
   ├─ worker threads (src/lib/parseWorker.js, sight.js, integrity.js) — demo parsing/analysis off the UI thread
-  ├─ local child processes — ffmpeg, HLAE/CS2, cargo (3D viewer, removal candidate), PowerShell (HLAE zip), tasklist/taskkill
-  └─ network — GitHub, Steam, FACEIT, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (most are removal candidates)
+  ├─ local child processes — ffmpeg, HLAE/CS2, cargo (inherited 3D viewer), PowerShell (HLAE zip), tasklist/taskkill
+  └─ network — GitHub, Steam, FACEIT, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (CS.Money/FACEIT/upstream updater are removal targets)
 ```
 
 Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USERDATA`): `settings.json`, `demo-data/`, `avatars/`, `inventory/`, `training/`, `geometry/`, `theme-art/`, `utility/`, `gallery.json`, `matches.json`, `updates/`, `hlae/`, `steam-client.json`, `demolab.log`. Electron persistent partitions hold Steam Community/FACEIT/marketplace/HLTV cookies. Clips default to `Videos\CS2 Clips`.
@@ -25,39 +25,39 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures. Raw facts and derived caches are separate; pass versions invalidate stale extras.
 - `stats.js`, `profile.js`, `weapons.js`, `economy.js`, `rounds.js`, `deaths.js`, `heat.js`, `utilityStats.js`, `highlights.js`, `killMoves.js`, `playerMeta.js`, `crosshair.js`, `aim.js`, `integrity.js`, `track.js`, `sight.js`, `geometry.js` — analysis and derived facts.
 - `geometry.js` — downloads awpy-data map meshes (SHA-256 checked when manifest provides it) for line-of-sight checks; static collision geometry only (no smokes/doors/penetration).
-- `replay3d.js` — launches/builds `replay/` Rust Dust II viewer (`dust-replay.exe`); upstream WIP, `models.rs` does not compile per commit message; removal/defer candidate.
+- `replay3d.js` — launches/builds `replay/` Rust Dust II viewer (`dust-replay.exe`); upstream WIP, `models.rs` does not compile per commit message; inherited/frozen feature (ADR-0015).
 
 ### Recording / clips (core for highlights)
 
 - `hlae.js` — locates/downloads HLAE, launches CS2 via HLAE `-insecure`, drives console over localhost TCP, kills CS2 on quit.
 - `recorder.js` — schedules `mirv_streams` recording on demo ticks, muxes segments; jobs currently carry `{ demoPath, demoDate, map, player, highlight }` with `highlight.segments`.
-- `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; public gallery/share paths are removal candidates.
+- `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; inherited gallery/share paths remain.
 - `library.js` — clip/montage library JSON in the output folder.
 
-### Ingestion / downloads (mostly removal candidates)
+### Ingestion / downloads (retained; CS.Money/FACEIT removal only)
 
 - `main.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
-- `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. Candidate to remove (manual CS2 downloads + local folders/archive).
-- `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. Removal candidate with Steam download/marketplace features.
+- `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folders/archive are the friend workflow path).
+- `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. **Retained**; remove only FACEIT/CS.Money capture paths.
 - `faceit.js` — FACEIT match history + persistent partition + browser download capture; **to remove**.
-- `steamClient.js` — optional Steam username/password/Guard login via `steam-session`; encrypted refresh token via Electron `safeStorage`; reads storage units via `steam-user` + `globaloffensive`; **candidate to remove**.
+- `steamClient.js` — optional Steam username/password/Guard login via `steam-session`; encrypted refresh token via Electron `safeStorage`; reads storage units via `steam-user` + `globaloffensive`; **retained** (real login/storage smoke test pending).
 - `steam.js` — locates Steam/CS2 via registry + VDF files; reads current Steam user.
 
-### Inventory / investments / marketplaces (removal candidates)
+### Inventory / investments / marketplaces (retained; remove CS.Money only)
 
 - `inventory.js`, `investments.js`, `itemNames.js`, `storeHistory.js`, `marketHistory.js`, `csmoneyHistory.js`, `siteCapture.js`, `avatars.js`.
-- Prices from prices.csgotrader.app / Skinport; Steam Market/inventory APIs; CS.Money capture via debugger-attached BrowserWindow; **out of new direction / remove**.
+- Prices from prices.csgotrader.app / Skinport; Steam Market/inventory APIs; CS.Money capture via debugger-attached BrowserWindow. **Keep inventory/investments/marketplaces; remove only CS.Money.**
 
-### Training / utility / scenarios (removal candidates)
+### Training / utility / scenarios (retained inherited features; frozen)
 
 - `training.js`, `botBrains.js`, `drills.js`, `drillStats.js`, `scenarios.js`, `utility.js`, `lineupImages.js`.
-- Local GSI HTTP server on `127.0.0.1` with random token; writes CS2 `cfg/gamestate_integration_demolab.cfg` and `scripts/ai/demolab/*.kv3`; records training demos. **Out of new direction**.
+- Local GSI HTTP server on `127.0.0.1` with random token; writes CS2 `cfg/gamestate_integration_demolab.cfg` and `scripts/ai/demolab/*.kv3`; records training demos. **Retained; not active development.**
 
 ### UI / social / misc
 
-- `gallery.js` + `docs/share/` — publishes highlights page (qu.ax/catbox, optional Steam identity/stats), short links via is.gd/TinyURL. **Remove**.
+- `gallery.js` + `docs/share/` — publishes highlights page (qu.ax/catbox, optional Steam identity/stats), short links via is.gd/TinyURL. **Retained inherited feature; not active iteration.**
 - `themeArt.js` — extracts map/team/weapon art from CS2 VPK.
-- `hltv.js` — scrapes hltv.org in a window for compare page. Removal candidate.
+- `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads GitHub release installer from upstream `Ze-Chr0ME/demo_lab`, sha256 if provided, runs installer silently on quit/restart. **Must repoint or disable** (disable preferred).
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
 - Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `highlights.js`, `insights.js`, `review.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
@@ -80,7 +80,8 @@ Key implications:
 
 - Keep `store.js`/`parseWorker.js`; add candidate/scoring layer rather than rewrite parsing/storage.
 - Evolve `highlights.js` from one-highlight-per-round into moment/sequence candidates; reuse `killMoves.js`/`aim.js`/`integrity.js` facts.
-- Keep the standard 2D radar replay (`src/renderer/radar/maps.json` 18 entries + `scripts/extract-radars.js`); 3D viewer is out of initial scope.
+- Rework current single-player highlight orchestration (`analysis(file, data, steamid)`, `buildHighlights(data, steamid, opts)`, `highlights:all` defaulting to `mySteamId()`/one `state.who`, `demos:list`/auto summaries using the logged-in user) into team-wide generation for all tracked roster players present in a demo; track roster separately from `settings.steamId`; review/queue/recording support multiple players (ADR-0016).
+- Keep the standard 2D radar replay (`src/renderer/radar/maps.json` 18 entries + `scripts/extract-radars.js`); 3D viewer is inherited/frozen, not an active development target.
 - Recording stays Windows-specific; parsing/analysis should stay headless-friendly for Linux dev/testing.
 
 ## Build / release / tests
@@ -91,10 +92,10 @@ Key implications:
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
 - `tests/` — 182 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
-- `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`); separate `Start 3D Replay.bat`; removal/defer candidate.
+- `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`); separate `Start 3D Replay.bat`; inherited/frozen feature.
 
 ## Network surface
 
 Current upstream endpoints include Steam/Steam Community/store, FACEIT, CSFloat/Skinport/CS.Money, qu.ax/catbox/is.gd/tinyurl, GitHub API/raw/GitHub Pages, HLTV, prices.csgotrader.app, api.skinport.com, awpy-data releases, ByMykel CSGO-API, Steam CDN, local `127.0.0.1` GSI/HLAE console.
 
-Intended fork direction: local-first; remove marketplace/FACEIT/gallery/Steam-login/download endpoints; explicit/cached awpy-data geometry download remains (pin/hash hardening TODO); updater disabled/removed; no hidden calls or uploads.
+Intended fork direction: keep retained inherited features/endpoints; remove CS.Money and FACEIT endpoints; disable/repoint upstream updater; add explicit/cached awpy-data geometry download hardening (pin/hash TODO); no hidden calls or uploads.

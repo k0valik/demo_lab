@@ -1,10 +1,10 @@
 # Highlight pipeline and candidate model
 
-Status: design baseline for ADR-0010 and ADR-0011. This maps the friend workflow onto the existing DemoLab analysis code; it is not a greenfield rewrite.
+Status: design baseline for ADR-0010, ADR-0011 and ADR-0016. This maps the friend workflow onto the existing DemoLab analysis code; it is not a greenfield rewrite.
 
 ## Goal
 
-Turn 8–15 friendly demos per session into a ranked, explainable review queue of interesting moments, without re-parsing demos whenever the scoring changes. The friend reviews and selects clips; final editing happens in DaVinci Resolve (ADR-0014).
+Turn 8–15 friendly demos per session into a ranked, explainable review queue of interesting moments for **all tracked players in the 3–5 friend stack** (not only the logged-in user), without re-parsing demos whenever the scoring changes. The friend reviews and selects clips; final editing happens in DaVinci Resolve (ADR-0014).
 
 ## Existing foundation
 
@@ -14,6 +14,7 @@ Turn 8–15 friendly demos per session into a ranked, explainable review queue o
 - `killMoves.js` stores raw per-kill facts: flick sweep (max view-angle change over the preceding 16 ticks), crosshair placement (`miss`, `above`, `side`, `turn`), spray bullet index, and `lucky`; thresholds are applied at read time (`FLICK_DEG = 25`, `FAST_REACTION_MS = 200` for the highlight tag).
 - `aim.js`/`integrity.js` store per-player shot/engagement facts and compute reaction, time-to-damage, crosshair placement and spray/first-bullet statistics. `integrity.js` uses `FAST_REACTION = 150` for its own anomaly signal; do not conflate it with the 200 ms highlight tag.
 - `highlights.js` currently builds **one highlight per player per round**, combining multikills (default `minMultiKill: 3`), clutches (`minClutch: 2`) and special tags: no-scope, wallbang, smoke, blind, jumpshot, knife, Zeus, flick, fast reaction, lucky, collateral.
+- Current highlight orchestration is **single-player oriented**: `analysis(file, data, steamid)` and `buildHighlights(data, steamid, opts)` take one player; `highlights:all` defaults to `mySteamId()` or a single selected player; `demos:list`/auto-processing summaries use the logged-in user only. Team-wide generation across the tracked roster requires rework (ADR-0016).
 - `recorder.js` records highlight segments via HLAE/CS2 + ffmpeg; `library.js` stores finished clips.
 
 ## Target layers
@@ -51,6 +52,7 @@ Recording jobs (segments + metadata) ──► clip library ──► DaVinci ma
   "demoId": "...",
   "match": { "map": "de_mirage", "date": 1790000000000 },
   "player": { "steamid": "7656119...", "name": "Player A" },
+  "team": { "side": "T", "tracked": true },
   "round": 7,
   "tick": 123456,
   "time": 1929.0,
@@ -99,11 +101,14 @@ Headshot, wallbang, through smoke, blind killer, no-scope, jumpshot, knife/Zeus,
 
 Low-health kills, long-distance headshots, opening kills, fast multikills as a sequence bonus, utility/flash-assisted team sequences, teammate interactions, and confidence-aware scoring. Do not add a signal unless it can be explained in the review UI.
 
-## Roster and configuration
+## Roster, team-wide generation and configuration
 
 - Identify the regular group by **SteamID64**; names are display labels only.
+- Keep a **tracked highlight roster** (3–5 friend stack, configurable) separate from `settings.steamId`/logged-in Steam account. The logged-in user remains for profile/inventory/self views.
+- **Generate candidates for every tracked roster player present in each demo**, not only the logged-in user. Share raw facts/moves/aim/integrity data across players; loop candidate generation over tracked players present in the match. Tag candidates with player SteamID64/name, side/team and roster membership; handle roster subsets and split teams.
+- Default review/queue should show all tracked players' candidates, with player/team filters; recording jobs carry each candidate's player SteamID64 and can queue multiple players from one or more demos.
+- Retain all match participants for team/utility context, flash assists and teammate interactions.
 - Keep the roster in local config (likely a JSON settings/roster file; avoid adding a TOML parser dependency just for this).
-- Prioritize roster players but retain all match participants for team/utility context.
 - Detection settings currently live under `settings.json` (`detection.minMultiKill`, `minClutch`, `specials`, timing pads). Extend with configurable weights/thresholds rather than hard-coding new values.
 - Proposed local config sketch:
 
@@ -140,15 +145,17 @@ Actual file location/schema is still open; values above are placeholders.
 ## Implementation slices
 
 1. **Candidate layer:** add normalized moment/sequence candidate builder alongside `highlights.js`; preserve round grouping as an option; tests for multiple candidates in one round.
-2. **Roster + direct signals:** SteamID64 roster config, single-kill ranking, existing tags/attributes, candidate evidence/explanation.
-3. **Aim/sequence signals:** connect `moves`/`aim`/`integrity` facts with confidence; add fast-multikill/clutch/entry/low-health/etc. as justified.
-4. **Review + recording:** candidate review UI, manual selection, clip segments, recorder job metadata and DaVinci manifest.
-5. **Feedback/tuning:** local good/not-interesting/missed feedback and threshold tuning.
+2. **Team-wide roster orchestration:** separate tracked roster from logged-in account; generate candidates for all tracked players present in a demo from shared facts; update `analysis`/`highlights:all`/`demos:list`/auto summaries; tests with multiple tracked players in one round/demo.
+3. **Roster + direct signals:** SteamID64 roster config, single-kill ranking, existing tags/attributes, candidate evidence/explanation.
+4. **Aim/sequence signals:** connect `moves`/`aim`/`integrity` facts with confidence; add fast-multikill/clutch/entry/low-health/etc. as justified.
+5. **Review + recording:** team-wide candidate review UI with player filters, manual selection, clip segments, recorder job metadata (multi-player) and DaVinci manifest.
+6. **Feedback/tuning:** local good/not-interesting/missed feedback and threshold tuning.
 
 ## Open questions
 
 - Final tag catalog, default weights and thresholds after calibrating on real demos.
-- Roster/scoring config file shape and UI.
+- Roster/scoring config file shape and UI; how the tracked roster is selected per demo/session (default whole roster vs subset).
+- Whether candidates for non-roster players should ever be shown (default: only tracked roster; all participants remain context).
 - Whether `highlights.js` round highlights remain a visible grouping or become purely a clip-building helper.
 - How much aim/visibility analysis is worth the compute for every demo versus on-demand review.
 - Manifest format and whether DaVinci import via EDL/FCPXML is worth adding.

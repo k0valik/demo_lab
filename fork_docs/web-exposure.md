@@ -8,8 +8,8 @@ The current app is an Electron desktop app whose main process directly uses:
 
 - local filesystem and `%APPDATA%` paths
 - child processes: ffmpeg, HLAE/CS2, `cargo`, PowerShell, `tasklist/taskkill`
-- native modules: native demoparser `.node` (and `koffi` FFI to `steam_api64.dll` while Steam GC code remains; removal candidate)
-- worker threads, Electron `BrowserWindow`/`session`/`safeStorage`, persistent cookie partitions (Steam/marketplace partitions are removal candidates)
+- native modules: native demoparser `.node`, `koffi` FFI to `steam_api64.dll` (retained Steam GC/download feature)
+- worker threads, Electron `BrowserWindow`/`session`/`safeStorage`, persistent cookie partitions (Steam/marketplace; FACEIT/CS.Money partitions are removed)
 - Windows-only recording/injection path (HLAE + CS2)
 
 A browser page cannot directly do those things. Exposing a web UI means splitting the system.
