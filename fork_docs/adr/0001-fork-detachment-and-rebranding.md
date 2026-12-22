@@ -13,15 +13,16 @@
 - Add a short fork note to `README.md`: fork of `Ze-Chr0ME/demo_lab`, maintained by k0valik, detached, no upstream compatibility/support.
 - Do not blindly rename historical docs/comments; update functional identity and links.
 - The auto-updater must **not** target upstream. Either remove it or point it at `k0valik/demo_lab`; disabling it is preferred for a few friends.
-- Update package/build identity, release script, GitHub links and userData/output naming as needed. Final display name is still TBD.
+- Update package/build identity, release script, GitHub links and userData/output naming as needed. Final display name is still TBD; `DemoLab` remains the working name.
 - No migration/backwards-compatibility work for old upstream data or paths.
 
 ## Consequences
 
 - Friend builds can never silently update from upstream.
 - Some upstream docs/screenshots may still mention upstream names until rewritten; that is acceptable.
-- Rebranding touches `package.json`, `package-lock.json`, `src/main.js`, `src/lib/updater.js`, `scripts/release.js`, `README.md`, and gallery/docs URLs only if that feature remains.
+- Rebranding touches `package.json`, `pnpm-lock.yaml`, `src/main.js`, `src/lib/updater.js`, `scripts/release.js`, `README.md`, and gallery/docs URLs only if that feature remains.
 
 ## See also
 
 - [`../rebranding.md`](../rebranding.md)
+- [`../review-workflow.md`](../review-workflow.md)

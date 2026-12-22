@@ -4,7 +4,7 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 
 ## Constraints
 
-- The app is Electron + native Windows addon (`demoparser2.win32-x64-msvc.node`), `koffi`, HLAE/CS2/ffmpeg and Windows-specific paths (`%APPDATA%`, `tasklist/taskkill`, PowerShell). Linux cannot run the full recording path.
+- The app is Electron + native Windows addon (`demoparser2.win32-x64-msvc.node`), HLAE/CS2/ffmpeg and Windows-specific paths (`%APPDATA%`, `tasklist/taskkill`, PowerShell). Linux cannot run the full recording path. (`koffi`/Steam GC code is a removal candidate with local-only ingestion.)
 - Tests are `node:test` files in `tests/`; run with `pnpm test` (182 tests currently).
 - Dependencies are installed with pnpm; the app itself is not built/run in CI yet.
 
@@ -25,7 +25,7 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 ## Possible later additions
 
 - `actionlint` / workflow security linting if workflows grow.
-- Rust `cargo fmt --check`, `cargo clippy`, `cargo audit` once `replay/` compiles and stays.
+- Rust `cargo fmt --check`, `cargo clippy`, `cargo audit` only if `replay/` stays; current direction is to remove/defer the 3D viewer.
 - Installer build artifact/upload once packaging is stabilized.
 
 ## Windows Docker container?
@@ -45,4 +45,4 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 
 - Do we build the Windows installer in CI or locally on a Windows machine?
 - How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows.)
-- Do we keep Rust `replay/` and add `cargo check/build` to CI? Only if kept.
+- Do we keep Rust `replay/` and add `cargo check/build` to CI? Current preference: remove/defer, so no Cargo CI by default.
