@@ -104,8 +104,8 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 
 ### Installer (recommended)
 
-1. No k0valik fork release has been published yet. Fork installers will appear on the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases); upstream installers are not fork builds.
-   When available, the installer installs for your Windows account only (no admin rights), with the pinned ffmpeg and HLAE archive included.
+1. Download the latest Windows installer from the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases/latest) (first release: [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0)); upstream installers are not fork builds.
+   The installer installs for your Windows account only (no admin rights), with the pinned ffmpeg and HLAE archive included. If you prefer, use the source-run steps below.
 2. Open the **player card → Settings → Recording** and use **Check installed version → Install HLAE** to install the bundled HLAE.
 3. Hover the status dots in the top bar to check **CS2**, **ffmpeg** and **Recorder** (HLAE).
    CS2 shows amber when installed but closed; ffmpeg and Recorder should be green.
@@ -489,7 +489,8 @@ the vendored binaries and checksum pin.
 
 <br>
 
-An installed DemoLab checks for a new [GitHub release](https://github.com/k0valik/demo_lab/releases) at
+The latest release is on the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases/latest);
+the first release is **v1.0.0**. An installed DemoLab checks for a new [GitHub release](https://github.com/k0valik/demo_lab/releases) at
 start and every 6 hours, downloads it in the background (checked against GitHub's sha256) and shows an
 **Update** button in the top bar that restarts into the new version. Otherwise it installs when you close
 DemoLab. Matches, settings, lineups and the install folder are kept. **Settings → Updates** has the release

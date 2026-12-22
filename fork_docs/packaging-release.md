@@ -1,6 +1,6 @@
 # Packaging, tagged Windows releases and GitHub OIDC verified builds
 
-Status: implemented in `.github/workflows/release.yml` (tag-driven + build-only dry run); first release has not been published yet. Goal: when ready, the user can give the friend a tagged GitHub Release link to an installer (and companion artifacts) built on GitHub's Windows runners from the repo checkout/commit/tag, with GitHub OIDC build provenance/attestation.
+Status: implemented in `.github/workflows/release.yml` (tag-driven + build-only dry run); first release **v1.0.0** was published on 2026-12-22 from run [51031800366](https://github.com/k0valik/demo_lab/actions/runs/51031800366). Goal: the friend can download a tagged GitHub Release installer (and companion artifacts) built on GitHub's Windows runners from the repo checkout/commit/tag, with GitHub OIDC build provenance/attestation.
 
 ## What "GitHub OIDC verified build" means here
 
@@ -78,10 +78,10 @@ Workflow: `.github/workflows/release.yml`. Trigger: pushing a tag `v<version>` (
 - [x] Bundle pinned HLAE archive + license in the installer; 3D viewer packaging decision remains open.
 - [x] Keep updater pointed at `k0valik/demo_lab`; require GitHub SHA-256 digest; rework `scripts/release.js`; update README docs/copy.
 - [x] Add Windows build/release workflow on `v*` tags with GitHub OIDC attestation, checksum, attestation bundle and GitHub Release publishing.
-- [ ] Protect tags/environment; least-privilege permissions; dry-run build without publishing.
-- [ ] Run `gh attestation verify` on a built artifact; optionally add Authenticode later if desired.
+- [ ] Protect tags/environment; least-privilege permissions (dry-run build without publishing works: run [51031094578](https://github.com/k0valik/demo_lab/actions/runs/51031094578)).
+- [x] Run `gh attestation verify` on the built/released artifact; optionally add Authenticode later if desired.
 - [ ] Download/install/run the release installer on Windows (real validation deferred per ADR-0017).
-- [ ] Publish the first release (`v1.0.0`) and give the friend the GitHub Release link; first release intentionally deferred for now.
+- [x] Publish the first release (`v1.0.0`) and verified its assets: https://github.com/k0valik/demo_lab/releases/tag/v1.0.0. Still to do: give the friend the link after Windows validation.
 
 ## Open questions
 
@@ -90,4 +90,4 @@ Workflow: `.github/workflows/release.yml`. Trigger: pushing a tag `v<version>` (
 - Which optional artifacts are actually useful (portable zip, SBOM format)?
 - Do we need Windows Docker/host validation before tagging, and should release build also run parser/analysis smoke tests against `/demos/`?
 - Do we want Authenticode signing later for SmartScreen/publisher identity, or stay with GitHub OIDC verified builds only?
-- First release is intentionally deferred until the remaining small side fixes are done; no tag/release has been created.
+- First release `v1.0.0` is published; Windows install/runtime validation is still pending.

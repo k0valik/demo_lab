@@ -28,13 +28,13 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 - Rust `cargo fmt --check`, `cargo clippy`, `cargo audit` only if we start touching `replay/`; the 3D viewer is inherited/frozen and not an active development target.
 - Windows build CI + tagged GitHub Release with GitHub OIDC verified build/attestation once packaging is stabilized (ADR-0018).
 
-## Windows build CI and tagged releases (implemented, ADR-0018; first release deferred)
+## Windows build CI and tagged releases (implemented, ADR-0018; `v1.0.0` released)
 
 - `.github/workflows/release.yml` on `v*` tags (and build-only `workflow_dispatch`) on `windows-latest`: verify tag/version, run `pnpm check` + audit, build NSIS installer with exact-pinned `electron-builder`, generate `SHA256SUMS`, publish GitHub Release on `k0valik/demo_lab`.
 - FFmpeg is fetched at build time from its exact pinned FFmpeg-Builds release and SHA-256 verified; HLAE `v2.193.2` archive is staged and bundled; demoparser `.node` hashes are checked against `vendor/demoparser2/SHA256SUMS`; 3D viewer packaging remains open.
 - Artifacts are attested with GitHub OIDC build provenance (`id-token: write`, `attestations: write`, `contents: write` scoped to release job) tying them to repo/workflow/commit/tag on GitHub runners; verification uses `gh attestation verify`. The updater requires GitHub's SHA-256 asset digest.
 - No Authenticode requirement for the initial goal (optional/deferred; OIDC provenance does not remove SmartScreen warnings).
-- `scripts/release.js` tags/pushes `v<version>`; no local build/publish. Version is `1.0.0`; no tag/release has been created yet.
+- `scripts/release.js` tags/pushes `v<version>`; no local build/publish. Version `1.0.0` was released as [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0) on 2026-12-22 (after a successful dry run); release asset checksum and `gh attestation verify` passed.
 - See [`packaging-release.md`](packaging-release.md).
 
 ## Windows Docker / Windows host validation

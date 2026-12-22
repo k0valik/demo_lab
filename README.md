@@ -103,7 +103,7 @@ A képek a jelenlegi asztali felületről készültek. A játékoskártya a jobb
 
 ### Telepítővel (ajánlott)
 
-1. A Windows-telepítő a [k0valik/demo_lab Releases](https://github.com/k0valik/demo_lab/releases) oldalon érhető el, amikor egy kiadás elkészül. Ha még nincs ott letölthető telepítő, használd a lentebbi, forrásból indító útmutatót. A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és tartalmazza a rögzített ffmpeg-et, valamint a HLAE csomagot.
+1. Töltsd le a legfrissebb Windows-telepítőt a [k0valik/demo_lab kiadásai](https://github.com/k0valik/demo_lab/releases/latest) oldalról (az első kiadás a [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0)). A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és tartalmazza a rögzített ffmpeg-et, valamint a HLAE csomagot. Ha mégis forrásból indítanád, használd a lentebbi útmutatót.
 2. Nyisd meg a jobb felső sarokban a **játékoskártyát → Beállítások → Felvétel**, és a **HLAE frissítések** részben telepítsd a csomagolt HLAE-t.
 3. A felső sáv állapotjelzőivel ellenőrizd, hogy a **CS2**, az **ffmpeg** és a **Recorder** (HLAE) rendben van-e. A CS2 sárga lehet, ha telepítve van, de éppen nem fut; az ffmpeg és a Recorder legyen zöld. Linuxos fejlesztői builden a Recorder helyett a **Parser** állapotjelző látható.
 
@@ -474,7 +474,7 @@ A `src/lib/parser.js` betölti a platformhoz illeszkedő mellékelt binárist, �
 
 <br>
 
-A telepített DemoLab induláskor és 6 óránként új [GitHub-kiadást](https://github.com/k0valik/demo_lab/releases) keres, letölti a háttérben (a GitHub SHA-256 hash-ével ellenőrizve), és egy **Frissítés** gombot jelenít meg a felső sávban; erre kattintva újraindul a frissített verzióval. Egyébként a DemoLab bezárásakor települ. A meccsek, a beállítások, a lineupok és a telepítési mappa megmaradnak. A **Beállítások → Frissítések** részben megtalálod a kiadási megjegyzéseket, az „Ellenőrzés most” gombot és a be- és kikapcsolót. Forrásból futtatva a DemoLab csak jelzi az új kiadásokat (`git pull` a frissítéshez).
+A legfrissebb kiadás a [k0valik/demo_lab Releases](https://github.com/k0valik/demo_lab/releases/latest) oldalon érhető el; az első kiadás a **v1.0.0**. A telepített DemoLab induláskor és 6 óránként új [GitHub-kiadást](https://github.com/k0valik/demo_lab/releases) keres, letölti a háttérben (a GitHub SHA-256 hash-ével ellenőrizve), és egy **Frissítés** gombot jelenít meg a felső sávban; erre kattintva újraindul a frissített verzióval. Egyébként a DemoLab bezárásakor települ. A meccsek, a beállítások, a lineupok és a telepítési mappa megmaradnak. A **Beállítások → Frissítések** részben megtalálod a kiadási megjegyzéseket, az „Ellenőrzés most” gombot és a be- és kikapcsolót. Forrásból futtatva a DemoLab csak jelzi az új kiadásokat (`git pull` a frissítéshez).
 
 Kiadás publikálásához emeld meg a `version` értékét a `package.json` fájlban, commitolj és pusholj a `main` ágra, majd futtasd a `pnpm run release` parancsot. Ez létrehozza és pusholja a `v<version>` taget; a GitHub Actions **Release** workflow Windowson felépíti a telepítőt, ellenőrzi a rögzített binárisokat, attestationnel látja el, és publikálja a GitHub kiadást. Előbb száraz futást is indíthatsz: **Actions → Release → Run workflow**.
 

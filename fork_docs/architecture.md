@@ -91,7 +91,7 @@ Key implications:
 ## Build / release / tests
 
 - `scripts/dist.js` — electron-builder NSIS Windows/Linux package; fetches and SHA-256-verifies pinned FFmpeg into `build/ffmpeg`, stages pinned HLAE into `build/hlae` on Windows.
-- `scripts/release.js` — creates and pushes tag `v<version>`; `.github/workflows/release.yml` builds the installer on `windows-latest`, attests it with GitHub OIDC, and publishes the GitHub Release on `k0valik/demo_lab` (first release not yet published).
+- `scripts/release.js` — creates and pushes tag `v<version>`; `.github/workflows/release.yml` builds the installer on `windows-latest`, attests it with GitHub OIDC, and publishes the GitHub Release on `k0valik/demo_lab` (first release `v1.0.0` published 2026-12-22).
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
