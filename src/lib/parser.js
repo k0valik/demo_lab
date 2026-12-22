@@ -1,6 +1,6 @@
-// Loads the demo parser. Prefers our own build in vendor/demoparser2 (demoparser master 45ca85a plus
-// vendor/demoparser2/rush-fixes.patch, which makes rush_001 demos readable) and falls back to the
-// official npm package. DEMOLAB_PARSER=npm forces the npm package (used for regression tests).
+// Loads the demo parser. Prefers our own build in vendor/demoparser2 (LaihoE/demoparser pinned in
+// vendor/demoparser2/BASE_COMMIT, built by the Parser workflow) and falls back to the official npm
+// package. DEMOLAB_PARSER=npm forces the npm package (used for regression tests).
 const path = require('path');
 const fs = require('fs');
 
