@@ -1,6 +1,6 @@
 # Things to strip / remove
 
-Removal scope is intentionally narrow (ADR-0004/0015). No feature code has been removed yet. Confirm before deleting; do not strip unrelated inherited features.
+Removal scope is intentionally narrow (ADR-0004/0015). CS.Money/FACEIT code and UI were removed in `49e01b7`; updater points at `k0valik/demo_lab`. Do not strip unrelated inherited features.
 
 ## Confirmed removals
 
@@ -17,7 +17,7 @@ Removal scope is intentionally narrow (ADR-0004/0015). No feature code has been 
   - Remove FACEIT room/download/capture paths and partitions; keep Steam GC/Community match download.
 - **Upstream auto-updater** (security/fork detachment, not a feature preference)
   - `src/lib/updater.js` and `main.js` update IPC/auto-check/`will-quit` install path; `scripts/release.js` repo/title
-  - Either delete the feature (preferred for a few friends) or repoint to `k0valik/demo_lab` with exact-pinned/hashed releases. Never leave `Ze-Chr0ME/demo_lab` in packaged builds.
+  - Repointed to `k0valik/demo_lab`; never leave `Ze-Chr0ME/demo_lab` in packaged builds.
 
 ## Retained inherited features — do not strip (ADR-0015)
 

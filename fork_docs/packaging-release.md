@@ -16,9 +16,9 @@ Status: design baseline for ADR-0018. Goal: when ready, the user can give the fr
   - `asar: false`; `files`: `src/**/*`, `vendor/**/*`, `package.json`; `extraResources`: `build/ffmpeg/ffmpeg.exe` → `resources/ffmpeg/`, and `replay/target/release/dust-replay.exe` → `resources/replay/`.
   - `win.target`: `nsis` x64; `nsis`: per-user, changeable install dir, desktop shortcut, `artifactName: CS2-DemoLab-Setup-${version}.${ext}`.
 - `scripts/dist.js`: copies a locally found `ffmpeg.exe` into `build/ffmpeg`, then runs electron-builder `win: ['nsis']`, `publish: 'never'`. `electron-builder` is **not** currently in devDependencies (script suggests `pnpm add -D electron-builder@26`).
-- `scripts/release.js`: local build + `gh release create` using updater `REPO` (currently upstream `Ze-Chr0ME/demo_lab`). Needs replacing for CI/tag-driven releases on `k0valik/demo_lab`.
-- `src/lib/updater.js`: targets upstream GitHub releases; ADR-0001 requires disable or repoint to `k0valik/demo_lab`. If kept, it consumes GitHub release assets/digests; if disabled, release does not need updater metadata.
-- Runtime prerequisites: Windows 10/11 x64, Steam, CS2, Visual C++ Redistributable x64. `ffmpeg.exe` is bundled (no `ffprobe.exe`); HLAE is currently downloaded at runtime from `releases/latest` (pinning TODO); demoparser `.node` is vendored; the 3D Rust viewer is inherited/frozen and WIP/noncompiling upstream.
+- `scripts/release.js`: local build + `gh release create` using updater `REPO` (`k0valik/demo_lab`). Needs replacing for CI/tag-driven releases on `k0valik/demo_lab`.
+- `src/lib/updater.js`: points at `k0valik/demo_lab` releases; consumes GitHub release assets/digests. Updater stays enabled unless changed later.
+- Runtime prerequisites: Windows 10/11 x64, Steam, CS2, Visual C++ Redistributable x64. `ffmpeg.exe` is bundled (no `ffprobe.exe`); HLAE is pinned to `v2.193.2` + SHA-256 and downloaded at runtime; demoparser `.node` is rebuilt from pinned upstream in `.github/workflows/parser.yml` with `SHA256SUM`; the 3D Rust viewer is inherited/frozen and WIP/noncompiling upstream.
 
 ## Planned release workflow
 
@@ -59,9 +59,9 @@ Trigger: pushing a tag `v<version>` (for example `v1.2.0`); optionally a `workfl
 | Portable zip                                       | Optional             | Only if useful; electron-builder target/config change                                                                          |
 | `latest.yml` / updater metadata                    | Only if updater kept | If updater disabled (preferred), omit                                                                                          |
 | 3D replay executable (`dust-replay.exe`)           | Inherited/frozen     | Currently WIP/noncompiling; decide omit/build before release                                                                   |
-| HLAE                                               | External/pinned      | Currently runtime download `releases/latest`; must pin exact release + SHA-256 (bundle or verified download)                   |
+| HLAE                                               | External/pinned      | Pinned `v2.193.2` + SHA-256 runtime download (or bundle decision pending)                                                      |
 | ffmpeg                                             | Bundled in installer | Exact-pinned build + checksum; no ffprobe bundled                                                                              |
-| Demoparser `.node`                                 | Bundled              | Vendored hash verified against pinned rebuild                                                                                  |
+| Demoparser `.node`                                 | Bundled              | Built in Windows CI from pinned upstream commit; hash checked against `vendor/demoparser2/SHA256SUM`                           |
 | Source archives                                    | Automatic            | GitHub-generated source zip/tar.gz                                                                                             |
 
 ## OIDC / signing notes
@@ -78,7 +78,7 @@ Trigger: pushing a tag `v<version>` (for example `v1.2.0`); optionally a `workfl
 - [ ] Pin ffmpeg binary/version/checksum for CI; decide how CI obtains it.
 - [ ] Rebuild/pin demoparser binary and record SHA-256; verify hash in build.
 - [ ] Decide HLAE pinning/bundling and 3D viewer packaging entry.
-- [ ] Decide updater disable vs repoint to `k0valik/demo_lab`; update/retire `scripts/release.js` and updater docs.
+- [ ] Keep updater pointed at `k0valik/demo_lab`; update/retire `scripts/release.js` and updater docs.
 - [ ] Add Windows build/release workflow on `v*` tags with GitHub OIDC attestation, checksums and GitHub Release publishing.
 - [ ] Protect tags/environment; least-privilege permissions; dry-run build without publishing.
 - [ ] Verify artifacts with `gh attestation verify`; optionally add Authenticode later if desired.

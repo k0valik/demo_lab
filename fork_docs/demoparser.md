@@ -1,12 +1,12 @@
 # Demoparser rebuild, pinning and integration
 
-Status: proposed (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a prebuilt native addon loaded into Electron worker threads via `src/lib/parser.js`. Upstream repo: `https://github.com/LaihoE/demoparser`.
+Status: implemented pin + CI build path (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a native addon loaded into Electron worker threads via `src/lib/parser.js`, rebuilt from pinned upstream in GitHub Actions. Upstream repo: `https://github.com/LaihoE/demoparser`.
 
 ## Current setup
 
 - `src/lib/parser.js` prefers `vendor/demoparser2/demoparser2.win32-x64-msvc.node`, falls back to npm `@laihoe/demoparser2` (currently `0.42.0`). `DEMOLAB_PARSER=npm` forces npm.
-- `vendor/demoparser2/BASE_COMMIT` = `dd71c09b32fb7ada7597bd83390a2ec3d3cd3812`; README says `LaihoE/demoparser` `dd71c09` + `rush-fixes.patch` (Rush serializer version lookup + 32-bit `qangle_precise`; the patch also includes CS2 14197 fixed8 encoder handling).
-- `parser.js` header comment is stale (`45ca85a`); README/BASE_COMMIT are the accurate ones. Fix the comment when touching parser code.
+- `vendor/demoparser2/BASE_COMMIT` = `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` (latest `main` on 2026-12-22; 14 commits after `v0.42.2`/`dd71c09`). `rush-fixes.patch` was removed; Rush support is explicitly not a parser target, and latest upstream already contains the `fixed8` encoder fix.
+- `.github/workflows/parser.yml` checks out that exact upstream commit on `windows-latest`, verifies it against `BASE_COMMIT`, builds with pinned Rust `1.100.1`, smoke-tests exports, checks/pins `vendor/demoparser2/SHA256SUM`, and uploads the addon artifact. Build scripts `src/csgoproto/build.rs` and `src/parser/build.rs` are stubbed to avoid protoc/network and use upstream's committed generated tables.
 - Vetting: binary imports only standard Win32/CRT/bcrypt/advapi/ntdll APIs, exports only `napi_register_module_v1`, no network/process/registry APIs or suspicious URLs/commands; looks like a normal Rust N-API build. Still an unverified prebuilt binary — replace it.
 - The parser is a Rust crate + NAPI binding (`LaihoE/demoparser`), not a Go/JS parser. A ChatGPT suggestion to switch to `demoinfocs-golang` v6 was considered; it is **not** being adopted now.
 
@@ -21,8 +21,8 @@ Status: proposed (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win3
 
 Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `https://github.com/LaihoE/demoparser` locally at an exact commit (outside tracked repo or gitignored `/upstream/`) and work against its source/tests/patch behavior; record the commit and findings in [`references.md`](references.md). Keep local clones outside the tracked repo and do not vendor unverified changes. Verify parser property/event names against CS2/Half-Life wikis and known CS2 repos; label behavior not exercised on real demos as unverified. When runtime validation starts, parse user-provided demos from gitignored `/demos/` under Windows (Windows host or Windows Docker image) and inspect normalized output.
 
-1. Pick a later `LaihoE/demoparser` commit that supports current CS2 demos (and Rush if still needed).
-2. Re-apply/replace `rush-fixes.patch` on that checkout; keep the patch in-tree with exact base commit recorded.
+1. Pick a later `LaihoE/demoparser` commit that supports current CS2 demos (done: `857808f`).
+2. Keep the exact base commit in `vendor/demoparser2/BASE_COMMIT`; no patch is needed for the non-Rush target.
 3. Build reproducibly:
    - Rust toolchain version pinned (record in `rust-toolchain.toml` or docs).
    - `src/csgoproto/build.rs` stub if `protoc` not desired; remove `voice` feature if present (per upstream README).
@@ -42,6 +42,6 @@ Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `https://github.com/L
 ## Open questions
 
 - Which upstream commit/version is needed for the current CS2 build at implementation time?
-- Do we need Rush support? If not, the patch surface shrinks.
-- Do we ship the `.node` binary or build it in Windows CI?
+- Rush support is dropped; the parser patch surface is gone.
+- The `.node` binary is built in Windows CI and its SHA-256 is pinned in `vendor/demoparser2/SHA256SUM`.
 - What exact normalized schema/adapter interface should `parser/` expose? Keep it thin and shaped around existing `demo.js` needs first.

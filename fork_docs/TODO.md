@@ -13,7 +13,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 ## Phase 1 — detach and rebrand
 
 - [x] Add a short fork note to `README.md` (fork of `Ze-Chr0ME/demo_lab`, maintained by `k0valik`, detached, no upstream compatibility/support).
-- [x] Point the auto-updater at `k0valik/demo_lab` (repointed; never upstream. Decide whether to disable it before the first release).
+- [x] Point the auto-updater at `k0valik/demo_lab` (stays repointed; never upstream).
 - [x] Update `package.json` / `pnpm-lock.yaml` ownership identity: `author`/`repository` set to `k0valik`; `name`, `appId`, `productName`, shortcut/artifact names kept as DemoLab.
 - [x] Update `scripts/release.js` (uses updater `REPO`/title) and `src/main.js` `shell:github` link.
 - [x] Keep `%APPDATA%\cs2-demolab` and existing output folder names; no migration code.
@@ -28,7 +28,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [x] Pin `electron` to `44.9.1` and add exact overrides `adm-zip 0.6.1`, `steam-appticket 2.0.1`, `protobufjs 7.6.6`; `pnpm audit --audit-level high` is clean.
 - [x] Add blocking `pnpm audit --audit-level high` CI job.
 - [x] Push to GitHub so Dependabot/CI/CodeQL/dependency-review run (remote `main` at `0b7ee8a`; pushing works via user `GH_TOKEN`, never print credentials).
-- [ ] Check the first CI/CodeQL/Dependabot runs after push and resolve any failures.
+- [ ] Check the first CI/CodeQL/Dependabot runs after push and resolve any failures. (CI test-runner/line-ending fix landed in `c02f95b`; verify next run.)
 - [x] Pin HLAE to `v2.193.2` + archive SHA-256 (`44eec643…e0dd86`); removed `releases/latest` and size-only acceptance.
 - [ ] Deferred until real-life validation (ADR-0017): manually smoke-test real Steam login/storage flow with the `steam-appticket 2.0.1` override (Steam login/inventory/download remain per ADR-0015). Until then, study upstream source/tests statically and keep tests/mocks green.
 - [ ] Let Dependabot handle future bumps; verify its PRs pass `pnpm check` + audit.
@@ -45,7 +45,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 
 - [x] Write ADRs/design docs for the analysis pipeline/candidate model, local ingestion/archive, review workflow, 2D replay/maps and clip handoff (no specific NLE required).
 - [ ] Add local demo archive workflow (configurable archive folder/copy-on-import, metadata; keep local replays folder scanning + Steam download). See ADR-0013.
-- [ ] Add normalized parser adapter seam around `parser.js`; keep Rust NAPI initially; fix stale `45ca85a` comment. See ADR-0006.
+- [ ] Add normalized parser adapter seam around `parser.js`; keep Rust NAPI initially. See ADR-0006.
 - [ ] Implement candidate layer (moment + sequence candidates, multiple per round, clip suggestions) alongside/evolving `highlights.js`; tests for multiple moments in one round. See ADR-0011.
 - [ ] **Rework highlights from single-player/logged-in-user to team-wide tracked roster:** separate roster config from `settings.steamId`; generate candidates for all tracked players present in each demo from shared facts; update `analysis`/`buildHighlights` orchestration, `highlights:all`, `demos:list`, auto-processing summaries, renderer player filters, recording jobs/library metadata and tests for multiple tracked players/queueing. See ADR-0016.
 - [ ] Add SteamID64 tracked-roster config and configurable scoring weights/thresholds; preserve existing signals and add high-value missing ones (fast multikills, first-bullet, low-health, entry, teammate/utility context).
@@ -57,8 +57,8 @@ Live status and router for the fork. Check items off as they land; keep it short
 
 ## Phase 5 — parser, CI, web investigation
 
-- [ ] Clone `LaihoE/demoparser` upstream locally at an exact commit for static source study/patch work; log findings in [`references.md`](references.md).
-- [ ] Pick a later `LaihoE/demoparser` checkout, rebuild the native parser reproducibly, and remove/replace the vendored prebuilt binary. See [`demoparser.md`](demoparser.md).
+- [x] Clone `LaihoE/demoparser` at `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` for static source study; logged findings in [`references.md`](references.md).
+- [ ] Rebuild the native parser in Windows CI (`.github/workflows/parser.yml`), replace the vendored binary and pin its SHA-256. See [`demoparser.md`](demoparser.md).
 - [ ] Add parser rebuild validation / friendly demo corpus tests; keep Windows CI validation and decide installer build in CI. See [`ci-validation.md`](ci-validation.md). Real-demo/Steam/HLAE validation is deferred (ADR-0017).
 - [x] Pin/record map geometry to awpy-data release `2000955` with `geometry.zip` SHA-256 verification; cached-mesh/offline behavior preserved and tested.
 - [ ] Deferred: spike headless-core + browser-UI split only if Linux/Docker/LAN review is still worth it. See [`web-exposure.md`](web-exposure.md).
@@ -70,13 +70,13 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [ ] Decide inherited 3D replay packaging (`dust-replay.exe` extraResources; WIP/noncompiling) and whether to bundle pinned HLAE (runtime download now pinned to `2.193.2` + SHA-256; no `releases/latest`).
 - [ ] Add Windows GitHub Actions release workflow on `v*` tags: verify tag matches `package.json`, run `pnpm check` + audit, build NSIS installer on `windows-latest`, generate `SHA256SUMS`/SBOM/release notes, publish GitHub Release on `k0valik/demo_lab`.
 - [ ] Add GitHub OIDC artifact attestation/provenance for release artifacts (`id-token: write`, `attestations: write`, `contents: write` scoped to release job; actions pinned by SHA); verify with `gh attestation verify`; no long-lived secrets. Authenticode signing is optional/deferred.
-- [ ] Rework/retire local `scripts/release.js` and updater target/behavior (disable preferred or repoint to `k0valik/demo_lab` with verified hashes); update README install/release instructions.
+- [ ] Rework/retire local `scripts/release.js` and updater release verification (updater stays pointed at `k0valik/demo_lab`); update README install/release instructions.
 - [ ] Decide companion artifacts (checksums required; SBOM/attestation/portable zip/other optional; `latest.yml` only if updater kept).
 - [ ] Once available, download/install/run the tagged release installer on Windows (real validation deferred per ADR-0017) and give the friend the GitHub Release link.
 
 ## Research / prior art (static-first, ADR-0017)
 
-- [ ] Maintain [`references.md`](references.md) with CS2/Half-Life wiki pages, known CS2 repos, local `LaihoE/demoparser` (`https://github.com/LaihoE/demoparser`) clone commit and findings, and prior-art repos brought by the user (URL/commit/license/borrowed ideas).
+- [x] Record `LaihoE/demoparser` clone commit/findings in [`references.md`](references.md); keep adding CS2/Half-Life wiki pages, known CS2 repos and prior-art repos brought by the user (URL/commit/license/borrowed ideas).
 - [ ] Cross-check parser event/property names and game semantics against references; add unit tests/fixtures where possible; mark inferred/runtime-unverified behavior.
 - [ ] Keep real CS2 demos in gitignored `/demos/` (`*.dem`/`*.dem.info` also ignored); never commit real demos.
 - [ ] Plan/implement Windows validation harness: Windows Docker image/container (or Windows host) parses `/demos/` and outputs inspectable normalized `demo-data`/analysis facts; Linux cannot run Windows containers.
