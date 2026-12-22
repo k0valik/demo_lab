@@ -692,7 +692,7 @@ svg {
   cursor: default;
   opacity: 0.6;
 }
-@media (max-width: 1350px) {
+@media (max-width: 1535px) {
   .update-pill {
     padding: 0 9px;
   }
@@ -19231,4 +19231,31 @@ table.sb {
 .action-bar .btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* The update pill appears only when a release is available; make room for it in the top bar
+   without letting the navigation compress or overlap it. */
+.topbar:has(.update-pill:not(.hidden)) .brand-name {
+  display: none;
+}
+.topbar:has(.update-pill:not(.hidden)) .status-row .lbl {
+  display: none;
+}
+@media (min-width: 1221px) and (max-width: 1650px) {
+  .topbar:has(.update-pill:not(.hidden)) .psearch {
+    width: 190px;
+  }
+}
+@media (max-width: 1410px) {
+  .topbar:has(.update-pill:not(.hidden)) .status {
+    display: none;
+  }
+}
+@media (max-width: 1280px) {
+  .topbar:has(.update-pill:not(.hidden)) .topnav .nav-lbl {
+    display: none;
+  }
+  .topbar:has(.update-pill:not(.hidden)) .nav-item .nav-lbl {
+    display: block;
+  }
 }

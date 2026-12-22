@@ -636,8 +636,8 @@
       "hu": "A DemoLab itt forráskódból fut, ezért nem tudja magát lecserélni: az új verziókat git pull-lal szerezd be. Az alábbi ellenőrzés így is megmutatja a legújabb kiadást."
     },
     "new_versions_come_from_demolab_s_github_releases_the": {
-      "en": "New versions come from DemoLab’s GitHub releases. They download in the background and install when you click “Restart to update” or close DemoLab. Your matches, settings and lineups are kept.",
-      "hu": "Az új verziók a DemoLab GitHub kiadásaiból jönnek. Háttérben letöltődnek, és akkor települnek, amikor a „Újraindítás frissítéshez” gombra kattintasz vagy bezárod a DemoLabot. A meccseid, beállításaid és lineupjaid megmaradnak."
+      "en": "New versions come from DemoLab’s GitHub releases. They download in the background; the update pill in the top bar shows when one is ready, and clicking it lets you restart. With Automatic updates on, it also installs automatically when you close DemoLab. Your matches, settings and lineups are kept.",
+      "hu": "Az új verziók a DemoLab GitHub kiadásaiból jönnek. Háttérben letöltődnek; a felső sáv frissítésjelzője mutatja, amikor készen áll, és kattintva újraindíthatod. Bekapcsolt automatikus frissítések esetén bezáráskor automatikusan is települ. A meccseid, beállításaid és lineupjaid megmaradnak."
     },
     "up_to_date_latest_release_is_var": {
       "en": "Up to date (latest release is {version})",
@@ -680,12 +680,12 @@
       "hu": "Mi új a {version} verzióban"
     },
     "demolab_var_is_downloaded_click_to_restart_demolab_a": {
-      "en": "DemoLab {version} is downloaded. Click to restart DemoLab and install it now, or it installs when you close DemoLab.",
-      "hu": "A DemoLab {version} letöltődött. Kattints a DemoLab újraindításához és az azonnali telepítéshez, vagy bezáráskor települ."
+      "en": "DemoLab {version} is downloaded and verified. Click to restart and install it now; with Automatic updates on, it also installs when you close DemoLab.",
+      "hu": "A DemoLab {version} letöltődött és ellenőrizve van. Kattints az újraindításhoz és az azonnali telepítéshez; bekapcsolt automatikus frissítések esetén bezáráskor is települ."
     },
     "demolab_var_is_ready_click_restart_to_update_in_the_": {
-      "en": "DemoLab {version} is ready — click “Restart to update” in the top bar, or it installs when you close DemoLab.",
-      "hu": "A DemoLab {version} készen áll — kattints a „Újraindítás frissítéshez” gombra a felső sávban, vagy bezáráskor települ."
+      "en": "DemoLab {version} is ready — click “Restart to update” in the top bar; with Automatic updates on, it installs when you close DemoLab.",
+      "hu": "A DemoLab {version} készen áll — kattints a „Újraindítás frissítéshez” gombra a felső sávban; bekapcsolt automatikus frissítések esetén bezáráskor települ."
     },
     "installing_demolab_var_it_starts_again_in_a_few_seco": {
       "en": "Installing DemoLab {version}… it starts again in a few seconds.",
@@ -698,6 +698,50 @@
     "update_available": {
       "en": "Update available",
       "hu": "Frissítés elérhető"
+    },
+    "update_to_version": {
+      "en": "Update {version}",
+      "hu": "Frissítés {version} verzióra"
+    },
+    "update_pill_downloading": {
+      "en": "Updating… {percent}%",
+      "hu": "Frissítés… {percent}%"
+    },
+    "update_available_pill_title": {
+      "en": "DemoLab {version} is available. Click for details.",
+      "hu": "A DemoLab {version} elérhető. Kattints a részletekért."
+    },
+    "update_downloading_pill_title": {
+      "en": "Downloading DemoLab {version}… {percent}% — click for details.",
+      "hu": "DemoLab {version} letöltése… {percent}% — kattints a részletekért."
+    },
+    "update_dialog_title": {
+      "en": "Update DemoLab to {version}?",
+      "hu": "Frissítsük a DemoLabot {version} verzióra?"
+    },
+    "update_ready_detail": {
+      "en": "The update is downloaded and verified. Restart DemoLab to install it now; with Automatic updates on, it also installs when you close DemoLab.",
+      "hu": "A frissítés letöltődött és ellenőrizve van. Indítsd újra a DemoLabot a mostani telepítéshez; bekapcsolt automatikus frissítések esetén bezáráskor is települ."
+    },
+    "update_available_detail": {
+      "en": "The installer is verified against GitHub’s SHA-256 before installation. Once downloaded you can restart to install it; with Automatic updates on, it also installs when you close DemoLab. Your matches, settings and lineups are kept.",
+      "hu": "A telepítőt telepítés előtt a GitHub SHA-256 ellenőrzőösszege alapján ellenőrizzük. Letöltés után újraindítva telepítheted; bekapcsolt automatikus frissítések esetén bezáráskor is települ. A meccseid, beállításaid és lineupjaid megmaradnak."
+    },
+    "update_downloading_detail": {
+      "en": "You can keep using DemoLab while the update downloads. Once verified, restart to install it; with Automatic updates on, it also installs when you close DemoLab.",
+      "hu": "Amíg a frissítés töltődik, nyugodtan használhatod a DemoLabot. Miután ellenőrzött, indítsd újra a telepítéshez; bekapcsolt automatikus frissítések esetén bezáráskor is települ."
+    },
+    "update_error_detail": {
+      "en": "DemoLab could not check for updates. Try again in a moment.",
+      "hu": "A DemoLab nem tudta ellenőrizni a frissítéseket. Próbáld újra egy kicsit később."
+    },
+    "download_update": {
+      "en": "Download update",
+      "hu": "Frissítés letöltése"
+    },
+    "update_later": {
+      "en": "Later",
+      "hu": "Később"
     },
     "could_not_start": {
       "en": "Could not start",
