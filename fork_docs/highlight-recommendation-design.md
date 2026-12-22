@@ -221,6 +221,8 @@ Deterministic extraction, ranking and label ingestion are kept in versioned repo
 - [`src/lib/highlightCandidates.js`](../src/lib/highlightCandidates.js) reconstructs round state at kill ticks, consumes raw events/move facts and builds candidate moments with raw sequence, pressure, impact, spectacle, utility, execution and clutch facets.
 - [`src/lib/highlightRanking.js`](../src/lib/highlightRanking.js) applies read-time thresholds/weights, scores candidates by lane, explains the breakdown and selects a soft-diverse review/proposal set.
 - [`scripts/highlight-review-labels.js`](../scripts/highlight-review-labels.js) maps numbered structural labels (`keep`/`maybe`/`skip`/`duplicate`/`bad_detection`) back to candidate IDs.
+- [`scripts/highlight-inspect.js`](../scripts/highlight-inspect.js) prints a compact top-candidate and review-shortlist summary from local `eval/` outputs.
+- [`scripts/highlight-tune.js`](../scripts/highlight-tune.js) sweeps selection coverage penalties against local `eval/candidates.json` outputs.
 - Tests: [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js), [`tests/highlight-ranking.test.js`](../tests/highlight-ranking.test.js), [`tests/highlight-review-labels.test.js`](../tests/highlight-review-labels.test.js) and [`tests/highlight-eval-tooling.test.js`](../tests/highlight-eval-tooling.test.js).
 
 Run with:
