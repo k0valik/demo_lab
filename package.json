@@ -3,8 +3,8 @@
   "version": "1.0.6",
   "private": true,
   "description": "CS2 demo analysis: stats, heatmaps, 2D replays, integrity checks, lineups and highlight clips",
-  "author": "Ze-Chr0ME",
-  "repository": "github:Ze-Chr0ME/demo_lab",
+  "author": "k0valik",
+  "repository": "github:k0valik/demo_lab",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

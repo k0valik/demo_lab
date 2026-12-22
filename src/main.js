@@ -89,7 +89,7 @@ let hltv; // Hltv: pro stats for the Compare page (hltv.json)
 let replay3d; // Replay3d: the native 3D replay viewer (replay/)
 let avatars; // AvatarStore: Steam profile pictures
 let themeArt; // ThemeArt: map screenshots and team logos from the CS2 install, for the themes
-let updater; // Updater: new DemoLab releases from GitHub
+let updater; // Updater: new DemoLab releases from k0valik/demo_lab on GitHub
 let gallery; // Gallery: the "My highlights" web page (clips on catbox.moe)
 let steamClient;
 let inventory; // InventoryStore: Steam inventories and their prices
@@ -2667,7 +2667,7 @@ function registerIpc() {
   });
   handle('shell:open', file => shell.openPath(file));
   handle('shell:github', () => {
-    shell.openExternal('https://github.com/Ze-Chr0ME/demo_lab');
+    shell.openExternal('https://github.com/k0valik/demo_lab');
     return true;
   });
   handle('shell:market', name => {

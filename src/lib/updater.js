@@ -1,4 +1,4 @@
-// DemoLab updates itself from the GitHub releases of Ze-Chr0ME/demo_lab. The newest release's installer
+// DemoLab updates itself from the GitHub releases of k0valik/demo_lab. The newest release's installer
 // (CS2-DemoLab-Setup-<version>.exe, built by `npm run dist` and published by `npm run release`) is
 // downloaded in the background, checked against the sha256 GitHub lists for it, and run silently: it
 // replaces the installed app in place (same folder, shortcuts kept) and, after "Restart to update",
@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 
-const REPO = 'Ze-Chr0ME/demo_lab';
+const REPO = 'k0valik/demo_lab';
 const SETUP = /^CS2-DemoLab-Setup-.+\.exe$/i;
 
 // "v1.10.2" > "1.9.7"; a pre-release suffix ("1.2.0-beta") is ignored, /releases/latest never lists those.
