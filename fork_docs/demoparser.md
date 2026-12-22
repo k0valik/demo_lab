@@ -1,6 +1,6 @@
 # Demoparser rebuild, pinning and integration
 
-Status: implemented pin + CI build path (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a native addon loaded into Electron worker threads via `src/lib/parser.js`, rebuilt from pinned upstream in GitHub Actions. Upstream repo: `https://github.com/LaihoE/demoparser`.
+Status: implemented pin + CI build path (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a native addon loaded into Electron worker threads via `src/lib/parser.js`, rebuilt from pinned upstream in GitHub Actions. Upstream repo: `https://github.com/LaihoE/demoparser`; built binary SHA-256 is in `vendor/demoparser2/SHA256SUM` (`fd33b67503e5712a8bb8d9029179093417f91ed92503ea29ab0437c7d82ea6c7`).
 
 ## Current setup
 

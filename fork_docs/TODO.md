@@ -58,7 +58,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 ## Phase 5 — parser, CI, web investigation
 
 - [x] Clone `LaihoE/demoparser` at `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` for static source study; logged findings in [`references.md`](references.md).
-- [ ] Rebuild the native parser in Windows CI (`.github/workflows/parser.yml`), replace the vendored binary and pin its SHA-256. See [`demoparser.md`](demoparser.md).
+- [x] Rebuild the native parser in Windows CI (`.github/workflows/parser.yml`) from `857808f`; vendored binary replaced and SHA-256 pinned in `vendor/demoparser2/SHA256SUM` (`fd33b675…2ea6c7`). See [`demoparser.md`](demoparser.md).
 - [ ] Add parser rebuild validation / friendly demo corpus tests; keep Windows CI validation and decide installer build in CI. See [`ci-validation.md`](ci-validation.md). Real-demo/Steam/HLAE validation is deferred (ADR-0017).
 - [x] Pin/record map geometry to awpy-data release `2000955` with `geometry.zip` SHA-256 verification; cached-mesh/offline behavior preserved and tested.
 - [ ] Deferred: spike headless-core + browser-UI split only if Linux/Docker/LAN review is still worth it. See [`web-exposure.md`](web-exposure.md).
