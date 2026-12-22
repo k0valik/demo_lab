@@ -8,7 +8,7 @@ const { Updater, cmpVersion } = require('../src/lib/updater');
 
 const sha256 = data => crypto.createHash('sha256').update(data).digest('hex');
 
-function releaseResponse({ digest, size, installer }) {
+function releaseResponse({ digest, size }) {
   return new Response(
     JSON.stringify({
       tag_name: 'v1.1.0',
