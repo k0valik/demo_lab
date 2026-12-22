@@ -85,6 +85,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [x] Rework `scripts/release.js` to tag/push `v<version>` and trigger the workflow; make updater SHA-256 verification mandatory (no missing-digest fallback); update README install/release instructions and English/Hungarian copy.
 - [x] Companion artifacts: `CS2-DemoLab-Setup-<version>.exe`, `SHA256SUMS`, attestation bundle (`.intoto.jsonl`); SBOM/portable zip still optional/deferred; no `latest.yml` (custom updater).
 - [x] Dry-run the workflow successfully, then publish the first tagged release `v1.0.0`; verified release assets, `SHA256SUMS` and `gh attestation verify` locally. Release: https://github.com/k0valik/demo_lab/releases/tag/v1.0.0
+- [x] Publish bugfix release **`v1.0.1`** on 2026-12-22 (Windows Settings/language fixes, navigation/scroll/queue/rating/player picker, direct Overview customize button, update confirmation dialog, player-identity POV targeting and clip timing): workflow run `51095987387` succeeded; verified downloaded installer SHA-256 `12174fff2c0672ce438947ad7f37409a5fa90db9a80a3f178c475ea98d7510b2`, `SHA256SUMS` and OIDC attestation. Release: https://github.com/k0valik/demo_lab/releases/tag/v1.0.1
 - [ ] Download/install/run the release installer on Windows and validate runtime behavior (real validation deferred per ADR-0017); give the friend the GitHub Release link.
 
 ## Research / prior art (static-first, ADR-0017)
