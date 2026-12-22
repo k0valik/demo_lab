@@ -46,6 +46,13 @@ function resolveLanguage(setting, systemLocale) {
   return locale === 'hu' || locale.startsWith('hu-') ? 'hu' : 'en';
 }
 
+// Electron's getPreferredSystemLanguages() returns the OS language list most-preferred first.
+// Keep the first non-empty entry and fall back to app.getLocale() when the OS list is unavailable.
+function pickSystemLocale(preferred, fallback) {
+  const first = Array.isArray(preferred) ? preferred.find(locale => typeof locale === 'string' && locale.trim()) : '';
+  return first || fallback || 'en-US';
+}
+
 const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
 
 function interpolate(text, vars) {
@@ -154,6 +161,7 @@ module.exports = {
   flattenCatalog,
   buildResources,
   resolveLanguage,
+  pickSystemLocale,
   buildLookup,
   createTranslator,
   interpolate

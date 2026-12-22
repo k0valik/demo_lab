@@ -51,7 +51,8 @@
     "productName": "CS2 DemoLab",
     "asar": false,
     "electronLanguages": [
-      "en-US"
+      "en-US",
+      "hu"
     ],
     "directories": {
       "output": "dist",

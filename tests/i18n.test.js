@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const i18next = require('i18next');
-const { loadCatalog, flattenCatalog, buildLookup, resolveLanguage, createTranslator } = require('../src/lib/i18n');
+const { loadCatalog, flattenCatalog, buildLookup, resolveLanguage, pickSystemLocale, createTranslator } = require('../src/lib/i18n');
 
 const root = path.join(__dirname, '..');
 const catalog = loadCatalog();
@@ -44,6 +44,10 @@ test('first-run language follows the OS locale and explicit settings win', () =>
   assert.equal(resolveLanguage(undefined, 'hu-HU'), 'hu');
   assert.equal(resolveLanguage('en', 'hu-HU'), 'en');
   assert.equal(resolveLanguage('hu', 'en-US'), 'hu');
+  assert.equal(pickSystemLocale(['hu-HU', 'en-US'], 'en-US'), 'hu-HU');
+  assert.equal(pickSystemLocale([], 'hu_HU'), 'hu_HU');
+  assert.equal(pickSystemLocale(undefined, undefined), 'en-US');
+  assert.equal(resolveLanguage('', pickSystemLocale(['hu-HU'], 'en-US')), 'hu');
 });
 
 test('translation lookup handles exact strings, whitespace, interpolation and template specificity', () => {

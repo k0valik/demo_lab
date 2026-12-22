@@ -11075,7 +11075,7 @@ function renderSettings() {
             h(
               'div',
               { class: 'ctl' },
-              num(t.startupWait, v => save({ timing: { startupWait: v } }), { max: 300 }),
+              num(st.timing.startupWait, v => save({ timing: { startupWait: v } }), { max: 300 }),
               h('span', { class: 'unit' }, 's')
             )
           ),

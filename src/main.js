@@ -24,7 +24,7 @@ const steam = require('./lib/steam');
 const ffmpeg = require('./lib/ffmpeg');
 const { capabilities } = require('./lib/capabilities');
 const { Settings } = require('./lib/settings');
-const { loadCatalog, createTranslator, resolveLanguage } = require('./lib/i18n');
+const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
 const { weaponName } = require('./lib/weaponNames');
@@ -88,7 +88,12 @@ let env;
 const localeCatalog = loadCatalog();
 const mainI18n = createTranslator({ catalog: localeCatalog, language: 'en' });
 function systemLocale() {
-  return process.env.DEMOLAB_SYSTEM_LOCALE || app.getLocale();
+  if (process.env.DEMOLAB_SYSTEM_LOCALE) return process.env.DEMOLAB_SYSTEM_LOCALE;
+  // getLocale() depends on the bundled Chromium locale packs (electronLanguages in package.json);
+  // preferred system languages also work from Windows' own language list and give the user's
+  // ordered preferences rather than the regional format.
+  const preferred = app.getPreferredSystemLanguages?.() || [];
+  return pickSystemLocale(preferred, app.getLocale());
 }
 function syncMainLanguage() {
   const language = resolveLanguage(settings?.get().language, systemLocale());
