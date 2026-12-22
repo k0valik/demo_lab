@@ -166,6 +166,26 @@
     "filters": {
       "en": "Filters",
       "hu": "Szűrők"
+    },
+    "history": {
+      "en": "History",
+      "hu": "Előzmények"
+    },
+    "back": {
+      "en": "Back",
+      "hu": "Vissza"
+    },
+    "forward": {
+      "en": "Forward",
+      "hu": "Előre"
+    },
+    "backTitle": {
+      "en": "Back (Alt+Left)",
+      "hu": "Vissza (Alt+Balra)"
+    },
+    "forwardTitle": {
+      "en": "Forward (Alt+Right)",
+      "hu": "Előre (Alt+Jobbra)"
     }
   },
   "language": {
@@ -2204,6 +2224,26 @@
     "add_to_clip_queue": {
       "en": "Add to clip queue",
       "hu": "Hozzáadás a klipsorhoz"
+    },
+    "var_clip_queue_add_var": {
+      "en": "Add {n} to clip queue",
+      "hu": "{n} hozzáadása a klipsorhoz"
+    },
+    "send_selected_to_clip_queue": {
+      "en": "Send the selected highlights to the Highlight studio’s Clip queue",
+      "hu": "A kijelölt highlightok elküldése a Highlight stúdió klipsorába"
+    },
+    "highlight_added_to_clip_queue": {
+      "en": "1 highlight added to the Clip queue",
+      "hu": "1 highlight hozzáadva a klipsorhoz"
+    },
+    "var_highlights_added_to_clip_queue": {
+      "en": "{n} highlights added to the Clip queue",
+      "hu": "{n} highlight hozzáadva a klipsorhoz"
+    },
+    "already_in_clip_queue": {
+      "en": "Already in the Clip queue",
+      "hu": "Már a klipsorban van"
     },
     "var_clip_queue_var_round_var_var": {
       "en": "{action} clip queue: {map}, round {round}, {player}",
@@ -6024,6 +6064,10 @@
     }
   },
   "review": {
+    "few_shared_matches_search_to_find_this_player": {
+      "en": "Few shared matches · search to find this player",
+      "hu": "Kevés közös meccs · keress rá a játékosra"
+    },
     "died_alone": {
       "en": "Died alone",
       "hu": "Egyedül halt meg"

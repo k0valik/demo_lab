@@ -2119,12 +2119,14 @@ function registerIpc() {
     const self = mySteamId();
     const by = new Map();
     const seen = new Set();
+    let demos = 0;
     for (const d of scanDemos()) {
       // newest first, so the first name seen is the latest one
       if (seen.has(d.id)) continue;
       seen.add(d.id);
       const core = store.readCore(d.id);
       if (!core) continue;
+      demos++;
       const myTeam = {}; // round -> my team letter
       for (const r of core.rounds) if (r.roster[self]) myTeam[r.num] = r.roster[self].team;
       for (const p of core.players) {
@@ -2140,7 +2142,7 @@ function registerIpc() {
         if (r && p.steamid !== self) x[r.roster[p.steamid].team === myTeam[r.num] ? 'with' : 'against']++;
       }
     }
-    return { self, players: [...by.values()] };
+    return { self, players: [...by.values()], demos };
   });
   handle('auto:status', () => autoStatus());
   // Compare page: everyone's numbers in every parsed demo (lobbyOf), for "better than N % of your lobbies".

@@ -83,6 +83,7 @@ function renderer(saved, ovEdit = null) {
   const context = {
     OverviewLayout,
     h,
+    renderContent: (el, _key, ...nodes) => el.replaceChildren(...nodes),
     state: { settings: { overviewLayout: saved }, ovEdit, ov: { mode: 'all', map: 'all', period: 'all' }, demos: [] },
     $: () => ({
       replaceChildren: node => {

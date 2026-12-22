@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -27,7 +27,7 @@ state.hl = {
   queue: new Map()
 };
 
-const hlRating = hl => clamp(Math.round(hl.score / 25), 1, 5);
+const hlRating = hl => HighlightRating.starsForScore(hl.score);
 const hlTag = tag => (tag.type === 'clutch' ? 'Clutch' : tag.label);
 
 // The kill feed's marks: [source, file] per special kill, shown as icons.
@@ -198,14 +198,10 @@ function hlIsClipped(item, keys) {
 async function openHighlight(item) {
   const demo = state.demos.find(d => d.id === item.demo.id);
   if (!demo) return toast('This match is no longer in your demo folders. Refresh your matches.', 'error');
-  await openDemo(demo, undefined, 'highlights');
+  await openDemo(demo, item.player.steamid, 'highlights');
   // A user may have navigated to a different match while analysis was running.
   if (state.view !== 'matches' || state.demo?.id !== demo.id || state.tab !== 'highlights') return;
   if (!state.analysis) return;
-  if (state.analysis.player?.steamid !== item.player.steamid) {
-    await openDemo(demo, item.player.steamid, 'highlights');
-    if (state.view !== 'matches' || state.demo?.id !== demo.id || state.tab !== 'highlights' || !state.analysis) return;
-  }
   const index = (state.analysis.highlights || []).findIndex(hl => hl.id === item.highlight.id);
   if (index < 0) return toast('This highlight changed. Refresh Highlights to see the current results.');
   state.selected.clear();
@@ -363,6 +359,37 @@ function weaponBuyButton(weapons, onclick) {
 }
 
 const hlQueueKey = item => JSON.stringify([item.demo.id, item.player.steamid, item.highlight.id]);
+// Adds the selected candidates of the open match page to the studio's persistent Clip queue.
+// Returns how many were newly queued (an already queued candidate is replaced, not duplicated).
+function hlQueueMatchHighlights(hls) {
+  const st = state.hl,
+    a = state.analysis,
+    d = state.demo;
+  if (!st || !a?.player?.steamid || !d || !Array.isArray(hls) || !hls.length) return 0;
+  const demo = {
+    id: d.id,
+    path: d.path,
+    name: d.name,
+    customName: d.customName || null,
+    date: d.date,
+    mode: d.mode || d.summary?.mode || null,
+    rounds: a.rounds ?? null
+  };
+  let added = 0;
+  for (const highlight of hls) {
+    const item = {
+      demo,
+      map: a.map,
+      score: a.score || null,
+      player: { steamid: a.player.steamid, name: a.player.name || a.player.steamid, person: null },
+      highlight
+    };
+    const key = hlQueueKey(item);
+    if (!st.queue.has(key)) added++;
+    st.queue.set(key, item);
+  }
+  return added;
+}
 const hlResultWord = res => (res === 'w' ? 'Win' : res === 'l' ? 'Loss' : res === 'd' ? 'Draw' : '');
 const hlItemResult = item => (item.score ? resultOf(item.score.mine, item.score.enemy) : null);
 
@@ -1190,112 +1217,116 @@ function renderHighlights(check = true) {
     );
   } else body = h('div', { class: 'hl-grid' }, ...shown.map(hlCard));
 
-  view.replaceChildren(
+  const oldSide = view.querySelector('.hl-side');
+  const sideTop = oldSide?.scrollTop || 0;
+  const pageNode = h(
+    'div',
+    { class: 'page hl-page' },
+    side,
     h(
       'div',
-      { class: 'page hl-page' },
-      side,
+      { class: 'hl-main' },
       h(
-        'div',
-        { class: 'hl-main' },
+        'header',
+        { class: 'hl-studio-head' },
         h(
-          'header',
-          { class: 'hl-studio-head' },
-          h(
-            'div',
-            { class: 'hl-studio-title' },
-            h('span', { class: 'hl-kicker' }, 'Highlight studio'),
-            h('h2', {}, 'Highlights'),
-            h('div', { class: 'hl-studio-sub' }, 'Review, sort and queue clips across every parsed match.')
-          ),
-          h(
-            'div',
-            { class: 'hl-studio-actions' },
-            h(
-              'div',
-              { class: 'hl-player-pick', title: 'Used for matches without a saved stack; choose a stack per match below.' },
-              h('span', { class: 'hl-control-label' }, 'Fallback player'),
-              playerMenu()
-            ),
-            select(
-              st.sort,
-              [
-                ['score', 'Best rated', () => pickSvg(PICK_ICONS.sort)],
-                ['date', 'Newest match', () => pickSvg(PICK_ICONS.calendar)],
-                ['match', 'By match', () => pickSvg(PICK_ICONS.list)]
-              ],
-              sort => change({ sort }),
-              { seg: true, title: 'Sort highlights' }
-            ),
-            h(
-              'button',
-              { class: 'btn', disabled: st.loading, onclick: () => loadHighlights() },
-              st.loading
-                ? spinner(14)
-                : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
-              'Refresh'
-            ),
-            h(
-              'button',
-              {
-                class: 'btn hl-clips-btn',
-                type: 'button',
-                title: 'Open the clip library',
-                onclick: () => showView('clips')
-              },
-              icon(ICONS.film),
-              'Clips',
-              state.clips?.length ? h('span', { class: 'hl-action-count' }, state.clips.length) : null
-            )
-          )
+          'div',
+          { class: 'hl-studio-title' },
+          h('span', { class: 'hl-kicker' }, 'Highlight studio'),
+          h('h2', {}, 'Highlights'),
+          h('div', { class: 'hl-studio-sub' }, 'Review, sort and queue clips across every parsed match.')
         ),
         h(
           'div',
-          { class: 'hl-summary-row' },
-          h('div', { class: 'hl-summary-stat' }, h('b', {}, all.length), h('span', {}, 'highlights')),
-          h('div', { class: 'hl-summary-stat' }, h('b', {}, matches.length), h('span', {}, 'matches')),
-          h('div', { class: 'hl-summary-stat' }, h('b', {}, mapCounts.size), h('span', {}, 'maps')),
-          h('div', { class: 'hl-summary-stat' }, h('b', {}, state.hl.queue.size), h('span', {}, 'queued')),
-          h('span', { class: 'spacer' }),
+          { class: 'hl-studio-actions' },
           h(
-            'span',
-            { class: 'hl-summary', 'aria-live': 'polite' },
-            `${items.length} of ${all.length} shown${currentMatch ? ` · ${mapName(currentMatch.map)}` : st.maps.size === 1 ? ` · ${mapName([...st.maps][0])}` : ''}`
+            'div',
+            { class: 'hl-player-pick', title: 'Used for matches without a saved stack; choose a stack per match below.' },
+            h('span', { class: 'hl-control-label' }, 'Fallback player'),
+            playerMenu()
+          ),
+          select(
+            st.sort,
+            [
+              ['score', 'Best rated', () => pickSvg(PICK_ICONS.sort)],
+              ['date', 'Newest match', () => pickSvg(PICK_ICONS.calendar)],
+              ['match', 'By match', () => pickSvg(PICK_ICONS.list)]
+            ],
+            sort => change({ sort }),
+            { seg: true, title: 'Sort highlights' }
+          ),
+          h(
+            'button',
+            { class: 'btn', disabled: st.loading, onclick: () => loadHighlights() },
+            st.loading
+              ? spinner(14)
+              : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
+            'Refresh'
+          ),
+          h(
+            'button',
+            {
+              class: 'btn hl-clips-btn',
+              type: 'button',
+              title: 'Open the clip library',
+              onclick: () => showView('clips')
+            },
+            icon(ICONS.film),
+            'Clips',
+            state.clips?.length ? h('span', { class: 'hl-action-count' }, state.clips.length) : null
           )
-        ),
-        hlMatchStrip(all, matches, st, change),
-        currentMatch ? hlStackPicker(currentMatch) : null,
-        st.parsed < st.total
-          ? h(
-              'div',
-              { class: 'hl-progress', role: 'status' },
-              `${st.parsed} of ${st.total} matches parsed · Refresh to include newly parsed matches.`
-            )
-          : null,
-        st.error
-          ? h(
-              'div',
-              { class: 'hl-error', role: 'alert' },
-              `Could not load highlights: ${st.error}`,
-              h('button', { class: 'link-btn', onclick: () => loadHighlights() }, 'Try again')
-            )
-          : null,
-        hlQueueBar(),
-        body,
-        items.length > st.limit
-          ? h(
-              'button',
-              {
-                class: 'link-btn hl-more',
-                onclick: () => {
-                  st.limit += 60;
-                  renderHighlights(false);
-                }
-              },
-              `Show more (${items.length - st.limit} remaining)`
-            )
-          : null
-      )
+        )
+      ),
+      h(
+        'div',
+        { class: 'hl-summary-row' },
+        h('div', { class: 'hl-summary-stat' }, h('b', {}, all.length), h('span', {}, 'highlights')),
+        h('div', { class: 'hl-summary-stat' }, h('b', {}, matches.length), h('span', {}, 'matches')),
+        h('div', { class: 'hl-summary-stat' }, h('b', {}, mapCounts.size), h('span', {}, 'maps')),
+        h('div', { class: 'hl-summary-stat' }, h('b', {}, state.hl.queue.size), h('span', {}, 'queued')),
+        h('span', { class: 'spacer' }),
+        h(
+          'span',
+          { class: 'hl-summary', 'aria-live': 'polite' },
+          `${items.length} of ${all.length} shown${currentMatch ? ` · ${mapName(currentMatch.map)}` : st.maps.size === 1 ? ` · ${mapName([...st.maps][0])}` : ''}`
+        )
+      ),
+      hlMatchStrip(all, matches, st, change),
+      currentMatch ? hlStackPicker(currentMatch) : null,
+      st.parsed < st.total
+        ? h(
+            'div',
+            { class: 'hl-progress', role: 'status' },
+            `${st.parsed} of ${st.total} matches parsed · Refresh to include newly parsed matches.`
+          )
+        : null,
+      st.error
+        ? h(
+            'div',
+            { class: 'hl-error', role: 'alert' },
+            `Could not load highlights: ${st.error}`,
+            h('button', { class: 'link-btn', onclick: () => loadHighlights() }, 'Try again')
+          )
+        : null,
+      hlQueueBar(),
+      body,
+      items.length > st.limit
+        ? h(
+            'button',
+            {
+              class: 'link-btn hl-more',
+              onclick: () => {
+                st.limit += 60;
+                renderHighlights(false);
+              }
+            },
+            `Show more (${items.length - st.limit} remaining)`
+          )
+        : null
     )
   );
+  renderContent(view, `hl:${st.demo || 'all'}:${state.who || ''}`, pageNode);
+  const newSide = view.querySelector('.hl-side');
+  if (newSide && oldSide) newSide.scrollTop = sideTop;
+  navConsumePendingScroll();
 }

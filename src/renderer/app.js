@@ -1,10 +1,28 @@
-/* global api, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview */
+/* global api, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview, HighlightRating, PlayerRank, hlQueueMatchHighlights */
 'use strict';
 
 // ---------- Helpers ----------
 // Dates and numbers follow the selected interface language (en-GB / hu-HU), not the OS region.
 let UI_LOCALE = 'en-GB';
 const $ = sel => document.querySelector(sel);
+const renderKeys = new WeakMap();
+// Replaces a scrolling page's content and keeps its scroll position while the page stays on the
+// same logical view (key). A different key means a new subpage and starts at the top.
+function renderContent(el, key, ...nodes) {
+  if (!el) return;
+  const prevKey = renderKeys.get(el);
+  const top = el.scrollTop,
+    left = el.scrollLeft;
+  el.replaceChildren(...nodes);
+  if (prevKey === key) {
+    if (el.scrollTop !== top) el.scrollTop = top;
+    if (el.scrollLeft !== left) el.scrollLeft = left;
+  } else {
+    if (el.scrollTop) el.scrollTop = 0;
+    if (el.scrollLeft) el.scrollLeft = 0;
+  }
+  renderKeys.set(el, key);
+}
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -96,7 +114,7 @@ const tagLabel = (t, kills) => (t.type === 'multikill' && t.label === 'ACE' && k
 const tagTitle = (t, kills) => (t.type === 'multikill' && t.label === 'ACE' ? `Killed the whole enemy team (${kills})` : null);
 // Always five glyphs: the filled ones first, the rest faint, the same way on every page.
 const starRow = n => [h('b', {}, '★'.repeat(n)), '★'.repeat(5 - n)];
-const stars = score => starRow(Math.max(1, Math.min(5, Math.round(score / 25))));
+const stars = score => starRow(HighlightRating.starsForScore(score));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const fmtNum = n => Math.round(n).toLocaleString(UI_LOCALE);
@@ -165,6 +183,7 @@ const state = {
   montageSel: [],
   recording: null,
   view: 'overview',
+  nav: { stack: [], index: -1, applying: false, suppress: 0, pendingScroll: null },
   i18n: null
 };
 
@@ -248,26 +267,258 @@ function markNav(v) {
 // Opens the highlight studio at a specific match or map when coming from Matches/Maps/Overview.
 // Explicit landing actions start from a clean filter so the target scope is always what is shown.
 function openHighlightStudio({ demo = null, map = null } = {}) {
-  const hl = state.hl;
-  if (hl) {
-    Object.assign(hl, {
-      demo: map ? null : demo || null,
-      maps: map ? new Set([map]) : new Set(),
-      bannedMaps: new Set(),
-      q: '',
-      weapons: new Set(),
-      stars: 0,
-      tags: new Set(),
-      side: 'all',
-      hsOnly: false,
-      notClipped: false,
-      limit: 60
-    });
+  navBatch(() => {
+    const hl = state.hl;
+    if (hl) {
+      Object.assign(hl, {
+        demo: map ? null : demo || null,
+        maps: map ? new Set([map]) : new Set(),
+        bannedMaps: new Set(),
+        q: '',
+        weapons: new Set(),
+        stars: 0,
+        tags: new Set(),
+        side: 'all',
+        hsOnly: false,
+        notClipped: false,
+        limit: 60
+      });
+    }
+    applyPageView('highlights');
+  });
+}
+
+// ---------- Back / forward history ----------
+// Routes mirror what a browser tab remembers: the top-level view, the open match and its active
+// sub-tab, which player's eyes it was viewed through, the Highlight studio filters and scroll
+// positions. In-page selections (round, star filter, scroll) update the current entry instead of
+// adding a new one; navigating to a tab, another match or another page adds an entry.
+const nav = state.nav;
+function navHighlightSnapshot() {
+  const st = state.hl;
+  if (!st) return null;
+  return {
+    q: st.q || '',
+    weapons: [...(st.weapons || [])],
+    stars: st.stars || 0,
+    tags: [...(st.tags || [])],
+    maps: [...(st.maps || [])],
+    bannedMaps: [...(st.bannedMaps || [])],
+    side: st.side || 'all',
+    hsOnly: !!st.hsOnly,
+    notClipped: !!st.notClipped,
+    sort: st.sort || 'score',
+    demo: st.demo || null,
+    limit: st.limit || 60,
+    queueOpen: !!st.queueOpen
+  };
+}
+function navRestoreHighlight(snap) {
+  const st = state.hl;
+  if (!st || !snap) return;
+  st.q = snap.q || '';
+  st.weapons = new Set(snap.weapons || []);
+  st.stars = snap.stars || 0;
+  st.tags = new Set(snap.tags || []);
+  st.maps = new Set(snap.maps || []);
+  st.bannedMaps = new Set(snap.bannedMaps || []);
+  st.side = snap.side || 'all';
+  st.hsOnly = !!snap.hsOnly;
+  st.notClipped = !!snap.notClipped;
+  st.sort = snap.sort || 'score';
+  st.demo = snap.demo || null;
+  st.limit = snap.limit || 60;
+  st.queueOpen = !!snap.queueOpen;
+}
+function navScrollSnapshot() {
+  const snap = {};
+  const active = document.querySelector('.view.active');
+  if (active && (active.scrollTop || active.scrollLeft)) snap.view = [active.scrollTop, active.scrollLeft];
+  if (state.view === 'matches') {
+    const detail = document.querySelector('.detail-scroll');
+    if (detail && (detail.scrollTop || detail.scrollLeft)) snap.detail = [detail.scrollTop, detail.scrollLeft];
+    const demos = $('#demos');
+    if (demos && (demos.scrollTop || demos.scrollLeft)) snap.demos = [demos.scrollTop, demos.scrollLeft];
   }
-  showView('highlights');
+  if (state.view === 'highlights') {
+    const side = document.querySelector('.hl-side');
+    if (side && side.scrollTop) snap.hlSide = side.scrollTop;
+  }
+  return snap;
+}
+function navApplyScroll(snap) {
+  if (!snap) return;
+  const active = document.querySelector('.view.active');
+  if (snap.view && active) {
+    active.scrollTop = snap.view[0];
+    active.scrollLeft = snap.view[1];
+  }
+  if (snap.detail) {
+    const el = document.querySelector('.detail-scroll');
+    if (el) {
+      el.scrollTop = snap.detail[0];
+      el.scrollLeft = snap.detail[1];
+    }
+  }
+  if (snap.demos) {
+    const el = $('#demos');
+    if (el) {
+      el.scrollTop = snap.demos[0];
+      el.scrollLeft = snap.demos[1];
+    }
+  }
+  if (snap.hlSide) {
+    const el = document.querySelector('.hl-side');
+    if (el) el.scrollTop = snap.hlSide[0];
+  }
+}
+function navRoute() {
+  const route = { view: state.view, who: state.who || null };
+  if (state.view === 'matches' && state.demo) {
+    route.demo = state.demo.path || state.demo.id || null;
+    route.tab = state.tab || 'scoreboard';
+    route.pov = state.demoPov || null;
+  }
+  if (state.view === 'highlights') route.hl = navHighlightSnapshot();
+  return route;
+}
+// The key decides when a new history entry is created. POV, filters, scroll and replay round are
+// remembered on the current entry instead of pushing a step for every click.
+function navRouteKey(route) {
+  return JSON.stringify([route.view, route.demo || null, route.tab || null]);
+}
+function navSyncCurrent() {
+  if (nav.applying || nav.index < 0) return;
+  const cur = nav.stack[nav.index];
+  if (!cur) return;
+  cur.route = navRoute();
+  cur.key = navRouteKey(cur.route);
+  cur.scroll = navScrollSnapshot();
+}
+function renderNavHistory() {
+  const back = $('#navBack'),
+    forward = $('#navForward');
+  if (!back || !forward) return;
+  back.disabled = nav.applying || nav.index <= 0;
+  forward.disabled = nav.applying || nav.index < 0 || nav.index >= nav.stack.length - 1;
+}
+function navRecordCurrent() {
+  if (nav.applying || nav.suppress) return;
+  const route = navRoute(),
+    key = navRouteKey(route),
+    scroll = navScrollSnapshot(),
+    cur = nav.stack[nav.index];
+  if (!cur) {
+    nav.stack = [{ route, key, scroll }];
+    nav.index = 0;
+  } else if (cur.key === key) {
+    cur.route = route;
+    cur.scroll = scroll;
+  } else {
+    nav.stack.length = nav.index + 1;
+    nav.stack.push({ route, key, scroll });
+    nav.index = nav.stack.length - 1;
+  }
+  renderNavHistory();
+}
+function navBatch(fn) {
+  if (nav.applying) return fn();
+  if (!nav.suppress) {
+    navSyncCurrent();
+    nav.pendingScroll = null;
+  }
+  nav.suppress++;
+  try {
+    return fn();
+  } finally {
+    nav.suppress--;
+    if (!nav.suppress) navRecordCurrent();
+  }
+}
+function navQueueScroll(scroll) {
+  nav.pendingScroll = scroll ? { key: navRouteKey(navRoute()), scroll } : null;
+}
+function navConsumePendingScroll() {
+  const pending = nav.pendingScroll;
+  if (!pending || pending.key !== navRouteKey(navRoute())) return false;
+  nav.pendingScroll = null;
+  navApplyScroll(pending.scroll);
+  return true;
+}
+function setPlayerSilent(who) {
+  who = who || null;
+  if (state.who === who) return;
+  state.who = who;
+  state.other = null;
+  state.analysis = null;
+  state.analyzing = false;
+  state.analysisError = null;
+  state.demoRequest = (state.demoRequest || 0) + 1;
+  if (who) loadOther();
+  renderMeCard();
+}
+async function navRestore(entry) {
+  const route = entry.route || { view: 'overview' };
+  nav.applying = true;
+  nav.pendingScroll = null;
+  renderNavHistory();
+  try {
+    setPlayerSilent(route.who || null);
+    if (route.view === 'matches') {
+      const d = state.demos.find(x => x.path === route.demo) || state.demos.find(x => x.id === route.demo);
+      if (d) {
+        const opened = openDemo(d, route.pov || state.who || undefined, route.tab || 'scoreboard');
+        navQueueScroll(entry.scroll);
+        await opened;
+      } else {
+        applyPageView('matches');
+        navApplyScroll(entry.scroll);
+      }
+    } else if (route.view === 'highlights') {
+      navRestoreHighlight(route.hl);
+      applyPageView('highlights');
+      navQueueScroll(entry.scroll);
+      if (!state.hl?.loading) navConsumePendingScroll();
+    } else {
+      applyPageView(route.view);
+      navApplyScroll(entry.scroll);
+    }
+  } finally {
+    nav.applying = false;
+    navSyncCurrent();
+    renderNavHistory();
+  }
+}
+function navBack() {
+  if (nav.applying || nav.index <= 0) return;
+  navSyncCurrent();
+  nav.index--;
+  navRestore(nav.stack[nav.index]);
+}
+function navForward() {
+  if (nav.applying || nav.index < 0 || nav.index >= nav.stack.length - 1) return;
+  navSyncCurrent();
+  nav.index++;
+  navRestore(nav.stack[nav.index]);
+}
+function initNavHistory() {
+  $('#navBack')?.addEventListener('click', navBack);
+  $('#navForward')?.addEventListener('click', navForward);
+  document.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (!$('#overlay').classList.contains('hidden')) return;
+    e.preventDefault();
+    if (e.key === 'ArrowLeft') navBack();
+    else navForward();
+  });
+  navRecordCurrent();
 }
 
 function showView(v) {
+  navBatch(() => applyPageView(v));
+}
+function applyPageView(v) {
   markNav(v);
   $('#gearBtn').classList.toggle('active', v === 'themes' || v === 'settings');
   closeMeMenu();
@@ -293,6 +544,7 @@ function showView(v) {
   if (v === 'highlights') renderHighlights();
   pageBackdrop();
   Scene.follow($(`#view-${v}`));
+  navConsumePendingScroll();
 }
 
 // Repaints whatever page is showing (e.g. once the radar images' positions are known).
@@ -789,9 +1041,11 @@ function selectPlayer(steamid) {
   rerender();
 }
 function openPlayer(steamid) {
-  selectPlayer(steamid);
-  showView('overview');
-  $('#view-overview').scrollTop = 0;
+  navBatch(() => {
+    selectPlayer(steamid);
+    applyPageView('overview');
+    $('#view-overview').scrollTop = 0;
+  });
 }
 
 // Parses demos one by one in the background so the list can show map + highlight counts.
@@ -914,7 +1168,10 @@ function filterDemos(demos, mine) {
       const r = me?.rating;
       if (r == null || (f.rating === 'low' ? r >= 1 : r < +f.rating)) return false;
     }
-    if (f.highlights !== 'all' && (!s?.highlights || (f.highlights !== 'some' && Math.round((s.best || 0) / 25) < +f.highlights)))
+    if (
+      f.highlights !== 'all' &&
+      (!s?.highlights || (f.highlights !== 'some' && HighlightRating.starsForScore(s.best || 0) < +f.highlights))
+    )
       return false;
     return true;
   });
@@ -1070,7 +1327,19 @@ function renderDemoList() {
           filtered ? h('button', { class: 'link-btn', onclick: clearDemoFilters }, 'Clear filters') : null
         )
       : null;
-  $('#demos').replaceChildren(
+  renderContent(
+    $('#demos'),
+    JSON.stringify([
+      state.search,
+      state.who || '',
+      state.mf.result,
+      state.mf.map,
+      state.mf.mode,
+      state.mf.period,
+      state.mf.rating,
+      state.mf.highlights,
+      state.mf.source
+    ]),
     ...(empty ? [empty] : []),
     ...list.map(d => {
       const s = d.summary;
@@ -1154,27 +1423,32 @@ function mapThumb(map, fallback) {
 }
 
 async function openDemo(d, player = state.who || undefined, tab) {
-  if (state.demo?.id !== d.id) {
-    state.stats = null;
-    state.tab = tab || 'scoreboard';
-    resetZoom(state.heat.view);
-    resetZoom(state.radar.view);
-  } else if (tab) state.tab = tab;
-  // Set before showing the page, which would otherwise open the newest match (on its scoreboard) first.
-  if (state.who && state.other && !playerDemos().some(x => x.id === d.id)) {
-    d = playerDemos()[0];
-    if (!d) return;
-  }
-  const request = (state.demoRequest = (state.demoRequest || 0) + 1);
-  state.demo = d;
-  state.demoSelection = state.who;
-  state.analyzing = true;
-  state.analysis = null;
-  state.analysisError = null;
-  if (state.view !== 'matches') showView('matches');
-  state.selected.clear();
-  renderDemoList();
-  renderDetail();
+  let request = 0;
+  navBatch(() => {
+    if (state.demo?.id !== d.id) {
+      state.stats = null;
+      state.tab = tab || 'scoreboard';
+      resetZoom(state.heat.view);
+      resetZoom(state.radar.view);
+    } else if (tab) state.tab = tab;
+    // Set before showing the page, which would otherwise open the newest match (on its scoreboard) first.
+    if (state.who && state.other && !playerDemos().some(x => x.id === d.id)) {
+      d = playerDemos()[0];
+      if (!d) return;
+    }
+    request = state.demoRequest = (state.demoRequest || 0) + 1;
+    state.demo = d;
+    state.demoPov = player || null;
+    state.demoSelection = state.who;
+    state.analyzing = true;
+    state.analysis = null;
+    state.analysisError = null;
+    if (state.view !== 'matches') applyPageView('matches');
+    state.selected.clear();
+    renderDemoList();
+    renderDetail();
+  });
+  if (!request) return;
   try {
     const analysis = await api.analyze(d.path, player || undefined);
     if (state.demoRequest !== request) return;
@@ -1192,6 +1466,7 @@ async function openDemo(d, player = state.who || undefined, tab) {
   renderStatus();
 }
 
+let detailScrollKey = '';
 function renderDetail() {
   pageBackdrop();
   const el = $('#detail');
@@ -1335,10 +1610,11 @@ function renderDetail() {
         'button',
         {
           class: tab === k ? 'on' : '',
-          onclick: () => {
-            state.tab = k;
-            renderDetail();
-          }
+          onclick: () =>
+            navBatch(() => {
+              state.tab = k;
+              renderDetail();
+            })
         },
         l,
         k === 'highlights' && nHl ? h('span', { class: 'tab-count' }, nHl) : null
@@ -1365,7 +1641,17 @@ function renderDetail() {
                     : tab === 'integrity'
                       ? integrityView()
                       : highlightsView(a);
-  el.replaceChildren(h('div', { class: 'detail-scroll' }, hero, tabs, ...[body].flat()), ...(tab === 'highlights' ? [actionBar()] : []));
+  const scrollKey = `${d.id}|${a.player?.steamid || state.demoPov || ''}|${tab}`;
+  const prevScroll = el.querySelector('.detail-scroll');
+  const sameScroll = !!prevScroll && detailScrollKey === scrollKey;
+  const prevTop = sameScroll ? prevScroll.scrollTop : 0,
+    prevLeft = sameScroll ? prevScroll.scrollLeft : 0;
+  const scroll = h('div', { class: 'detail-scroll' }, hero, tabs, ...[body].flat());
+  el.replaceChildren(scroll, ...(tab === 'highlights' ? [actionBar()] : []));
+  if (prevTop) scroll.scrollTop = prevTop;
+  if (prevLeft) scroll.scrollLeft = prevLeft;
+  detailScrollKey = scrollKey;
+  navConsumePendingScroll();
 }
 
 const MATCH_TABS = [
@@ -1615,9 +1901,11 @@ function sbIntegrity() {
   return null;
 }
 const openIntegrity = steamid => {
-  state.integPlayer = steamid;
-  state.tab = 'integrity';
-  renderDetail();
+  navBatch(() => {
+    state.integPlayer = steamid;
+    state.tab = 'integrity';
+    renderDetail();
+  });
 };
 // One player's integrity warning: level and the signals behind it.
 function integWarn(ip) {
@@ -1858,10 +2146,11 @@ function scoreboardView() {
             'button',
             {
               class: 'btn',
-              onclick: () => {
-                state.tab = 'integrity';
-                renderDetail();
-              }
+              onclick: () =>
+                navBatch(() => {
+                  state.tab = 'integrity';
+                  renderDetail();
+                })
             },
             'Check it now (about 10 s)'
           )
@@ -2209,13 +2498,15 @@ function integrityMoments(p) {
 
 // Opens the 2D replay at a tick, viewing the match as that player.
 function showInReplay(steamid, tick) {
-  state.radar.jump = tick;
-  state.radar.mode = '2d'; // these buttons say "2D replay"
-  if (state.analysis?.player?.steamid !== steamid) openDemo(state.demo, steamid, 'radar');
-  else {
-    state.tab = 'radar';
-    renderDetail();
-  }
+  navBatch(() => {
+    state.radar.jump = tick;
+    state.radar.mode = '2d'; // these buttons say "2D replay"
+    if (state.analysis?.player?.steamid !== steamid) openDemo(state.demo, steamid, 'radar');
+    else {
+      state.tab = 'radar';
+      renderDetail();
+    }
+  });
 }
 
 // ---------- Map pictures from CS2 (Maps page, map themes) ----------
@@ -5797,7 +6088,7 @@ function renderOverview() {
   const layout = editing ? editing.draft : OverviewLayout.normalize(state.settings?.overviewLayout);
   const page = (...body) => {
     const node = h('div', { class: `page dash-page ov-page ov-density-${layout.density}${editing ? ' ov-editing' : ''}` }, ...body);
-    view.replaceChildren(node);
+    renderContent(view, 'overview', node);
     return node;
   };
   const back = playerMenu();
@@ -6265,7 +6556,6 @@ function openMatch(m) {
   const d = state.demos.find(x => x.id === m.id) || state.demos.find(x => x.path === m.path);
   if (!d) return toast('This demo is no longer in your demo folders.', 'error');
   const player = state.who;
-  showView('matches');
   openDemo(d, player || undefined, 'scoreboard');
 }
 
@@ -6292,7 +6582,7 @@ function searchPlayers(q, idx) {
     const me = idx.players.find(p => p.steamid === idx.self);
     rows = [
       ...(me ? [me] : []),
-      ...idx.players.filter(p => p.steamid !== idx.self).sort((a, b) => b.matches - a.matches || b.last - a.last)
+      ...idx.players.filter(p => p.steamid !== idx.self && PlayerRank.isRegular(p, { demos: idx.demos || 0 })).sort(PlayerRank.compare)
     ];
   } else {
     rows = idx.players
@@ -6305,7 +6595,7 @@ function searchPlayers(q, idx) {
         ];
       })
       .filter(([score]) => score)
-      .sort((a, b) => b[0] - a[0] || b[1].matches - a[1].matches)
+      .sort((a, b) => b[0] - a[0] || PlayerRank.compare(a[1], b[1]))
       .map(([, p]) => p);
   }
   return { rows, id };
@@ -6490,10 +6780,12 @@ function mapRecordSummary(me) {
 function renderMaps() {
   const view = $('#view-maps');
   pageBackdrop();
-  if (state.mp.map) return view.replaceChildren(mapDetail());
+  if (state.mp.map) return renderContent(view, `map:${state.mp.map}`, mapDetail());
   const maps = mapsIndex();
   const pending = state.demos.filter(d => !d.summary && !d.failed).length;
-  view.replaceChildren(
+  renderContent(
+    view,
+    'maps:list',
     h(
       'div',
       { class: 'page' },
@@ -7007,7 +7299,7 @@ function utFiltered(map = state.ut.map) {
 function renderUtility() {
   const u = state.ut,
     view = $('#view-utility');
-  if (!u.loaded) return view.replaceChildren(h('div', { class: 'empty' }, spinner(28)));
+  if (!u.loaded) return renderContent(view, 'utility:loading', h('div', { class: 'empty' }, spinner(28)));
   const counts = {};
   for (const x of u.items) counts[x.map] = (counts[x.map] || 0) + 1;
   const maps = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || mapName(a).localeCompare(mapName(b)));
@@ -7150,7 +7442,9 @@ function renderUtility() {
   );
 
   if (!u.items.length) {
-    return view.replaceChildren(
+    return renderContent(
+      view,
+      `utility:${u.map}:${u.sel || ''}`,
       h(
         'div',
         { class: 'page' },
@@ -7326,7 +7620,7 @@ function renderUtility() {
     ];
   }
   body.replaceChildren(...utBody());
-  view.replaceChildren(h('div', { class: `page ${u.map !== 'all' ? 'map-page' : ''}` }, head, body));
+  renderContent(view, `utility:${u.map}:${u.sel || ''}`, h('div', { class: `page ${u.map !== 'all' ? 'map-page' : ''}` }, head, body));
 }
 
 // A map on the Utility landing page: its picture, how many lineups of each grenade, starred and side.
@@ -7983,10 +8277,11 @@ function utDetail(x) {
 }
 
 function utOpenReplay(x, d) {
-  state.radar.jump = x.source.tick;
-  state.radar.jumpNade = x.source.tick;
-  showView('matches');
-  openDemo(d, undefined, 'radar');
+  navBatch(() => {
+    state.radar.jump = x.source.tick;
+    state.radar.jumpNade = x.source.tick;
+    openDemo(d, undefined, 'radar');
+  });
 }
 
 function utLightbox(x, i) {
@@ -8707,6 +9002,22 @@ function actionBar() {
     h('span', { class: 'spacer' }),
     h(
       'button',
+      {
+        class: 'btn queue-btn',
+        type: 'button',
+        disabled: !n || !!state.recording,
+        title: 'Send the selected highlights to the Highlight studio’s Clip queue',
+        onclick: () => {
+          const added = hlQueueMatchHighlights(hls);
+          if (!added) return toast('Already in the Clip queue');
+          toast(added === 1 ? '1 highlight added to the Clip queue' : `${added} highlights added to the Clip queue`, 'ok');
+        }
+      },
+      icon('<path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
+      n ? `Add ${n} to clip queue` : 'Add to clip queue'
+    ),
+    h(
+      'button',
       { class: 'btn primary', disabled: !n || !!state.recording, onclick: () => confirmRecord(hls) },
       icon(ICONS.rec),
       n ? `Record ${n} clip${n === 1 ? '' : 's'}` : 'Record clips'
@@ -9326,7 +9637,7 @@ function clipTime(c) {
 }
 
 // Star rating 1-5, the same scale stars() draws. Montages have no rating of their own.
-const clipStars = c => (c.kind === 'montage' || !Number.isFinite(c.score) ? 0 : clamp(Math.round(c.score / 25), 1, 5));
+const clipStars = c => (c.kind === 'montage' || !Number.isFinite(c.score) ? 0 : HighlightRating.starsForScore(c.score));
 
 function clipDayLabel(day, now = new Date()) {
   if (!day) return 'Unknown date';
@@ -9552,7 +9863,9 @@ function renderClips() {
   const hint = state.clips.some(c => c.kind === 'clip')
     ? h('div', { class: 'clips-hint' }, 'Click clips to select them for a montage · joined in the order you click them')
     : null;
-  view.replaceChildren(
+  renderContent(
+    view,
+    'clips',
     h('div', { class: `page clips-page ${state.montageSel.length ? 'has-montage' : ''}` }, head, hint, body),
     montageBar()
   );
@@ -10384,7 +10697,9 @@ function themeCard() {
 // The Theme page: theme gallery and interface size.
 function renderThemes() {
   const st = state.settings;
-  $('#view-themes').replaceChildren(
+  renderContent(
+    $('#view-themes'),
+    'themes',
     h(
       'div',
       { class: 'page theme-page' },
@@ -10771,7 +11086,9 @@ function renderSettings() {
         )
       : null
   ];
-  $('#view-settings').replaceChildren(
+  renderContent(
+    $('#view-settings'),
+    'settings',
     h('div', { class: 'page settings' }, h('div', { class: 'page-head' }, h('h2', {}, 'Settings')), ...cards.filter(Boolean))
   );
 }
@@ -10979,8 +11296,8 @@ function renderDownloads() {
           title: m.file || '',
           onclick: () => {
             const demo = state.demos.find(x => x.path === m.file) || state.demos.find(x => x.name === m.fileBase + '.dem');
-            showView('matches');
             if (demo) openDemo(demo);
+            else showView('matches');
           }
         },
         'Open'
@@ -11058,7 +11375,9 @@ function renderDownloads() {
     ),
     info
   );
-  $('#view-downloads').replaceChildren(
+  renderContent(
+    $('#view-downloads'),
+    'downloads',
     h(
       'div',
       { class: 'page dl-page' },
@@ -11110,6 +11429,7 @@ function renderDownloads() {
   await refreshEnv();
   renderOverview();
   renderDetail();
+  initNavHistory();
   loadClipCount();
   loadUtility();
   api

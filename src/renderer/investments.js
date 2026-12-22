@@ -1,4 +1,4 @@
-/* global $, api, state, h, icon, toast, modal, closeModal, spinner, select, toggle, fmtNum, pickSvg, PICK_ICONS, invPic, invImages, UI_LOCALE, ago, cmpMenu */
+/* global $, api, state, h, icon, toast, modal, closeModal, spinner, select, toggle, fmtNum, pickSvg, PICK_ICONS, invPic, invImages, UI_LOCALE, ago, cmpMenu, renderContent */
 'use strict';
 // The Investments page: skins bought to sell later. One line per purchase (item, quantity, price paid per
 // unit, date, where, the user's own selling fee) and, once sold, what it sold for. lib/investments.js keeps
@@ -547,7 +547,7 @@ function renderInvestments() {
   const st = state.invest;
   if (!st.loading && !st.error && Date.now() - st.at > 60e3) loadInvestments();
   const d = st.data;
-  const page = (...body) => view.replaceChildren(h('div', { class: 'page dash-page iv-page' }, ...body));
+  const page = (...body) => renderContent(view, 'investments', h('div', { class: 'page dash-page iv-page' }, ...body));
   const addBtn = () => h('button', { class: 'btn primary', onclick: () => ivForm() }, icon(IV_PLUS), 'Add');
   const importBtn = () =>
     st.importing

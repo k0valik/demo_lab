@@ -1,7 +1,7 @@
 /* global pickWeapon, pickSvg, PICK_ICONS, sideIcon, $, api, state, h, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, barList, big, select, toggle,
    modal, closeModal, renderDetail, showInReplay, viewInCs2Button, openDemo, showView, loadDemos, loadUtility, renderUtility, utFiltered,
    copyText, mapThumb, avatar, aggregate, per, PERIODS, shownProfile, povId, placeLabel, AIM_STATS, aimValues, aimLevel, ratingClass, row, save,
-   NADE_COLOR, utLabel, UT_TYPES, renderOverview, openPlayer, ago, artImg, mapIconUrl */
+   NADE_COLOR, utLabel, UT_TYPES, renderOverview, openPlayer, ago, artImg, mapIconUrl, PlayerRank, renderContent */
 'use strict';
 // Added on top of app.js and insights.js: the death review (match tab and overview card), the Compare
 // page, the new-match processing shown in the app, and share codes for Utility lineups. Loaded last.
@@ -605,13 +605,18 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
     };
     const draw = () => {
       const query = (input?.value || '').trim().toLocaleLowerCase();
-      visible = items.filter(p => `${p.group || ''} ${p.label} ${p.search || ''}`.toLocaleLowerCase().includes(query));
+      visible = items.filter(
+        p =>
+          (!p.hideUntilSearch || query || p.value === value) &&
+          `${p.group || ''} ${p.label} ${p.search || ''}`.toLocaleLowerCase().includes(query)
+      );
       rows = visible.map((p, i) =>
         h(
           'button',
           {
             type: 'button',
-            class: `cmp-menu-row ${p.value === value ? 'selected' : ''}`,
+            class: `cmp-menu-row ${p.value === value ? 'selected' : ''} ${p.hideUntilSearch ? 'low-shared' : ''}`,
+            title: p.hideUntilSearch ? p.title || 'Few shared matches · search to find this player' : p.title,
             id: `${id}-${i}`,
             role: 'option',
             'aria-selected': String(p.value === value),
@@ -737,16 +742,15 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
         c.players = p;
       })
       .catch(() => {
-        c.players ||= { self: me, players: [] };
+        c.players ||= { self: me, players: [], demos: 0 };
       })
       .finally(() => {
         c.playersLoading = false;
         rerender();
       });
   }
-  const known = (c.players?.players || [])
-    .filter(p => p.steamid !== c.players?.self)
-    .sort((x, y) => y.with + y.against - (x.with + x.against) || y.matches - x.matches);
+  const known = (c.players?.players || []).filter(p => p.steamid !== c.players?.self).sort(PlayerRank.compare);
+  const demos = c.players?.demos || 0;
   const myName = state.env?.steamUser?.name || 'You';
   const self = {
     value: me,
@@ -765,12 +769,14 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
         icon(teamed ? CMP_ICONS.teamed : CMP_ICONS.crosshair, 'aria-hidden="true"'),
         h('span', {}, n)
       );
+    const current = value || me;
     return [
       ...extra,
       ...list.map(p => ({
         value: p.steamid,
         label: p.name || p.steamid,
         group: players,
+        hideUntilSearch: !PlayerRank.isRegular(p, { demos, current }),
         content: () => [
           avatar(p.name, p.steamid, 'sm'),
           h('span', { class: 'cmp-menu-name' }, p.name || p.steamid),
@@ -1052,7 +1058,7 @@ function renderCompare() {
     env = state.env;
   const me = env?.mySteamId;
   const aId = c.a || me;
-  const page = (...body) => view.replaceChildren(h('div', { class: 'page cmp-page' }, ...body));
+  const page = (...body) => renderContent(view, 'compare', h('div', { class: 'page cmp-page' }, ...body));
   if (!me && !c.a)
     return page(h('div', { class: 'empty' }, h('h2', {}, 'Which player are you?'), h('div', {}, 'Set your SteamID in Settings first.')));
   const A = cmpProfileOf(aId);
@@ -1542,7 +1548,6 @@ function openAutoMatch(r) {
   const go = () => {
     const d = state.demos.find(x => x.path === r.path) || state.demos.find(x => x.id === r.id);
     if (!d) return false;
-    showView('matches');
     openDemo(d, undefined, 'scoreboard');
     return true;
   };

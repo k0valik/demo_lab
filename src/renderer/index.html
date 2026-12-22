@@ -12,6 +12,50 @@
   <body>
     <div class="theme-art" aria-hidden="true"></div>
     <header class="topbar">
+      <div class="hist-nav" role="group" aria-label="History" data-i18n-aria-label="nav.history">
+        <button
+          class="nav-icon hist-btn"
+          id="navBack"
+          type="button"
+          title="Back (Alt+Left)"
+          aria-label="Back"
+          data-i18n-title="nav.backTitle"
+          data-i18n-aria-label="nav.back"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M15 5.5 8.5 12l6.5 6.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          class="nav-icon hist-btn"
+          id="navForward"
+          type="button"
+          title="Forward (Alt+Right)"
+          aria-label="Forward"
+          data-i18n-title="nav.forwardTitle"
+          data-i18n-aria-label="nav.forward"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="m9 5.5 6.5 6.5L9 18.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
       <button class="brand" data-view="overview" title="Overview" data-i18n-title="nav.overview">
         <!-- Logo: a chamfered badge in the theme's accent with a crosshair around a play button (windowIcon in app.js turns it into the taskbar icon) -->
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -237,6 +281,8 @@
     <script src="scene.js"></script>
     <script src="overview-layout.js"></script>
     <script src="party.js"></script>
+    <script src="highlight-rating.js"></script>
+    <script src="player-rank.js"></script>
     <script src="app.js"></script>
     <script src="../lib/crosshair.js"></script>
     <script src="overview-modules.js"></script>

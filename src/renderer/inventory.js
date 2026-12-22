@@ -1,4 +1,4 @@
-/* global $, api, state, h, icon, ICONS, toast, card, barList, select, toggle, modal, closeModal, spinner, avatar, steamAvatar, ago, fmtNum, clamp, showView, pickSvg, PICK_ICONS, ivForm */
+/* global $, api, state, h, icon, ICONS, toast, card, barList, select, toggle, modal, closeModal, spinner, avatar, steamAvatar, ago, fmtNum, clamp, showView, pickSvg, PICK_ICONS, ivForm, renderContent, navBatch, applyPageView */
 'use strict';
 // The Inventory page: what a player's CS2 items are worth, item by item. lib/inventory.js reads the Steam
 // inventory and a price list for every item; this page converts the dollars to your currency, adds them up,
@@ -169,8 +169,10 @@ function loadInventory(refresh = false) {
 }
 
 function openInventory(steamid, name) {
-  selectPlayer(steamid);
-  showView('inventory');
+  navBatch(() => {
+    selectPlayer(steamid);
+    applyPageView('inventory');
+  });
 }
 
 function renderInventory() {
@@ -185,7 +187,7 @@ function renderInventory() {
     st.loading = false;
   }
   st.whoName = state.other?.name || null;
-  const page = (...body) => view.replaceChildren(h('div', { class: 'page dash-page inv-page' }, ...body));
+  const page = (...body) => renderContent(view, 'inventory', h('div', { class: 'page dash-page inv-page' }, ...body));
   const back = playerMenu();
   if (!st.who && !me)
     return page(

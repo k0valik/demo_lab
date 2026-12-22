@@ -1,4 +1,4 @@
-/* global pageBackdrop, $, api, state, h, icon, ICONS, toast, card, barList, big, kv, select, toggle, modal, closeModal, spinner, ago, fmtDate, fmtDur, clamp, showView, mapName, mapColor, mapShotUrl, artImg, mapEmblem, renderOverview */
+/* global pageBackdrop, $, api, state, h, icon, ICONS, toast, card, barList, big, kv, select, toggle, modal, closeModal, spinner, ago, fmtDate, fmtDur, clamp, showView, mapName, mapColor, mapShotUrl, artImg, mapEmblem, renderOverview, renderContent */
 'use strict';
 // The Training page: four cards (Utility, My scenarios, Warm-up, Procedural map), each opening a page
 // with a look of its own, and a session's results. The sessions run in CS2 (lib/training.js); results
@@ -203,9 +203,11 @@ function renderTraining() {
     view = $('#view-training');
   if (!tr.info) {
     loadTraining();
-    return view.replaceChildren(h('div', { class: 'empty' }, spinner(28)));
+    return renderContent(view, 'training:loading', h('div', { class: 'empty' }, spinner(28)));
   }
-  view.replaceChildren(
+  renderContent(
+    view,
+    tr.drill === 'scenario' ? 'training:scenario' : tr.drill ? `training:${tr.drill}:${tr.map || ''}` : 'training:hub',
     h('div', { class: 'page' }, tr.drill === 'scenario' ? scenarioPage() : tr.drill ? workshopPage(tr.drill) : hubPage())
   );
   pageBackdrop();

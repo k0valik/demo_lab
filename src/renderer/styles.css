@@ -19190,3 +19190,45 @@ table.sb {
   width: 100%;
   margin-bottom: 0;
 }
+
+/* ---------- Back / forward history and clip-queue action ---------- */
+.hist-nav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  margin-right: -5px;
+}
+.nav-icon.hist-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+.nav-icon.hist-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.nav-icon.hist-btn:not(:disabled):hover {
+  color: var(--text);
+  border-color: var(--line-2);
+  background: var(--panel-2);
+}
+.nav-icon.hist-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.cmp-menu-row.low-shared {
+  opacity: 0.78;
+}
+.action-bar .btn.queue-btn {
+  white-space: nowrap;
+}
+.action-bar .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

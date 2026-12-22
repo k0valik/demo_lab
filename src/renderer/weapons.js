@@ -1,4 +1,4 @@
-/* global api, state, h, fmtNum, spinner, select, renderDetail, povId, aimLevel, AIM_STATS, $, mapName, PERIODS, openPlayer, icon, ICONS, avatar, sideIcon, pickMap, pickWeapon, pickSvg, PICK_ICONS, trText */
+/* global api, state, h, fmtNum, spinner, select, renderDetail, povId, aimLevel, AIM_STATS, $, mapName, PERIODS, openPlayer, icon, ICONS, avatar, sideIcon, pickMap, pickWeapon, pickSvg, PICK_ICONS, trText, renderContent */
 'use strict';
 // The Weapons tab: per weapon kills, damage, accuracy and kill types, and where the bullets landed on
 // the body. Filters (rounds, player, team, side, weapon type) and the weapon selection only repaint
@@ -738,7 +738,7 @@ function aimPageRows(list, f) {
 
 function renderAimPage() {
   const view = $('#view-aim');
-  const page = (...body) => view.replaceChildren(h('div', { class: 'page ap-page' }, ...body));
+  const page = (...body) => renderContent(view, 'aim', h('div', { class: 'page ap-page' }, ...body));
   const other = !!state.who;
   const name = other ? state.other?.name || 'This player' : state.profile?.name || '';
   const back = playerMenu();
