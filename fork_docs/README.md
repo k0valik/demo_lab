@@ -6,6 +6,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 
 - [`TODO.md`](TODO.md) — ordered, checkable work list.
 - [`product-direction.md`](product-direction.md) — centralized "my CS2" app with active development focused on demo review/highlight intelligence for friendlies; DaVinci Resolve is the external editor.
+- [`localization.md`](localization.md) — English/Hungarian UI, editable bilingual word file (`src/locales/en-hu.json`), system-language start, Hunglish glossary and screenshot checks.
 - [`highlight-pipeline.md`](highlight-pipeline.md) — raw facts → derived signals → moment/sequence candidates → clip segments, team-wide roster generation, scoring/feedback design.
 - [`highlight-recommendation-design.md`](highlight-recommendation-design.md) — agreed design for moments, event-indexed state, evidence/confidence, ranking, soft coverage and the 25-moment evaluation set.
 - [`review-workflow.md`](review-workflow.md) — end-to-end friend workflow: local ingestion/archive, review UI, clip queue, DaVinci handoff.
@@ -44,7 +45,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0016-team-wide-highlight-generation.md`](adr/0016-team-wide-highlight-generation.md) — accepted direction: generate/review/record highlights for all tracked team players, not only logged-in user
 - [`adr/0017-static-first-validation.md`](adr/0017-static-first-validation.md) — accepted: static-first development/reference-driven validation; real-life Steam/app validation delayed
 - [`adr/0018-windows-build-release-oidc.md`](adr/0018-windows-build-release-oidc.md) — accepted direction: Windows build CI on tags, GitHub OIDC verified build/attestation, tagged releases on `k0valik/demo_lab`
-- [`adr/0019-localization-and-system-language.md`](adr/0019-localization-and-system-language.md) — accepted direction: EN/HU dual language, Settings + top-bar switch, system-language start (Hungarian OS → Hungarian), localize after UI stabilizes
+- [`adr/0019-localization-and-system-language.md`](adr/0019-localization-and-system-language.md) — implemented: EN/HU dual language with i18next and one editable bilingual catalog, Settings + top-bar switch, system-language start (Hungarian OS → Hungarian)
 
 ## Status snapshot (2026-12-22)
 

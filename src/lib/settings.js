@@ -3,6 +3,7 @@ const path = require('path');
 
 const DEFAULTS = {
   steamId: '', // empty = logged-in Steam account
+  language: '', // empty = follow the system language (Hungarian OS → Hungarian, else English); 'en' | 'hu' = explicit
   cs2Dir: '', // empty = auto-detect
   demoFolders: [], // extra folders scanned besides the CS2 ones
   outputDir: '', // empty = Videos\CS2 Clips

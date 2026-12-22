@@ -207,7 +207,7 @@ async function publishRun(c) {
   const off = api.onGallery(u => {
     if (u.id !== c.id) return;
     if (u.progress !== undefined) bar.style.width = `${Math.round(u.progress * 100)}%`;
-    if (u.step) step.textContent = u.step;
+    if (u.step) step.textContent = trText(u.step);
   });
   try {
     state.gallery = await api.galleryPublish(c.id, await galleryLook());

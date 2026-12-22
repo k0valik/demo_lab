@@ -33,7 +33,7 @@
 DemoLab reads each of your demos once and turns them into a stats dashboard, per-match breakdowns,
 heatmaps and a 2D replay. It also spots your best moments (multi-kills, clutches, no-scopes, wallbangs…)
 and records them as clips through [HLAE](https://www.advancedfx.org/) while you keep using your PC.
-Analysis runs on your PC, with no subscription. Sharing clips, lineup pictures or short codes uses online hosting.
+Analysis runs on your PC, with no subscription. The interface is available in **English and Hungarian**: first run follows your system language, and you can switch in Settings or with the top-bar **EN/HU** button. Sharing clips, lineup pictures or short codes uses online hosting.
 
 **[Dust II 3D replay](replay/README.md)** is a standalone Rust viewer. Run `Start 3D Replay.bat`
 or drop a Dust II demo onto it. It reads textures and baked lighting from the local CS2 installation

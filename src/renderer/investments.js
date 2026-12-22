@@ -195,7 +195,7 @@ function ivStoreReview(p, src = IV_SOURCES.store) {
   const tally = h('span', { class: 'muted' });
   const count = () => {
     const on = rows.filter(x => x.on);
-    tally.textContent = on.length ? `${fmtNum(on.length)} purchase${on.length === 1 ? '' : 's'} ticked` : 'Nothing ticked';
+    tally.textContent = trText(on.length ? `${fmtNum(on.length)} purchase${on.length === 1 ? '' : 's'} ticked` : 'Nothing ticked');
   };
   function rowEl(x) {
     const { r } = x;
@@ -215,8 +215,8 @@ function ivStoreReview(p, src = IV_SOURCES.store) {
       sum.textContent = !Number.isFinite(got)
         ? ''
         : Math.abs(got - r.total) < 0.005
-          ? 'adds up to the amount paid'
-          : `adds up to ${money(got, x)} of ${money(r.total, x)} paid`;
+          ? trText('adds up to the amount paid')
+          : trText(`adds up to {amount} of {total} paid`, { amount: money(got, x), total: money(r.total, x) });
     };
     const lines = x.lines.map(l => {
       const [top, main] = ivNames(l.name);
@@ -1184,7 +1184,7 @@ function ivForm(x = null, preset = null) {
           onclick: e => {
             if (!armed) {
               armed = true;
-              e.currentTarget.textContent = 'Click again to delete';
+              e.currentTarget.textContent = trText('Click again to delete');
               return;
             }
             api

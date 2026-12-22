@@ -31,7 +31,7 @@ api.onInventorySales(v => {
   if (!v.running || v.done % 5 === 0) loadInventory();
   else {
     const el = $('#invSales');
-    if (el) el.textContent = ` checking Steam sales ${v.done}/${v.total}`;
+    if (el) el.textContent = trText(` checking Steam sales ${v.done}/${v.total}`);
   }
 });
 api.onInventoryImages(v => {
@@ -51,7 +51,7 @@ api
 api.onStorageProgress(v => {
   state.inv.su.progress = v;
   const el = $('#invSuProgress');
-  if (el) el.textContent = `Reading storage unit ${v.done} of ${v.total}…`;
+  if (el) el.textContent = trText(`Reading storage unit ${v.done} of ${v.total}…`);
 });
 api.onStorageGuard(v => invSignIn?.code(v));
 
@@ -454,8 +454,9 @@ function invShareSelect(d, setInv) {
     },
     { seg: false, icon: () => pickSvg(PICK_ICONS.sticker) }
   );
-  el.title =
-    'How much of an applied sticker’s price is added to the item’s value (an estimate: applied stickers resell for a fraction of their price, scraped ones for less). Charms always count in full.';
+  el.title = trText(
+    'How much of an applied sticker’s price is added to the item’s value (an estimate: applied stickers resell for a fraction of their price, scraped ones for less). Charms always count in full.'
+  );
   return el;
 }
 
@@ -788,7 +789,7 @@ function invSignInDialog() {
   const body = h('div', { class: 'inv-signin' });
   const err = h('div', { class: 'err-box hidden' });
   const showErr = m => {
-    err.textContent = m || '';
+    err.textContent = trText(m || '');
     err.classList.toggle('hidden', !m);
   };
   const user = h('input', {

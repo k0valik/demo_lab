@@ -921,7 +921,7 @@ async function openSession(id) {
         {
           class: 'btn',
           onclick: async () => {
-            if (!confirm('Delete this training session?')) return;
+            if (!confirm(trText('Delete this training session?'))) return;
             await trGuard(() => api.trainingDelete(e.id));
             closeModal();
             loadTraining(true);

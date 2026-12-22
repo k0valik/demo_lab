@@ -24,6 +24,7 @@ const steam = require('./lib/steam');
 const ffmpeg = require('./lib/ffmpeg');
 const { capabilities } = require('./lib/capabilities');
 const { Settings } = require('./lib/settings');
+const { loadCatalog, createTranslator, resolveLanguage } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
 const { buildHighlights, weaponName } = require('./lib/highlights');
@@ -71,6 +72,20 @@ const { loadGeometry } = require('./lib/geometry');
 let win;
 let settings;
 let env;
+const localeCatalog = loadCatalog();
+const mainI18n = createTranslator({ catalog: localeCatalog, language: 'en' });
+function systemLocale() {
+  return process.env.DEMOLAB_SYSTEM_LOCALE || app.getLocale();
+}
+function syncMainLanguage() {
+  const language = resolveLanguage(settings?.get().language, systemLocale());
+  if (mainI18n.language !== language) mainI18n.setLanguage(language);
+  return language;
+}
+function trMain(text, vars) {
+  syncMainLanguage();
+  return mainI18n.tr(text, vars);
+}
 let recorder = null;
 let viewer = null; // HLAE session left open by "Watch in CS2": { session, demo }
 let watching = null; // the "Watch in CS2" request being opened
@@ -1136,12 +1151,12 @@ const DEATH_HINT = {
 function notifyMatch(r) {
   const sm = r.summary;
   const title = sm
-    ? `${prettyMap(r.map)} ${sm.score[0]}:${sm.score[1]} · ${sm.result === 'W' ? 'Win' : sm.result === 'L' ? 'Loss' : 'Draw'}`
-    : `${prettyMap(r.map)} · new demo read`;
+    ? `${prettyMap(r.map)} ${sm.score[0]}:${sm.score[1]} · ${trMain(sm.result === 'W' ? 'Win' : sm.result === 'L' ? 'Loss' : 'Draw')}`
+    : `${prettyMap(r.map)} · ${trMain('new demo read')}`;
   const lines = [];
   if (sm)
     lines.push(
-      `${sm.kills}–${sm.deaths}${sm.rating != null ? ` · rating ${sm.rating.toFixed(2)}` : ''} · ADR ${Math.round(sm.damage / Math.max(1, sm.rounds))}`
+      `${sm.kills}–${sm.deaths}${sm.rating != null ? ` · ${trMain('rating {rating}', { rating: sm.rating.toFixed(2) })}` : ''} · ADR ${Math.round(sm.damage / Math.max(1, sm.rounds))}`
     );
   const top =
     r.deaths &&
@@ -1150,11 +1165,13 @@ function notifyMatch(r) {
       .sort((a, b) => b[1] - a[1])[0];
   lines.push(
     [
-      r.highlights ? `${r.highlights} highlight${r.highlights > 1 ? 's' : ''} to clip` : null,
-      top && top[1] >= 2 ? `${top[1]} of ${r.deaths.n} deaths: ${DEATH_HINT[top[0]]}` : null
+      r.highlights ? trMain(r.highlights > 1 ? '{n} highlights to clip' : '{n} highlight to clip', { n: r.highlights }) : null,
+      top && top[1] >= 2
+        ? trMain('{n} of {total} deaths: {hint}', { n: top[1], total: r.deaths.n, hint: trMain(DEATH_HINT[top[0]]) })
+        : null
     ]
       .filter(Boolean)
-      .join(' · ') || 'Open it in DemoLab'
+      .join(' · ') || trMain('Open it in DemoLab')
   );
   // In the app already: a toast there (sent with auto:done) is enough; just get attention otherwise.
   if (win && !win.isDestroyed() && win.isFocused()) return;
@@ -1630,7 +1647,7 @@ function handle(name, fn) {
     try {
       return { ok: true, value: await fn(...args) };
     } catch (err) {
-      return { ok: false, error: err.message || String(err) };
+      return { ok: false, error: trMain(err.message || String(err)) };
     }
   });
 }
@@ -1686,10 +1703,16 @@ function registerIpc() {
     )
   );
 
+  handle('i18n:get', () => ({
+    catalog: localeCatalog,
+    systemLocale: systemLocale(),
+    forcedLanguage: ['en', 'hu'].includes(process.env.DEMOLAB_LANG) ? process.env.DEMOLAB_LANG : ''
+  }));
   handle('settings:get', () => s());
   handle('settings:set', patch => {
     const old = s();
     const next = settings.update(patch);
+    if (patch.language !== undefined) syncMainLanguage();
     if (patch.ffmpegPath !== undefined) ffmpegFound = ffmpeg.resolve(next.ffmpegPath);
     if (patch.cs2Dir !== undefined) refreshEnv();
     if (patch.encoder !== undefined && patch.encoder !== old.encoder) encoderReady = ffmpeg.pickEncoder(next.encoder);
@@ -1699,11 +1722,11 @@ function registerIpc() {
   });
 
   handle('dialog:folder', async title => {
-    const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title: trMain(title), properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
   handle('dialog:file', async (title, filters) => {
-    const r = await dialog.showOpenDialog(win, { title, properties: ['openFile'], filters });
+    const r = await dialog.showOpenDialog(win, { title: trMain(title), properties: ['openFile'], filters });
     return r.canceled ? null : r.filePaths[0];
   });
 

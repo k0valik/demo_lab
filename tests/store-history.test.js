@@ -512,6 +512,8 @@ function reviewFixture() {
       }
     },
     h: el,
+    trText: text => text,
+    trKey: key => key,
     $: () => null,
     icon: () => null,
     spinner: () => null,

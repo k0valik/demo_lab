@@ -1,24 +1,14 @@
 # ADR-0019 — Hungarian/English localization and system-language start
 
-- Status: accepted direction (2026-12-22)
-- Context: the friend group is Hungarian; the app is currently English-only. UI copy is
-  hardcoded in renderer modules and some main-process messages. The UI is still being polished
-  and will get a dedicated Highlights studio pass first.
+- Status: implemented (2026-12-22; direction accepted earlier the same day)
+- Context: the friend group is Hungarian; the app was English-only. UI copy is hardcoded in renderer modules and some main-process messages. The UI/UX polish and Highlight studio passes stabilized the main navigation, Highlights, Matches and Maps surfaces first.
 - Decision:
-  - Support **dual-language English + Hungarian** with a language switch in **Settings** and a
-    quick EN/HU toggle in the **top bar**.
-  - On first run, use the **system/OS language**: if it is Hungarian, start in Hungarian;
-    otherwise default to English. The user can override at any time; persist the choice in
-    settings.
-  - Translate **after** the UI shape stabilizes (especially after the Highlights studio pass),
-    so strings are extracted once against the final markup. Keep strings out of images/canvas
-    and keep flexible widths/wrapping in the meantime.
-  - Localize renderer copy, settings labels, empty/error/loading states, toasts and
-    main-process user-facing messages. Format dates/numbers with the selected locale (`hu-HU`
-    for Hungarian); do not translate player names, demo names, Steam data or map names unless
-    the app already maps them.
-  - Verify with English and Hungarian screenshots at 1920×1080 (and the 1100×680 minimum),
-    including long-string overflow checks.
-- Consequences: no translation framework is introduced yet; strings are extracted when the
-  localization pass starts. No schema versioning/migration is needed for the new setting
-  (hard rules). Windows behavior and existing dark themes stay unchanged.
+  - Support **dual-language English + Hungarian** with a language switch in **Settings** and a quick EN/HU toggle in the **top bar**.
+  - On first run, use the **system/OS language**: if it is Hungarian, start in Hungarian; otherwise default to English. The user can override at any time; persist the choice in `settings.language` (`''` = system, `'en'` / `'hu'` = explicit).
+  - Keep **one human-editable bilingual catalog**, `src/locales/en-hu.json`, grouped by page/context. Each entry has `en` (source lookup string), `hu` (editable translation) and optional `note`; the file also carries `_readme` and a `_glossary` for intentional Hunglish/CS2 terminology. The JSON is the source of truth for wording fixes; keep `{placeholders}` and stable keys.
+  - Use exact-pinned **`i18next@27.2.12`** for runtime lookup/interpolation/fallback. Both processes share the catalog; source-string helpers translate exact English strings and `{placeholder}` templates (more specific templates win), while static HTML uses keyed `data-i18n*` attributes and a few language labels use `trKey()`.
+  - Localize the app's own UI copy: navigation/headers, Matches, Highlights, Maps, Overview, review/clips, settings, training/scenarios, compare, insights, utility, gallery, inventory/investments headers, toasts, main-process notifications, user-facing errors and dialog titles. Format dates/numbers with `hu-HU` for Hungarian and `en-GB` otherwise.
+  - **Hunglish is intentional:** keep established CS2 terms such as Highlights, Clutch, ACE, Flick, Fast reaction, Lucky, Collateral, No-scope, Wallbang, Jumpshot, Aim, Utility, Replay, Heatmap, Scoreboard, round/demo, trade/economy callouts and stat abbreviations. Never translate Clutch literally.
+  - Do not translate player names, demo names, Steam data, map names or user content. The Steam inventory page's deep item/detail copy is intentionally partial: focus on navigation, headers and comprehension, not a full CS2 vocabulary translation.
+  - Verify with English and Hungarian screenshots at 1920×1080 and the 1100×680 minimum, including long-string overflow, system-locale start (`hu-HU` / `en-US`), explicit override and top-bar toggle persistence.
+- Consequences: no schema versioning/migration is needed for the new setting (hard rules). Windows behavior and existing dark themes stay unchanged. New UI copy should be added to the catalog as features land; wording can be corrected in the catalog without touching code. Tests cover catalog/placeholder consistency, language resolution, template specificity, renderer parity, static key coverage and main-process notification strings.
