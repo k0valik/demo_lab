@@ -8,10 +8,11 @@ Turn 8–15 friendly demos per session into a ranked, explainable review queue o
 
 ## Existing foundation
 
-- `demo.js` extracts raw facts in one pass: `core` (map, players, rounds, kills with headshot/wallbang/smoke/blind/noscope/jumpshot/distance/positions) and `events` (damage, shots, flashes, grenades, bomb).
+- `demo.js` extracts raw facts in one pass: `core` (map, players, rounds, kills with headshot/wallbang/smoke/blind/noscope/jumpshot/distance/positions/penetration count/assister) and `events` (damage, shots, flashes, grenades, bomb including defuse start/abort, and compact `bulletDamage` rows from Valve's `bullet_damage` event with pen count, inaccuracy, recoil, scope/air state and distance).
 - `store.js` keeps content-addressed `demo-data/` files (`<id>.json`, `.events.json`, `.moves.json`, `.aim.json`, `.integrity.json`, `.rounds.json`, `.meta.json`, `.track.bin`) with version stamps and derived caches.
 - `parseWorker.js` runs parsing and lazy extra passes off the UI thread (`moves`, `aim`/`integrity`, `rounds`, `track`, `meta`, etc.).
 - `killMoves.js` stores raw per-kill facts: flick sweep (max view-angle change over the preceding 16 ticks), crosshair placement (`miss`, `above`, `side`, `turn`), spray bullet index, and `lucky`; thresholds are applied at read time (`FLICK_DEG = 25`, `FAST_REACTION_MS = 200` for the highlight tag).
+- `highlightCandidates.js` now consumes `killMoves`, raw `weapon_fire`/`player_hurt` events (probable first-shot facts), `bullet_damage` shot facts, blinds/assists and bomb state; it keeps raw values on candidates while `highlightRanking.js` applies thresholds/weights at scoring time.
 - `aim.js`/`integrity.js` store per-player shot/engagement facts and compute reaction, time-to-damage, crosshair placement and spray/first-bullet statistics. `integrity.js` uses `FAST_REACTION = 150` for its own anomaly signal; do not conflate it with the 200 ms highlight tag.
 - `highlights.js` currently builds **one highlight per player per round**, combining multikills (default `minMultiKill: 3`), clutches (`minClutch: 2`) and special tags: no-scope, wallbang, smoke, blind, jumpshot, knife, Zeus, flick, fast reaction, lucky, collateral.
 - Current highlight orchestration is **single-player oriented**: `analysis(file, data, steamid)` and `buildHighlights(data, steamid, opts)` take one player; `highlights:all` defaults to `mySteamId()` or a single selected player; `demos:list`/auto-processing summaries use the logged-in user only. Team-wide generation across the tracked roster requires rework (ADR-0016).
@@ -95,6 +96,7 @@ Headshot, wallbang, through smoke, blind killer, no-scope, jumpshot, knife/Zeus,
 - Reaction estimate: time from victim entering view to first fresh aimed shot (highlight tag currently 200 ms).
 - Time to damage: time from victim entering view to first damage; keep reaction-to-shot and time-to-damage distinct.
 - Spray efficiency / shots before damage / first-bullet headshot.
+- Current candidate baseline already wires `killMoves` facts and probable first-shot facts from raw `weapon_fire` + `player_hurt` (same-tick shot/damage pairing only) into execution evidence. The full visibility-based `reaction`/TTD pass remains optional/lazy (`aim.js`/`integrity.js`) and can be passed as `reactions` to `buildCandidates` when measured.
 - Caveats: line of sight uses static collision geometry (`geometry.js`/`sight.js`), not smokes/doors/penetration; without geometry it falls back to radar spotting. Mark these as estimates with confidence, not exact facts.
 
 ### Planned additions to evaluate

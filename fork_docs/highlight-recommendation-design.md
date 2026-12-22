@@ -176,12 +176,17 @@ Detect separately and surface as low-confidence suggestions: team kill, suicide,
 - Prefer deterministic evidence-based explanations over opaque scores: for example, "1v3 post-plant retake · 18 HP · 3K in 4.1s", with expansion to bomb time, kit, weapons, first-shot facts, provenance and confidence.
 - Start with explicit heuristics; no ML initially. Feedback can tune a few weights/thresholds later.
 
-Current baseline implementation (`src/lib/highlightRanking.js`):
+Current baseline implementation (`src/lib/highlightCandidates.js` + `src/lib/highlightRanking.js`):
 
-- Lanes: `sequence`, `pressure`, `execution` (direct kill-quality/spectacle flags until aim signals are wired), `impact`.
-- Combination: strongest lane + 35% of the second lane + 15% of the third + 5% of the fourth; displayed score is capped to 0–100 while the raw score is retained for deterministic tie-breaking.
-- Confidence/provenance stay separate from the score. Every candidate stores its lane scores, weighted contributions and human-readable reasons.
-- Curation uses soft penalties for repeated player/demo/primary shape and overlapping clip windows, rather than hard quotas.
+- **Raw candidate layer:** candidates store raw durations, gaps, HP, bomb remaining seconds, equipment values, trade gaps, aiming facts and member event references. Threshold labels (`low_hp`, `critical_hp`, `bomb_pressure`, `fast_2k`, `trade_*`, `flick`, `first_shot_*`, etc.) and lane scores are derived at scoring time from `CONFIG` in `highlightRanking.js`; changing weights/thresholds does not require regenerating/re-parsing candidates.
+- **Existing facts reused:** `killMoves.js` sweep/crosshair/bullet-index facts, `weapon_fire` + `player_hurt` probable first-shot facts (shots before first damage, first-shot hit/headshot/kill, TTD), compact `bullet_damage` shot facts (penetration count, inaccuracy, recoil, distance), kill `assister`/`flashAssist`/`penetrated`, `player_blind` team-flash context and bomb plant/defuse state (including defuse/abort events stored in raw facts). Full visibility-based reaction estimates remain optional via the lazy `aim`/`integrity` pass.
+- **Fractional facets / no double counting:** a clutch candidate only gets a `sequence` facet when its member kills contain a real chain within the sequence gap; slow spread-out clutch kills keep `clutch.killsDuring` but no slow multikill sequence bonus. Clutch pressure accounts for opponents, kills, win/loss, HP, bomb pressure during the clutch, retake/post-plant, defuse kit and equipment disadvantage. Ordinary pressure uses HP, bomb pressure, outnumbered state, last-alive and equipment deficit. Impact uses opening context, trade gap tiers, round-winning/closing kills and team utility (flash assist/blinded kill); `roundWon` is context, not a blanket bonus.
+- **Execution lane:** direct spectacle flags (no-scope, wallbang, smoke, blind, jumpshot, knife, Zeus, HE/molotov, collateral, multi-penetration) plus flick sweep, fast reaction, first-shot/first-bullet facts, weapon-class-relative distance, lucky/spread kills and continuous-fire spray transfers. Aim/first-shot estimates remain provenance-marked (`estimated`/`probable`) and are not conflated with direct event facts.
+- **Combination:** strongest lane + 35% of the second lane + 15% of the third + 5% of the fourth; displayed score is capped to 0–100 while the raw score is retained for deterministic tie-breaking.
+- **Confidence/provenance stay separate** from the score. Every candidate stores its lane scores, weighted contributions, human-readable reasons and per-facet evidence provenance (state, bomb, execution, utility).
+- **Curation** uses soft penalties for repeated player/demo/primary shape and overlapping clip windows, rather than hard quotas.
+
+Still deferred/not in this baseline: full visibility/reaction pass enrichment, WPA/personal percentiles, cross-player teamplay candidates where the tracked player only assisted (e.g. threw the flash), the separate chaos/funny candidate lane, and wiring this candidate/ranker path into the app's cached analysis/recording pipeline.
 
 ### Selection and coverage
 
@@ -212,24 +217,25 @@ The agent owns candidate selection, evidence dossiers and structural labeling. H
 
 Deterministic extraction, ranking and label ingestion are kept in versioned repo code rather than throwaway commands:
 
-- [`scripts/highlight-eval.js`](../scripts/highlight-eval.js) parses the local demo corpus, builds event-indexed snapshots, scores/ranks candidates and writes local evaluation artifacts.
-- [`src/lib/highlightCandidates.js`](../src/lib/highlightCandidates.js) reconstructs round state at kill ticks and builds candidate moments with sequence, pressure, impact, spectacle and clutch facets.
-- [`src/lib/highlightRanking.js`](../src/lib/highlightRanking.js) scores candidates by lane, explains the breakdown and selects a soft-diverse review/proposal set.
+- [`scripts/highlight-eval.js`](../scripts/highlight-eval.js) parses the local demo corpus, builds event-indexed snapshots, computes existing move facts, scores/ranks candidates and writes local evaluation artifacts including a score-hidden evidence sample.
+- [`src/lib/highlightCandidates.js`](../src/lib/highlightCandidates.js) reconstructs round state at kill ticks, consumes raw events/move facts and builds candidate moments with raw sequence, pressure, impact, spectacle, utility, execution and clutch facets.
+- [`src/lib/highlightRanking.js`](../src/lib/highlightRanking.js) applies read-time thresholds/weights, scores candidates by lane, explains the breakdown and selects a soft-diverse review/proposal set.
 - [`scripts/highlight-review-labels.js`](../scripts/highlight-review-labels.js) maps numbered structural labels (`keep`/`maybe`/`skip`/`duplicate`/`bad_detection`) back to candidate IDs.
-- Tests: [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js), [`tests/highlight-ranking.test.js`](../tests/highlight-ranking.test.js) and [`tests/highlight-review-labels.test.js`](../tests/highlight-review-labels.test.js).
+- Tests: [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js), [`tests/highlight-ranking.test.js`](../tests/highlight-ranking.test.js), [`tests/highlight-review-labels.test.js`](../tests/highlight-review-labels.test.js) and [`tests/highlight-eval-tooling.test.js`](../tests/highlight-eval-tooling.test.js).
 
 Run with:
 
 ```bash
-node scripts/highlight-eval.js --top 80 --review 30
+node scripts/highlight-eval.js --top 80 --review 30 --evidence 60
 ```
 
 Outputs (project-local and gitignored under `eval/`, disposable and not committed):
 
-- `eval/candidates.json` — full scored/ranked candidate pool with members, facets, score breakdown, evidence and clip windows;
+- `eval/candidates.json` — full scored/ranked candidate pool with members, raw facets, score breakdown, evidence and clip windows;
 - `eval/dossiers.md` — top-N Markdown dossiers for inspection;
 - `eval/review.json` — numbered review shortlist for later clip recording;
 - `eval/review-dossiers.md` — matching numbered dossiers;
+- `eval/evidence-dossiers.md` — deterministic sample spread across demos and primary shapes, ordered by a stable hash with rank/score hidden, so agent structural labels are based on evidence rather than the ranker grading its own homework;
 - `eval/roster.json` — local roster mapping by account.
 
 After the friend reviews a numbered reel, write e.g. `eval/labels.txt` using the same structural vocabulary (`keep 1,3,6`, `maybe 9,11`, `skip 26`, `duplicate 14`, `bad_detection 21`) and run:

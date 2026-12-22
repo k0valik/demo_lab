@@ -6,7 +6,7 @@
 // without parsing the demo again. Bump DATA_VERSION only when the extracted facts themselves change.
 const parser = require('./parser');
 
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 const TEAM_LETTER = { 2: 'T', 3: 'CT' };
 const GRENADES = {
   smokegrenade_detonate: 'smoke',
@@ -38,6 +38,11 @@ function extractDemo(file) {
       'bomb_planted',
       'bomb_defused',
       'bomb_exploded',
+      'bomb_begindefuse',
+      'bomb_abortdefuse',
+      'bomb_dropped',
+      'bomb_pickup',
+      'bullet_damage',
       ...Object.keys(GRENADES),
       ...Object.keys(EXPIRES)
     ],
@@ -112,11 +117,13 @@ function extractDemo(file) {
       victimName: e.user_name,
       victimTeam: TEAM_LETTER[e.user_team_num] || null,
       assister: sid(e.assister_steamid),
+      assisterName: e.assister_name || null,
       assisterTeam: TEAM_LETTER[e.assister_team_num] || null,
       flashAssist: !!e.assistedflash,
       weapon: e.weapon,
       headshot: !!e.headshot,
       noscope: !!e.noscope,
+      penetrated: e.penetrated || 0,
       wallbang: (e.penetrated || 0) > 0,
       smoke: !!e.thrusmoke,
       blind: !!e.attackerblind,
@@ -205,9 +212,36 @@ function extractDemo(file) {
       round: roundOf(e.tick),
       type: e.event_name.slice(5),
       player: sid(e.user_steamid),
+      team: TEAM_LETTER[e.user_team_num] || null,
+      hasKit: e.haskit == null ? null : !!e.haskit,
       pos: pos(e, 'user')
     }))
     .filter(b => b.round !== null);
+
+  // Valve's bullet_damage event carries per-shot facts (inflicted by the client, so only raw
+  // evidence for now): attack/render tick, shoot angles, inaccuracy components, recoil index,
+  // penetrated surfaces, scope/air state and distance. Compact rows, kept separate from kills so
+  // shot-to-damage correlation can be recomputed at analysis time.
+  const r2 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+  const bulletDamage = live
+    .filter(e => e.event_name === 'bullet_damage')
+    .map(e => ({
+      tick: e.tick,
+      round: roundOf(e.tick),
+      attacker: sid(e.attacker_steamid),
+      victim: sid(e.victim_steamid),
+      distance: r2(e.distance),
+      attackTick: e.attack_tick_count ?? null,
+      renderTick: e.render_tick_count ?? null,
+      shootAng: [r2(e.shoot_ang_x), r2(e.shoot_ang_y), r2(e.shoot_ang_z)],
+      aimPunch: [r2(e.aim_punch_x), r2(e.aim_punch_y), r2(e.aim_punch_z)],
+      inaccuracy: { total: r2(e.inaccuracy_total), move: r2(e.inaccuracy_move), air: r2(e.inaccuracy_air) },
+      recoil: r2(e.recoil_index),
+      penetrations: e.num_penetrations || 0,
+      noScope: !!e.no_scope,
+      inAir: !!e.in_air
+    }))
+    .filter(b => b.round !== null && b.attacker && b.victim);
 
   const core = {
     version: DATA_VERSION,
@@ -218,7 +252,7 @@ function extractDemo(file) {
     rounds,
     kills
   };
-  return { core, events: { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb } };
+  return { core, events: { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb, bulletDamage } };
 }
 
 module.exports = { extractDemo, DATA_VERSION };

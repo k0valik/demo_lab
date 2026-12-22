@@ -20,7 +20,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 ### Demo pipeline (core)
 
 - `parser.js` — loads vendored `vendor/demoparser2/demoparser2.win32-x64-msvc.node` if present, else npm `@laihoe/demoparser2`; `DEMOLAB_PARSER=npm` forces npm. `BASE_COMMIT` is `857808f`; built in Windows CI (`parser.yml`).
-- `demo.js` — one parser pass into `core` (map, players, rounds, kills) and `events` (damage, shots, flashes, grenades, bomb).
+- `demo.js` — one parser pass into `core` (map, players, rounds, kills) and `events` (damage, shots, flashes, grenades, bomb/defuse events, compact `bulletDamage` rows).
 - `parseWorker.js` — worker entry: default parse plus `track`, `integrity`, `rounds`, `moves`, `meta`, `drill`, `ticks`, `flights` modes.
 - `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures. Raw facts and derived caches are separate; pass versions invalidate stale extras.
 - `stats.js`, `profile.js`, `weapons.js`, `economy.js`, `rounds.js`, `deaths.js`, `heat.js`, `utilityStats.js`, `highlights.js`, `killMoves.js`, `playerMeta.js`, `crosshair.js`, `aim.js`, `integrity.js`, `track.js`, `sight.js`, `geometry.js` — analysis and derived facts.
