@@ -1,0 +1,84 @@
+name: Parser
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/parser.yml
+      - vendor/demoparser2/BASE_COMMIT
+      - vendor/demoparser2/SHA256SUM
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parser-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PARSER_COMMIT: 857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17
+  RUST_TOOLCHAIN: 1.100.1
+
+jobs:
+  windows:
+    name: Build Windows NAPI parser
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out pinned demoparser source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: LaihoE/demoparser
+          ref: 857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17
+          path: upstream/demoparser
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.12.0
+      - name: Verify source pin and prepare build
+        shell: bash
+        run: |
+          test "$(git -C upstream/demoparser rev-parse HEAD)" = "$PARSER_COMMIT"
+          test "$(tr -d '[:space:]' < vendor/demoparser2/BASE_COMMIT)" = "$PARSER_COMMIT"
+          # Generated protobuf/map tables are committed upstream; avoid protoc and network clones.
+          printf 'fn main() {}\n' > upstream/demoparser/src/csgoproto/build.rs
+          printf 'fn main() {}\n' > upstream/demoparser/src/parser/build.rs
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+      - name: Build parser addon
+        shell: bash
+        working-directory: upstream/demoparser/src/node
+        run: cargo build --release
+      - name: Stage and smoke-test addon
+        shell: bash
+        run: |
+          cp upstream/demoparser/src/node/target/release/laihoe_demoparser2.dll vendor/demoparser2/demoparser2.win32-x64-msvc.node
+          node -e "const p=require('./vendor/demoparser2/demoparser2.win32-x64-msvc.node'); for (const name of ['parseHeader','parseEvents','parseTicks','parseGrenades','parseWeapons','parsePlayerInfo']) if (typeof p[name] !== 'function') throw new Error('missing '+name); console.log('parser exports OK');"
+      - name: Verify or record parser checksum
+        shell: pwsh
+        run: |
+          $actual = (Get-FileHash -Algorithm SHA256 vendor/demoparser2/demoparser2.win32-x64-msvc.node).Hash.ToLowerInvariant()
+          Write-Host "Parser SHA-256: $actual"
+          if (Test-Path vendor/demoparser2/SHA256SUM) {
+            $expected = (Get-Content vendor/demoparser2/SHA256SUM -Raw).Trim().Split()[0].ToLowerInvariant()
+            if ($actual -ne $expected) { throw "Parser checksum mismatch: built $actual, pinned $expected" }
+          } else {
+            Set-Content -Path vendor/demoparser2/SHA256SUM -Value "$actual  demoparser2.win32-x64-msvc.node" -Encoding ascii
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: demoparser2-win32-x64-msvc
+          path: |
+            vendor/demoparser2/demoparser2.win32-x64-msvc.node
+            vendor/demoparser2/SHA256SUM
+            vendor/demoparser2/BASE_COMMIT
+          if-no-files-found: error
+          retention-days: 14
