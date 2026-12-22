@@ -153,7 +153,10 @@ from `PATH` / `Settings → Output`.
 `demos/`, and saves page screenshots plus `manifest.json`/logs to the gitignored
 `screenshots/<timestamp>/` folder (app data is cached in `screenshots/.userdata/`). Use
 `pnpm run screenshots -- --no-build` to reuse the current build, `--pages overview,highlights,settings`
-to pick pages, or `--fresh` to clear the cached app data.
+to pick pages, `--size 1920x1080` (or `2560x1440` / `1100x680`) to check a target window size, or
+`--fresh` to clear the cached app data. Optional pages include the match tabs
+(`match-deaths`, `match-aim`, `match-weapons`, `match-heatmap`, `match-replay`, `match-highlights`),
+`overview-edit`, `utility`, `inventory` and `investments`; run with `--help` for the full list.
 
 </details>
 

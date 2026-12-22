@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, fmtDate, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, fmtDate, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -809,7 +809,10 @@ function renderHighlights(check = true) {
               st.parsed < st.total
                 ? 'Refresh as parsing progresses to see new highlights.'
                 : 'Highlights from parsed matches appear here. Check your match folders and highlight rules in Settings.'
-            )
+            ),
+            st.parsed >= st.total
+              ? h('button', { class: 'btn', style: { marginTop: '18px' }, onclick: () => showView('settings') }, 'Open highlight settings')
+              : null
           )
         : !items.length
           ? h(

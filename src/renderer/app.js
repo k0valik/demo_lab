@@ -9301,6 +9301,12 @@ function renderClips() {
   // One section per day the clips were made, newest first.
   let body;
   if (!items.length) {
+    const clearFilters = () => {
+      state.clipFilter = 'all';
+      state.clipWeapons = new Set();
+      state.starFilter = 0;
+      renderClips();
+    };
     body = h(
       'div',
       { class: 'empty' },
@@ -9314,6 +9320,15 @@ function renderClips() {
             ? `No ${sf}-star clips here. Click the star again to show them all.`
             : 'Try another weapon filter.'
           : 'Record highlights from a match’s Highlights & clips tab and they will show up here.'
+      ),
+      h(
+        'button',
+        {
+          class: 'btn',
+          style: { marginTop: '18px' },
+          onclick: () => (state.clips.length ? clearFilters() : showView('highlights'))
+        },
+        state.clips.length ? 'Clear filters' : 'Browse highlights'
       )
     );
   } else {

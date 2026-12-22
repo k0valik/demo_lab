@@ -94,6 +94,13 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [x] Vendored FFmpeg verified on Linux (extracted binary reports `N-130505-g065ec55e1d-20261221`; `probe`, `thumbnail`, `pickEncoder('libx264')` and packaged `resources/ffmpeg` validated).
 - [x] Add headless screenshot harness (`pnpm run screenshots` → `scripts/screenshots.js`): builds/runs `dist/linux-unpacked` headless, waits for pages, saves timestamped `screenshots/<timestamp>/` + manifest/logs (gitignored; persistent `screenshots/.userdata/` cache); supports `--no-build`, `--pages`, `--demos`, `--steamid`, `--fresh`.
 
+## Phase 8 — UI polish & localization (branch `ui/ux-polish`)
+
+- [x] Create the dedicated UI/UX branch and add a project-local headless iteration loop: `pnpm run screenshots` now supports `--size` (default 1920×1080; validated at 2560×1440 and 1100×680) and optional match-tab/overview-editor/utility/inventory/investments pages (`match-deaths`, `match-aim`, `match-weapons`, `match-heatmap`, `match-replay`, `match-highlights`, `overview-edit`, `utility`, `inventory`, `investments`).
+- [x] First polish pass (refinement, not a replacement world): refreshed dark tokens/contrast, 64 px top bar with calmer nav/status/player pills, consistent 38 px controls and focus rings, 12–16 px surfaces, stronger type hierarchy, roomier page/section rhythm, full-width highlights cards (`auto-fit`) and bordered filter sidebar, clearer match scoreboard/hero, refined Compare/Settings/Themes, empty-state CTAs on Clips/Highlights, offset-only elevation, reduced-motion handling and localization-safe wrapping.
+- [ ] Continue visual iteration from the user's answers to the design questions (density, navigation, overview, match detail, highlights, motion, language switch placement).
+- [ ] Localization pass after the UI shape stabilizes: extract EN strings, add EN/HU dictionary + language switch (Settings and/or top bar), translate renderer + main-process messages, format dates/numbers with `hu-HU`, and verify Hungarian expansion with screenshots. Keep dual-language support.
+
 ## Later / keep in mind
 
 - [ ] Rust `replay/` 3D viewer is inherited/frozen (WIP/noncompiling upstream); do not remove or add Cargo CI unless we start touching it (ADR-0015).
