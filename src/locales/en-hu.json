@@ -45,6 +45,11 @@
       "term": "Trade / Entry / Eco / Force / Full buy / Pistol",
       "hu": "Trade / Entry / Eco / Force / Full buy / Pistol",
       "note": "Economy and duel callouts are kept in English; surrounding text is Hungarian."
+    },
+    {
+      "term": "Point of view / POV",
+      "hu": "POV",
+      "note": "Hungarian CS players say POV; 'nézőpont' sounds like a literal translation."
     }
   ],
   "nav": {
@@ -157,6 +162,10 @@
       "en": "Match filters",
       "hu": "Meccsszűrők",
       "note": "Filter panel aria-label"
+    },
+    "filters": {
+      "en": "Filters",
+      "hu": "Szűrők"
     }
   },
   "language": {
@@ -1300,7 +1309,7 @@
     },
     "point_of_view": {
       "en": "Point of view",
-      "hu": "Nézőpont"
+      "hu": "POV"
     },
     "you_are_not_in_this_demo": {
       "en": "You are not in this demo",
@@ -1332,7 +1341,7 @@
     },
     "opens_this_demo_in_cs2_through_hlae_at_the_first_rou": {
       "en": "Opens this demo in CS2 (through HLAE) at the first round, in the eyes of the point-of-view player",
-      "hu": "Megnyitja a demót a CS2-ben (HLAE-n keresztül) az első roundnál, a nézőpont játékosának szemével"
+      "hu": "Megnyitja a demót a CS2-ben (HLAE-n keresztül) az első roundnál, a POV játékos szemével"
     },
     "the_demo_is_playing_in_the_cs2_window": {
       "en": "The demo is playing in the CS2 window.",
@@ -1648,7 +1657,7 @@
     },
     "view_the_match_as_var": {
       "en": "View the match as {name}",
-      "hu": "Meccs megtekintése {name} nézőpontjából"
+      "hu": "Meccs megtekintése {name} POV-jából"
     },
     "var_s_stats_over_all_your_demos": {
       "en": "{name}’s stats over all your demos",
@@ -1812,7 +1821,7 @@
     },
     "queued": {
       "en": "Queued",
-      "hu": "Sorban"
+      "hu": "Queue-ban"
     },
     "downloading": {
       "en": "Downloading",
@@ -1958,7 +1967,7 @@
     },
     "review_sort_and_queue_clips_across_every_parsed_matc": {
       "en": "Review, sort and queue clips across every parsed match.",
-      "hu": "Nézd át, rendezd és sorold be a klipeket minden beolvasott meccsből."
+      "hu": "Nézd át, rendezd és tedd sorba a klipeket minden beolvasott meccsből."
     },
     "best_rated": {
       "en": "Best rated",
@@ -1994,7 +2003,7 @@
     },
     "queued": {
       "en": "Queued",
-      "hu": "Sorban"
+      "hu": "Queue-ban"
     },
     "var_of_var_shown": {
       "en": "{shown} of {total} shown",
@@ -2393,13 +2402,13 @@
       "hu": "Nincs {unit} ezzel: {label}"
     },
     "default_player": {
-      "en": "Default player",
-      "hu": "Alapértelmezett játékos",
+      "en": "Fallback player",
+      "hu": "Tartalék játékos",
       "note": "Highlights studio fallback player when a match has no saved stack"
     },
     "stack_for_this_match": {
       "en": "Stack for this match",
-      "hu": "Stack ehhez a meccshez"
+      "hu": "Stack erre a meccsre"
     },
     "just_me": {
       "en": "Just me",
@@ -2423,11 +2432,11 @@
     },
     "pick_the_players_in_your_stack_for_this_match_saved": {
       "en": "Pick the players in your stack for this match. Saved locally for this match.",
-      "hu": "Válaszd ki a stack játékosait ehhez a meccshez. Helyben elmentve ehhez a meccshez."
+      "hu": "Válaszd ki a stack játékosait erre a meccsre. A mentés helyben történik."
     },
     "estimated_teammates_on_your_side_in_3_of_your_matches_count_as_your_party_pick_one": {
       "en": "Estimated: teammates on your side in 3+ of your matches count as your party. Pick one or edit the stack.",
-      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party-hoz tartoznak. Válaszd ki vagy szerkeszd a stacket."
+      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party részeinek számítanak. Válassz egyet vagy szerkeszd a stacket."
     },
     "var_parsed_match": {
       "en": "{n} parsed match",
@@ -2581,11 +2590,11 @@
     },
     "queued_most_with": {
       "en": "Queued most with",
-      "hu": "Leggyakrabban együtt sorakozva"
+      "hu": "Legtöbbször együtt"
     },
     "estimated_teammates_on_your_side_in_3_of_your_matche": {
       "en": "Estimated: teammates on your side in 3+ of your matches count as your party.",
-      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party-hoz tartoznak."
+      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party részeinek számítanak."
     },
     "rating_hltv_2_0": {
       "en": "Rating ≈ HLTV 2.0",
@@ -3657,7 +3666,7 @@
     },
     "point_of_view": {
       "en": "Point of view",
-      "hu": "Nézőpont"
+      "hu": "POV"
     },
     "win": {
       "en": "Win",
@@ -3677,7 +3686,7 @@
     },
     "opens_this_demo_in_cs2_through_hlae_at_the_first_rou": {
       "en": "Opens this demo in CS2 (through HLAE) at the first round, in the eyes of the point-of-view player",
-      "hu": "Megnyitja a demót a CS2-ben (HLAE-n keresztül) az első roundnál, a nézőpont játékosának szemével"
+      "hu": "Megnyitja a demót a CS2-ben (HLAE-n keresztül) az első roundnál, a POV játékos szemével"
     },
     "the_demo_is_playing_in_the_cs2_window": {
       "en": "The demo is playing in the CS2 window.",
@@ -3973,7 +3982,7 @@
     },
     "choose_whose_heatmap_to_show_in_point_of_view_above": {
       "en": "Choose whose heatmap to show in \"Point of view\" above.",
-      "hu": "Válaszd ki fent a Nézőpontban, kinek a heatmapjét mutassa."
+      "hu": "Válaszd ki fent a POV játékost, akinek a heatmapjét mutatja."
     },
     "no_radar_for_this_map": {
       "en": "No radar for this map",
@@ -4093,7 +4102,7 @@
     },
     "opens_this_demo_in_cs2_through_hlae_2_s_before_this_": {
       "en": "Opens this demo in CS2 (through HLAE) 2 s before this moment, in the eyes of the point-of-view player",
-      "hu": "Megnyitja a demót a CS2-ben (HLAE-n keresztül) 2 s-mal e pillanat előtt, a nézőpont játékosának szemével"
+      "hu": "Megnyitja a demót a CS2-ben (HLAE-n keresztül) 2 s-mal e pillanat előtt, a POV játékos szemével"
     },
     "round_var": {
       "en": "Round {n}",
@@ -5851,7 +5860,7 @@
     },
     "queued_most_with": {
       "en": "Queued most with",
-      "hu": "Leggyakrabban együtt sorakozva"
+      "hu": "Legtöbbször együtt"
     },
     "var_var_matches_together_var_won_open_their_overview": {
       "en": "{name}: {n} matches together, {pct}% won · open their overview",
@@ -5871,7 +5880,7 @@
     },
     "estimated_teammates_on_your_side_in_3_of_your_matche": {
       "en": "Estimated: teammates on your side in 3+ of your matches count as your party.",
-      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party-hoz tartoznak."
+      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party részeinek számítanak."
     },
     "no_grenade_numbers_in_these_matches_yet": {
       "en": "No grenade numbers in these matches yet.",
@@ -5907,11 +5916,11 @@
     },
     "middle_of_your_lobbies": {
       "en": "Middle of your lobbies",
-      "hu": "A lobbyd közepe"
+      "hu": "A lobbyid közepe"
     },
     "better_than_var_of_your_lobbies": {
       "en": "Better than {pct}% of your lobbies",
-      "hu": "Jobb a lobbyd {pct}%-ánál"
+      "hu": "Jobb a lobbyid {pct}%-ánál"
     },
     "lower_is_better": {
       "en": "(lower is better)",
@@ -6317,11 +6326,11 @@
     },
     "your_lobbies_the_median_player": {
       "en": "Your lobbies (the median player)",
-      "hu": "A lobbyd (a medián játékos)"
+      "hu": "A lobbyid (a medián játékos)"
     },
     "your_lobbies": {
       "en": "Your lobbies",
-      "hu": "A lobbyd"
+      "hu": "A lobbyid"
     },
     "players_ranks_or_pros": {
       "en": "players, ranks or pros",
@@ -6449,11 +6458,11 @@
     },
     "better_than_var_of_your_lobbies": {
       "en": "Better than {pct}% of your lobbies",
-      "hu": "Jobb a lobbyd {pct}%-ánál"
+      "hu": "Jobb a lobbyid {pct}%-ánál"
     },
     "better_than_var_of_your_lobbies_estimated_from_quart": {
       "en": "Better than {pct}% of your lobbies (estimated from quartiles)",
-      "hu": "Jobb a lobbyd {pct}%-ánál (kvartilisekből becsülve)"
+      "hu": "Jobb a lobbyid {pct}%-ánál (kvartilisekből becsülve)"
     },
     "top_var": {
       "en": "TOP {n}%",
@@ -6505,7 +6514,7 @@
     },
     "bars_rough_rank_among_your_lobbies_from_their_quarti": {
       "en": "Bars: rough rank among your lobbies, from their quartiles (measured matches only).",
-      "hu": "Sávok: hozzávetőleges rang a lobbydban, a kvartilisekből (csak mért meccsek)."
+      "hu": "Sávok: hozzávetőleges rang a lobbyidban, a kvartilisekből (csak mért meccsek)."
     },
     "median_of_var_player_matches_at_this_rating_in_your_": {
       "en": "median of {n} player-matches at this rating in your demos",
@@ -6565,7 +6574,7 @@
     },
     "bars_percentile_within_your_lobbies": {
       "en": "Bars: percentile within your lobbies",
-      "hu": "Sávok: percentilis a lobbydban"
+      "hu": "Sávok: percentilis a lobbyidban"
     },
     "lobby_median": {
       "en": "lobby median",
@@ -6811,7 +6820,7 @@
     },
     "team_of_the_point_of_view": {
       "en": "Team of the point of view",
-      "hu": "A nézőpont csapata"
+      "hu": "A POV csapata"
     },
     "both_sides": {
       "en": "Both sides",
@@ -6987,7 +6996,7 @@
     },
     "select_weapons_to_compare_hits_to_head_coloured_agai": {
       "en": "Select weapons to compare · Hits to head coloured against your lobbies",
-      "hu": "Válassz fegyvereket az összehasonlításhoz · A fejtalálatok a lobbydhoz színezve"
+      "hu": "Válassz fegyvereket az összehasonlításhoz · A fejtalálatok a lobbyidhoz színezve"
     },
     "the_bar_under_each_weapon_is_its_share_of_the_kills": {
       "en": "The bar under each weapon is its share of the kills",
@@ -7205,7 +7214,7 @@
     },
     "kills_of_the_point_of_view_player": {
       "en": "kills of the point-of-view player",
-      "hu": "a nézőpont játékosának killjei"
+      "hu": "a POV játékos killjei"
     },
     "p_pistol_e_eco_f_force_b_full_buy_your_team": {
       "en": "P pistol · E eco · F force · B full buy (your team)",
@@ -7457,7 +7466,7 @@
     },
     "green_top_quarter_of_your_lobbies_red_bottom_quarter": {
       "en": "Green: top quarter of your lobbies · red: bottom quarter · —: too few samples · ▲ / !: sharper than legit players usually get. Hover a header for what it measures.",
-      "hu": "Zöld: a lobbyd felső negyede · piros: alsó negyede · —: túl kevés minta · ▲ / !: élesebb, mint amit legális játékosok általában produkálnak. Vidd az egeret egy fejlécre, mit mér."
+      "hu": "Zöld: a lobbyid felső negyede · piros: alsó negyede · —: túl kevés minta · ▲ / !: élesebb, mint amit legális játékosok általában produkálnak. Vidd az egeret egy fejlécre, mit mér."
     },
     "no_map_geometry_for_this_map_so_who_could_see_whom_c": {
       "en": "No map geometry for this map, so who could see whom comes from the in-game radar. Crosshair placement and time to damage are rougher than usual.",
@@ -10761,11 +10770,11 @@
     },
     "your_lobbies_the_median_player": {
       "en": "Your lobbies (the median player)",
-      "hu": "A lobbyd (a medián játékos)"
+      "hu": "A lobbyid (a medián játékos)"
     },
     "your_lobbies": {
       "en": "Your lobbies",
-      "hu": "A lobbyd"
+      "hu": "A lobbyid"
     },
     "players_in_your_demos": {
       "en": "Players in your demos",
@@ -11317,7 +11326,7 @@
     },
     "var_point_of_view": {
       "en": "{name} (point of view)",
-      "hu": "{name} (nézőpont)"
+      "hu": "{name} (POV)"
     },
     "var_you": {
       "en": "{name} (you)",
@@ -11579,6 +11588,448 @@
     "missing_player_fields": {
       "en": "Player data is missing: {fields}",
       "hu": "Hiányzó játékosadatok: {fields}"
+    }
+  },
+  "uiPolish": {
+    "p_white_dashed_line_average_across_the_selected_matches": {
+      "en": "White dashed line: average across the selected matches",
+      "hu": "Fehér szaggatott vonal: a kijelölt meccsek átlaga"
+    },
+    "p_solid_line_average_of_the_last_10_matches": {
+      "en": "Solid line: average of the last 10 matches",
+      "hu": "Folytonos vonal: az utolsó 10 meccs átlaga"
+    },
+    "p_selected_average": {
+      "en": "selected average",
+      "hu": "kijelölt átlag"
+    },
+    "p_last_10_average": {
+      "en": "last 10 average",
+      "hu": "utolsó 10 átlaga"
+    },
+    "p_measure_matches_on_the_aim_tab_to_collect_timing_samples": {
+      "en": "Measure matches on the Aim tab to collect timing samples.",
+      "hu": "Az időzítési mintákhoz mérj meg meccseket az Aim fülön."
+    },
+    "p_no_data_for_the_selected_matches": {
+      "en": "No data for the selected matches.",
+      "hu": "Nincs adat a kijelölt meccsekhez."
+    },
+    "p_n_match_needs_at_least_3_for_a_distribution": {
+      "en": "{n} match · needs at least 3 for a distribution",
+      "hu": "{n} meccs · legalább 3 kell az eloszláshoz"
+    },
+    "p_n_matches_needs_at_least_3_for_a_distribution": {
+      "en": "{n} matches · needs at least 3 for a distribution",
+      "hu": "{n} meccs · legalább 3 kell az eloszláshoz"
+    },
+    "p_rating_compared_with_a_1_00_typical_player": {
+      "en": "Rating compared with a 1.00 typical player",
+      "hu": "Rating összevetve egy 1.00-ás tipikus játékossal"
+    },
+    "p_below_typical": {
+      "en": "Below typical",
+      "hu": "Tipikus alatt"
+    },
+    "p_open_a_map_to_explore_every_kill_death_grenade_and_match_on_": {
+      "en": "Open a map to explore every kill, death, grenade and match on it — or jump to its highlights.",
+      "hu": "Nyiss meg egy térképet, hogy minden killt, halált, gránátot és meccset láss rajta – vagy ugorj a highlightjaira."
+    },
+    "p_open_map": {
+      "en": "Open map →",
+      "hu": "Térkép megnyitása →"
+    },
+    "p_1_match_no_win_rate_yet": {
+      "en": "1 match · no win rate yet",
+      "hu": "1 meccs · még nincs win rate"
+    },
+    "p_small_sample_no_win_rate_yet": {
+      "en": "Small sample · no win rate yet",
+      "hu": "Kis minta · még nincs win rate"
+    },
+    "p_win_rate_is_shown_from_3_matches_on_the_record_is_more_relia": {
+      "en": "Win rate is shown from 3 matches on; the record is more reliable for a small sample.",
+      "hu": "A win rate 3 meccstől látszik; kis minta esetén a mérleg megbízhatóbb."
+    },
+    "p_highlights_on_this_map": {
+      "en": "Highlights on this map",
+      "hu": "Highlights ezen a térképen"
+    },
+    "p_click_a_column_to_sort_click_a_player_to_switch_point_of_vie": {
+      "en": "Click a column to sort · click a player to switch point of view",
+      "hu": "Kattints egy oszlopra a rendezéshez · kattints egy játékosra a POV váltásához"
+    },
+    "p_open_highlight_studio": {
+      "en": "Open Highlight studio",
+      "hu": "Highlight stúdió megnyitása"
+    },
+    "p_this_player_is_not_in_the_demo": {
+      "en": "This player is not in the demo",
+      "hu": "Ez a játékos nincs a demóban"
+    },
+    "p_pick_another_player_above_or_open_the_highlight_studio_to_re": {
+      "en": "Pick another player above, or open the Highlight studio to review the whole stack.",
+      "hu": "Válassz másik játékost fent, vagy nyisd meg a Highlight stúdiót a teljes stack átnézéséhez."
+    },
+    "p_no_highlights_for_this_player": {
+      "en": "No highlights for this player",
+      "hu": "Nincs highlight ennél a játékosnál"
+    },
+    "p_try_another_player_above_or_open_the_highlight_studio_to_rev": {
+      "en": "Try another player above, or open the Highlight studio to review every player in this match.",
+      "hu": "Próbálj másik játékost fent, vagy nyisd meg a Highlight stúdiót a meccs összes játékosához."
+    },
+    "p_t_events": {
+      "en": "T events",
+      "hu": "T események"
+    },
+    "p_ct_events": {
+      "en": "CT events",
+      "hu": "CT események"
+    },
+    "p_t_side_events": {
+      "en": "T-side events",
+      "hu": "T oldali események"
+    },
+    "p_ct_side_events": {
+      "en": "CT-side events",
+      "hu": "CT oldali események"
+    },
+    "p_kill_markers_are_coloured_by_the_victim_s_side": {
+      "en": "Kill markers are coloured by the victim’s side",
+      "hu": "A kill jelölők színe az áldozat oldalát mutatja"
+    },
+    "p_grenade": {
+      "en": "Grenade",
+      "hu": "Gránát"
+    },
+    "p_bomb": {
+      "en": "Bomb",
+      "hu": "Bomba"
+    },
+    "p_freeze": {
+      "en": "Freeze",
+      "hu": "Freeze"
+    },
+    "p_every_weapon_used_in_this_match_filters_narrow_by_round_play": {
+      "en": "Every weapon used in this match. Filters narrow by round, player, side and weapon type.",
+      "hu": "Minden fegyver, amit ebben a meccsben használtak. A szűrők round, játékos, oldal és fegyvertípus szerint szűkítenek."
+    },
+    "p_queue_moments_in_the_highlight_studio_or_a_match_s_highlight": {
+      "en": "Queue moments in the Highlight studio or a match’s Highlights & clips tab, record them, and they will show up here.",
+      "hu": "Sorolj be pillanatokat a Highlight stúdióban vagy egy meccs Highlights & klipek fülén, vedd fel őket, és itt megjelennek."
+    },
+    "p_open_the_clip_library": {
+      "en": "Open the clip library",
+      "hu": "Klipkönyvtár megnyitása"
+    },
+    "p_used_for_matches_without_a_saved_stack_choose_a_stack_per_ma": {
+      "en": "Used for matches without a saved stack; choose a stack per match below.",
+      "hu": "Azokhoz a meccsekhez, ahol még nincs mentett stack; a stacket lent, meccsenként válaszd ki."
+    },
+    "p_highlights_from_parsed_matches_appear_here_check_your_match_": {
+      "en": "Highlights from parsed matches appear here. Check your match folders in Settings.",
+      "hu": "A beolvasott meccsek highlightjai itt jelennek meg. Ellenőrizd a meccsmappáidat a Beállításokban."
+    },
+    "p_score_100_ranking_score_stars_are_a_quick_visual_cue_see_the": {
+      "en": "{score}/100 ranking score · stars are a quick visual cue; see the reasons below.",
+      "hu": "{score}/100 ranking pontszám · a csillagok gyors vizuális jelzés; a részletek lent látszanak."
+    },
+    "p_at_least_one_kill_in_this_moment_began_with_a_first_shot_tha": {
+      "en": "At least one kill in this moment began with a first shot that hit an enemy.",
+      "hu": "Ebben a pillanatban legalább egy kill első lövése eltalálta az ellenfelet."
+    },
+    "p_a_kill_was_scored_with_the_first_shot_of_a_burst": {
+      "en": "A kill was scored with the first shot of a burst.",
+      "hu": "Egy kill a sorozat első lövésével történt."
+    },
+    "p_a_kill_was_scored_with_a_first_shot_headshot": {
+      "en": "A kill was scored with a first-shot headshot.",
+      "hu": "Egy kill első lövéses headshottal történt."
+    },
+    "p_a_kill_was_scored_with_the_first_bullet_of_a_spray": {
+      "en": "A kill was scored with the first bullet of a spray.",
+      "hu": "Egy kill a spray első lövedékével történt."
+    },
+    "p_a_kill_was_scored_with_a_first_bullet_headshot": {
+      "en": "A kill was scored with a first-bullet headshot.",
+      "hu": "Egy kill az első lövedék headshotjával történt."
+    },
+    "p_a_kill_followed_a_fast_reaction_to_an_enemy_appearing_under_": {
+      "en": "A kill followed a fast reaction to an enemy appearing (under 200 ms).",
+      "hu": "Egy kill gyors reakcióval született, miután megjelent az ellenfél (200 ms alatt)."
+    },
+    "p_a_kill_needed_a_large_crosshair_movement_onto_the_target": {
+      "en": "A kill needed a large crosshair movement onto the target.",
+      "hu": "Egy kill nagy célzómozgást igényelt a célpontra."
+    },
+    "p_a_kill_went_through_a_wall_or_solid_object": {
+      "en": "A kill went through a wall or solid object.",
+      "hu": "Egy kill falon vagy szilárd tárgyon át történt."
+    },
+    "p_a_kill_went_through_smoke": {
+      "en": "A kill went through smoke.",
+      "hu": "Egy kill füstön át történt."
+    },
+    "p_a_kill_was_scored_while_flashed": {
+      "en": "A kill was scored while flashed.",
+      "hu": "Egy kill vakon (flash alatt) történt."
+    },
+    "p_a_kill_was_scored_at_40_hp_or_below": {
+      "en": "A kill was scored at 40 HP or below.",
+      "hu": "Egy kill 40 HP-n vagy az alatt történt."
+    },
+    "p_a_kill_was_scored_at_25_hp_or_below": {
+      "en": "A kill was scored at 25 HP or below.",
+      "hu": "Egy kill 25 HP-n vagy az alatt történt."
+    },
+    "p_a_kill_was_scored_while_the_bomb_timer_was_low": {
+      "en": "A kill was scored while the bomb timer was low.",
+      "hu": "Egy kill alacsony bomb időzítő mellett történt."
+    },
+    "p_a_spray_moved_from_one_enemy_to_another": {
+      "en": "A spray moved from one enemy to another.",
+      "hu": "A spray egyik ellenfélről a másikra húzódott."
+    },
+    "p_a_kill_was_scored_from_long_range": {
+      "en": "A kill was scored from long range.",
+      "hu": "Egy kill hosszú távolságról történt."
+    },
+    "p_a_kill_was_scored_while_your_team_had_fewer_players_alive": {
+      "en": "A kill was scored while your team had fewer players alive.",
+      "hu": "Egy kill emberhátrányban történt."
+    },
+    "p_a_kill_was_scored_as_the_last_player_alive_on_your_team": {
+      "en": "A kill was scored as the last player alive on your team.",
+      "hu": "Egy kill a csapat utolsó élő játékosaként történt."
+    },
+    "p_a_kill_secured_the_round": {
+      "en": "A kill secured the round.",
+      "hu": "Egy kill megnyerte a roundot."
+    },
+    "p_a_kill_opened_the_round": {
+      "en": "A kill opened the round.",
+      "hu": "Egy kill nyitotta a roundot."
+    },
+    "p_a_kill_ended_the_round": {
+      "en": "A kill ended the round.",
+      "hu": "Egy kill zárta a roundot."
+    },
+    "p_a_kill_was_part_of_a_retake_after_the_bomb_was_planted": {
+      "en": "A kill was part of a retake after the bomb was planted.",
+      "hu": "Egy kill a bomba lerakása utáni retake része volt."
+    },
+    "p_a_kill_happened_after_the_bomb_was_planted": {
+      "en": "A kill happened after the bomb was planted.",
+      "hu": "Egy kill a bomba lerakása után történt."
+    },
+    "p_green_above_the_lobby_benchmark_red_below_it_too_few_samples": {
+      "en": "Green: above the lobby benchmark · red: below it · —: too few samples · ▲ / !: outside the usual lobby range. Hover a column for details.",
+      "hu": "Zöld: a lobby átlag felett · piros: alatta · —: túl kevés minta · ▲ / !: a szokásos lobby tartományon kívül. Vidd az egeret egy oszlopra a részletekért."
+    },
+    "p_benchmark_details_name": {
+      "en": "Benchmark details · {name}",
+      "hu": "Benchmark részletek · {name}"
+    },
+    "p_same_values_as_the_selected_row_with_thresholds": {
+      "en": "same values as the selected row, with thresholds",
+      "hu": "ugyanazok az értékek, mint a kijelölt sorban, küszöbökkel"
+    },
+    "p_above_the_usual_lobby_range_not_proof": {
+      "en": "(above the usual lobby range · not proof)",
+      "hu": "(a szokásos lobby tartomány felett · nem bizonyíték)"
+    },
+    "p_showing_player_team_side": {
+      "en": "Showing {player} · {team} · {side}",
+      "hu": "Mutatva: {player} · {team} · {side}"
+    },
+    "p_queued": {
+      "en": "queued",
+      "hu": "queue-ban"
+    },
+    "p_retake": {
+      "en": "Retake",
+      "hu": "Retake"
+    },
+    "p_post_plant": {
+      "en": "Post-plant",
+      "hu": "Post-plant"
+    },
+    "p_low_hp": {
+      "en": "Low HP",
+      "hu": "Alacsony HP"
+    },
+    "p_critical_hp": {
+      "en": "Critical HP",
+      "hu": "Kritikus HP"
+    },
+    "p_opening_kill": {
+      "en": "Opening kill",
+      "hu": "Nyitó kill"
+    },
+    "p_closing_kill": {
+      "en": "Closing kill",
+      "hu": "Záró kill"
+    },
+    "p_round_winning_kill": {
+      "en": "Round-winning kill",
+      "hu": "Roundot nyerő kill"
+    },
+    "p_flash_assist": {
+      "en": "Flash assist",
+      "hu": "Flash assist"
+    },
+    "p_blinded_kill": {
+      "en": "Blinded kill",
+      "hu": "Vak kill"
+    },
+    "p_first_shot_kill": {
+      "en": "First-shot kill",
+      "hu": "Első lövéses kill"
+    },
+    "p_first_shot_headshot": {
+      "en": "First-shot headshot",
+      "hu": "Első lövéses headshot"
+    },
+    "p_first_shot_hit": {
+      "en": "First-shot hit",
+      "hu": "Első lövés találat"
+    },
+    "p_first_bullet_kill": {
+      "en": "First-bullet kill",
+      "hu": "Első lövedékes kill"
+    },
+    "p_first_bullet_headshot": {
+      "en": "First-bullet headshot",
+      "hu": "Első lövedékes headshot"
+    },
+    "p_spray_transfer": {
+      "en": "Spray transfer",
+      "hu": "Spray transfer"
+    },
+    "p_long_range": {
+      "en": "Long range",
+      "hu": "Hosszú távolság"
+    },
+    "p_outnumbered": {
+      "en": "Outnumbered",
+      "hu": "Emberhátrány"
+    },
+    "p_last_alive": {
+      "en": "Last alive",
+      "hu": "Utolsó élő"
+    },
+    "p_round_won": {
+      "en": "Round won",
+      "hu": "Round megnyerve"
+    },
+    "p_immediate_trade": {
+      "en": "Immediate trade",
+      "hu": "Azonnali trade"
+    },
+    "p_fast_trade": {
+      "en": "Fast trade",
+      "hu": "Fast trade"
+    },
+    "p_standard_trade": {
+      "en": "Standard trade",
+      "hu": "Standard trade"
+    },
+    "p_fast_2k": {
+      "en": "Fast 2K",
+      "hu": "Fast 2K"
+    },
+    "p_fast_3k": {
+      "en": "Fast 3K",
+      "hu": "Fast 3K"
+    },
+    "p_fast_4k": {
+      "en": "Fast 4K",
+      "hu": "Fast 4K"
+    },
+    "p_fast_5k": {
+      "en": "Fast 5K",
+      "hu": "Fast 5K"
+    },
+    "p_while_blind": {
+      "en": "While blind",
+      "hu": "Flash alatt"
+    },
+    "p_knife_kill": {
+      "en": "Knife kill",
+      "hu": "Knife kill"
+    },
+    "p_zeus_kill": {
+      "en": "Zeus kill",
+      "hu": "Zeus kill"
+    },
+    "p_he_kill": {
+      "en": "HE kill",
+      "hu": "HE kill"
+    },
+    "p_molotov_kill": {
+      "en": "Molotov kill",
+      "hu": "Molotov kill"
+    },
+    "record_record_win_rate_is_shown_from_3_matches_on": {
+      "en": "Record {record} · win rate is shown from 3 matches on.",
+      "hu": "Mérleg: {record} · a win rate 3 meccstől látszik."
+    },
+    "matches_won_w_lost_l_tied_d": {
+      "en": "Matches ({won}W – {lost}L – {tied}D)",
+      "hu": "Meccsek ({won}W – {lost}L – {tied}D)"
+    },
+    "p2_n_match_parsed": {
+      "en": "{n} match parsed",
+      "hu": "{n} beolvasott meccs"
+    },
+    "p2_n_matches_parsed": {
+      "en": "{n} matches parsed",
+      "hu": "{n} beolvasott meccs"
+    },
+    "p2_windows_only": {
+      "en": "Windows only",
+      "hu": "Csak Windows"
+    },
+    "p2_desktop_notifications_are_windows_only_for_now_new_matc": {
+      "en": "Desktop notifications are Windows-only for now; new matches still appear in the app.",
+      "hu": "Az asztali értesítések egyelőre csak Windowson működnek; az új meccsek ettől még megjelennek az alkalmazásban."
+    },
+    "p2_auto_detected": {
+      "en": "Auto-detected",
+      "hu": "Automatikus"
+    },
+    "p2_not_detected": {
+      "en": "Not detected",
+      "hu": "Nem található"
+    },
+    "p2_choose_your_counter_strike_global_offensive_folder_if_d": {
+      "en": "Choose your Counter-Strike Global Offensive folder if DemoLab cannot find it automatically.",
+      "hu": "Válaszd ki a Counter-Strike Global Offensive mappát, ha a DemoLab nem találja meg automatikusan."
+    },
+    "p2_custom_path_clear_the_field_to_return_to_automatic_dete": {
+      "en": "Custom path. Clear the field to return to automatic detection.",
+      "hu": "Egyéni útvonal. Töröld a mezőt az automatikus felismeréshez."
+    },
+    "p2_auto_detected_from_steam_leave_blank_to_keep_automatic_": {
+      "en": "Auto-detected from Steam. Leave blank to keep automatic detection.",
+      "hu": "Steam alapján automatikusan megtalálva. Hagyd üresen az automatikus felismeréshez."
+    },
+    "p2_click_check_now_to_look_for_your_latest_matches": {
+      "en": "Click “Check now” to look for your latest matches.",
+      "hu": "Indítsd el az ellenőrzést a legújabb meccseidért."
+    },
+    "p2_sign_in_once_through_steam_s_own_window_to_load_your_sc": {
+      "en": "Sign in once through Steam’s own window to load your Scrimmage, Rush, Premier, Competitive and Wingman match history. DemoLab never sees your password.",
+      "hu": "Jelentkezz be egyszer a Steam saját ablakában, hogy betöltődjön a Scrimmage, Rush, Premier, Competitive és Wingman meccstörténeted. A DemoLab soha nem látja a jelszavadat."
+    },
+    "p2_demos_download_to_your_cs2_replays_folder_demolab_only_": {
+      "en": "Demos download to your CS2 replays folder. DemoLab only reads your own match history and never uploads your demos.",
+      "hu": "A demók a CS2 replays mappádba töltődnek le. A DemoLab csak a saját meccstörténetedet olvassa, és soha nem tölt fel demókat."
+    },
+    "p2_custom_path": {
+      "en": "Custom path",
+      "hu": "Egyéni útvonal"
     }
   }
 }

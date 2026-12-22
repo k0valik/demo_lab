@@ -53,21 +53,35 @@ const PAGE_DEFS = [
   },
   {
     name: 'highlights-match',
-    eval: "showView('highlights'); const hlMatchPoll = setInterval(() => { const cards = document.querySelectorAll('.hl-match-card:not(.hl-match-all)'); if (state.hl?.items && cards[1]) { clearInterval(hlMatchPoll); cards[1].click(); } }, 200)",
+    eval: "showView('highlights'); if (state.hl) { state.hl.queue.clear(); state.hl.queueOpen = false; Object.assign(state.hl, { demo: null, maps: new Set(), bannedMaps: new Set(), q: '', weapons: new Set(), stars: 0, tags: new Set(), side: 'all', hsOnly: false, notClipped: false, sort: 'score' }); } const hlMatchPoll = setInterval(() => { const cards = document.querySelectorAll('.hl-match-card:not(.hl-match-all)'); if (state.hl?.items && cards[1]) { clearInterval(hlMatchPoll); cards[1].click(); } }, 200)",
     waitFor: 'state.hl && !state.hl.loading && state.hl.items !== null && !!state.hl.demo',
     timeout: 30000,
     wait: 1000
   },
   {
     name: 'highlights-stack',
-    eval: "showView('highlights'); const hlStackPoll = setInterval(() => { const cards = [...document.querySelectorAll('.hl-match-card:not(.hl-match-all)')]; if (!state.hl?.matches || !cards.length) return; if (!state.hl.demo) { (cards[1] || cards[0]).click(); return; } const btn = document.querySelector('.hl-stack-suggest'); if (btn) { clearInterval(hlStackPoll); btn.click(); } }, 250)",
+    eval: "showView('highlights'); if (state.hl) { state.hl.queue.clear(); state.hl.queueOpen = false; Object.assign(state.hl, { demo: null, maps: new Set(), bannedMaps: new Set(), q: '', weapons: new Set(), stars: 0, tags: new Set(), side: 'all', hsOnly: false, notClipped: false, sort: 'score' }); } const hlStackPoll = setInterval(() => { const cards = [...document.querySelectorAll('.hl-match-card:not(.hl-match-all)')]; if (!state.hl?.matches || !cards.length) return; if (!state.hl.demo) { (cards[1] || cards[0]).click(); return; } const btn = document.querySelector('.hl-stack-suggest'); if (btn) { clearInterval(hlStackPoll); btn.click(); } }, 250)",
     waitFor:
       'state.hl && !state.hl.loading && state.hl.demo && (state.hl.matches?.find(m => m.id === state.hl.demo)?.effectiveStack?.length || 0) > 1',
     timeout: 30000,
     wait: 1200
   },
+  {
+    name: 'highlights-map',
+    eval: "setTimeout(() => openHighlightStudio({ map: state.demos.find(d => d.summary?.map)?.summary.map || 'de_nuke' }), 400)",
+    waitFor: "state.view === 'highlights' && !!state.hl && !state.hl.loading && state.hl.maps.size === 1",
+    timeout: 30000,
+    wait: 1200
+  },
   { name: 'aim', eval: "showView('aim')", wait: 1200 },
   { name: 'maps', eval: "showView('maps')", wait: 1200 },
+  {
+    name: 'map-detail',
+    eval: "showView('maps'); const mpPoll = setInterval(() => { const card = document.querySelector('.map-card'); if (card) { clearInterval(mpPoll); card.click(); } }, 200)",
+    waitFor: "state.view === 'maps' && !!state.mp.map && !state.mp.loading && !!state.mp.data",
+    timeout: 60000,
+    wait: 1600
+  },
   { name: 'compare', eval: "showView('compare')", wait: 1200 },
   { name: 'clips', eval: "showView('clips')", wait: 1500 },
   { name: 'training', eval: "showView('training')", wait: 1800 },

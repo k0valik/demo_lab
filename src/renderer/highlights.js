@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -111,6 +111,31 @@ const HL_CHIP_WORDS = {
   lucky: 'Lucky',
   collateral: 'Collateral'
 };
+const HL_TAG_TIPS = {
+  'First-shot hit': 'At least one kill in this moment began with a first shot that hit an enemy.',
+  'First-shot kill': 'A kill was scored with the first shot of a burst.',
+  'First-shot headshot': 'A kill was scored with a first-shot headshot.',
+  'First-bullet kill': 'A kill was scored with the first bullet of a spray.',
+  'First-bullet headshot': 'A kill was scored with a first-bullet headshot.',
+  'Fast reaction': 'A kill followed a fast reaction to an enemy appearing (under 200 ms).',
+  Flick: 'A kill needed a large crosshair movement onto the target.',
+  Wallbang: 'A kill went through a wall or solid object.',
+  'Through smoke': 'A kill went through smoke.',
+  'While blind': 'A kill was scored while flashed.',
+  'Low HP': 'A kill was scored at 40 HP or below.',
+  'Critical HP': 'A kill was scored at 25 HP or below.',
+  'Bomb pressure': 'A kill was scored while the bomb timer was low.',
+  'Spray transfer': 'A spray moved from one enemy to another.',
+  'Long range': 'A kill was scored from long range.',
+  Outnumbered: 'A kill was scored while your team had fewer players alive.',
+  'Last alive': 'A kill was scored as the last player alive on your team.',
+  'Round-winning kill': 'A kill secured the round.',
+  'Opening kill': 'A kill opened the round.',
+  'Closing kill': 'A kill ended the round.',
+  Retake: 'A kill was part of a retake after the bomb was planted.',
+  'Post-plant': 'A kill happened after the bomb was planted.'
+};
+const hlTagTitle = (t, kills) => t?.title || tagTitle(t, kills) || HL_TAG_TIPS[t.label] || t.label;
 const tagMark = (t, fallbackText = true) => hlMark(t.type === 'special' ? t.key : null, t.label, fallbackText);
 // One kill as CS2's kill feed draws it: blind mark, gun, jump/no-scope/wallbang/smoke, headshot, then our own marks.
 const FEED_MID = ['jumpshot', 'noscope', 'wallbang', 'smoke'],
@@ -401,7 +426,7 @@ function hlMatchStrip(all, matches, st, change) {
           { class: 'hl-match-info' },
           h('b', {}, 'All matches'),
           h('span', { class: 'hl-match-meta' }, `${all.length} highlight${all.length === 1 ? '' : 's'}`),
-          h('small', {}, `${matches.length} parsed match${matches.length === 1 ? '' : 'es'}`)
+          h('small', {}, `${matches.length} match${matches.length === 1 ? '' : 'es'}`)
         ),
         h('span', { class: 'hl-match-count' }, all.length)
       ),
@@ -724,7 +749,7 @@ function hlCard(item) {
                 item.demo.rounds ? h('span', {}, `${item.demo.rounds} rounds`) : null
               )
             ),
-            h('span', { class: 'hl-card-stars', title: `${rating} star${rating > 1 ? 's' : ''}` }, starRow(rating))
+            h('span', { class: 'hl-card-stars', title: hlScoreTitle(hl) }, starRow(rating))
           ),
           h(
             'div',
@@ -739,7 +764,9 @@ function hlCard(item) {
         'div',
         { class: 'hl-card-body' },
         h('div', { class: 'hl-card-summary' }, hl.summary || hl.title),
-        hl.reasons?.length ? h('div', { class: 'hl-card-reasons' }, hl.reasons.slice(0, 3).join(' · ')) : null,
+        hl.reasons?.length
+          ? h('div', { class: 'hl-card-reasons', title: hl.reasons.join(' · ') }, hl.reasons.slice(0, 3).join(' · '))
+          : null,
         h(
           'div',
           { class: 'hl-card-tags' },
@@ -747,7 +774,7 @@ function hlCard(item) {
             const hasMark = t.type === 'special' && !!HL_MARKS[t.key];
             return h(
               'span',
-              { class: `hl-tag ${hasMark ? 'hl-tag-mark' : 'hl-tag-word'}`, title: tagTitle(t, kills.length) },
+              { class: `hl-tag ${hasMark ? 'hl-tag-mark' : 'hl-tag-word'}`, title: hlTagTitle(t, kills.length) },
               hasMark ? tagMark(t, false) : null,
               h('span', { class: 'hl-tag-label' }, tagLabel(t, kills.length))
             );
@@ -838,7 +865,7 @@ function renderHighlights(check = true) {
     mapCounts.set(item.map, (mapCounts.get(item.map) || 0) + 1);
   }
   const matches = st.matches?.length ? st.matches : hlMatchSummary(all);
-  if (st.demo && !matches.some(m => m.id === st.demo)) st.demo = null;
+  if (!st.loading && st.demo && !matches.some(m => m.id === st.demo)) st.demo = null;
   const clipped = st.notClipped ? hlClipKeys() : null,
     q = st.q.trim().toLowerCase();
   let items = all.filter(item => {
@@ -929,7 +956,7 @@ function renderHighlights(check = true) {
             class: `hl-chip ${on ? 'on' : ''}`,
             type: 'button',
             'aria-pressed': String(on),
-            title: key,
+            title: HL_TAG_TIPS[key] || key,
             onclick: () => {
               on ? st.tags.delete(key) : st.tags.add(key);
               change({});
@@ -1089,10 +1116,10 @@ function renderHighlights(check = true) {
         {},
         st.parsed < st.total
           ? 'Refresh as parsing progresses to see new highlights.'
-          : 'Highlights from parsed matches appear here. Check your match folders and highlight rules in Settings.'
+          : 'Highlights from parsed matches appear here. Check your match folders in Settings.'
       ),
       st.parsed >= st.total
-        ? h('button', { class: 'btn', style: { marginTop: '18px' }, onclick: () => showView('settings') }, 'Open highlight settings')
+        ? h('button', { class: 'btn', style: { marginTop: '18px' }, onclick: () => showView('settings') }, 'Open Settings')
         : null
     );
   else if (!items.length)
@@ -1184,7 +1211,12 @@ function renderHighlights(check = true) {
           h(
             'div',
             { class: 'hl-studio-actions' },
-            h('div', { class: 'hl-player-pick' }, h('span', { class: 'hl-control-label' }, 'Default player'), playerMenu()),
+            h(
+              'div',
+              { class: 'hl-player-pick', title: 'Used for matches without a saved stack; choose a stack per match below.' },
+              h('span', { class: 'hl-control-label' }, 'Fallback player'),
+              playerMenu()
+            ),
             select(
               st.sort,
               [
@@ -1202,6 +1234,18 @@ function renderHighlights(check = true) {
                 ? spinner(14)
                 : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
               'Refresh'
+            ),
+            h(
+              'button',
+              {
+                class: 'btn hl-clips-btn',
+                type: 'button',
+                title: 'Open the clip library',
+                onclick: () => showView('clips')
+              },
+              icon(ICONS.film),
+              'Clips',
+              state.clips?.length ? h('span', { class: 'hl-action-count' }, state.clips.length) : null
             )
           )
         ),
@@ -1216,7 +1260,7 @@ function renderHighlights(check = true) {
           h(
             'span',
             { class: 'hl-summary', 'aria-live': 'polite' },
-            `${items.length} of ${all.length} shown${currentMatch ? ` · ${mapName(currentMatch.map)}` : ''}`
+            `${items.length} of ${all.length} shown${currentMatch ? ` · ${mapName(currentMatch.map)}` : st.maps.size === 1 ? ` · ${mapName([...st.maps][0])}` : ''}`
           )
         ),
         hlMatchStrip(all, matches, st, change),

@@ -95,7 +95,7 @@ Key implications:
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
-- `tests/` — 236 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
+- `tests/` — 238 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
 - `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`); separate `Start 3D Replay.bat`; inherited/frozen feature.
 
 ## Network surface

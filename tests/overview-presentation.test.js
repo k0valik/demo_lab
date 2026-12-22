@@ -44,6 +44,21 @@ test('stat values compare with fixed player references independently of recent f
   assert(render(300, null, 'reaction', true).some(node => node.attrs?.title?.includes('Estimated average-player reference')));
 });
 
+test('unavailable stat charts say why and do not leave an empty panel', () => {
+  const context = vm.createContext({ h });
+  vm.runInContext(
+    source.slice(source.indexOf('const STAT_BENCHMARKS ='), source.indexOf('const RATING_LEVELS =')) + '\nthis.statTile = statTile;',
+    context
+  );
+  const def = { id: 'unknown', k: 'Test', d: 0, empty: 'Measure a match first.', m: m => m.value, t: t => t.value };
+  const missing = descendants(context.statTile(def, [{ value: null }], { value: null }, { value: null }, true));
+  assert(missing.some(node => node.attrs?.class === 'tile-empty-note' && node.children.includes('Measure a match first.')));
+  const small = descendants(context.statTile({ ...def, empty: undefined }, [{ value: 1 }], { value: 1 }, { value: 1 }, true));
+  assert(small.some(node => node.attrs?.class === 'tile-empty-note' && /needs at least 3/.test(node.children[0])));
+  const enough = descendants(context.statTile(def, [{ value: 1 }], { value: 1 }, { value: 1 }, false));
+  assert(!enough.some(node => node.attrs?.class === 'tile-empty-note'));
+});
+
 function trendContext() {
   let onresize, chart, opened;
   const context = vm.createContext({

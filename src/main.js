@@ -349,6 +349,7 @@ function parserHealthState() {
 
 let parserHealthNotifyAt = 0;
 function notifyParserHealth() {
+  if (!currentCapabilities().windows) return;
   const now = Date.now();
   if (now - parserHealthNotifyAt < 60000) return;
   parserHealthNotifyAt = now;
@@ -1241,6 +1242,7 @@ const DEATH_HINT = {
   lowhp: 'fought on low HP'
 };
 function notifyMatch(r) {
+  if (!currentCapabilities().windows) return;
   const sm = r.summary;
   const title = sm
     ? `${prettyMap(r.map)} ${sm.score[0]}:${sm.score[1]} · ${trMain(sm.result === 'W' ? 'Win' : sm.result === 'L' ? 'Loss' : 'Draw')}`

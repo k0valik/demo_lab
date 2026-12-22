@@ -54,7 +54,12 @@ test('translation lookup handles exact strings, whitespace, interpolation and te
   assert.equal(tr.tr('12 weapons'), '12 fegyver');
   assert.equal(tr.tr('2 pp lower'), '2 pp alacsonyabb');
   assert.equal(tr.tr('median of 60 player-matches'), '60 játékos-meccs mediánja');
-  assert.equal(tr.tr('Roy (point of view)'), 'Roy (nézőpont)');
+  assert.equal(tr.tr('Roy (point of view)'), 'Roy (POV)');
+  assert.equal(tr.tr('Point of view'), 'POV');
+  assert.equal(tr.tr('Queued'), 'Queue-ban');
+  assert.equal(tr.tr('Below typical'), 'Tipikus alatt');
+  assert.equal(tr.tr('Round won'), 'Round megnyerve');
+  assert.equal(tr.tr('Highlights on this map'), 'Highlights ezen a térképen');
   assert.equal(tr.tr('5s long'), '5s hosszú');
   // A generic plural template used to turn any two-word phrase ending in "s" into a singular one.
   assert.equal(tr.tr('T / CT sides'), 'T / CT oldalak');
@@ -144,6 +149,7 @@ test('static HTML labels and literal trKey calls exist in the catalog', () => {
     assert(entries[match[1]], `static key ${match[1]} exists`);
   }
   for (const key of [
+    'nav.filters',
     'nav.overview',
     'nav.highlights',
     'nav.settings',

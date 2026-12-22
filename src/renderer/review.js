@@ -1580,6 +1580,7 @@ api.onAutoOpen(openAutoMatch);
 
 function autoProcessCard() {
   const a = state.settings.autoProcess;
+  const windows = state.env?.capabilities?.windows !== false;
   return h(
     'div',
     { class: 'card' },
@@ -1599,11 +1600,17 @@ function autoProcessCard() {
       toggle('Measure', a.measure, v => save({ autoProcess: { measure: v } })),
       'Also the tick pass behind the Aim and Integrity tabs (about 10 s per match).'
     ),
-    row(
-      'Notification',
-      toggle('Windows notification', a.notify, v => save({ autoProcess: { notify: v } })),
-      'Score, your K–D and rating, highlights to clip and your most common death mistake. Click it to open the match.'
-    )
+    windows
+      ? row(
+          'Notification',
+          toggle('Windows notification', a.notify, v => save({ autoProcess: { notify: v } })),
+          'Score, your K–D and rating, highlights to clip and your most common death mistake. Click it to open the match.'
+        )
+      : row(
+          'Notification',
+          h('span', { class: 'pill' }, 'Windows only'),
+          'Desktop notifications are Windows-only for now; new matches still appear in the app.'
+        )
   );
 }
 

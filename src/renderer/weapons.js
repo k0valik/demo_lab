@@ -1,4 +1,4 @@
-/* global api, state, h, fmtNum, spinner, select, renderDetail, povId, aimLevel, AIM_STATS, $, mapName, PERIODS, openPlayer, icon, ICONS, avatar, sideIcon, pickMap, pickWeapon, pickSvg, PICK_ICONS */
+/* global api, state, h, fmtNum, spinner, select, renderDetail, povId, aimLevel, AIM_STATS, $, mapName, PERIODS, openPlayer, icon, ICONS, avatar, sideIcon, pickMap, pickWeapon, pickSvg, PICK_ICONS, trText */
 'use strict';
 // The Weapons tab: per weapon kills, damage, accuracy and kill types, and where the bullets landed on
 // the body. Filters (rounds, player, team, side, weapon type) and the weapon selection only repaint
@@ -300,7 +300,7 @@ function weaponsView() {
       'div',
       { class: 'section-head' },
       h('h3', {}, 'Weapons'),
-      h('span', { class: 'hint' }, 'Every weapon used in this match. Pick a round, player or side to narrow it down.')
+      h('span', { class: 'hint' }, 'Every weapon used in this match. Filters narrow by round, player, side and weapon type.')
     ),
     root
   ];
@@ -312,17 +312,20 @@ function paintWeapons(root, v) {
   const pov = povId();
   const f = { rounds: 'all', team: 'all', side: 'all', type: 'all', ...wp.f };
   f.player = wp.f.player ?? (v.players.some(p => p.steamid === pov) ? pov : 'all');
+  // A picked player already fixes the team, so the team filter only applies to all players.
+  const teamFilterApplies = f.player === 'all';
+  if (!teamFilterApplies) f.team = 'all';
   const types = new Set(weaponRows(v, { ...f, type: 'all' }).rows.map(r => r.type));
   if (f.type !== 'all' && !types.has(f.type)) f.type = 'all';
   const { rows, myTeam } = weaponRows(v, f);
 
   // ---- filters
   const setF = (k, val) => {
-    wp.f = { ...wp.f, [k]: val };
+    wp.f = { ...wp.f, [k]: val, ...(k === 'player' && val !== 'all' ? { team: 'all' } : {}) };
     repaint();
   };
   const halves = new Set(v.rounds.map(r => r.half));
-  const teamName = t => (myTeam ? (t === myTeam ? 'Your team' : 'Opponents') : `Team ${t}`);
+  const teamOf = Object.fromEntries(v.players.map(p => [p.steamid, p.team]));
   const players = [...v.players].sort((a, b) => (b.team === myTeam) - (a.team === myTeam) || a.name.localeCompare(b.name));
   const filters = h(
     'div',
@@ -349,16 +352,18 @@ function paintWeapons(root, v) {
       x => setF('player', x),
       { seg: false, search: true, noun: 'players' }
     ),
-    select(
-      f.team,
-      [
-        ['all', 'Both teams'],
-        ['mine', myTeam ? 'Your team' : 'Team of the point of view'],
-        ['theirs', 'Opponents']
-      ],
-      x => setF('team', x),
-      { seg: true, icon: v => pickSvg(PICK_ICONS[v === 'theirs' ? 'swords' : 'users']) }
-    ),
+    teamFilterApplies
+      ? select(
+          f.team,
+          [
+            ['all', 'Both teams'],
+            ['mine', myTeam ? 'Your team' : 'Team of the point of view'],
+            ['theirs', 'Opponents']
+          ],
+          x => setF('team', x),
+          { seg: true, icon: v => pickSvg(PICK_ICONS[v === 'theirs' ? 'swords' : 'users']) }
+        )
+      : null,
     select(
       f.side,
       [
@@ -391,7 +396,21 @@ function paintWeapons(root, v) {
       : null
   );
 
-  root.replaceChildren(filters, ...weaponBoard(rows, wp, repaint));
+  const scopeState = f.player === 'all' ? f.team : 'player';
+  const scopePlayer = f.player === 'all' ? trText('All players') : players.find(p => p.steamid === f.player)?.name || trText('Player');
+  const scopeTeam =
+    scopeState === 'player'
+      ? trText(teamOf[f.player] === myTeam ? 'Your team' : 'Opponents')
+      : trText(
+          scopeState === 'all' ? 'Both teams' : scopeState === 'mine' ? (myTeam ? 'Your team' : 'Team of the point of view') : 'Opponents'
+        );
+  const scopeSide = f.side === 'all' ? trText('Both sides') : trText(`${f.side} side`);
+  const scopeLine = trText('Showing {player} · {team} · {side}', {
+    player: scopePlayer,
+    team: scopeTeam,
+    side: scopeSide
+  });
+  root.replaceChildren(filters, h('div', { class: 'wp-scope' }, scopeLine), ...weaponBoard(rows, wp, repaint));
 }
 
 // The totals, the weapon list and the body hit map for rows already added up per weapon. wp keeps the

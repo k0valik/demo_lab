@@ -463,3 +463,28 @@ Before considering any of these items done:
 - [ ] Confirm that unavailable data renders explicitly rather than as blank fields.
 - [ ] Keep ratings/labels explainable from visible evidence and separate from raw facts.
 - [ ] Do not expand inherited-feature redesign beyond the active demo-intelligence scope.
+
+## Implementation follow-up (2026-12-22)
+
+Status: **first focused pass landed on `main`**. The review above stays as a point-in-time record; the changes below target its valid concerns without redesigning the inherited feature set.
+
+Scope was the core demo-review flow: **Overview → Matches → Maps → Highlights → Clips**, including the landing paths into the team-wide Highlight studio and recording. Utility, Inventory, Investments, Themes and Compare were intentionally left alone under the inherited-feature freeze. `settings` and `downloads` got only the small capability/empty-state fixes noted below.
+
+### Addressed in this pass
+
+- **Overview:** missing timing histograms now explain why they are empty (measure on Aim; distribution needs 3+ matches) instead of rendering a blank panel; `POOR` is now `Below typical` with a 1.00 benchmark tooltip; histogram reference lines have titles and clearer selected/last-10 labels; quick links are now `Highlights` (primary), `Clips`, `Matches`, `Review deaths`.
+- **Matches:** the match-list filter is a labeled `Filters` button with active count and inline Clear; `Highlights & clips` moved next to Scoreboard and gained **Open Highlight studio** (opens the studio on that match with its stack picker); the scoreboard hint was shortened; **Aim** duplicate detail cards collapsed into a `Benchmark details` disclosure and benchmark wording was neutralized; **Weapons** shows an explicit `Showing player · team · side` scope and hides the team filter when a specific player fixes the team; **Heatmap** panels are `T events` / `CT events`; **Replay** has a timeline legend; point-of-view wording is `POV`; Hungarian long labels were shortened.
+- **Maps:** adapts to 2 columns for 4 maps and 3 for larger libraries (3×2 instead of 4+2 with empty space); one- or two-match records show `0W · 1L` / small sample and omit a misleading win rate until 3 matches; cards say `Open map →`; the map detail header has **Highlights on this map**, which opens the studio with a clean map filter; the map record stays readable in the side panel.
+- **Clips:** the empty state has one primary action (`Browse highlights`) and copy pointing at the Highlight studio / match tab; competing header actions are hidden until clips exist; `Open folder` is secondary when populated.
+- **Highlights:** renamed the fallback control to `Fallback player` with its role explained; added a `Clips` header button with count; star ratings, evidence reasons and candidate tags have explanatory tooltips; reasons wrap to two lines; stale `highlight rules in Settings` copy was removed; landing from Maps shows the active map in the scope summary and explicit landing actions reset stale filters; match summaries use consistent match counts/pluralization.
+- **Downloads & Settings:** Downloads empty state now puts the explanation, one primary Steam/Check action, auto-download toggle and local/trust note together instead of detaching the Steam card; Windows notifications are capability-gated on Linux in both Settings UI and main-process notification paths; the CS2 folder row exposes `Not detected` / `Auto-detected` / `Custom path` and a matching hint.
+- **Hungarian / Hunglish:** replaced `Nézőpont` with the community `POV`; fixed possessive typos (`lobbyid`); naturalized stack/queue/clip copy; added exact translations for candidate tag labels (fixing template collisions such as `Round won` rendering as `won. round`); added a glossary note for POV.
+- **Tooling/tests:** screenshot harness gained `map-detail` and `highlights-map`; added tests for unavailable stat notes, small-sample map records, and catalog/UI wording. Verified with `pnpm test` (238 passing), `pnpm run format:check`, EN/HU screenshots at 1920×1080, and compact HU layouts at 1100×680.
+
+### Still open / deliberately deferred
+
+- Overview top-card hierarchy and editing-mode noise (`OVR-1`, `OVR-2`, `OVED-F1`).
+- Compare density/benchmark presentation (`CMP-F1`) and inherited Training/Utility, Inventory, Themes polish.
+- Sticky match header during scroll (`MAT-5`) and additional round-scoreboard legend styling beyond the visible legend.
+- Full localization of generated ranker prose/reason fragments (candidate summaries and `pressure/execution/impact/sequence` strings remain source-language data for now).
+- Extra Downloads list polish when matches exist; the empty state is the part that changed.

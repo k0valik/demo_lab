@@ -457,12 +457,13 @@ function aimOdd(s, p) {
   const o = p.odd || {};
   const level = s.k === 'reaction' ? worseWarn(o.reaction, o.fastReactions) : o[s.k];
   if (!level) return null;
-  const rare = l => (l === 'very' ? 'about 999 legit players in 1,000' : 'about 99 legit players in 100');
+  const rare = l =>
+    l === 'very' ? 'about 999 players in 1,000 stay closer to the benchmark' : 'about 99 players in 100 stay closer to the benchmark';
   const lines = [];
-  if (o[s.k]) lines.push(`${s.label} ${s.fmt(p[s.k])}: sharper than ${rare(o[s.k])} get.`);
+  if (o[s.k]) lines.push(`${s.label} ${s.fmt(p[s.k])}: outside the usual lobby range — ${rare(o[s.k])}.`);
   if (s.k === 'reaction' && o.fastReactions)
     lines.push(
-      `${Math.round(p.fastReactions * 100)}% of first shots came within 150 ms of the enemy appearing, quicker than a human reacts: more than ${rare(o.fastReactions)} get.`
+      `${Math.round(p.fastReactions * 100)}% of first shots came within 150 ms of the enemy appearing: unusually fast — ${rare(o.fastReactions)}.`
     );
   return { level, text: `${WARN_LABEL[level]} · ${lines.join(' ')}\nNot proof: worth a look in the Integrity tab and the replay.` };
 }
@@ -691,7 +692,7 @@ function aimView() {
       h(
         'span',
         { class: 'hint' },
-        'Green: top quarter of your lobbies · red: bottom quarter · —: too few samples · ▲ / !: sharper than legit players usually get. Hover a header for what it measures.'
+        'Green: above the lobby benchmark · red: below it · —: too few samples · ▲ / !: outside the usual lobby range. Hover a column for details.'
       )
     ),
     st.value.lineOfSight
@@ -704,7 +705,12 @@ function aimView() {
     h('div', { class: 'sb-wrap' }, table),
     warnKey({ aim: true }),
     h('div', { class: 'section-head' }, h('h3', { class: 'with-avatar' }, avatar(sel.name, sel.steamid, 'sm'), sel.name)),
-    tiles,
+    h(
+      'details',
+      { class: 'aim-benchmarks' },
+      h('summary', {}, `Benchmark details · ${sel.name}`, h('span', {}, 'same values as the selected row, with thresholds')),
+      tiles
+    ),
     classTable ? h('div', { class: 'sb-wrap' }, classTable) : null,
     aimProgression(sel, st.value),
     h(

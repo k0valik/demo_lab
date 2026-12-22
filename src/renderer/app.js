@@ -142,7 +142,7 @@ function warnKey({ aim = false, behaviour = false, rating = false } = {}) {
           'unusual',
           warnMark('very'),
           'very unusual',
-          h('small', {}, '(sharper than legit players usually get · not proof)')
+          h('small', {}, '(above the usual lobby range · not proof)')
         )
       : null,
     behaviour ? h('span', {}, h('b', {}, 'Behaviour'), warnMark('unusual'), 'flagged', h('small', {}, '(hurts the team)')) : null
@@ -245,6 +245,28 @@ function markNav(v) {
     if (on) g.querySelector('.nav-head').dataset.view = v;
   });
 }
+// Opens the highlight studio at a specific match or map when coming from Matches/Maps/Overview.
+// Explicit landing actions start from a clean filter so the target scope is always what is shown.
+function openHighlightStudio({ demo = null, map = null } = {}) {
+  const hl = state.hl;
+  if (hl) {
+    Object.assign(hl, {
+      demo: map ? null : demo || null,
+      maps: map ? new Set([map]) : new Set(),
+      bannedMaps: new Set(),
+      q: '',
+      weapons: new Set(),
+      stars: 0,
+      tags: new Set(),
+      side: 'all',
+      hsOnly: false,
+      notClipped: false,
+      limit: 60
+    });
+  }
+  showView('highlights');
+}
+
 function showView(v) {
   markNav(v);
   $('#gearBtn').classList.toggle('active', v === 'themes' || v === 'settings');
@@ -622,7 +644,7 @@ function renderMeCard() {
       h(
         'span',
         { class: `me-sub ${e?.mySteamId ? '' : 'bad'}` },
-        e?.mySteamId ? (n != null ? `${n} match${n === 1 ? '' : 'es'} analyzed` : 'Steam account') : 'Set your SteamID in Settings'
+        e?.mySteamId ? (n != null ? `${n} match${n === 1 ? '' : 'es'} parsed` : 'Steam account') : 'Set your SteamID in Settings'
       )
     )
   );
@@ -1025,7 +1047,8 @@ function renderDemoList() {
     h(
       'span',
       {},
-      list.length !== demos.length ? `${list.length} of ${demos.length} matches` : `${demos.length} match${demos.length === 1 ? '' : 'es'}`
+      list.length !== demos.length ? `${list.length} of ${demos.length} matches` : `${demos.length} match${demos.length === 1 ? '' : 'es'}`,
+      filtered ? h('button', { class: 'link-btn mf-clear-inline', type: 'button', onclick: clearDemoFilters }, 'Clear') : null
     ),
     state.who ? ` Matches with ${state.other?.name || 'this player'}` : '',
     pending
@@ -1347,15 +1370,15 @@ function renderDetail() {
 
 const MATCH_TABS = [
   ['scoreboard', 'Scoreboard'],
+  ['highlights', 'Highlights & clips'],
+  ['deaths', 'Deaths'],
   ['duels', 'Duels'],
   ['economy', 'Economy'],
-  ['deaths', 'Deaths'],
   ['aim', 'Aim'],
   ['weapons', 'Weapons'],
   ['heatmap', 'Heatmap'],
   ['radar', 'Replay'],
-  ['integrity', 'Integrity'],
-  ['highlights', 'Highlights & clips']
+  ['integrity', 'Integrity']
 ];
 state.tab = 'scoreboard';
 
@@ -1366,8 +1389,8 @@ function highlightsView(a) {
         h(
           'div',
           { class: 'empty' },
-          h('h2', {}, 'You are not in this demo'),
-          h('div', {}, 'Pick the player whose highlights you want above.')
+          h('h2', {}, 'This player is not in the demo'),
+          h('div', {}, 'Pick another player above, or open the Highlight studio to review the whole stack.')
         )
       ]
     : !hls.length
@@ -1375,20 +1398,20 @@ function highlightsView(a) {
           h(
             'div',
             { class: 'empty' },
-            h('h2', {}, 'No highlights in this match'),
-            h('div', {}, 'No multi-kills, clutches or special kills with the current rules. You can loosen them in Settings.')
+            h('h2', {}, 'No highlights for this player'),
+            h('div', {}, 'Try another player above, or open the Highlight studio to review every player in this match.')
           )
         ]
       : [h('div', { class: 'mhl-grid' }, ...hls.map(hl => highlightCard(hl)))]; // two per row on wide windows: a row is mostly empty otherwise
   const allOn = hls.length && hls.every(x => state.selected.has(x.id));
   return [
-    hls.length
-      ? h(
-          'div',
-          { class: 'section-head' },
-          h('h3', {}, 'Highlights'),
-          h('span', { class: 'spacer' }),
-          h(
+    h(
+      'div',
+      { class: 'section-head' },
+      h('h3', {}, 'Highlights'),
+      h('span', { class: 'spacer' }),
+      hls.length
+        ? h(
             'button',
             {
               class: 'link-btn',
@@ -1399,8 +1422,18 @@ function highlightsView(a) {
             },
             allOn ? 'Select none' : 'Select all'
           )
-        )
-      : null,
+        : null,
+      h(
+        'button',
+        {
+          class: 'btn hl-studio-link',
+          type: 'button',
+          onclick: () => openHighlightStudio({ demo: state.demo.id })
+        },
+        pickSvg(PICK_ICONS.star),
+        'Open Highlight studio'
+      )
+    ),
     ...list
   ];
 }
@@ -1814,7 +1847,7 @@ function scoreboardView() {
           )
         : null,
       h('span', { class: 'spacer' }),
-      h('span', { class: 'hint' }, 'Sort by any column · click a player to see the match as them · the bars icon opens their stats')
+      h('span', { class: 'hint' }, 'Click a column to sort · click a player to switch point of view')
     ),
     lens === 'behaviour' && !integ
       ? h(
@@ -2690,9 +2723,9 @@ function heatmapView() {
         { class: 'heat-map' },
         h(
           'div',
-          { class: `heat-side side-${side}`, title: `${side} side` },
+          { class: `heat-side side-${side}`, title: `${side}-side events` },
           sideIcon(side),
-          `${side} side`,
+          `${side} events`,
           h('span', {}, n ? `${fmtNum(n)} event${n === 1 ? '' : 's'} shown` : 'Nothing from the picked layers on this side')
         ),
         zoomable(canvas, v, redraw)
@@ -3264,7 +3297,15 @@ function radarView() {
       .filter(b => ['planted', 'defused', 'exploded'].includes(b.type))
       .map(b => mark(b.tick, `bomb ${b.type}`, `Bomb ${b.type}${b.player ? ` by ${data.names[b.player] || '?'}` : ''}`))
   );
-  const timeline = h('div', { class: 'radar-timeline' }, slider, marks);
+  const tlLegend = h(
+    'div',
+    { class: 'tl-legend' },
+    h('span', { title: 'Kill markers are coloured by the victim’s side' }, h('i', { class: 'tl-lg kill' }), 'Kill'),
+    h('span', {}, h('i', { class: 'tl-lg nade' }), 'Grenade'),
+    h('span', {}, h('i', { class: 'tl-lg bomb' }), 'Bomb'),
+    h('span', {}, h('i', { class: 'tl-lg freeze' }), 'Freeze')
+  );
+  const timeline = h('div', { class: 'radar-timeline' }, slider, marks, tlLegend);
 
   const controls = h(
     'div',
@@ -5400,6 +5441,7 @@ const TILES = [
     d: 0,
     low: true,
     tip: 'Estimated time from an enemy coming into view to your first fresh shot aimed at a visible enemy (within 1.5 s).',
+    empty: 'Measure matches on the Aim tab to collect timing samples.',
     m: m => overviewMedian(m.aim?.reaction),
     t: t => overviewMedian(t.aim.reaction)
   },
@@ -5410,6 +5452,7 @@ const TILES = [
     d: 0,
     low: true,
     tip: 'Median time from an enemy coming into view to your first damage, when you hit first (within 1.5 s).',
+    empty: 'Measure matches on the Aim tab to collect timing samples.',
     m: m => overviewMedian(m.aim?.ttd),
     t: t => overviewMedian(t.aim.ttd)
   },
@@ -5594,6 +5637,13 @@ function statTile(def, list, t, last10, showHistogram = true) {
   const benchmarkTip = benchmark
     ? `${benchmark.estimated ? 'Estimated average-player reference' : 'Typical player (median)'}: ${fmt(benchmark.average)}${def.u || ''}. White within ±${fmt(benchmark.band)}${def.u || ''}; green is better, red is worse.${def.low ? ' Lower is better.' : ''}`
     : 'No average-player reference available.';
+  const chart = showHistogram && vals.length >= 3 ? histogram(items, avg ?? 0, rec, v => `${fmt(v)}${def.u || ''}`) : null;
+  const emptyNote =
+    avg == null && !vals.length
+      ? def.empty || 'No data for the selected matches.'
+      : showHistogram && vals.length > 0 && vals.length < 3
+        ? `${vals.length} match${vals.length === 1 ? '' : 'es'} · needs at least 3 for a distribution`
+        : null;
   return h(
     'div',
     { class: 'tile' },
@@ -5620,7 +5670,7 @@ function statTile(def, list, t, last10, showHistogram = true) {
         )
       )
     ),
-    showHistogram && vals.length >= 3 ? histogram(items, avg ?? 0, rec, v => `${fmt(v)}${def.u || ''}`) : null
+    chart || (emptyNote ? h('div', { class: 'tile-empty-note' }, emptyNote) : null)
   );
 }
 
@@ -5629,7 +5679,7 @@ const RATING_LEVELS = [
   [1.08, 'Good'],
   [0.95, 'Average'],
   [0.85, 'Below average'],
-  [-Infinity, 'Poor']
+  [-Infinity, 'Below typical']
 ];
 // Left panel: the rating as the headline number, with what it is made of.
 function scorePanel(t, last10, list, layout = OverviewLayout.normalize(state.settings?.overviewLayout)) {
@@ -5703,7 +5753,7 @@ function scorePanel(t, last10, list, layout = OverviewLayout.normalize(state.set
         'Rating ≈ HLTV 2.0'
       ),
       h('div', { class: 'sp-v' }, r == null ? '—' : r.toFixed(2)),
-      level ? h('div', { class: 'sp-level' }, level) : null,
+      level ? h('div', { class: 'sp-level', title: 'Rating compared with a 1.00 typical player' }, level) : null,
       h('div', { class: 'bar-track sp-bar' }, h('div', { class: 'bar-fill', style: { width: `${clamp((r ?? 0) / 2, 0, 1) * 100}%` } })),
       list.length > 10 && last10.rating != null && r != null
         ? h(
@@ -5860,7 +5910,8 @@ function renderOverview() {
       h(
         'div',
         { class: 'ov-quick-links', 'aria-label': 'Demo and highlight shortcuts' },
-        h('button', { class: 'btn ov-quick-hl', type: 'button', onclick: () => showView('highlights') }, 'Highlights'),
+        h('button', { class: 'btn ov-quick-hl', type: 'button', onclick: () => openHighlightStudio() }, 'Highlights'),
+        h('button', { class: 'btn', type: 'button', onclick: () => showView('clips') }, 'Clips'),
         h('button', { class: 'btn', type: 'button', onclick: () => showView('matches') }, 'Matches'),
         h('button', { class: 'btn', type: 'button', onclick: () => openLatestDeaths() }, 'Review deaths')
       ),
@@ -5909,9 +5960,10 @@ function renderOverview() {
           h(
             'span',
             { class: 'hint legend-inline' },
-            h('i', { class: 'lg-avg' }),
-            'selection',
-            list.length > 10 ? [h('i', { class: 'lg-rec' }), 'last 10'] : null,
+            h('span', { title: 'White dashed line: average across the selected matches' }, h('i', { class: 'lg-avg' }), 'selected average'),
+            list.length > 10
+              ? h('span', { title: 'Solid line: average of the last 10 matches' }, h('i', { class: 'lg-rec' }), 'last 10 average')
+              : null,
             h('b', { class: 'lg-dot good' }),
             'better than a typical player',
             h('b', { class: 'lg-dot mid' }),
@@ -6423,6 +6475,18 @@ function mapsIndex() {
   return [...by.values()].map(e => ({ ...e, me: mine[e.map] })).sort((a, b) => b.demos - a.demos || b.last - a.last);
 }
 
+// A win rate from one or two matches is noise; show the record and wait for a real sample.
+function mapRecordSummary(me) {
+  if (!me || !me.played) return null;
+  const draws = me.played - me.won - me.lost;
+  const enough = me.played >= 3;
+  return {
+    record: `${me.won} W · ${me.lost} L${draws > 0 ? ` · ${draws} D` : ''}`,
+    enough,
+    pct: enough ? pct(me.won, me.played) : null
+  };
+}
+
 function renderMaps() {
   const view = $('#view-maps');
   pageBackdrop();
@@ -6438,18 +6502,22 @@ function renderMaps() {
         { class: 'page-head' },
         h('h2', {}, 'Maps'),
         playerMenu(),
-        h('span', { class: 'dl-head-info' }, 'Kills, deaths, damage and grenades of every match on a map, in one zoomable radar.'),
+        h(
+          'span',
+          { class: 'dl-head-info' },
+          'Open a map to explore every kill, death, grenade and match on it — or jump to its highlights.'
+        ),
         h('span', { class: 'spacer' }),
         pending ? h('span', { class: 'hint' }, spinner(11), ` reading ${pending} demos…`) : null
       ),
       maps.length
         ? h(
             'div',
-            { class: 'map-grid' },
+            { class: 'map-grid', style: { '--map-cols': maps.length <= 3 ? Math.max(1, maps.length) : maps.length === 4 ? 2 : 3 } },
             ...maps.map(e => {
               const info = radarMaps ? radarInfo(e.map) : null;
               const me = e.me;
-              const wr = me ? pct(me.won, me.played) : null;
+              const rec = mapRecordSummary(me);
               // Without CS2's screenshot, the radar stands in for it.
               const radar = img => {
                 if (!info) return img.remove();
@@ -6468,6 +6536,7 @@ function renderMaps() {
                   }
                 },
                 artImg('map-card-photo', mapShotUrl(e.map), radar),
+                h('span', { class: 'map-card-go', 'aria-hidden': 'true' }, 'Open map →'),
                 h(
                   'div',
                   { class: 'map-card-body' },
@@ -6486,21 +6555,28 @@ function renderMaps() {
                       )
                     )
                   ),
-                  me
+                  rec
                     ? h(
                         'div',
                         { class: 'map-card-rec' },
-                        h(
-                          'span',
-                          {},
-                          `${me.won} W · ${me.lost} L${me.played > me.won + me.lost ? ` · ${me.played - me.won - me.lost} D` : ''}`
-                        ),
-                        h('b', { class: wr >= 50 ? 'good' : 'bad' }, `${wr}%`),
-                        h(
-                          'div',
-                          { class: 'bar-track' },
-                          h('div', { class: `bar-fill ${wr >= 50 ? 'good' : 'bad'}`, style: { width: `${wr}%` } })
-                        )
+                        h('span', {}, rec.record),
+                        rec.enough
+                          ? h('b', { class: rec.pct >= 50 ? 'good' : 'bad' }, `${rec.pct}%`)
+                          : h(
+                              'small',
+                              { class: 'map-card-sample' },
+                              me.played === 1 ? '1 match · no win rate yet' : 'Small sample · no win rate yet'
+                            ),
+                        rec.enough
+                          ? h(
+                              'div',
+                              { class: 'bar-track' },
+                              h('div', {
+                                class: `bar-fill ${rec.pct >= 50 ? 'good' : 'bad'}`,
+                                style: { width: `${rec.pct}%` }
+                              })
+                            )
+                          : null
                       )
                     : h(
                         'div',
@@ -6580,6 +6656,12 @@ function mapDetail() {
           { seg: false, icon: pickMap, noun: 'maps' }
         )
       : null,
+    h(
+      'button',
+      { class: 'btn primary map-hl-open', type: 'button', onclick: () => openHighlightStudio({ map }) },
+      pickSvg(PICK_ICONS.star),
+      'Highlights on this map'
+    ),
     h('span', { class: 'spacer' }),
     playerMenu(),
     h(
@@ -6743,6 +6825,7 @@ function mapDetail() {
   );
 
   const me = aggregate((shownProfile()?.matches || []).filter(m => m.map === map));
+  const rec = mapRecordSummary(me);
   const mine = (shownProfile()?.matches || []).filter(m => m.map === map).sort((a, b) => b.date - a.date);
   const stats = me.played
     ? card(
@@ -6752,12 +6835,19 @@ function mapDetail() {
             'div',
             { class: 'mini-stats' },
             ...[
-              ['Win rate', `${pct(me.won, me.played)}%`, pct(me.won, me.played) >= 50 ? 'good' : 'bad'],
+              ['Win rate', rec?.enough ? `${rec.pct}%` : '—', rec?.enough ? (rec.pct >= 50 ? 'good' : 'bad') : ''],
               ['Rating', me.rating == null ? '—' : me.rating.toFixed(2), me.rating == null ? '' : ratingClass(me.rating)],
               ['K/D', me.kd.toFixed(2), qualityClass(me.kd, 1.05, 0.95)],
               ['ADR', me.adr.toFixed(0)]
             ].map(([k, v, cls]) => h('div', { class: 'mini-stat' }, h('div', { class: 'k' }, k), h('div', { class: `v ${cls || ''}` }, v)))
           ),
+          !rec?.enough
+            ? h(
+                'div',
+                { class: 'hint map-sample-note' },
+                trText('Record {record} · win rate is shown from 3 matches on.', { record: rec?.record || '—' })
+              )
+            : null,
           barList([
             {
               label: 'T rounds won',
@@ -6772,7 +6862,15 @@ function mapDetail() {
               fillCls: 'ct'
             }
           ]),
-          h('div', { class: 'sub-head' }, `Matches (${me.won}W – ${me.lost}L${me.tied ? ` – ${me.tied}T` : ''})`),
+          h(
+            'div',
+            { class: 'sub-head' },
+            trText(me.played > me.won + me.lost ? 'Matches ({won}W – {lost}L – {tied}D)' : 'Matches ({won}W – {lost}L)', {
+              won: me.won,
+              lost: me.lost,
+              tied: me.played - me.won - me.lost
+            })
+          ),
           h(
             'div',
             { class: 'map-matches' },
@@ -8500,6 +8598,11 @@ function clipsOf(hl) {
   return (state.clips || []).filter(c => c.kind === 'clip' && c.candidateId === hl.id && (!c.demoId || c.demoId === d.id));
 }
 
+const hlScoreTitle = hl =>
+  trText('{score}/100 ranking score · stars are a quick visual cue; see the reasons below.', {
+    score: Math.round(hl.score || 0)
+  });
+
 function highlightCard(hl) {
   const sel = state.selected.has(hl.id);
   const done = clipsOf(hl);
@@ -8563,7 +8666,7 @@ function highlightCard(hl) {
     h(
       'div',
       { class: 'hl-right' },
-      h('div', { class: 'stars' }, stars(hl.score)),
+      h('div', { class: 'stars', title: hlScoreTitle(hl) }, stars(hl.score)),
       h('div', {}, `${Math.round(hl.duration)}s long`),
       hl.segments.length > 1 ? h('div', {}, `${hl.segments.length} cuts`) : null,
       h('div', {}, `starts ${fmtDur(hl.time)}`)
@@ -9337,13 +9440,15 @@ function renderClips() {
     weaponsBtn,
     starGroup,
     h('span', { class: 'spacer' }),
-    galleryHeadButton(),
-    h(
-      'button',
-      { class: 'btn clips-folder', title: 'Open folder', onclick: () => api.open(state.env.outputDir) },
-      icon(ICONS.folder),
-      h('span', {}, 'Open folder')
-    )
+    state.clips.length ? galleryHeadButton() : null,
+    state.clips.length
+      ? h(
+          'button',
+          { class: 'btn ghost clips-folder', title: 'Open folder', onclick: () => api.open(state.env.outputDir) },
+          icon(ICONS.folder),
+          h('span', {}, 'Open folder')
+        )
+      : null
   );
 
   // One section per day the clips were made, newest first.
@@ -9367,14 +9472,14 @@ function renderClips() {
           ? sf
             ? `No ${sf}-star clips here. Click the star again to show them all.`
             : 'Try another weapon filter.'
-          : 'Record highlights from a match’s Highlights & clips tab and they will show up here.'
+          : 'Queue moments in the Highlight studio or a match’s Highlights & clips tab, record them, and they will show up here.'
       ),
       h(
         'button',
         {
-          class: 'btn',
+          class: 'btn primary',
           style: { marginTop: '18px' },
-          onclick: () => (state.clips.length ? clearFilters() : showView('highlights'))
+          onclick: () => (state.clips.length ? clearFilters() : openHighlightStudio())
         },
         state.clips.length ? 'Clear filters' : 'Browse highlights'
       )
@@ -10439,7 +10544,15 @@ function renderSettings() {
         h(
           'div',
           { class: 'ctl' },
-          text(st.cs2Dir || e.cs2Dir || '', v => save({ cs2Dir: v }).then(refreshEnv), { class: 'mono' }),
+          text(st.cs2Dir || e.cs2Dir || '', v => save({ cs2Dir: v }).then(refreshEnv), {
+            class: 'mono',
+            placeholder: e.cs2Dir ? '' : 'Not detected'
+          }),
+          h(
+            'span',
+            { class: `pill ${st.cs2Dir || e.cs2Dir ? 'ok' : 'bad'}` },
+            st.cs2Dir ? 'Custom path' : e.cs2Dir ? 'Auto-detected' : 'Not detected'
+          ),
           h(
             'button',
             {
@@ -10455,7 +10568,12 @@ function renderSettings() {
             },
             'Browse'
           )
-        )
+        ),
+        st.cs2Dir
+          ? 'Custom path. Clear the field to return to automatic detection.'
+          : e.cs2Dir
+            ? 'Auto-detected from Steam. Leave blank to keep automatic detection.'
+            : 'Choose your Counter-Strike Global Offensive folder if DemoLab cannot find it automatically.'
       ),
       row(
         'Your SteamID64',
@@ -10749,27 +10867,28 @@ function renderDownloads() {
     removed: ['', 'Deleted / moved'],
     expired: ['', 'Expired']
   };
+  const signedIn = d.community === 'ok';
+  const hasMatches = d.matches.length > 0;
   const autoToggle = toggle('Auto-download new matches', state.settings.downloads.auto, async v => {
     await save({ downloads: { auto: v } });
   });
+  const checkBtn = h(
+    'button',
+    { class: 'btn', disabled: d.checking, onclick: checkNow },
+    d.checking
+      ? h('span', { class: 'spinner' })
+      : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
+    d.checking ? 'Checking…' : 'Check now'
+  );
   const head = h(
     'div',
     { class: 'page-head' },
     h('h2', {}, 'Match downloads'),
     h('span', { class: 'dl-head-info' }, d.lastCheck ? `Last checked ${fmtDate(d.lastCheck)}` : 'Never checked'),
     h('span', { class: 'spacer' }),
-    autoToggle,
-    h(
-      'button',
-      { class: 'btn', disabled: d.checking, onclick: checkNow },
-      d.checking
-        ? h('span', { class: 'spinner' })
-        : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
-      d.checking ? 'Checking…' : 'Check now'
-    )
+    hasMatches ? [autoToggle, checkBtn] : null
   );
 
-  const signedIn = d.community === 'ok';
   const steamCard = h(
     'div',
     { class: 'info-box steam-box' },
@@ -10900,22 +11019,61 @@ function renderDownloads() {
     );
   });
   // The match list, with the Steam sign-in and how checking works beside it (above it in narrow windows).
+  // With no matches yet the empty state owns the page: explanation, one primary action, then secondary details.
+  const emptyState = h(
+    'div',
+    { class: 'dl-empty-layout' },
+    h(
+      'div',
+      { class: 'dl-empty-card' },
+      icon(ICONS.demo, 'class="big"'),
+      h('h2', {}, 'No matches yet'),
+      h(
+        'p',
+        { class: 'dl-empty-sub' },
+        signedIn
+          ? 'Click “Check now” to look for your latest matches.'
+          : 'Sign in once through Steam’s own window to load your Scrimmage, Rush, Premier, Competitive and Wingman match history. DemoLab never sees your password.'
+      ),
+      h(
+        'div',
+        { class: 'dl-empty-actions' },
+        signedIn
+          ? h(
+              'button',
+              { class: 'btn primary', disabled: d.checking, onclick: checkNow },
+              d.checking
+                ? h('span', { class: 'spinner' })
+                : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
+              d.checking ? 'Checking…' : 'Check now'
+            )
+          : h('button', { class: 'btn primary', onclick: steamSignIn }, 'Sign in to Steam')
+      ),
+      h('div', { class: 'dl-empty-secondary' }, autoToggle),
+      h(
+        'div',
+        { class: 'hint' },
+        'Demos download to your CS2 replays folder. DemoLab only reads your own match history and never uploads your demos.'
+      )
+    ),
+    info
+  );
   $('#view-downloads').replaceChildren(
     h(
       'div',
       { class: 'page dl-page' },
       head,
-      h(
-        'div',
-        { class: 'dl-layout' },
-        h('aside', { class: 'dl-side' }, steamCard, info),
-        h(
-          'div',
-          { class: 'dl-main' },
-          d.error ? h('div', { class: 'err-box' }, d.error) : null,
-          d.notes?.length && !d.error ? h('div', { class: 'warn-box' }, d.notes.join('\n')) : null,
-          items.length
-            ? h(
+      d.error ? h('div', { class: 'err-box' }, d.error) : null,
+      d.notes?.length && !d.error ? h('div', { class: 'warn-box' }, d.notes.join('\n')) : null,
+      items.length
+        ? h(
+            'div',
+            { class: 'dl-layout' },
+            h('aside', { class: 'dl-side' }, steamCard, info),
+            h(
+              'div',
+              { class: 'dl-main' },
+              h(
                 'div',
                 { class: 'dl-list' },
                 h(
@@ -10928,14 +11086,9 @@ function renderDownloads() {
                 ),
                 ...items
               )
-            : h(
-                'div',
-                { class: 'empty' },
-                h('h2', {}, 'No matches yet'),
-                h('div', {}, signedIn ? 'Click "Check now" to look for your latest matches.' : 'Sign in to Steam, then click "Check now".')
-              )
-        )
-      )
+            )
+          )
+        : emptyState
     )
   );
 }
