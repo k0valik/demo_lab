@@ -32,6 +32,7 @@ function hlaeVersion(dir) {
 
 // Lists what is missing or unreadable (e.g. removed or locked by an antivirus) — empty when HLAE is usable.
 function missingFiles(dir) {
+  if (process.platform !== 'win32') return ['HLAE is only supported on Windows'];
   if (!dir) return ['HLAE folder'];
   const f = hlaeFiles(dir);
   return [f.exe, f.hook]
@@ -51,6 +52,7 @@ function isInstalled(dir) {
 }
 
 function cs2Pids() {
+  if (process.platform !== 'win32') return [];
   try {
     const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq cs2.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true });
     return [...out.matchAll(/"cs2\.exe","(\d+)"/gi)].map(m => Number(m[1]));
@@ -105,6 +107,7 @@ class HlaeSession {
 
   // Reuses a CS2 that HLAE already started (console port answering); otherwise launches one.
   async start(isCancelled) {
+    if (process.platform !== 'win32') throw new Error('HLAE recording is only supported on Windows.');
     if (!isInstalled(this.dir)) throw new Error(`HLAE not found in ${this.dir}. Set its folder in Settings → Recording.`);
     if (await this.connectOnce()) {
       this.log('Reusing the running HLAE CS2 session');
@@ -269,6 +272,7 @@ async function latestRelease() {
 
 // Downloads the release zip, extracts it next to the current install and swaps folders.
 async function installRelease(release, dir, ffmpegPath) {
+  if (process.platform !== 'win32') throw new Error('HLAE is only supported on Windows.');
   const parent = path.dirname(dir);
   const zip = path.join(parent, `hlae_${release.version}.zip`);
   const fresh = `${dir}.new`,

@@ -527,11 +527,13 @@ const cssVar = name => getComputedStyle(document.documentElement).getPropertyVal
 // ---------- Status ----------
 function renderStatus() {
   const e = state.env;
+  const cap = e.capabilities || {};
   const rows = [
     ['CS2', e.cs2Dir ? (e.cs2Running ? 'ok' : 'warn') : 'bad', e.cs2Dir ? (e.cs2Running ? 'Running' : 'Installed') : 'Not found'],
-    ['ffmpeg', e.ffmpeg ? 'ok' : 'bad', e.ffmpeg ? (e.encoder || '').replace('h264_', '').replace('lib', '') : 'Missing'],
-    ['Recorder', e.hlae?.installed ? 'ok' : 'bad', e.hlae?.installed ? `HLAE ${e.hlae.version}` : 'HLAE missing']
+    ['ffmpeg', e.ffmpeg ? 'ok' : 'bad', e.ffmpeg ? (e.encoder || '').replace('h264_', '').replace('lib', '') : 'Missing']
   ];
+  if (cap.recording === false) rows.push(['Parser', cap.parser === 'vendored' ? 'ok' : 'warn', cap.parser || 'npm']);
+  else rows.push(['Recorder', e.hlae?.installed ? 'ok' : 'bad', e.hlae?.installed ? `HLAE ${e.hlae.version}` : 'HLAE missing']);
   $('#status').replaceChildren(
     ...rows.map(([k, cls, v]) =>
       h('div', { class: 'status-row', title: `${k}: ${v}` }, h('span', { class: `dot ${cls}` }), h('span', { class: 'lbl' }, k))
@@ -3386,6 +3388,8 @@ function radarView() {
     listTabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', ['kills', 'utility'][i] === R.list));
   renderNadeCard();
   startRadarLoop();
+  const cap = state.env?.capabilities || {};
+  if (cap.replay3d === false && R.mode === '3d') R.mode = '2d';
   const three = R.mode === '3d';
   return [
     h(
@@ -3419,10 +3423,8 @@ const ICON_3D =
 // 2D or 3D: the radar drawn here, or the match on the real map in the native viewer (Dust II for now).
 function replayModeSwitch(map) {
   const R = state.radar;
-  const opts = [
-    ['2d', '2D', 'Radar', ICON_2D],
-    ['3d', '3D', map === 'de_dust2' ? 'Real map' : 'Dust II only', ICON_3D]
-  ];
+  const opts = [['2d', '2D', 'Radar', ICON_2D]];
+  if (state.env?.capabilities?.replay3d !== false) opts.push(['3d', '3D', map === 'de_dust2' ? 'Real map' : 'Dust II only', ICON_3D]);
   return h(
     'div',
     { class: 'replay-mode', role: 'group', 'aria-label': 'Replay view' },
@@ -3725,6 +3727,7 @@ const setposCmd = th => {
 
 // Button opening the current demo in CS2 at a moment (see demo:watch in main.js); opts() is read on click.
 function viewInCs2Button(label, cls, title, opts, doneMsg) {
+  if (state.env?.capabilities?.recording === false) return null;
   const text = h('span', {}, label);
   const btn = h('button', { class: cls, title }, icon(ICONS.screen), text);
   btn.onclick = async () => {
@@ -3791,7 +3794,7 @@ function nadeCard(n) {
     () => ({ tick: th.tick, name, lead: 5, pause: true }),
     'CS2 plays the throw and pauses when the grenade leaves the hand (type demo_resume in the console to continue).'
   );
-  watchBtn.disabled = !th;
+  if (watchBtn) watchBtn.disabled = !th;
 
   return h(
     'div',
@@ -8885,6 +8888,7 @@ function sizeDialog({ kind, title, clips = [], ids, goLabel, goIcon, onBack, onG
 }
 
 function confirmRecord(hls, context = {}) {
+  if (state.env?.capabilities?.recording === false) return toast('Recording with HLAE is only supported on Windows.', 'error');
   const mins = Math.ceil((estimateSeconds(hls) + Math.max(0, (context.demoCount || 1) - 1) * 40) / 60);
   const steps = [
     h(
@@ -8959,6 +8963,7 @@ function pickRecordSize(all, hls, context = {}) {
 }
 
 async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, context = {}, overrides = []) {
+  if (state.env?.capabilities?.recording === false) return toast('Recording with HLAE is only supported on Windows.', 'error');
   if (state.recording || state.recordStarting) return;
   const items = context.itemsFor ? context.itemsFor(hls) : hls.map(x => ({ demoPath: state.demo.path, highlightId: x.id }));
   items.forEach((item, i) => {
@@ -10251,6 +10256,8 @@ function renderThemes() {
 function renderSettings() {
   const st = state.settings,
     e = state.env;
+  const cap = e.capabilities || {};
+  const sep = cap.platform === 'win32' ? '\\' : '/';
   const d = st.detection,
     t = st.timing;
   const SPECIAL_LABELS = {
@@ -10268,7 +10275,7 @@ function renderSettings() {
   };
 
   const cards = [
-    appUpdateCard(),
+    ...(cap.updater !== false ? [appUpdateCard()] : []),
 
     h(
       'div',
@@ -10345,85 +10352,87 @@ function renderSettings() {
       )
     ),
 
-    h(
-      'div',
-      { class: 'card' },
-      h('h3', {}, 'Recording'),
-      h('div', { class: 'desc' }, 'CS2 runs through HLAE, which records in the background while you keep using your PC.'),
-      row(
-        'HLAE folder',
-        h(
+    cap.recording !== false
+      ? h(
           'div',
-          { class: 'ctl' },
-          h('span', { class: 'mono', style: { flex: 1 } }, e.hlae?.dir || ''),
-          h('span', { class: `pill ${e.hlae?.installed ? 'ok' : 'bad'}` }, e.hlae?.installed ? `HLAE ${e.hlae.version}` : 'Not found'),
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: async () => {
-                const p = await api.pickFolder('HLAE folder (contains HLAE.exe)');
-                if (p) {
-                  await save({ hlae: { path: p } });
-                  await refreshEnv();
-                  renderSettings();
-                }
-              }
-            },
-            'Browse'
+          { class: 'card' },
+          h('h3', {}, 'Recording'),
+          h('div', { class: 'desc' }, 'CS2 runs through HLAE, which records in the background while you keep using your PC.'),
+          row(
+            'HLAE folder',
+            h(
+              'div',
+              { class: 'ctl' },
+              h('span', { class: 'mono', style: { flex: 1 } }, e.hlae?.dir || ''),
+              h('span', { class: `pill ${e.hlae?.installed ? 'ok' : 'bad'}` }, e.hlae?.installed ? `HLAE ${e.hlae.version}` : 'Not found'),
+              h(
+                'button',
+                {
+                  class: 'btn',
+                  onclick: async () => {
+                    const p = await api.pickFolder('HLAE folder (contains HLAE.exe)');
+                    if (p) {
+                      await save({ hlae: { path: p } });
+                      await refreshEnv();
+                      renderSettings();
+                    }
+                  }
+                },
+                'Browse'
+              )
+            ),
+            'HLAE must match your CS2 version. After a CS2 update, recording can fail until HLAE is updated.'
+          ),
+          row('HLAE updates', hlaeUpdateCtl()),
+          row(
+            'Resolution',
+            select(
+              `${st.hlae.width}x${st.hlae.height}`,
+              [
+                ['1280x720', '1280 × 720'],
+                ['1920x1080', '1920 × 1080'],
+                ['2560x1440', '2560 × 1440']
+              ],
+              v => {
+                const [w, hh] = v.split('x').map(Number);
+                save({ hlae: { width: w, height: hh } });
+              },
+              { seg: true, icon: () => pickSvg(PICK_ICONS.monitor) }
+            )
+          ),
+          row(
+            'Frame rate',
+            select(
+              String(st.hlae.fps),
+              [
+                ['30', '30 fps'],
+                ['60', '60 fps'],
+                ['120', '120 fps']
+              ],
+              v => save({ hlae: { fps: +v } }),
+              { seg: true, icon: () => pickSvg(PICK_ICONS.film) }
+            )
+          ),
+          row(
+            'Lowest auto size',
+            select(
+              `${st.videoSize?.minHeight ?? 360}p${st.videoSize?.minFps ?? 30}`,
+              [
+                ['1080p60', '1080p 60'],
+                ['720p60', '720p 60'],
+                ['720p30', '720p 30'],
+                ['540p30', '540p 30'],
+                ['360p30', '360p 30 (any)']
+              ],
+              v => {
+                const [hh, f] = v.split('p').map(Number);
+                save({ videoSize: { minHeight: hh, minFps: f } });
+              },
+              { seg: false, icon: () => pickSvg(PICK_ICONS.monitor) }
+            )
           )
-        ),
-        'HLAE must match your CS2 version. After a CS2 update, recording can fail until HLAE is updated.'
-      ),
-      row('HLAE updates', hlaeUpdateCtl()),
-      row(
-        'Resolution',
-        select(
-          `${st.hlae.width}x${st.hlae.height}`,
-          [
-            ['1280x720', '1280 × 720'],
-            ['1920x1080', '1920 × 1080'],
-            ['2560x1440', '2560 × 1440']
-          ],
-          v => {
-            const [w, hh] = v.split('x').map(Number);
-            save({ hlae: { width: w, height: hh } });
-          },
-          { seg: true, icon: () => pickSvg(PICK_ICONS.monitor) }
         )
-      ),
-      row(
-        'Frame rate',
-        select(
-          String(st.hlae.fps),
-          [
-            ['30', '30 fps'],
-            ['60', '60 fps'],
-            ['120', '120 fps']
-          ],
-          v => save({ hlae: { fps: +v } }),
-          { seg: true, icon: () => pickSvg(PICK_ICONS.film) }
-        )
-      ),
-      row(
-        'Lowest auto size',
-        select(
-          `${st.videoSize?.minHeight ?? 360}p${st.videoSize?.minFps ?? 30}`,
-          [
-            ['1080p60', '1080p 60'],
-            ['720p60', '720p 60'],
-            ['720p30', '720p 30'],
-            ['540p30', '540p 30'],
-            ['360p30', '360p 30 (any)']
-          ],
-          v => {
-            const [hh, f] = v.split('p').map(Number);
-            save({ videoSize: { minHeight: hh, minFps: f } });
-          },
-          { seg: false, icon: () => pickSvg(PICK_ICONS.monitor) }
-        )
-      )
-    ),
+      : null,
 
     h(
       'div',
@@ -10472,7 +10481,7 @@ function renderSettings() {
       h(
         'div',
         { class: 'folder-list' },
-        ...[e.csgoDir && `${e.csgoDir}\\replays`, e.csgoDir]
+        ...[e.csgoDir && `${e.csgoDir}${sep}replays`, e.csgoDir]
           .filter(Boolean)
           .map(f =>
             h(
@@ -10576,11 +10585,13 @@ function renderSettings() {
           h('span', { class: 'unit' }, 's')
         )
       ),
-      row(
-        'Keep raw recordings',
-        toggle('Keep', st.keepRaw, v => save({ keepRaw: v })),
-        "Keeps HLAE's separate video and audio files in a _raw folder."
-      ),
+      cap.recording !== false
+        ? row(
+            'Keep raw recordings',
+            toggle('Keep', st.keepRaw, v => save({ keepRaw: v })),
+            "Keeps HLAE's separate video and audio files in a _raw folder."
+          )
+        : null,
       row(
         'ffmpeg',
         h(
@@ -10592,7 +10603,10 @@ function renderSettings() {
             {
               class: 'btn',
               onclick: async () => {
-                const p = await api.pickFile('ffmpeg.exe', [{ name: 'ffmpeg', extensions: ['exe'] }]);
+                const p = await api.pickFile(
+                  cap.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg',
+                  cap.platform === 'win32' ? [{ name: 'ffmpeg', extensions: ['exe'] }] : []
+                );
                 if (p) {
                   await save({ ffmpegPath: p });
                   await refreshEnv();
@@ -10617,32 +10631,34 @@ function renderSettings() {
       )
     ),
 
-    h(
-      'div',
-      { class: 'card' },
-      h('h3', {}, 'Advanced timing & commands'),
-      h(
-        'div',
-        { class: 'desc' },
-        'Increase the startup wait if the first clip fails right after CS2 opens. Setup commands run once when CS2 starts, separated by ";".'
-      ),
-      row(
-        'CS2 startup wait',
-        h(
+    cap.recording !== false
+      ? h(
           'div',
-          { class: 'ctl' },
-          num(t.startupWait, v => save({ timing: { startupWait: v } }), { max: 300 }),
-          h('span', { class: 'unit' }, 's')
+          { class: 'card' },
+          h('h3', {}, 'Advanced timing & commands'),
+          h(
+            'div',
+            { class: 'desc' },
+            'Increase the startup wait if the first clip fails right after CS2 opens. Setup commands run once when CS2 starts, separated by ";".'
+          ),
+          row(
+            'CS2 startup wait',
+            h(
+              'div',
+              { class: 'ctl' },
+              num(t.startupWait, v => save({ timing: { startupWait: v } }), { max: 300 }),
+              h('span', { class: 'unit' }, 's')
+            )
+          ),
+          row(
+            'Setup commands',
+            text(st.commands.setup, v => save({ commands: { setup: v } }), { class: 'mono' })
+          )
         )
-      ),
-      row(
-        'Setup commands',
-        text(st.commands.setup, v => save({ commands: { setup: v } }), { class: 'mono' })
-      )
-    )
+      : null
   ];
   $('#view-settings').replaceChildren(
-    h('div', { class: 'page settings' }, h('div', { class: 'page-head' }, h('h2', {}, 'Settings')), ...cards)
+    h('div', { class: 'page settings' }, h('div', { class: 'page-head' }, h('h2', {}, 'Settings')), ...cards.filter(Boolean))
   );
 }
 
@@ -10791,16 +10807,24 @@ function renderDownloads() {
       : h('button', { class: 'btn primary', onclick: steamSignIn }, 'Sign in to Steam')
   );
 
+  const cap = state.env?.capabilities || {};
   const info = h(
     'div',
     { class: 'info-box' },
     h('b', { class: 'info-title' }, 'Valve match list'),
-    'Also asks Valve for your latest matches through your Steam client (like CS2’s ',
-    h('b', {}, 'Watch → Your Matches'),
-    ') when CS2 is closed. ',
-    state.settings.downloads.auto
-      ? `Checks automatically every ${state.settings.downloads.intervalMin} minutes and downloads new demos to your replays folder.`
-      : 'Automatic checking is off.'
+    cap.steamGc === false
+      ? 'Only available on Windows. Steam Community match history still works here; ' +
+          (state.settings.downloads.auto
+            ? `checks run automatically every ${state.settings.downloads.intervalMin} minutes.`
+            : 'automatic checking is off.')
+      : [
+          'Also asks Valve for your latest matches through your Steam client (like CS2’s ',
+          h('b', {}, 'Watch → Your Matches'),
+          ') when CS2 is closed. ',
+          state.settings.downloads.auto
+            ? `Checks automatically every ${state.settings.downloads.intervalMin} minutes and downloads new demos to your replays folder.`
+            : 'Automatic checking is off.'
+        ]
   );
 
   const items = d.matches.map(m => {

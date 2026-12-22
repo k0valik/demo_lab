@@ -1,5 +1,22 @@
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
+// Sandboxed preloads have no node:url; build file URLs without it.
+function fileUrl(p) {
+  let s = String(p).replace(/\\/g, '/');
+  if (/^[A-Za-z]:\//.test(s)) {
+    const [drive, ...rest] = s.split('/');
+    return 'file:///' + [drive, ...rest.map(encodeURIComponent)].join('/');
+  }
+  if (s.startsWith('//')) return 'file:' + s.split('/').map(encodeURIComponent).join('/');
+  return (
+    'file://' +
+    s
+      .split('/')
+      .map((part, i) => (i === 0 ? '' : encodeURIComponent(part)))
+      .join('/')
+  );
+}
+
 const call = async (channel, ...args) => {
   const r = await ipcRenderer.invoke(channel, ...args);
   if (!r.ok) throw new Error(r.error);
@@ -160,12 +177,5 @@ contextBridge.exposeInMainWorld('api', {
   onUpdate: on('update:state'),
   onRecord: on('record:update'),
   onMontage: on('montage:update'),
-  fileUrl: p =>
-    'file:///' +
-    p
-      .replace(/\\/g, '/')
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/')
-      .replace(/^([A-Za-z])%3A/, '$1:')
+  fileUrl: p => fileUrl(p)
 });

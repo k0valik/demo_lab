@@ -6,20 +6,35 @@ const path = require('path');
 let ffmpegPath = 'ffmpeg';
 
 function resolve(custom) {
+  const windows = process.platform === 'win32';
   const candidates = [];
   if (custom) candidates.push(custom);
-  // The installer ships ffmpeg in resources\ffmpeg (package.json → build.extraResources).
-  if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'ffmpeg', 'ffmpeg.exe'));
-  try {
-    const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
-    candidates.push(...out.split(/\r?\n/).filter(Boolean));
-  } catch {}
-  candidates.push('C:\\ffmpeg\\ffmpeg.exe', 'C:\\ffmpeg\\bin\\ffmpeg.exe');
-  for (const c of candidates) {
-    if (c && fs.existsSync(c)) {
-      ffmpegPath = c;
-      return c;
+  // The installer ships ffmpeg in resources/ffmpeg (package.json → build.extraResources).
+  if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+  if (windows) {
+    try {
+      const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
+      candidates.push(...out.split(/\r?\n/).filter(Boolean));
+    } catch {}
+    candidates.push('C:\\ffmpeg\\ffmpeg.exe', 'C:\\ffmpeg\\bin\\ffmpeg.exe');
+  } else {
+    const names = ['ffmpeg'];
+    for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+      if (!dir) continue;
+      for (const name of names) candidates.push(path.join(dir, name));
     }
+    candidates.push('/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg');
+  }
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      const p = path.resolve(c);
+      fs.accessSync(p, windows ? fs.constants.F_OK : fs.constants.X_OK);
+      if (fs.statSync(p).isFile()) {
+        ffmpegPath = p;
+        return p;
+      }
+    } catch {}
   }
   return null;
 }

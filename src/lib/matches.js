@@ -21,6 +21,7 @@ function clientVersion(csgoDir) {
 
 // Runs the GC request in a child process (Steam shows "playing CS2" only while it runs).
 function requestList(env) {
+  if (process.platform !== 'win32') return Promise.reject(new Error('The Valve match list is only supported on Windows.'));
   const dll = path.join(env.cs2Dir, 'game', 'bin', 'win64', 'steam_api64.dll');
   if (!fs.existsSync(dll)) return Promise.reject(new Error('steam_api64.dll not found in the CS2 folder.'));
   return new Promise((resolve, reject) => {

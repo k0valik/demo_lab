@@ -18,9 +18,15 @@ const FORMATS = {
   square: { w: 1080, h: 1080, mode: 'crop' }
 };
 const FEED_SECONDS = 5;
-const FONT = ['segoeuib.ttf', 'arialbd.ttf']
-  .map(f => path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', f))
-  .find(f => fs.existsSync(f));
+const FONT = (
+  process.platform === 'win32'
+    ? ['segoeuib.ttf', 'arialbd.ttf'].map(f => path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', f))
+    : [
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf'
+      ]
+).find(f => fs.existsSync(f));
 
 // A path inside a filter graph option: forward slashes, the drive colon escaped, in single quotes.
 const fpath = p => `'${p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "'\\''")}'`;

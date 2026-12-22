@@ -9,6 +9,7 @@ const { spawn } = require('child_process');
 
 const MAPS = ['de_dust2'];
 const EXE = 'dust-replay.exe';
+const supportedPlatform = () => process.platform === 'win32';
 
 class Replay3d {
   // root: the project folder (replay/ lives there in a checkout); resources: process.resourcesPath.
@@ -27,7 +28,8 @@ class Replay3d {
   status(map) {
     return {
       maps: MAPS,
-      supported: MAPS.includes(map),
+      platformSupported: supportedPlatform(),
+      supported: supportedPlatform() && MAPS.includes(map),
       ready: !!this.exe(),
       buildable: fs.existsSync(path.join(this.src, 'Cargo.toml')),
       building: !!this.building,
@@ -37,6 +39,7 @@ class Replay3d {
 
   // Starts the viewer on a demo. One viewer at a time: opening another moment replaces it.
   open({ demo, map, tick, steamid }) {
+    if (!supportedPlatform()) throw new Error('The 3D replay is only supported on Windows.');
     if (!MAPS.includes(map)) throw new Error('The 3D replay covers Dust II only for now');
     const exe = this.exe();
     if (!exe) throw new Error('The 3D viewer is not built yet');
@@ -59,6 +62,7 @@ class Replay3d {
   // cargo build --release in replay/, at low priority so a game running alongside keeps its frames.
   // onLine gets cargo's progress lines ("Compiling heatel v0.2.1" ...).
   build(onLine = () => {}) {
+    if (!supportedPlatform()) return Promise.reject(new Error('The 3D replay is only supported on Windows.'));
     if (this.building) return this.building;
     if (!fs.existsSync(path.join(this.src, 'Cargo.toml'))) return Promise.reject(new Error('The 3D viewer source (replay/) is not here'));
     this.building = new Promise((resolve, reject) => {

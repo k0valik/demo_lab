@@ -22,6 +22,7 @@ const { Worker } = require('worker_threads');
 
 const steam = require('./lib/steam');
 const ffmpeg = require('./lib/ffmpeg');
+const { capabilities } = require('./lib/capabilities');
 const { Settings } = require('./lib/settings');
 const { Library } = require('./lib/library');
 const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
@@ -133,11 +134,24 @@ function s() {
 }
 function refreshEnv() {
   env = steam.detect();
-  const custom = s().cs2Dir;
-  if (custom && fs.existsSync(path.join(custom, 'game', 'csgo'))) {
-    env.cs2Dir = custom;
-    env.csgoDir = path.join(custom, 'game', 'csgo');
-  }
+  const custom = steam.normalizeCs2Dir(s().cs2Dir);
+  if (custom) Object.assign(env, custom);
+}
+function parserSource() {
+  if (process.env.DEMOLAB_PARSER === 'npm') return 'npm';
+  const name =
+    process.platform === 'win32' && process.arch === 'x64'
+      ? 'demoparser2.win32-x64-msvc.node'
+      : process.platform === 'linux' && process.arch === 'x64'
+        ? 'demoparser2.linux-x64-gnu.node'
+        : null;
+  return name && fs.existsSync(path.join(__dirname, '..', 'vendor', 'demoparser2', name)) ? 'vendored' : 'npm';
+}
+function currentCapabilities() {
+  return capabilities({ parserSource: parserSource(), ffmpeg: !!ffmpegFound });
+}
+function requireCapability(name, message) {
+  if (!currentCapabilities()[name]) throw new Error(message);
 }
 // HLAE location: the folder set in Settings, else the first complete install among the app data folder
 // and the project's tools/hlae; a fresh install goes to the app data folder.
@@ -1656,7 +1670,8 @@ function registerIpc() {
         outputDir: outputDir(),
         mySteamId: mySteamId(),
         cs2Running: hlae.cs2Pids().length > 0,
-        hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) }
+        hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
+        capabilities: currentCapabilities()
       }
     )
   );
@@ -1784,11 +1799,15 @@ function registerIpc() {
     })
   );
   handle('storage:status', () => ({ ...steamClient.status(), cs2Running: hlae.cs2Pids().length > 0 }));
-  handle('storage:login', credentials => steamClient.login(credentials));
+  handle('storage:login', credentials => {
+    requireCapability('steamStorage', 'Reading Steam storage units is only supported on Windows.');
+    return steamClient.login(credentials);
+  });
   handle('storage:guard', code => steamClient.guardCode(code));
   handle('storage:cancel', () => steamClient.cancel());
   handle('storage:logout', () => steamClient.logout());
   handle('storage:read', async () => {
+    requireCapability('steamStorage', 'Reading Steam storage units is only supported on Windows.');
     const { steamid, t, units } = await steamClient.readStorage();
     return { steamid, t, units: units.map(({ id, name, count }) => ({ id, name, count })) };
   });
@@ -1905,8 +1924,14 @@ function registerIpc() {
     hltvRunning: !!hltv.running
   }));
   handle('replay3d:status', map => replay3d.status(map));
-  handle('replay3d:open', opts => replay3d.open(opts));
-  handle('replay3d:build', () => replay3d.build(line => send('replay3d:progress', line)));
+  handle('replay3d:open', opts => {
+    requireCapability('replay3d', 'The 3D replay is only supported on Windows.');
+    return replay3d.open(opts);
+  });
+  handle('replay3d:build', () => {
+    requireCapability('replay3d', 'The 3D replay is only supported on Windows.');
+    return replay3d.build(line => send('replay3d:progress', line));
+  });
   handle('hltv:refresh', () => hltv.refresh({ log: (...a) => log(...a), onProgress: p => send('hltv:progress', p) }));
 
   handle('aim:batch', (action, steamid) => {
@@ -2100,8 +2125,12 @@ function registerIpc() {
     return store.name(id);
   });
 
-  handle('hlae:check', () => checkHlaeUpdate(true));
+  handle('hlae:check', () => {
+    requireCapability('hlae', 'HLAE is only supported on Windows.');
+    return checkHlaeUpdate(true);
+  });
   handle('hlae:update', async () => {
+    requireCapability('hlae', 'HLAE is only supported on Windows.');
     if (recorder) throw new Error('Wait until the recording is finished.');
     if (hlae.cs2Pids().length) throw new Error('Close CS2 before updating HLAE.');
     const latest = hlaeLatest || (await hlae.latestRelease());
@@ -2113,18 +2142,23 @@ function registerIpc() {
 
   handle('update:state', () => updater.state());
   handle('update:check', async () => {
+    requireCapability('updater', 'DemoLab updates are only supported on Windows.');
     const r = await updater.check();
     if (r.status === 'error') throw new Error(r.error);
     if (r.status === 'available' && r.installed && s().updates.auto) updater.download().catch(() => {});
     return updater.state();
   });
-  handle('update:download', () => updater.download());
+  handle('update:download', () => {
+    requireCapability('updater', 'DemoLab updates are only supported on Windows.');
+    return updater.download();
+  });
   handle('update:page', () => {
     const p = updater.state().page;
     if (p?.startsWith('https://github.com/')) shell.openExternal(p);
     return true;
   });
   handle('update:install', () => {
+    requireCapability('updater', 'DemoLab updates are only supported on Windows.');
     if (recorder) throw new Error('Wait until the recording is finished.');
     if (auto.running) throw new Error('DemoLab is still reading a new match. Try again in a moment.');
     updater.install({ relaunch: true });
@@ -2153,6 +2187,7 @@ function registerIpc() {
   });
 
   handle('record:start', async (items, steamid, opts = {}) => {
+    requireCapability('recording', 'Recording with HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is already running.');
     if (watching) throw new Error('CS2 is still opening a demo for watching. Try again in a moment.');
     // The recording reuses a CS2 left open by "Watch in CS2" and closes it at the end.
@@ -2251,6 +2286,7 @@ function registerIpc() {
   //   pause  pause on `tick` (e.g. the moment a grenade leaves the hand)
   // CS2 stays open afterwards; the next request reuses it.
   handle('demo:watch', async (file, { tick = null, name = '', lead = 0, pause = false } = {}) => {
+    requireCapability('recording', 'Opening CS2 through HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is running. Wait until it has finished.');
     if (watching) throw new Error('CS2 is still opening the demo. Wait a moment.');
     if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
@@ -2295,6 +2331,7 @@ function registerIpc() {
   // player on the throw spot, aiming the same way, with the grenade in hand. Later lineups on the same
   // map only teleport.
   handle('practice:goto', async ({ map, from, angle, type, side }) => {
+    requireCapability('recording', 'Opening CS2 through HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is running. Wait until it has finished.');
     if (watching || training) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
     if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
@@ -2352,7 +2389,10 @@ function registerIpc() {
     const reps = buildReps(drill, list, { source });
     return { demos, reps: reps.length, mine: reps.filter(r => r.tag === 'mine').length, bots: reps.reduce((n, r) => n + r.bots.length, 0) };
   });
-  handle('training:start', plan => startTraining(plan));
+  handle('training:start', plan => {
+    requireCapability('recording', 'Training in CS2 is only supported on Windows.');
+    return startTraining(plan);
+  });
   handle('training:stop', () => {
     if (training) training.cancelled = true;
     return !!training;
@@ -2427,7 +2467,10 @@ function registerIpc() {
   });
   handle('scenario:save', sc => scenarios().save(sc));
   handle('scenario:delete', id => scenarios().remove(id));
-  handle('scenario:record', map => startRecorder(map));
+  handle('scenario:record', map => {
+    requireCapability('recording', 'Recording a scenario in CS2 is only supported on Windows.');
+    return startRecorder(map);
+  });
   handle('scenario:recordStop', save => {
     if (training?.rec) {
       training.discard = !save;
@@ -3027,7 +3070,7 @@ async function checkMatches(manual) {
           throw e;
         }
       },
-      gc: cs2Open || recorder ? null : () => fetchGcMatches(env)
+      gc: currentCapabilities().steamGc && !cs2Open && !recorder ? () => fetchGcMatches(env) : null
     }
   });
   if (cs2Open) r.notes.push('Valve match list skipped while CS2 is open.');
@@ -3051,18 +3094,22 @@ async function checkHlaeUpdate(manual) {
 }
 
 function scheduleAutoCheck() {
-  const hlaeTick = () => checkHlaeUpdate(false).catch(e => log('HLAE update check failed:', e.message));
-  setTimeout(hlaeTick, 8000);
-  setInterval(hlaeTick, 6 * 3600 * 1000);
+  if (currentCapabilities().hlae) {
+    const hlaeTick = () => checkHlaeUpdate(false).catch(e => log('HLAE update check failed:', e.message));
+    setTimeout(hlaeTick, 8000);
+    setInterval(hlaeTick, 6 * 3600 * 1000);
+  }
   // DemoLab itself: found releases are downloaded right away, installed on "Restart to update" or on quit.
-  const updateTick = async () => {
-    if (!s().updates.auto) return;
-    const r = await updater.check();
-    if (r.status === 'error') log('update check failed:', r.error);
-    if (r.status === 'available' && r.installed) await updater.download().catch(() => {});
-  };
-  setTimeout(updateTick, 15000);
-  setInterval(updateTick, 6 * 3600 * 1000);
+  if (currentCapabilities().updater) {
+    const updateTick = async () => {
+      if (!s().updates.auto) return;
+      const r = await updater.check();
+      if (r.status === 'error') log('update check failed:', r.error);
+      if (r.status === 'available' && r.installed) await updater.download().catch(() => {});
+    };
+    setTimeout(updateTick, 15000);
+    setInterval(updateTick, 6 * 3600 * 1000);
+  }
   let last = 0;
   setInterval(() => {
     const d = s().downloads;
@@ -3201,6 +3248,7 @@ app.on('window-all-closed', () => {
 // An update downloaded in the background installs when DemoLab closes (silently, without starting it again).
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
+  if (!currentCapabilities().updater) return;
   if (updating || updater?.state().status !== 'ready' || !s().updates.auto) return;
   try {
     updater.install({ relaunch: false });
