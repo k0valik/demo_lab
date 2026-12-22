@@ -7,6 +7,7 @@ This is an independent UI/UX review of the actual screenshots in:
 - `screenshots/2026-12-22_08-32-44/`: `overview.png`, `matches.png` (English, 1920×1080).
 - `screenshots/2026-12-22_07-21-40/`: `matches.png`, `highlights.png`, `maps.png`, `downloads.png` (Hungarian, 1920×1080).
 - `screenshots/2026-12-22_09-02-03/`: `highlights.png`, `highlights-match.png`, `highlights-stack.png` (English, 1920×1080; follow-up review below).
+- `screenshots/2026-12-22_09-06-02/`: 19 current-state screenshots covering Overview, Matches, Stats/Aim, Maps, Compare, Clips, Training/Utility, Downloads, Settings, Themes, match detail tabs, Overview editing, Inventory and Investments (English, Linux, 1920×1080).
 
 Scope: visual hierarchy, information architecture, flow, density, clarity and interaction affordances visible in static images. Click behavior, keyboard access, responsive behavior and actual rendering at smaller sizes were **not** tested. Recommendations below are review findings, not implementation requirements or a decision to redesign retained inherited features.
 
@@ -294,6 +295,161 @@ The header, summaries, stack strip and queue bar occupy a large portion of a 108
 **Priority: P3. Confidence: medium.**
 
 `First-shot hit` and `First-shot kill` appear as separate filters with different counts; clarify the distinction so users do not treat them as duplicates. The stack helper still says `Pick one or edit the stack` when two players are already selected; make the instruction reflect the current state.
+
+## Follow-up: full non-Highlights capture at 09:06:02
+
+The app was rebuilt from the then-current working tree and 19 screenshots were captured at 1920×1080 in English on Linux. This pass covers the main pages plus match detail, Overview editing and Utility views. It is a static visual review: no Hungarian pass, 1100×680 pass or interaction test was performed for this capture.
+
+Inherited inventory, investments, themes, training and comparison features are recorded here for completeness, but remain **low priority under the inherited-feature freeze**. Findings that block demo review or misrepresent current data take precedence.
+
+### Current-state summary
+
+| Screen                          | Current assessment                             | Main follow-up                                            |
+| ------------------------------- | ---------------------------------------------- | --------------------------------------------------------- |
+| Overview                        | Still unfocused; two charts now render empty   | Explicit unavailable state and stronger hierarchy         |
+| Matches / Deaths                | Strong, readable match-review foundation       | Minor context/legend polish only                          |
+| Stats / Aim                     | Useful but visually ambiguous                  | Label bar meaning and color semantics                     |
+| Match / Aim                     | Clear data, severe duplication                 | Choose comparison table or repeated detail cards          |
+| Match / Weapons                 | Strong summary, conflicting filter scope       | Explain player-versus-team filter interaction             |
+| Match / Heatmap                 | Useful event view                              | Rename misleading side labels                             |
+| Match / Replay                  | Capable, information-dense                     | Simplify static player panel and explain timeline         |
+| Compare                         | Analytical but very dense                      | Improve hierarchy and explain percentile/baseline context |
+| Overview editing                | Powerful but visually noisy                    | Reduce simultaneous outlines and controls                 |
+| Clips / Downloads / Investments | Consistent empty states, weak action hierarchy | Establish one primary next action                         |
+| Training / Utility              | Clear, attractive empty states                 | Reduce duplicated CTAs and long instructions              |
+| Settings                        | Useful but uneven; platform state unclear      | Gate Windows notification on Linux; clarify CS2 detection |
+| Inventory                       | Rich but cramped                               | Improve name legibility and badge placement               |
+| Themes                          | Attractive previews, repetitive grid           | Search/grouping and actual-UI preview; low priority       |
+| Maps                            | Unchanged sparse-grid issue                    | See MAP-1 through MAP-4                                   |
+
+### GEN-F1 — Render unavailable metrics explicitly
+
+**Priority: P1. Confidence: high.**
+
+Overview now shows empty chart areas for `REACTION TIME` and `TIME TO DAMAGE`, while other charts contain bars and reference values. Empty panels look broken or still loading, with no explanation.
+
+Show an explicit unavailable/insufficient-data state and explain why the metric is missing. Do not leave a chart shell with no message. Apply the same rule to partial data throughout Stats and match detail.
+
+### GEN-F2 — Keep primary actions singular in empty states
+
+**Priority: P2. Confidence: medium.**
+
+Clips, Downloads and Investments all have large empty regions and multiple competing actions. Clips offers `Browse highlights`, `My highlights page` and `Open folder`; Investments repeats `Add`/`Import` in the header and center; Downloads still detaches Steam sign-in from the empty-state message.
+
+The visual language is consistent, but the next step is not always singular. Establish one primary action per empty state, place it beside the explanation, and make secondary actions visually subordinate. Downloads remains the strongest example of the earlier DWN-1 issue.
+
+### AIM-F1 — Explain weapon bars and body-region colors
+
+**Priority: P2. Confidence: high.**
+
+The weapon-row bars correspond to each weapon's share of total kills, but nothing labels them that way. They can be mistaken for accuracy, damage or performance bars. The table's `KILLS` sort control is not enough to explain the graphic.
+
+Add a concise label such as `Share of kills` and align the scale with that meaning. In the body-region panel, red head-damage percentage and green chest-damage percentage imply good/bad even though these are neutral anatomical distributions. Use neutral emphasis or explain the comparison baseline.
+
+### CMP-F1 — Reduce Compare density and explain the benchmark
+
+**Priority: P2. Confidence: medium.**
+
+Compare contains useful percentile context, but the two-column metric grid, small explanatory lines, trophy ranks and large numerical deltas compete for attention. Several utility-rating comparisons show flat `50` values, which look like placeholders without a clear baseline explanation.
+
+Make the benchmark/sample definition prominent, distinguish “no meaningful difference” from missing data, and consider progressive disclosure for secondary metrics. Do not present percentile changes as precise performance conclusions when the sample is small.
+
+### MAIM-F1 — Remove duplicated Aim information
+
+**Priority: P1. Confidence: high.**
+
+Match Aim shows the full player comparison table and then repeats six of Roy's exact values in large cards below: counter-strafing, first-bullet accuracy, spray accuracy, head hits, reaction time and time to damage. This doubles vertical space and splits attention between two presentations of the same data.
+
+Choose a primary comparison view. If the cards are intended as detail, make them contextual to a selected player rather than repeating the default player's row, or collapse one representation. Keep the table for cross-player comparison if that is its main purpose.
+
+### MAIM-F2 — Replace overconfident benchmark wording
+
+**Priority: P2. Confidence: medium.**
+
+The explanatory line says green/red can be “sharper than legit players usually get,” and the key labels unusual values with an exclamation mark. This sounds like an accusation or cheat-detection claim rather than a neutral analytical benchmark.
+
+Use language such as “above/below the comparison benchmark” and explain the sample. Reserve strong warnings for verified data-quality issues, not unusual but legitimate performance.
+
+### MWPN-F1 — Clarify player and team filter scope
+
+**Priority: P1. Confidence: high.**
+
+Match Weapons selects `Roy (point of view)` while also showing `Both teams`, `Your team` and `Opponents`. The displayed totals match Roy's 16 kills rather than an obvious both-team aggregate, so the scope is ambiguous.
+
+Explain whether the team filter applies to the player, victims, or weapon usage by side. Disable irrelevant combinations or make the resulting scope explicit before the totals. A filter row should not imply a broader dataset than the one being shown.
+
+### MMAP-F1 — Rename Heatmap side panels
+
+**Priority: P2. Confidence: high.**
+
+The two Ancient panels are labeled `T side` and `CT side`, but both show the same complete map with different event sets. “Side” can be read as a geographical half of the map rather than a team.
+
+Use labels such as `T events` / `CT events`, or `T-side deaths` / `CT-side deaths` when the event filter is known. Keep the map name and event count visible.
+
+### MREP-F1 — Simplify replay context and timeline legend
+
+**Priority: P2. Confidence: medium.**
+
+Replay looks capable, but the right-hand player panel lists every player at 100 HP during freeze time and consumes substantial map width. The timeline's colored marks are not explained in the captured view.
+
+Collapse or summarize the player panel when it adds no information, and provide a compact legend for timeline marks. Keep detailed player state available on demand rather than permanently reserving space.
+
+### SET-F1 — Capability-gate Windows notifications on Linux
+
+**Priority: P1. Confidence: high.**
+
+Settings exposes `Windows notification` as an available control in the Linux capture. The Linux support design says Windows-only controls should be hidden or disabled with a clear explanation.
+
+Gate the control by capability, or replace it with the supported notification behavior on Linux. Audit the remaining Settings controls against the same capability matrix rather than relying only on the top status bar.
+
+### SET-F2 — Clarify CS2 detection state
+
+**Priority: P2. Confidence: medium.**
+
+The `CS2 folder` field is blank while the global status area shows a green CS2 indicator. Users cannot tell whether CS2 was detected, the path is intentionally implicit, or detection failed.
+
+Show the resolved path or an explicit `Not detected`/`Auto-detected` state. Keep the green status indicator tied to the same source of truth as the field.
+
+### OVED-F1 — Reduce editing-mode visual noise
+
+**Priority: P2. Confidence: medium.**
+
+Overview editing usefully supports drag/resize and presets, but every card has a bright outline plus its own visibility control, while a large edit toolbar and hidden-section row compete with the content. The wider edited layout also clips the party card at the right edge in the captured viewport.
+
+Use one consistent selection/edit treatment, keep visibility controls secondary, and make horizontal overflow obvious and intentional. Ensure `Compact` versus `Comfortable` communicates the resulting density before applying it.
+
+### UTIL-F1 — Consolidate Utility empty-state actions
+
+**Priority: P3. Confidence: medium.**
+
+Utility has a clear empty state and helpful numbered instructions, but `New lineup` appears both in the header and center, alongside `Practice commands` and `Import`. The instructions are also a long block of centered text.
+
+Keep one primary creation action, move import/practice helpers to a secondary position, and shorten the instructions with details available on demand.
+
+### INV-F1 — Improve inventory legibility
+
+**Priority: P3. Confidence: medium.**
+
+Inventory is visually rich and the filters are capable, but item names truncate heavily in the dense grid. Quantity badges sit over item artwork, and the large control cluster competes with the inventory total.
+
+Prioritize readable names, give quantity badges a consistent reserved area, and consider a denser list mode or wider cards for detailed browsing. This is inherited functionality and should not expand into a redesign unless it blocks active demo work.
+
+### THEME-F1 — Make the theme library easier to navigate
+
+**Priority: P3. Confidence: low.**
+
+The theme previews are attractive and the active DemoLab theme is clear, but the page title is singular (`Theme`) while navigation says `Themes`. The long team grid has no visible search/grouping, and abstract swatches do not preview the actual interface.
+
+Align the title, add lightweight filtering if the library keeps growing, and consider an actual-UI preview. Keep this low priority under the inherited-feature freeze.
+
+### Positive current-state observations
+
+- **Deaths** is a strong review screen: the summary, contextual filters and per-round cards make the information easy to scan. `Measure this match` is visible without dominating.
+- **Replay** provides a credible 2D radar workspace with round navigation, grenade paths and player context.
+- **Heatmap** has useful event categories and a clear scroll/zoom hint.
+- **Training** has the strongest imagery and clearest mode differentiation in the captured set.
+- **Settings** explains several technical options in plain language and exposes useful local paths.
+- **Clips** has a focused, understandable empty state and an obvious route back to Highlights.
 
 ## Cross-cutting validation checklist
 
