@@ -142,14 +142,14 @@ test('redacts credentials embedded in text and URL parameter values', () => {
   const safeText = `note: [redacted], jwt=[redacted], opaque [redacted], see ${safeLink}`;
   assert.equal(redact({ note: text }).note, safeText);
   const params = new URLSearchParams({ note: text });
-  const url = new URL(redactUrl(`https://cs.money/history?${params}#${params}`));
+  const url = new URL(redactUrl(`https://csfloat.com/history?${params}#${params}`));
   assert.equal(url.searchParams.get('note'), safeText);
   assert.equal(new URLSearchParams(url.hash.slice(1)).get('note'), safeText);
   assert.equal(redactUrl('https://x.com/a#access_token=short-secret'), 'https://x.com/a#access_token=%5Bredacted%5D');
 });
 
 test('redacts private URL parameters while preserving repeated keys and trade filters', () => {
-  const url = new URL(redactUrl('https://cs.money/history?token=a&tip=1&token=b&client_ip=192.0.2.1&page=2'));
+  const url = new URL(redactUrl('https://csfloat.com/history?token=a&tip=1&token=b&client_ip=192.0.2.1&page=2'));
   assert.equal(url.pathname, '/history');
   assert.deepEqual(url.searchParams.getAll('token'), ['[redacted]', '[redacted]']);
   assert.equal(url.searchParams.get('client_ip'), '[redacted]');

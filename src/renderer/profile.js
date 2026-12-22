@@ -65,19 +65,6 @@ const PREMIER_TIERS = [
 ];
 const premierColor = r => PREMIER_TIERS.find(([min]) => r >= min)[1];
 const skillTier = g => (g >= 18 ? 'ge' : g >= 15 ? 'eagle' : g >= 11 ? 'mg' : g >= 7 ? 'nova' : 'silver');
-const FACEIT_COLORS = [
-  '#eeeeee',
-  '#eeeeee',
-  '#1ce400',
-  '#1ce400',
-  '#ffc800',
-  '#ffc800',
-  '#ffc800',
-  '#ffc800',
-  '#ff6309',
-  '#ff6309',
-  '#fe1f00'
-];
 
 // CS2's Premier plate: a slanted plate in the tier colour, stripes on the left, the rating in italics.
 function premierBadge(r, { small = false, title } = {}) {
@@ -106,19 +93,6 @@ function skillBadge(g, { title } = {}) {
     ico(art, '0 0 20 18'),
     h('b', {}, SKILL_SHORT[g])
   );
-}
-// FACEIT: the level gauge (an arc filled by level) with the number in the middle.
-function faceitBadge(level, { title } = {}) {
-  if (!level) return h('span', { class: 'rank-none', title: title || 'No FACEIT level' }, '—');
-  const c = FACEIT_COLORS[level] || '#fff',
-    frac = level / 10,
-    r = 9,
-    len = 2 * Math.PI * r * 0.8;
-  const svg =
-    `<circle cx="12" cy="12" r="${r}" fill="none" stroke="#ffffff22" stroke-width="2.6" stroke-dasharray="${len} 100" transform="rotate(126 12 12)" stroke-linecap="round"/>` +
-    `<circle cx="12" cy="12" r="${r}" fill="none" stroke="${c}" stroke-width="2.6" stroke-dasharray="${len * frac} 100" transform="rotate(126 12 12)" stroke-linecap="round"/>` +
-    `<text x="12" y="16" text-anchor="middle" font-size="10" font-weight="800" fill="${c}">${level}</text>`;
-  return h('span', { class: 'faceit-badge', title: title || `FACEIT level ${level}` }, ico(svg, '0 0 24 24'));
 }
 
 // Everything the demos tell about a player's ranks, oldest first.
@@ -167,97 +141,13 @@ function rankData(p) {
   };
 }
 
-// FACEIT level of the shown player when it's you (signed-in account or the nickname typed here).
-state.faceitInfo = null;
-function faceitInfo(refresh = false, nickname) {
-  if (state.faceitInfo && !refresh) return state.faceitInfo;
-  state.faceitInfo = { ...state.faceitInfo, loading: true };
-  api
-    .faceitPlayer(nickname)
-    .then(
-      v => {
-        state.faceitInfo = { ...v, loading: false };
-      },
-      e => {
-        state.faceitInfo = { loading: false, error: e.message, nickname: nickname || state.faceitInfo?.nickname || '' };
-      }
-    )
-    .finally(() => {
-      if (state.view === 'overview' || state.view === 'compare') rerender();
-    });
-  return state.faceitInfo;
-}
-function editFaceitName() {
-  const cur = state.faceitInfo?.nickname || '';
-  const input = h('input', {
-    type: 'text',
-    class: 'faceit-input',
-    value: cur,
-    placeholder: 'FACEIT nickname',
-    spellcheck: 'false',
-    maxlength: '40'
-  });
-  const save = () => {
-    faceitInfo(true, input.value.trim());
-    closeModal();
-  };
-  input.onkeydown = e => {
-    if (e.key === 'Enter') save();
-  };
-  modal(
-    h(
-      'div',
-      {},
-      h('h2', {}, 'Your FACEIT account'),
-      h(
-        'p',
-        {},
-        'Your level and Elo are read from your public FACEIT profile. Signing in to FACEIT on the Downloads page fills this in for you.'
-      ),
-      input,
-      h(
-        'div',
-        { class: 'actions' },
-        h('button', { class: 'btn', onclick: () => closeModal() }, 'Cancel'),
-        h('button', { class: 'btn primary', onclick: save }, 'Save')
-      )
-    )
-  );
-  setTimeout(() => input.focus(), 30);
-}
-
 function ranksCard({ list }) {
   const p = shownProfile();
-  const mine = !state.who;
   const d = rankData(p);
-  const fi = mine ? faceitInfo() : null;
   const compTitle = (x, what) =>
     x.last
       ? `${SKILL_GROUPS[x.current]} on ${mapName(x.last.map)}, ${fmtDate(x.last.date)} · ${x.maps.length} map${x.maps.length === 1 ? '' : 's'} ranked\n${what}`
       : what;
-  const fiPlayer = fi?.player;
-  const faceitCells = !mine
-    ? [h('span', { class: 'rank-none' }, '—'), h('span', { class: 'rank-none' }, '—')]
-    : fi?.loading && !fiPlayer
-      ? [spinner(14), h('span')]
-      : fiPlayer
-        ? [
-            h(
-              'button',
-              { class: 'rank-cell-btn', onclick: editFaceitName, title: `${fiPlayer.nickname} · change the FACEIT account` },
-              faceitBadge(fiPlayer.level),
-              h('span', { class: 'faceit-elo' }, fmtNum(fiPlayer.elo), h('small', {}, ' Elo'))
-            ),
-            h('span', { class: 'rank-sub', title: 'FACEIT only shows the current level' }, fiPlayer.nickname)
-          ]
-        : [
-            h(
-              'button',
-              { class: 'link-btn', onclick: editFaceitName, title: fi?.error || '' },
-              fi?.nickname ? 'Not found · change' : 'Add FACEIT'
-            ),
-            h('span')
-          ];
   const row = (label, iconEl, cur, best, extra = {}) =>
     h(
       'div',
@@ -284,11 +174,7 @@ function ranksCard({ list }) {
       '0 0 24 24'
     )
   );
-  const fIcon = h(
-    'span',
-    { class: 'rank-ico faceit' },
-    ico('<path d="M21 3 9.5 9.2 3 9.4 8.3 12l-3 9L21 3z" fill="currentColor"/>', '0 0 24 24')
-  );
+
   const premTip = d.premier.last
     ? `Last Premier match ${fmtDate(d.premier.last.date)}: ${fmtNum(d.premier.last.rank)} before it, ${fmtNum(d.premier.current)} after (${d.premier.last.result === 'W' ? 'won' : d.premier.last.result === 'L' ? 'lost' : 'tied'})`
     : 'No Premier match in your demos';
@@ -315,7 +201,6 @@ function ranksCard({ list }) {
           { note: d.competitive.maps.length ? `${d.competitive.maps.length} map${d.competitive.maps.length === 1 ? '' : 's'}` : '' }
         ),
         row('Wingman', wIcon, skillBadge(d.wingman.current), skillBadge(d.wingman.best)),
-        row('FACEIT', fIcon, faceitCells[0], faceitCells[1]),
         !any ? h('div', { class: 'muted-note' }, 'Ranks appear as your demos are read (casual and Rush matches have none).') : null
       ),
       premierSpark(d.premier.rows)

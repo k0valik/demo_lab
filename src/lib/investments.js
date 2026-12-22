@@ -72,7 +72,6 @@ const amountKey = v => Math.round(v * 1e6);
 
 // Lines made from the game's own store. Capsules and passes are what a Major shop sells.
 const STORE_WHERE = 'CS2 Store';
-const CSMONEY_WHERE = 'CS.Money';
 const SHOP_ITEM = /capsule|sticker|viewer pass|souvenir|patch pack|autograph|legends|challengers|contenders|champions/i;
 // Steam prints "3 Some Capsule" for three and the bare name for one, but names can start with a number
 // too ("2020 RMR Legends", "10 Year Birthday Sticker Capsule"). Only a known item name settles it.
@@ -126,7 +125,7 @@ class InvestmentStore {
     const saved = readJson(this.file);
     this.marketIds = new Set(saved?.v === 1 && Array.isArray(saved.marketIds) ? saved.marketIds.filter(id => typeof id === 'string') : []);
     this._marketSyncedAt = saved?.v === 1 && Number.isFinite(saved.marketSyncedAt) ? Math.max(0, saved.marketSyncedAt) : 0;
-    // Imported Steam transaction ids and prefixed CS.Money receipt ids.
+    // Imported Steam transaction ids.
     this.storeIds = new Set(saved?.v === 1 && Array.isArray(saved.storeIds) ? saved.storeIds.filter(id => typeof id === 'string') : []);
     this.items = [];
     for (const row of saved?.v === 1 && Array.isArray(saved.items) ? saved.items : []) {
@@ -429,67 +428,12 @@ class InvestmentStore {
     return { receipts: out, already, where: STORE_WHERE, images: this.inventory.knownImages(shown) };
   }
 
-  async previewSite(receipts, options) {
-    const context = await this.prices(options);
-    let icons = null;
-    try {
-      icons = await this.catalogue();
-    } catch (err) {
-      this.log(`No investment catalogue (${err.message}).`);
-    }
-    const out = [],
-      shown = [];
-    let already = 0;
-    for (const r of receipts) {
-      if (this.storeIds.has(r.id)) {
-        already++;
-        continue;
-      }
-      const lines = r.lines.map(({ name, qty, unit }) => {
-        const icon = icons?.get(name) || null;
-        const known = Object.hasOwn(context.list?.p || {}, name) || !!icons?.has(name);
-        shown.push(icon);
-        return { name, qty, unit, known, icon, priceUsd: this.price(name, context).priceUsd };
-      });
-      const notes = [];
-      if (lines.some(line => !line.known)) notes.push('name');
-      if (lines.some(line => this.items.some(row => row.name === line.name && row.buyDate === r.date))) notes.push('tracked');
-      // A line typed in by hand ("cs money", "CSMoney"…) is likely this same buy under another date or price.
-      else if (
-        lines.some(line =>
-          this.items.some(
-            row => row.name === line.name && row.where !== CSMONEY_WHERE && row.where.toLowerCase().replace(/[^a-z]/g, '') === 'csmoney'
-          )
-        )
-      )
-        notes.push('typed');
-      if (r.protected) notes.push('protected');
-      out.push({
-        id: r.id,
-        date: r.date,
-        dateText: r.dateText,
-        total: r.total,
-        totalText: null,
-        currency: r.currency,
-        currencies: ['USD'],
-        link: null,
-        lines,
-        needs: [],
-        notes,
-        shop: true
-      });
-    }
-    this.inventory.queueImages(shown);
-    return { receipts: out, already, where: CSMONEY_WHERE, images: this.inventory.knownImages(shown) };
-  }
-
   // Adds the reviewed receipts: [{ id, date, lines: [{ name, qty, buyPrice, buyCurrency }] }]. Every
   // amount must be given: a line without a price or a currency fails the whole call and saves nothing.
   // A receipt imported before is skipped, so sending the same selection twice adds nothing.
-  async importStore(selection, { where = STORE_WHERE } = {}) {
-    if (where !== STORE_WHERE && where !== CSMONEY_WHERE) throw new Error('Invalid receipt source.');
+  async importStore(selection) {
     if (!Array.isArray(selection)) throw new Error('Nothing to import.');
-    const receiptId = where === STORE_WHERE ? /^\d{1,30}$/ : /^csmoney:\d{1,30}:\d{1,30}$/;
+    const receiptId = /^\d{1,30}$/;
     const rows = [],
       ids = new Set(),
       counts = { added: 0, receipts: 0, skipped: 0 };
@@ -512,7 +456,7 @@ class InvestmentStore {
           buyPrice: line.buyPrice,
           buyCurrency: line.buyCurrency,
           buyDate: r.date ?? null,
-          where,
+          where: STORE_WHERE,
           note: '',
           feePct: 0,
           sold: null
@@ -581,4 +525,4 @@ class InvestmentStore {
   }
 }
 
-module.exports = { InvestmentStore, STORE_WHERE, CSMONEY_WHERE };
+module.exports = { InvestmentStore, STORE_WHERE };

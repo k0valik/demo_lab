@@ -14586,9 +14586,7 @@ button.sc-prev-wrap:hover::after {
 .rank-ico.prem {
   color: #8aa0ff;
 }
-.rank-ico.faceit {
-  color: #ff5500;
-}
+
 .rank-none {
   color: var(--dim);
 }
@@ -14612,25 +14610,6 @@ button.sc-prev-wrap:hover::after {
 }
 .rank-cell-btn:hover {
   background: var(--panel-3);
-}
-.faceit-elo {
-  font-weight: 700;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.faceit-elo small {
-  color: var(--dim);
-  font-weight: 600;
-  font-size: 10.5px;
-}
-.faceit-badge svg {
-  width: 28px;
-  height: 28px;
-  display: block;
-}
-.faceit-input {
-  width: 100%;
-  margin: 4px 0 0;
 }
 
 /* CS2's Premier plate: slanted, stripes on the left, italic rating with smaller hundreds */
@@ -15364,10 +15343,7 @@ button.sc-prev-wrap:hover::after {
   transform: skewX(-14deg) scale(0.82);
   transform-origin: left center;
 }
-.cmp-menu-bench .faceit-badge svg {
-  width: 26px;
-  height: 26px;
-}
+
 .cmp-menu-row:has(.prem-badge) .cmp-menu-name {
   display: none;
 }
@@ -15412,10 +15388,7 @@ button.sc-prev-wrap:hover::after {
   transform: skewX(-14deg) scale(0.92);
   white-space: nowrap;
 }
-.cmp-page .bench-avatar .faceit-badge svg {
-  width: 54px;
-  height: 54px;
-}
+
 .cmp-page .bench-avatar .bench-ico {
   width: 100%;
   height: 100%;

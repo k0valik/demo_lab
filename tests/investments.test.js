@@ -554,115 +554,21 @@ test('every purchase and sale field in the merge key keeps differing lines separ
   assert.equal(store.items.length, patches.length + 1);
 });
 
-test('CS.Money preview skips imported receipts and flags protected, tracked, typed and unknown items', async t => {
-  const { store, queued } = fixture(t);
-  const date = '2026-01-03',
-    dateText = 'Jan 3, 2026';
-  const importedId = 'csmoney:123:456';
-  await store.importStore([{ id: importedId, date, lines: [{ name: 'Case Alpha', qty: 1, buyPrice: 2, buyCurrency: 'USD' }] }], {
-    where: 'CS.Money'
-  });
-  const unknown = '10 Unknown Item';
-  await store.add({ name: unknown, buyPrice: 4, buyDate: date, where: 'CS2 Store' });
-  await store.add({ name: unknown, buyPrice: 4, buyDate: '2026-01-02', where: 'CS.Money' });
-  await store.add({ name: 'Case Beta', buyPrice: 1, buyDate: '2025-12-30', where: 'cs money' });
-  const knownReceipt = {
-    id: 'csmoney:123:457',
-    date,
-    dateText,
-    total: 2,
-    currency: 'USD',
-    protected: true,
-    lines: [{ name: 'Case Alpha', qty: 1, unit: 2 }]
-  };
-  const unknownReceipt = {
-    ...knownReceipt,
-    id: 'csmoney:123:458',
-    protected: false,
-    total: 4,
-    lines: [{ name: unknown, qty: 1, unit: 4 }]
-  };
-  const typedReceipt = {
-    ...knownReceipt,
-    id: 'csmoney:123:459',
-    protected: false,
-    total: 1,
-    lines: [{ name: 'Case Beta', qty: 1, unit: 1 }]
-  };
-  const preview = await store.previewSite([{ ...knownReceipt, id: importedId }, knownReceipt, unknownReceipt, typedReceipt], {
-    source: 'skinport'
-  });
-  assert.deepEqual(preview, {
-    receipts: [
-      {
-        id: knownReceipt.id,
-        date,
-        dateText,
-        total: 2,
-        totalText: null,
-        currency: 'USD',
-        currencies: ['USD'],
-        link: null,
-        lines: [{ name: 'Case Alpha', qty: 1, unit: 2, known: true, icon: 'case-icon', priceUsd: 3 }],
-        needs: [],
-        notes: ['tracked', 'protected'],
-        shop: true
-      },
-      {
-        id: unknownReceipt.id,
-        date,
-        dateText,
-        total: 4,
-        totalText: null,
-        currency: 'USD',
-        currencies: ['USD'],
-        link: null,
-        lines: [{ name: unknown, qty: 1, unit: 4, known: false, icon: null, priceUsd: null }],
-        needs: [],
-        notes: ['name', 'tracked'],
-        shop: true
-      },
-      {
-        id: typedReceipt.id,
-        date,
-        dateText,
-        total: 1,
-        totalText: null,
-        currency: 'USD',
-        currencies: ['USD'],
-        link: null,
-        lines: [{ name: 'Case Beta', qty: 1, unit: 1, known: false, icon: null, priceUsd: null }],
-        needs: [],
-        notes: ['name', 'typed'],
-        shop: true
-      }
-    ],
-    already: 1,
-    where: 'CS.Money',
-    images: { 'case-icon': '/cache/case-icon.png' }
-  });
-  assert.deepEqual(queued(), ['case-icon', null, null]);
-});
-
-test('receipt import validates IDs by source and persists CS.Money deduplication', async t => {
+test('CS2 store receipt import validates ids and persists deduplication', async t => {
   const { store, dir, inventory } = fixture(t);
-  const receipt = { id: 'csmoney:123:456', date: '2026-01-03', lines: [{ name: 'Case Alpha', qty: 1, buyPrice: 2, buyCurrency: 'USD' }] };
-  const steamReceipt = { ...receipt, id: '123' };
-  const options = { where: 'CS.Money' };
-  await assert.rejects(store.importStore([receipt, steamReceipt], options), /receipt id/i);
-  await assert.rejects(store.importStore([receipt]), /receipt id/i);
-  await assert.rejects(store.importStore([receipt], { where: 'Other' }), /receipt source/i);
+  const receipt = { id: '123', date: '2026-01-03', lines: [{ name: 'Case Alpha', qty: 2, buyPrice: 1.5, buyCurrency: 'USD' }] };
+  await assert.rejects(store.importStore([{ ...receipt, id: 'abc' }]), /Receipt id is invalid/);
   assert.equal(store.items.length, 0);
   assert.equal(store.storeIds.size, 0);
 
-  assert.deepEqual(await store.importStore([receipt], options), { added: 1, receipts: 1, skipped: 0 });
-  assert.equal(store.items[0].where, 'CS.Money');
+  assert.deepEqual(await store.importStore([receipt, receipt]), { added: 2, receipts: 1, skipped: 1 });
+  assert.equal(store.items.length, 1);
+  assert.equal(store.items[0].where, 'CS2 Store');
   assert.equal(store.items[0].icon, 'case-icon');
-  assert.deepEqual(await store.importStore([steamReceipt]), { added: 1, receipts: 1, skipped: 0 });
   const reopened = new InvestmentStore(dir, { inventory });
-  assert.deepEqual(await reopened.importStore([receipt], options), { added: 0, receipts: 0, skipped: 1 });
+  assert.deepEqual(await reopened.importStore([receipt]), { added: 0, receipts: 0, skipped: 1 });
   assert.deepEqual(
     reopened.items.map(row => row.where),
-    ['CS.Money', 'CS2 Store']
+    ['CS2 Store']
   );
 });

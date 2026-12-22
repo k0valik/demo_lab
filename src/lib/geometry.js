@@ -2,7 +2,7 @@
 // the way? The meshes come from the awpy-data project (github.com/pnxenopoulos/awpy-data), which
 // exports each map's world_physics from CS2 and decimates it; one geometry.zip holds every map.
 // DemoLab downloads that zip once into <userData>/geometry/ (see ensureGeometry) and checks it
-// against the release manifest's sha256.
+// against the pinned release's SHA-256.
 //
 // .mesh (AWMH, little-endian): "AWMH", u32 version 1, u32 vertex count, u32 triangle count,
 // vertices as 3 × f32 (Hammer units, Z up), triangles as 3 × u32 vertex indices.
@@ -12,7 +12,13 @@ const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 
-const RELEASES = 'https://api.github.com/repos/pnxenopoulos/awpy-data/releases/latest';
+const GEOMETRY_RELEASE = {
+  tag: '2000955',
+  manifestUrl: 'https://github.com/pnxenopoulos/awpy-data/releases/download/2000955/manifest.json',
+  geometryUrl: 'https://github.com/pnxenopoulos/awpy-data/releases/download/2000955/geometry.zip',
+  geometrySize: 47446596,
+  geometrySha256: 'd24bb0ec592bf188eaedbe8d6d370f034a0bf489b4648e3d4f597c5263659db1'
+};
 const LEAF = 4;
 
 // ---------- the mesh and its bounding volume hierarchy ----------
@@ -290,32 +296,40 @@ function unzip(buf) {
   return out;
 }
 
-// Makes sure <dir> holds the map meshes: downloads the latest awpy-data release's geometry.zip
-// (about 57 MB) the first time, verifies it and extracts the .mesh files. Returns the directory with
+// Makes sure <dir> holds the map meshes: downloads the pinned awpy-data release's geometry.zip
+// (about 47 MB) the first time, verifies it and extracts the .mesh files. Returns the directory with
 // the meshes. `fetch` is passed in (Electron's net.fetch in the app).
 async function ensureGeometry(dir, fetch, log = () => {}, map) {
   const done = path.join(dir, 'manifest.json');
-  if (fs.existsSync(done) && (!map || fs.existsSync(path.join(dir, `${map}.mesh`)))) return dir;
-  const rel = await (await fetch(RELEASES, { headers: { 'User-Agent': 'cs2-demolab', Accept: 'application/vnd.github+json' } })).json();
-  const asset = n => rel.assets?.find(a => a.name === n)?.browser_download_url;
-  if (!asset('geometry.zip') || !asset('manifest.json')) throw new Error('The map geometry release has no geometry.zip');
-  const manifest = await (await fetch(asset('manifest.json'))).json();
+  if (fs.existsSync(done)) {
+    try {
+      const cached = JSON.parse(fs.readFileSync(done, 'utf8'));
+      if (cached?.release === GEOMETRY_RELEASE.tag && (!map || fs.existsSync(path.join(dir, `${map}.mesh`)))) return dir;
+    } catch {}
+  }
+  const manifestRes = await fetch(GEOMETRY_RELEASE.manifestUrl, { headers: { 'User-Agent': 'cs2-demolab' } });
+  if (!manifestRes.ok) throw new Error(`Map geometry manifest download failed (HTTP ${manifestRes.status})`);
+  const manifest = await manifestRes.json();
+  const want = manifest.artifacts?.['geometry.zip']?.sha256;
+  if (want && want.toLowerCase() !== GEOMETRY_RELEASE.geometrySha256) {
+    throw new Error('The map geometry manifest does not match the pinned release.');
+  }
   // Workshop maps may never be covered. Avoid downloading the whole pack for them.
   if (map && Array.isArray(manifest.maps) && !manifest.maps.includes(map)) return dir;
-  log(`downloading map geometry ${rel.tag_name}`);
-  const res = await fetch(asset('geometry.zip'));
+  log(`downloading map geometry ${GEOMETRY_RELEASE.tag}`);
+  const res = await fetch(GEOMETRY_RELEASE.geometryUrl);
   if (!res.ok) throw new Error(`Map geometry download failed (HTTP ${res.status})`);
   const zip = Buffer.from(await res.arrayBuffer());
-  const want = manifest.artifacts?.['geometry.zip']?.sha256;
+  if (zip.length !== GEOMETRY_RELEASE.geometrySize) throw new Error('The downloaded map geometry is incomplete, try again.');
   const got = crypto.createHash('sha256').update(zip).digest('hex');
-  if (want && want !== got) throw new Error('The downloaded map geometry is corrupt (checksum mismatch)');
+  if (got !== GEOMETRY_RELEASE.geometrySha256) throw new Error('The downloaded map geometry is corrupt (checksum mismatch)');
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, entry] of unzip(zip)) {
     if (!/^[a-z0-9_]+\.mesh$/.test(name) || !entry) continue;
     fs.writeFileSync(path.join(dir, name), Buffer.isBuffer(entry) ? entry : entry());
   }
-  fs.writeFileSync(done, JSON.stringify({ release: rel.tag_name, ...manifest }));
-  log(`map geometry ${rel.tag_name} ready`);
+  fs.writeFileSync(done, JSON.stringify({ release: GEOMETRY_RELEASE.tag, ...manifest }));
+  log(`map geometry ${GEOMETRY_RELEASE.tag} ready`);
   return dir;
 }
 
@@ -324,4 +338,4 @@ function loadGeometry(dir, map) {
   return fs.existsSync(file) ? new MapGeometry(fs.readFileSync(file)) : null;
 }
 
-module.exports = { MapGeometry, ensureGeometry, loadGeometry, unzip };
+module.exports = { MapGeometry, ensureGeometry, loadGeometry, unzip, GEOMETRY_RELEASE };
