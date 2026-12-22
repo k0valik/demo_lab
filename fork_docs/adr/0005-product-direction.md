@@ -1,35 +1,40 @@
-# ADR-0005: Product direction — friendly demo review and highlight pipeline
+# ADR-0005: Product direction — centralized CS2 app focused on demo intelligence
 
 - **Status:** accepted direction
 - **Date:** 2026-12-22
-- **Updated:** 2026-12-22 — concrete friend workflow and design docs added
+- **Updated:** 2026-12-22 — app remains centralized; active focus is demo pipeline/highlight intelligence
 
 ## Context
 
-The app should become a small local Windows utility for the friend group: review friendly CS2 demos and make highlight clips without upstream's unrelated feature set.
+The app should remain a local Windows "my Counter-Strike 2" utility for the friend group, not be reduced to a demo-only tool. Steam storage-unit login, inventory/investments, user comparison and other upstream features are useful and can remain.
 
-The friend plays competitive matches as part of a 3–5 stack and records demos. A session produces roughly 8–15 demos; he downloads them in CS2 after games, takes manual notes and edits compilations/fragmovies in DaVinci Resolve. Manually sifting every round for interesting kills is the bottleneck. Relying on multikill count alone misses great single kills (flick/smoke/wallbang headshots, fast reactions, etc.), and round-level scoring hides which individual moment was good.
+The friend plays competitive matches in a 3–5 stack and records demos. A session produces roughly 8–15 demos; he downloads them in CS2 after games, takes manual notes and edits compilations/fragmovies in DaVinci Resolve. Manually sifting every round for interesting kills is the bottleneck. Multikill-only heuristics miss great single kills (flick/smoke/wallbang headshots, fast reactions, etc.), and round-level scoring hides which individual moment was good.
+
+The fork's active development direction is **demo creation/parsing/demo intelligence**: ingestion/archive, parser integration, raw facts, derived signals, highlight candidates, review/recording and clip handoff. Inherited upstream features should not be iterated on unless they block this work or have a security issue (ADR-0015).
 
 ## Decision
 
-Focus the fork on this workflow:
+Active focus:
 
-1. **Local ingestion/archive:** scan CS2's replays folder and configured folders; fingerprint and archive demos because Valve replays expire. Manual CS2 download is acceptable; Steam download/login are likely removals.
-2. **Parse once, recompute cheaply:** keep raw demo facts separate from derived signals and highlight candidates; changing scoring must not require re-parsing demos (ADR-0010).
+1. **Local demo ingestion/archive:** scan CS2's replays folder and configured folders; fingerprint and archive demos because Valve replays expire. Steam GC/Community download remains available as an inherited feature; local folders/archive are the friend-workflow path.
+2. **Parse once, recompute cheaply:** keep raw demo facts separate from derived signals and candidates; changing scoring must not require re-parsing demos (ADR-0010).
 3. **Moment + sequence candidates:** surface individual epic moments independently from multikills/clutches; allow multiple candidates per round and group them into clip suggestions (ADR-0011).
-4. **Roster and configurable ranking:** identify the regular group by SteamID64; explicit configurable weights/thresholds; evidence/confidence shown; local feedback (good/not interesting/missed).
+4. **Team-wide roster and configurable ranking:** identify the regular 3–5 player group by SteamID64; generate candidates for all tracked roster players present in each demo (not only the logged-in user); explicit configurable weights/thresholds; evidence/confidence shown; local feedback (good/not interesting/missed).
 5. **Review UI in the existing Electron app:** match library/review, candidate queue with timestamps/explanations, 2D radar replay, optional aim/integrity context.
 6. **Recording and handoff:** select/queue candidates, record clips via HLAE/CS2 + ffmpeg on Windows, keep a local clip library and export metadata for DaVinci Resolve (ADR-0014).
 7. **External post-processing:** final editing/color/audio/music/titles stay in DaVinci Resolve; the app does not become an NLE.
 
-Explicit non-goals: trading/inventory/investments, marketplaces, FACEIT, Steam storage login/download, training/scenarios/lineups, public gallery hosting, HLTV pro stats, standalone 3D Rust replay, backwards compatibility, built-in video editing, and web/Docker UI for now.
+Removal scope (ADR-0004): CS.Money, FACEIT and upstream auto-updater detachment only.
+
+Inherited features (kept as-is, maintenance freeze): Steam storage login/inventory/investments/marketplaces except CS.Money, user comparison, Steam match downloads, training/scenarios/utility, gallery/sharing, HLTV comparison, 3D Rust viewer, themes.
 
 ## Consequences
 
-- Feature removals in ADR-0004 are justified by this direction.
-- `main.js` and `renderer/app.js` need decomposition around the new domains (library/ingestion, analysis/candidates, review, recording, settings).
+- The fork stays useful as a centralized CS2 app while development concentrates on demo review/highlight discovery.
+- `main.js` and `renderer/app.js` still need decomposition around the new demo domains, without stripping retained features unnecessarily.
 - Core parsing/analysis stays headless-friendly for Linux dev/testing; recording stays Windows-specific.
 - Detection maximizes useful recall; the friend keeps manual approval over what gets recorded/edited.
+- Inherited features are not iterated; fix only core breakage/security.
 
 ## See also
 
@@ -42,3 +47,5 @@ Explicit non-goals: trading/inventory/investments, marketplaces, FACEIT, Steam s
 - [`0012-2d-replay-and-map-strategy.md`](0012-2d-replay-and-map-strategy.md)
 - [`0013-local-demo-ingestion-and-archive.md`](0013-local-demo-ingestion-and-archive.md)
 - [`0014-davinci-handoff-and-export.md`](0014-davinci-handoff-and-export.md)
+- [`0015-active-development-focus.md`](0015-active-development-focus.md)
+- [`0016-team-wide-highlight-generation.md`](0016-team-wide-highlight-generation.md)

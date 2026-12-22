@@ -15,7 +15,8 @@ This is a small, private-ish tool for a few friends. Optimize for speed of itera
 - **Few users.** No multi-user migration paths, no upgrade matrices, no release notes bureaucracy. A short ADR/TODO entry is enough.
 - **Docs can keep upstream naming/history** where it is not functionally misleading. Rebranding is about identity, links, updater and install paths, not a blind repo-wide find/replace.
 - **Tests** should protect current behavior and the core demo/highlight pipeline, not old formats. Add tests where they save time; delete tests for removed features.
-- **Keep the trust boundary clean.** No credential exfiltration, no hidden network calls, no auto-updates from upstream. Local-first ingestion; sensitive local features (Steam login, cookie partitions) should be explicit and removable. Steam storage/download/marketplace features are removal candidates.
+- **Keep the trust boundary clean.** No credential exfiltration, no hidden network calls, no auto-updates from upstream. Retained sensitive local features (Steam login/inventory/download, cookie partitions) stay explicit and local; only CS.Money/FACEIT are removed (ADR-0015).
+- **Inherited-feature freeze.** Active development is the demo creation/parsing/demo-intelligence pipeline. Do not iterate on, redesign, update or expand inherited upstream features (Steam login/inventory/comparison/downloads, training, gallery/sharing, HLTV, 3D viewer, themes) unless they block the core workflow or have a security issue.
 - **Tooling bootstrap is done; app code is still unbuilt/unrun.** Do not build the installer or run the app unless the user asks; planning/docs work can continue.
 
 ## Local gate
