@@ -20,6 +20,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`ci-validation.md`](ci-validation.md) — Windows validation, GitHub Actions, Docker/CI options.
 - [`web-exposure.md`](web-exposure.md) — investigation: can the app become an HTTPS page hosted in Docker? (deferred)
 - [`references.md`](references.md) — static-first research log: CS2/Half-Life wikis, known CS2 repos, local demoparser upstream clone, prior-art repos.
+- [`packaging-release.md`](packaging-release.md) — planned Windows build CI, tagged GitHub releases, GitHub OIDC verified build provenance/attestations and release artifacts.
 
 ## ADRs
 
@@ -40,6 +41,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0015-active-development-focus.md`](adr/0015-active-development-focus.md) — accepted: centralized app, demo-intelligence focus, inherited-feature freeze
 - [`adr/0016-team-wide-highlight-generation.md`](adr/0016-team-wide-highlight-generation.md) — accepted direction: generate/review/record highlights for all tracked team players, not only logged-in user
 - [`adr/0017-static-first-validation.md`](adr/0017-static-first-validation.md) — accepted: static-first development/reference-driven validation; real-life Steam/app validation delayed
+- [`adr/0018-windows-build-release-oidc.md`](adr/0018-windows-build-release-oidc.md) — accepted direction: Windows build CI on tags, GitHub OIDC verified build/attestation, tagged releases on `k0valik/demo_lab`
 
 ## Status snapshot (2026-12-22)
 
@@ -49,3 +51,4 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - Bootstrap baseline: pnpm lockfile + 7-day release-age policy, Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, Windows/Linux CI, CodeQL, Dependency Review, clean `pnpm audit`. See [`tooling.md`](tooling.md).
 - Scope/design baseline: centralized "my CS2" app; active development on demo parsing/intelligence/highlights; highlights generated for all tracked roster players (3–5 team), not only the logged-in user (ADR-0016); only CS.Money + FACEIT (+ upstream updater detachment) removed; Steam login/inventory/comparison and other inherited features retained/frozen (ADR-0015). No product/app features have been stripped or implemented yet.
 - Validation mode: static-first (ADR-0017). Real Steam login/app/CS2/HLAE validation is delayed and must run under Windows (CS2 installed on the Windows host; Windows Docker image can parse `/demos/` for inspection); real CS2 demos go in gitignored `/demos/` and are never committed. Research is tracked in [`references.md`](references.md).
+- Release plan (ADR-0018): Windows GitHub Actions workflow on `v*` tags builds the NSIS installer, attests artifacts with GitHub OIDC build provenance tying them to repo checkout/commit/tag on GitHub runners, and publishes a GitHub Release on `k0valik/demo_lab`; Authenticode optional/deferred. No release workflow exists yet.

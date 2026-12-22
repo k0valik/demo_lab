@@ -18,10 +18,11 @@ Development happens on Linux; the friend runs Windows 10/11 and this machine has
 - Recording via HLAE/CS2 remains a manual Windows smoke test, not CI-automatable for now. Real Steam login, real-demo and HLAE/CS2 validation are deferred during the static-first phase (ADR-0017), but the Windows Docker/demo-corpus path is the planned first runtime validation step.
 - The Rust 3D viewer is inherited/frozen (ADR-0015); do not add Cargo CI by default unless we start touching it.
 - When the parser rebuild lands, validate the pinned parser build on Windows CI or a documented Windows build step.
+- Tagged release builds, GitHub OIDC verified-build attestations and release artifacts are covered by ADR-0018.
 
 ## Consequences
 
-- Windows and Linux test signal is available from the first push; installer build/signing/HLAE smoke tests remain manual.
+- Windows and Linux test signal is available from the first push; installer build is planned in tagged release CI (ADR-0018), while HLAE/Steam/recording smoke tests remain manual on the Windows host.
 - CI stays small and fast.
 - First CI/CodeQL/Dependabot runs after pushing still need checking and any CI-only fixes.
 - Demo corpus files stay gitignored and uncommitted; Windows Docker/host validation consumes them locally.
@@ -33,3 +34,4 @@ Development happens on Linux; the friend runs Windows 10/11 and this machine has
 - [`../references.md`](../references.md)
 - [`0009-version-pinning.md`](0009-version-pinning.md)
 - [`0017-static-first-validation.md`](0017-static-first-validation.md)
+- [`0018-windows-build-release-oidc.md`](0018-windows-build-release-oidc.md)

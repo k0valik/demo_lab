@@ -63,6 +63,17 @@ Ordered working list. Check items off as they land; keep it short.
 - [ ] Pin/record map geometry release/hash and confirm offline fallback behavior.
 - [ ] Deferred: spike headless-core + browser-UI split only if Linux/Docker/LAN review is still worth it. See [`web-exposure.md`](web-exposure.md).
 
+## Phase 6 — Windows build CI, tagged release and GitHub OIDC verified build (ADR-0018)
+
+- [ ] Finalize package/build identity and rebranding (`appId`, `productName`, shortcut/artifact names, userData) before the first release.
+- [ ] Add exact-pinned `electron-builder` devDependency and make `pnpm run dist`/CI use the same config; ensure ffmpeg is provided from an exact-pinned build + SHA-256 in CI.
+- [ ] Decide inherited 3D replay packaging (`dust-replay.exe` extraResources; WIP/noncompiling) and HLAE pinning/bundling (exact release + SHA-256; no `releases/latest`).
+- [ ] Add Windows GitHub Actions release workflow on `v*` tags: verify tag matches `package.json`, run `pnpm check` + audit, build NSIS installer on `windows-latest`, generate `SHA256SUMS`/SBOM/release notes, publish GitHub Release on `k0valik/demo_lab`.
+- [ ] Add GitHub OIDC artifact attestation/provenance for release artifacts (`id-token: write`, `attestations: write`, `contents: write` scoped to release job; actions pinned by SHA); verify with `gh attestation verify`; no long-lived secrets. Authenticode signing is optional/deferred.
+- [ ] Rework/retire local `scripts/release.js` and updater target/behavior (disable preferred or repoint to `k0valik/demo_lab` with verified hashes); update README install/release instructions.
+- [ ] Decide companion artifacts (checksums required; SBOM/attestation/portable zip/other optional; `latest.yml` only if updater kept).
+- [ ] Once available, download/install/run the tagged release installer on Windows (real validation deferred per ADR-0017) and give the friend the GitHub Release link.
+
 ## Research / prior art (static-first, ADR-0017)
 
 - [ ] Maintain [`references.md`](references.md) with CS2/Half-Life wiki pages, known CS2 repos, local `LaihoE/demoparser` (`https://github.com/LaihoE/demoparser`) clone commit and findings, and prior-art repos brought by the user (URL/commit/license/borrowed ideas).

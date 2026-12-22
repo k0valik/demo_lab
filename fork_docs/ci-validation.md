@@ -26,7 +26,15 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 
 - `actionlint` / workflow security linting if workflows grow.
 - Rust `cargo fmt --check`, `cargo clippy`, `cargo audit` only if we start touching `replay/`; the 3D viewer is inherited/frozen and not an active development target.
-- Installer build artifact/upload once packaging is stabilized.
+- Windows build CI + tagged GitHub Release with GitHub OIDC verified build/attestation once packaging is stabilized (ADR-0018).
+
+## Windows build CI and tagged releases (planned, ADR-0018)
+
+- Add a GitHub Actions workflow on `v*` tags running on `windows-latest`: verify tag/version, run `pnpm check` + audit, build NSIS installer with exact-pinned `electron-builder`, generate checksums/SBOM/notes, publish GitHub Release on `k0valik/demo_lab`.
+- Attest artifacts with GitHub OIDC build provenance (`id-token: write`, `attestations: write`, `contents: write` scoped to release job) tying them to repo/workflow/commit/tag on GitHub runners; verify with `gh attestation verify`.
+- No Authenticode requirement for the initial goal (optional/deferred; OIDC provenance does not remove SmartScreen warnings).
+- Provide exact-pinned ffmpeg + checksum in CI; verify demoparser `.node` hash; decide 3D viewer/HLAE packaging; rework/retire local `scripts/release.js`; updater disabled or repointed to `k0valik/demo_lab`.
+- See [`packaging-release.md`](packaging-release.md).
 
 ## Windows Docker / Windows host validation
 
@@ -48,7 +56,7 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 
 ## Open questions
 
-- Do we build the Windows installer in CI or locally on a Windows machine?
+- Windows installer build is planned in GitHub Actions on tagged releases (ADR-0018); exact signing/attestation/artifact details are open (GitHub OIDC provenance is the baseline).
 - How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows host, deferred per ADR-0017.)
 - What Windows Docker image/harness should parse `/demos/` and output inspectable normalized facts? (Needs Windows host/runner with Windows containers enabled.)
 - Do we keep Rust `replay/` and add `cargo check/build` to CI? It stays as an inherited feature; no Cargo CI by default unless we touch it.

@@ -26,3 +26,5 @@
 
 - [`../rebranding.md`](../rebranding.md)
 - [`../review-workflow.md`](../review-workflow.md)
+- [`../packaging-release.md`](../packaging-release.md)
+- [`0018-windows-build-release-oidc.md`](0018-windows-build-release-oidc.md)
