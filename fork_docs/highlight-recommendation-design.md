@@ -176,13 +176,20 @@ Detect separately and surface as low-confidence suggestions: team kill, suicide,
 - Prefer deterministic evidence-based explanations over opaque scores: for example, "1v3 post-plant retake · 18 HP · 3K in 4.1s", with expansion to bomb time, kit, weapons, first-shot facts, provenance and confidence.
 - Start with explicit heuristics; no ML initially. Feedback can tune a few weights/thresholds later.
 
+Current baseline implementation (`src/lib/highlightRanking.js`):
+
+- Lanes: `sequence`, `pressure`, `execution` (direct kill-quality/spectacle flags until aim signals are wired), `impact`.
+- Combination: strongest lane + 35% of the second lane + 15% of the third + 5% of the fourth; displayed score is capped to 0–100 while the raw score is retained for deterministic tie-breaking.
+- Confidence/provenance stay separate from the score. Every candidate stores its lane scores, weighted contributions and human-readable reasons.
+- Curation uses soft penalties for repeated player/demo/primary shape and overlapping clip windows, rather than hard quotas.
+
 ### Selection and coverage
 
 - Deduplicate overlapping windows/same-action candidates before selection.
 - Use **soft diversity constraints**, not hard quotas: penalize overlapping clip windows and repeated near-identical moments, give a small penalty when a player or match is already well represented, and preserve a few unusual wildcard candidates.
 - Provide separate views: Best overall, Best per player, Best mechanical plays, Best clutches, Funny/chaotic. The overall ranking does not have to satisfy every discovery requirement itself.
 - A simple deterministic greedy selection is sufficient initially; defer sophisticated similarity/MMR machinery.
-- Actions in review: Keep, Skip, Favorite, plus a "missed moment" path and optional reason (boring, incorrect detection, duplicate, context-dependent). Store feedback locally with the feature snapshot/version.
+- Actions in review: `keep`, `maybe`, `skip`, `duplicate`, `bad_detection`, plus a "missed moment" path and optional note. Store feedback locally with the feature snapshot/version; these structural labels are the shared vocabulary for agent triage, friend review and future calibration.
 
 ## Evaluation and calibration
 
@@ -196,32 +203,42 @@ Across 3–4 sessions, build a **25-moment development set** with minimal human 
 2. The agent inspects roughly 50–70 candidates covering different lanes, sessions and players (sequences, clutch/pressure, single-kill execution, utility/spectacle, chaos).
 3. The agent labels from an **evidence dossier**, not from the ranker's score, to avoid the score grading its own homework. Labels include `keep`, `maybe`, `skip`, `duplicate`, `bad_detection`, plus evidence-correctness notes and a rationale.
 4. Select roughly 25–35 promising moments spread across 3–4 sessions and players, with proposed clip windows.
-5. The friend reviews these pre-selected moments only: a quick keep/favorite/skip or "this one is funny" taste pass. They are not asked to scrub hundreds of kills or rewatch every round.
+5. The friend reviews these pre-selected moments only: a quick `keep`/`maybe`/`skip` pass (plus `duplicate`/`bad_detection` when applicable and an optional note for "this one is funny"). They are not asked to scrub hundreds of kills or rewatch every round.
 6. Keep one session out of tuning when possible, even as a small holdout.
 
 The agent owns candidate selection, evidence dossiers and structural labeling. Human taste confirmation is still required for subjective judgments (especially comedy and visual feel); without it the set is a machine-curated development set, not independent ground truth.
 
 ### Persistent evaluation tooling
 
-Deterministic extraction is kept in versioned repo code rather than throwaway commands:
+Deterministic extraction, ranking and label ingestion are kept in versioned repo code rather than throwaway commands:
 
-- [`scripts/highlight-eval.js`](../scripts/highlight-eval.js) parses the local demo corpus, builds event-indexed snapshots and writes local evaluation artifacts.
+- [`scripts/highlight-eval.js`](../scripts/highlight-eval.js) parses the local demo corpus, builds event-indexed snapshots, scores/ranks candidates and writes local evaluation artifacts.
 - [`src/lib/highlightCandidates.js`](../src/lib/highlightCandidates.js) reconstructs round state at kill ticks and builds candidate moments with sequence, pressure, impact, spectacle and clutch facets.
-- [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js) covers the pure candidate logic.
+- [`src/lib/highlightRanking.js`](../src/lib/highlightRanking.js) scores candidates by lane, explains the breakdown and selects a soft-diverse review/proposal set.
+- [`scripts/highlight-review-labels.js`](../scripts/highlight-review-labels.js) maps numbered structural labels (`keep`/`maybe`/`skip`/`duplicate`/`bad_detection`) back to candidate IDs.
+- Tests: [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js), [`tests/highlight-ranking.test.js`](../tests/highlight-ranking.test.js) and [`tests/highlight-review-labels.test.js`](../tests/highlight-review-labels.test.js).
 
 Run with:
 
 ```bash
-node scripts/highlight-eval.js --top 80
+node scripts/highlight-eval.js --top 80 --review 30
 ```
 
 Outputs (project-local and gitignored under `eval/`, disposable and not committed):
 
-- `eval/candidates.json` — full candidate pool with members, facets, evidence and clip windows;
+- `eval/candidates.json` — full scored/ranked candidate pool with members, facets, score breakdown, evidence and clip windows;
 - `eval/dossiers.md` — top-N Markdown dossiers for inspection;
+- `eval/review.json` — numbered review shortlist for later clip recording;
+- `eval/review-dossiers.md` — matching numbered dossiers;
 - `eval/roster.json` — local roster mapping by account.
 
-The dossier sort uses a transparent `triageValue` helper only to inspect promising candidates first. It is **not** the final ranker.
+After the friend reviews a numbered reel, write e.g. `eval/labels.txt` using the same structural vocabulary (`keep 1,3,6`, `maybe 9,11`, `skip 26`, `duplicate 14`, `bad_detection 21`) and run:
+
+```bash
+node scripts/highlight-review-labels.js --manifest eval/review.json --labels eval/labels.txt --out eval/labels.json
+```
+
+The same ranker/selector is the permanent proposal path for the app; the evaluation pass changes its weights/thresholds and feature inputs, not the data model or UI flow.
 
 ### What 25 moments can and cannot prove
 
@@ -241,7 +258,7 @@ They are **not** enough to fit many weights statistically or prove recall. Do no
 - duplicate rate;
 - coverage across players, matches and highlight types.
 
-Recall is checked separately by keeping candidate generation deliberately high-recall, verifying mechanically that every detected sequence/clutch/etc. enters the candidate pool, inspecting a stratified sample of non-top moments/rounds for likely misses, and collecting `missed moment` feedback. Natural Keep/Skip/Favorite feedback accumulates over future sessions (the existing target is 20–50 matches before meaningful tuning), without forcing one large labeling project.
+Recall is checked separately by keeping candidate generation deliberately high-recall, verifying mechanically that every detected sequence/clutch/etc. enters the candidate pool, inspecting a stratified sample of non-top moments/rounds for likely misses, and collecting `missed moment` feedback. Natural `keep`/`maybe`/`skip`/`duplicate`/`bad_detection` feedback accumulates over future sessions (the existing target is 20–50 matches before meaningful tuning), without forcing one large labeling project.
 
 ## Implementation order
 
@@ -253,7 +270,7 @@ Recall is checked separately by keeping candidate generation deliberately high-r
 6. **Individual kill signals** — first-shot facts (with correlation confidence), existing spectacle tags.
 7. **Explainable lane ranking** — simple capped model using facets/evidence.
 8. **Candidate selection** — deduplication, soft coverage, clip windows and views.
-9. **Review feedback** — Keep/Skip/Favorite/Missed, plus the 25-moment evidence-curated set and metrics.
+9. **Review feedback** — keep/maybe/skip/duplicate/bad_detection/missed, plus the 25-moment evidence-curated set and metrics.
 
 Before or alongside step 1, validate parser event availability and property names on the existing demo corpus, including whether `bullet_damage` is emitted/exposed. Deferred experiments (WPA, visibility/reaction, personal percentiles, advanced teamplay) should not delay a useful first version.
 

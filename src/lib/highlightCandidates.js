@@ -722,56 +722,11 @@ function buildCandidates({
   return candidates;
 }
 
-// Rough ordering for evaluation triage only; not the final ranker.
-function triageValue(candidate) {
-  let value = 0;
-  const f = candidate.facets;
-  if (f.clutch) {
-    value += 12 + Math.min(4, Math.max(0, f.clutch.initialEnemies - 1)) * 7;
-    value += Math.min(5, Math.max(0, f.clutch.killsDuring)) * 14;
-    if (f.clutch.won) value += 12;
-    if (f.clutch.lostWithKills) value += 2;
-    if (f.clutch.retake || f.clutch.postPlant) value += 3;
-  }
-  if (f.sequence) {
-    value += Math.min(4, Math.max(0, f.sequence.killCount - 1)) * 10;
-    if (f.sequence.fast) value += 12;
-  }
-  if (f.pressure) {
-    if (f.pressure.criticalHp) value += 10;
-    else if (f.pressure.lowHp) value += 6;
-    if (f.pressure.bombPressure) value += 6;
-    if (f.pressure.outnumbered) value += 2;
-  }
-  if (f.impact) {
-    if (f.impact.opening) value += 5;
-    if (f.impact.trade) value += f.impact.trade.tier === 'immediate' ? 8 : 4;
-    if (f.impact.roundWinningKill) value += 5;
-  }
-  if (f.spectacle) {
-    for (const [key, bonus] of [
-      ['noscope', 6],
-      ['wallbang', 4],
-      ['smoke', 4],
-      ['blind', 4],
-      ['inAir', 4],
-      ['knife', 6],
-      ['zeus', 5],
-      ['collateral', 6]
-    ]) {
-      if (f.spectacle.flags[key]) value += bonus;
-    }
-    if (f.spectacle.flags.headshots) value += 1;
-  }
-  return Math.round(value);
-}
-
 module.exports = {
   VERSION,
   DEFAULTS,
   SNAPSHOT_PROPS,
   snapshotTicks,
   indexSnapshots,
-  buildCandidates,
-  triageValue
+  buildCandidates
 };

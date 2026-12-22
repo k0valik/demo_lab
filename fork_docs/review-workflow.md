@@ -46,7 +46,7 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
 3. **Moments / highlight queue**
    - Cross-match, **team-wide** list of moment and sequence candidates for all tracked roster players (not just the logged-in/selected player), sortable by score/date/player/tag; filters for roster players, maps, tags, confidence, not-yet-clipped. The current single-player `state.who`/`highlights:all` behavior needs rework per ADR-0016.
    - Candidate detail: match/map, round, player + team/side, weapon/victims, tags, metrics/evidence, confidence, explanation, tick + demo time, suggested clip window.
-   - Actions: select/queue, mark good / not interesting / missed (local feedback), inspect in replay/CS2.
+   - Actions: select/queue, mark `keep` / `maybe` / `skip` / `duplicate` / `bad_detection` (plus `missed` for unproposed moments), inspect in replay/CS2.
    - A round can show multiple candidates; optional grouped round/sequence clip remains available.
 4. **Recording queue and clip library**
    - Queue groups jobs by demo; supports multiple players' clips in one run; shows progress/cancel; output folder and clip library list.

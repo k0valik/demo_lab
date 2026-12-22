@@ -132,7 +132,7 @@ Actual file location/schema is still open; values above are placeholders.
 - Start with explicit, transparent rules and weights; no ML initially.
 - Score each moment from its attributes, then add sequence bonuses (e.g. ACE/4K/3K, clutch, fast multikill). Avoid double-counting the same evidence in both moment and sequence scores without a clear reason.
 - Show tags, score, confidence and evidence in the review UI; the friend makes the final call.
-- Store local feedback per candidate (`good`, `not_interesting`, `missed`, optional note) to tune defaults after 20–50 matches. `missed` can capture manual moments the detector did not surface.
+- Store local feedback per candidate (`keep`, `maybe`, `skip`, `duplicate`, `bad_detection`, plus `missed` and an optional note) to tune defaults after 20–50 matches. `missed` can capture manual moments the detector did not surface.
 - Calibrate thresholds against the group's demos; current values are starting points, not universal definitions.
 
 ## Recomputation and performance
@@ -149,7 +149,7 @@ Actual file location/schema is still open; values above are placeholders.
 3. **Roster + direct signals:** SteamID64 roster config, single-kill ranking, existing tags/attributes, candidate evidence/explanation.
 4. **Aim/sequence signals:** connect `moves`/`aim`/`integrity` facts with confidence; add fast-multikill/clutch/entry/low-health/etc. as justified.
 5. **Review + recording:** team-wide candidate review UI with player filters, manual selection, clip segments, recorder job metadata (multi-player) and DaVinci manifest.
-6. **Feedback/tuning:** local good/not-interesting/missed feedback and threshold tuning.
+6. **Feedback/tuning:** local keep/maybe/skip/duplicate/bad_detection/missed feedback and threshold tuning.
 
 ## Open questions
 
