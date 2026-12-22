@@ -5,541 +5,528 @@
 <h1 align="center">CS2 DemoLab</h1>
 
 <p align="center">
-  <b>Stats, 2D replays, training, lineups and highlight clips from your CS2 demos.</b>
+  <b>Statisztikák, 2D replay-k, tréning, lineupok és highlight-klipek a CS2-demóidból.</b>
 </p>
 
-> **k0valik fork:** this is a detached fork of [`Ze-Chr0ME/demo_lab`](https://github.com/Ze-Chr0ME/demo_lab), maintained by **k0valik**. It does not track upstream releases and has no upstream support or compatibility; upstream docs/screenshots remain historical reference until rewritten.
+<p align="center">
+  <b>Fejleszti és karbantartja: <a href="https://github.com/k0valik">k0valik</a></b>
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/Counter--Strike%202-demos-F5A623?logo=counterstrike&logoColor=white" alt="Counter-Strike 2">
   <img src="https://img.shields.io/badge/Electron-app-47848F?logo=electron&logoColor=white" alt="Electron">
-  <img src="https://img.shields.io/badge/demo%20analysis-local-2fd8a4" alt="Local demo analysis">
+  <img src="https://img.shields.io/badge/demo%20analysis-local-2fd8a4" alt="Helyi demóelemzés">
 </p>
 
 <p align="center">
-  <a href="https://github.com/k0valik/demo_lab/releases"><b>Releases</b></a> ·
-  <a href="#-features">Features</a> ·
-  <a href="#-install">Install</a> ·
-  <a href="#-making-clips">Making clips</a> ·
-  <a href="#-troubleshooting">Troubleshooting</a> ·
-  <a href="#-under-the-hood">Under the hood</a>
+  <a href="https://github.com/k0valik/demo_lab/releases"><b>Kiadások</b></a> ·
+  <a href="#funkciok">Funkciók</a> ·
+  <a href="#telepites">Telepítés</a> ·
+  <a href="#highlight-studio">Highlight Studio</a> ·
+  <a href="#klipkeszites">Klipkészítés</a> ·
+  <a href="#hibaelharitas">Hibaelhárítás</a> ·
+  <a href="#motor">A motor működése</a>
 </p>
 
-**Magyar verzió: [readme_hu.md](readme_hu.md).**
+**Angol változat: [README_en.md](README_en.md).**
 
 <p align="center">
-  <img src="docs/screenshots/overview.jpg" alt="DemoLab overview dashboard" width="100%">
+  <img src="docs/screenshots/overview.jpg" alt="A DemoLab Áttekintés oldala" width="100%">
 </p>
 
-DemoLab reads each of your demos once and turns them into a stats dashboard, per-match breakdowns,
-heatmaps and a 2D replay. It also spots your best moments (multi-kills, clutches, no-scopes, wallbangs…)
-and records them as clips through [HLAE](https://www.advancedfx.org/) while you keep using your PC.
-Analysis runs on your PC, with no subscription. The interface is available in **English and Hungarian**: first run follows your system language, and you can switch in Settings or with the top-bar **EN/HU** button. Sharing clips, lineup pictures or short codes uses online hosting.
+A DemoLab minden demót egyszer dolgoz fel, és áttekintő statisztikákat, meccsenkénti részleteket, heatmap-eket meg 2D replay-t készít belőle. A Highlight Studio ezekből jelölteket állít össze az érdekes pillanatokból – multi-killek, clutchok, no-scope-ok, wallbangok és hasonlók –, mégpedig nem csak a saját killjeidből, hanem a meccsen részt vevő barátaid killjeiből is. A válogatás után a kiválasztott pillanatokat a program HLAE segítségével klipként rögzíti, miközben nyugodtan használhatod a gépedet.
 
-**[Dust II 3D replay](replay/README.md)** is a standalone Rust viewer. Run `Start 3D Replay.bat`
-or drop a Dust II demo onto it. It reads textures and baked lighting from the local CS2 installation
-and plays the match without starting CS2 or Electron.
+Az elemzés helyben, a saját gépeden történik, előfizetés nélkül. A demóid és az elemzések nem kerülnek fel az internetre; külső tárhelyre csak akkor kerül sor, ha te osztasz meg egy klipet, egy lineup-képet vagy egy rövid kódot.
 
-This fork starts from upstream **[V1.06](https://github.com/Ze-Chr0ME/demo_lab/releases/tag/v1.0.6)** as its baseline (historical notes below): it adds an **Investments** page that tracks what your skins cost and what they are worth now,
-with imports from the Steam Market and the CS2 store. It also adds **Flick**, **Fast reaction** and **Lucky** highlight tags,
-grouped top menus with player search, and a smaller installer.
-V1.05 read demos recorded after the 2026-11-11 CS2 update and added match-list filters and storage-unit value history.
-The rewritten UI brings a consistent look across every page, a customizable Overview, a dedicated
-Highlights browser, and Training with 100 built-in scenarios across 10 maps.
-The installer and updater use version `1.0.6`.
+A felület angolul és magyarul is használható. Első indításkor a Windows nyelvét követi: magyar rendszeren magyarul indul, más rendszeren angolul. Később a Beállításokban vagy a felső sáv EN/HU gombjával válthatsz.
 
-## ✨ Features
+A **Dust II 3D replay** egy különálló, Rustban írt megjelenítő. Indítsd el a `Start 3D Replay.bat` fájllal, vagy húzz rá egy Dust II-s demót. A megjelenítő a textúrákat és a beépített világítást a helyi CS2-telepítésből olvassa, és CS2 vagy Electron nélkül játssza vissza a meccset.
 
-| Feature                 | What you get                                                                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                      |
-| 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                     |
-| 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                           |
-| 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                                 |
-| 💀 **Death review**     | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard…                                                    |
-| ⚖️ **Compare**          | You against any player from your demos, or against the median of your lobbies                                                                          |
-| 📈 **Investments**      | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, and CS2 store purchases     |
-| 💰 **Inventory**        | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history                   |
-| 🎯 **Training**         | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results                           |
-| 💨 **Utility**          | Your grenade lineups under Training, with a practice quiz and share codes including screenshots                                                        |
-| ⭐ **Highlights**       | Highlight studio: every parsed match with map art and match metadata, match/player navigation, weapon/map/kill-type/star filters and a recording queue |
-| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page                                             |
-| 📥 **Downloads**        | Steam matches including Scrimmage and Rush, from Steam Community and Valve                                                                             |
-| 🎨 **Themes**           | Neon team logos and map backdrops taken from your own CS2 install                                                                                      |
+<a id="funkciok"></a>
 
-## 📸 Screenshots
+## ✨ Funkciók
 
-Captured from the current desktop UI. Use the player card at the top right for **Theme**, **Settings**
-and **Customize overview**; the lineup library lives under **Training → Utility**.
+| Funkció                    | Mit kapsz                                                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 **Áttekintés**          | Testreszabható kezdőlap: ≈ HLTV 2.0 rating, statisztikai hisztogramok, forma, nyitó párbajok, clutchok, térképek, fegyverek és csapattársak               |
+| 🧾 **Meccsoldalak**        | Szűrhető meccslista; minden meccshez scoreboard, párbajok, gazdaság, halálok, aim, fegyverek, heatmap, 2D replay és integrity ellenőrzés                  |
+| 🎥 **2D replay**           | Minden round játékosokkal, nézési iránnyal, utilityval, bombával és kill feeddel                                                                          |
+| 🗺️ **Térképek**            | Nagyítható heatmap-ek a killekről, halálokról, lövésekről, sebzésről és gránátokról az adott térkép összes meccsén                                        |
+| 💀 **Halálok elemzése**    | Minden halál elemzése: egyedül haltál meg, nem trade-eltek ki, gránát maradt a kézben, készületlenül értek és hasonlók                                    |
+| ⚖️ **Összehasonlítás**     | Összevetés bármely demóbeli játékossal vagy a lobbyid mediánjával                                                                                         |
+| 📈 **Befektetések**        | Mennyit fizettél a skinjeidért, és mennyit érnek most az eladási díj levonása után. Steam Market- és CS2-store-import                                     |
+| 💰 **Inventory**           | Steam Market- vagy Skinport-árak a saját pénznemedben, float, minta, matricák, trade-védelem, storage unitok és értékelőzmények                           |
+| 🎯 **Tréning**             | 100 beépített gyakorlat 10 térképen, saját forgatókönyvek botokkal, Aim Botz bemelegítés, procedurális gyakorlótér és munkamenet-eredmények               |
+| 💨 **Utility**             | A gránát-lineupjaid a Tréning alatt, gyakorló kvízzel és megosztható kódokkal, képernyőképekkel                                                           |
+| ⭐ **Highlights**          | Highlight Studio: minden beolvasott meccs térképképpel és adatokkal, meccs- és játékosnavigáció, fegyver/térkép/killtípus/csillag szűrők és felvételi sor |
+| 🎬 **Klipek és montázsok** | Háttérbeli felvétel, célfájlméret választása, montázsok és megosztható highlights-oldal                                                                   |
+| 📥 **Letöltések**          | Steam-meccsek letöltése a Steam Communityből és a Valve-tól (Premier, Competitive, Wingman, Scrimmage, Rush)                                              |
+| 🎨 **Témák**               | Neon csapatlogók és térképi hátterek a saját CS2-telepítésedből                                                                                           |
+
+<a id="kepernyokepek"></a>
+
+## 📸 Képernyőképek
+
+A képek a jelenlegi asztali felületről készültek. A játékoskártya a jobb felső sarokban nyitja meg a **Témát**, a **Beállításokat** és az **Áttekintés testreszabását**; a lineup-könyvtár a **Tréning → Utility** alatt található.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/match.jpg" alt="Match scoreboard"><p align="center"><b>Match scoreboard</b> with a round-by-round timeline</p></td>
-    <td width="50%"><img src="docs/screenshots/replay.jpg" alt="2D replay"><p align="center"><b>2D replay</b> of every round</p></td>
+    <td width="50%"><img src="docs/screenshots/highlights.jpg" alt="Highlight stúdió szűrőkkel és felvételi sorral"><p align="center"><b>Highlight stúdió</b>: jelöltek átnézése és felvételi sor</p></td>
+    <td width="50%"><img src="docs/screenshots/highlights-stack.jpg" alt="Stack kiválasztása a Highlight stúdióban"><p align="center"><b>Stack kiválasztása</b>: meccsenkénti stack és közös jelöltek</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/maps.jpg" alt="Map heatmaps"><p align="center"><b>Maps</b>: heatmaps over all your matches</p></td>
-    <td width="50%"><img src="docs/screenshots/deaths.jpg" alt="Death review"><p align="center"><b>Death review</b>: what keeps killing you</p></td>
+    <td width="50%"><img src="docs/screenshots/matches.jpg" alt="Meccsek oldal és meccselemzés"><p align="center"><b>Meccsek</b>: meccslista és elemzési fülek</p></td>
+    <td width="50%"><img src="docs/screenshots/map-detail.jpg" alt="Térkép részletei heatmap-pel és oldalstatisztikákkal"><p align="center"><b>Térkép részletei</b>: heatmap és oldalankénti statisztikák</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/clips.jpg" alt="Highlights browser with filters and recording queue"><p align="center"><b>Highlights</b>: browse moments and build a recording queue</p></td>
-    <td width="50%"><img src="docs/screenshots/utility.jpg" alt="Utility lineup library under Training"><p align="center"><b>Training → Utility</b>: lineup library</p></td>
+    <td width="50%"><img src="docs/screenshots/match-replay.jpg" alt="2D replay egy roundból"><p align="center"><b>2D replay</b>: minden round, utility és kill feed</p></td>
+    <td width="50%"><img src="docs/screenshots/match-deaths.jpg" alt="Halálok fül elemző címkékkel"><p align="center"><b>Halálok</b>: minden halál elemzése címkékkel</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/training.jpg" alt="Training hub with utility, scenarios, warm-up and procedural map"><p align="center"><b>Training</b>: scenarios, warm-up and practice results</p></td>
-    <td width="50%"><img src="docs/screenshots/aim.jpg" alt="Aim dashboard with weapon statistics and hit distribution"><p align="center"><b>Aim</b>: weapon stats and hit distribution</p></td>
-  </tr>
-
-  <tr>
-    <td width="50%"><img src="docs/screenshots/investments.jpg" alt="Investments page with paid, worth now and profit"><p align="center"><b>Investments</b>: paid, worth now and profit</p></td>
+    <td width="50%"><img src="docs/screenshots/match-weapons.jpg" alt="Fegyverek fül kill- és pontossági adatokkal"><p align="center"><b>Fegyverek</b>: killek, sebzés és pontosság</p></td>
+    <td width="50%"><img src="docs/screenshots/maps.jpg" alt="Térképek oldal térképkártyákkal"><p align="center"><b>Térképek</b>: az összes térkép és az eredményeid</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/themes.jpg" alt="Team themes"><p align="center"><b>Team themes</b>: logos as neon signs</p></td>
-    <td width="50%"><img src="docs/screenshots/theme-map.jpg" alt="Map theme"><p align="center"><b>Map themes</b>: a backdrop that moves as you scroll</p></td>
+    <td width="50%"><img src="docs/screenshots/training.jpg" alt="Tréning központ"><p align="center"><b>Tréning</b>: Utility, forgatókönyvek, bemelegítés és procedurális térkép</p></td>
+    <td width="50%"><img src="docs/screenshots/aim.jpg" alt="Aim oldal"><p align="center"><b>Aim</b>: pontosság, reakcióidő és találati eloszlás</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/settings.jpg" alt="Beállítások oldal"><p align="center"><b>Beállítások</b>: felvétel, demó mappák, kimenet és frissítések</p></td>
+    <td width="50%"><img src="docs/screenshots/themes.jpg" alt="Témák oldal"><p align="center"><b>Témák</b>: csapat- és térképi hátterek a CS2-telepítésedből</p></td>
   </tr>
 </table>
 
-## 🚀 Install
+<a id="telepites"></a>
 
-### Installer (recommended)
+## 🚀 Telepítés
 
-1. No k0valik fork release has been published yet. Fork installers will appear on the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases); upstream installers are not fork builds.
-   When available, the installer installs for your Windows account only (no admin rights), with ffmpeg included.
-2. Open the **player card → Settings → Recording** and click **Check for updates → Install HLAE**.
-3. Hover the status dots in the top bar to check **CS2**, **ffmpeg** and **Recorder** (HLAE).
-   CS2 shows amber when installed but closed; ffmpeg and Recorder should be green.
+### Telepítővel (ajánlott)
+
+1. A Windows-telepítő a [k0valik/demo_lab Releases](https://github.com/k0valik/demo_lab/releases) oldalon érhető el, amikor egy kiadás elkészül. Ha még nincs ott letölthető telepítő, használd a lentebbi, forrásból indító útmutatót. A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és tartalmazza az ffmpeg-et.
+2. Nyisd meg a jobb felső sarokban a **játékoskártyát → Beállítások → Felvétel**, és a **HLAE frissítések** részben telepítsd a HLAE-t.
+3. A felső sáv állapotjelzőivel ellenőrizd, hogy a **CS2**, az **ffmpeg** és a **Recorder** (HLAE) rendben van-e. A CS2 sárga lehet, ha telepítve van, de éppen nem fut; az ffmpeg és a Recorder legyen zöld. Linuxos fejlesztői builden a Recorder helyett a **Parser** állapotjelző látható.
 
 > [!NOTE]
-> You also need **Steam**, **CS2** and the [Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)
-> (Steam games usually install it already). An installed DemoLab keeps itself up to date.
+> A **Steam**, a **CS2** és a [Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe) is szükséges. A Steam-játékok általában már telepítik a Visual C++ futtatót. A telepített DemoLab magától frissül.
 
 > [!TIP]
-> HLAE injects into CS2, so some antivirus programs quarantine it. If that happens, restore it or add an
-> exclusion for `%APPDATA%\cs2-demolab\hlae`.
+> A HLAE beinjektálja magát a CS2-be, ezért egyes vírusirtók karanténba tehetik. Ilyenkor állítsd vissza, vagy vegyél fel kizárást a `%APPDATA%\cs2-demolab\hlae` mappára.
 
-### From the source
+### Forrásból
 
 <details>
-<summary>Requirements and steps</summary>
+<summary>Követelmények és lépések</summary>
 
-You need:
+<br>
 
-- **Windows 10/11 (64-bit)** with **Steam** and **CS2** (start CS2 once so its folders exist)
-- **[Node.js](https://nodejs.org) 22.12+** (LTS) and **pnpm** (`corepack enable` or [pnpm install](https://pnpm.io/installation))
-- **ffmpeg**, for example the [gyan.dev essentials build](https://www.gyan.dev/ffmpeg/builds/)
-  or `winget install Gyan.FFmpeg`. DemoLab looks on your `PATH`, in `C:\ffmpeg\bin` and in `C:\ffmpeg`;
-  anywhere else, set it in **Settings → Output → ffmpeg**.
-- The **[Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)**, used by the demo parser
+Szükséged lesz:
 
-Then:
+- **Windows 10/11 (64-bit)**, **Steam** és **CS2** (indítsd el egyszer a CS2-t, hogy létrejöjjenek a mappái)
+- **[Node.js](https://nodejs.org) 22.12+** (LTS) és **pnpm** (`corepack enable`, vagy [pnpm telepítése](https://pnpm.io/installation))
+- **ffmpeg**, például a [gyan.dev essentials build](https://www.gyan.dev/ffmpeg/builds/), vagy `winget install Gyan.FFmpeg`. A DemoLab a `PATH`-ban, valamint a `C:\ffmpeg\bin` és a `C:\ffmpeg` mappákban keresi; más helyen a **Beállítások → Kimenet → ffmpeg** alatt állítsd be.
+- A **[Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)**, amelyet a demóparser használ.
 
-1. Double-click **`Start DemoLab.bat`**. The first launch runs `pnpm install` and downloads Electron, which
-   takes a few minutes. (Or run `pnpm install` then `pnpm start`.)
-2. Install HLAE from **Settings → Recording**, as above.
+Ezután:
 
-To build the Windows installer yourself: `pnpm run dist`. It verifies and extracts the pinned FFmpeg archive
-in `vendor/ffmpeg` (SHA-256 checked; see `vendor/ffmpeg/PIN.json`) and writes the installer to `dist\`.
-`electron-builder` is pinned in `devDependencies`.
+1. Kattints duplán a **`Start DemoLab.bat`** fájlra. Az első indítás `pnpm install`-t futtat, és letölti az Electront, ami néhány percet vehet igénybe. (Vagy futtasd kézzel a `pnpm install`, majd a `pnpm start` parancsot.)
+2. A HLAE-t a **Beállítások → Felvétel** részben telepítsd, a fenti útmutató szerint.
 
-**Linux validation build:** `pnpm install`, then `pnpm start` (or `pnpm run dist` for an AppImage, or
-`pnpm run dist -- --dir` for `dist/linux-unpacked`). Linux auto-detects native, Flatpak and Snap Steam/CS2
-installations (or set `Settings → Counter-Strike 2 → CS2 folder`), scans the CS2 `replays` folder and extra
-demo folders, and supports parsing, analysis, 2D replay, Highlights, clip library/montage and Steam Community
-downloads. HLAE recording, Valve GC match list, 3D viewer, self-updates and Steam storage units are
-Windows-only and gated. `pnpm run dist` verifies and bundles the pinned FFmpeg archive from `vendor/ffmpeg`;
-for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
-from `PATH` / `Settings → Output`.
+Saját Windows-telepítő készítéséhez: `pnpm run dist`. A program ellenőrzi és kicsomagolja a rögzített FFmpeg-archívumot a `vendor/ffmpeg` mappából (SHA-256 ellenőrzéssel; lásd `vendor/ffmpeg/PIN.json`), és a `dist\` mappába írja a telepítőt. Az `electron-builder` verziója szintén rögzítve van a `devDependencies` listában.
 
-**Visual check (Linux):** `pnpm run screenshots` builds `dist/linux-unpacked`, starts it headless against
-`demos/`, and saves page screenshots plus `manifest.json`/logs to the gitignored
-`screenshots/<timestamp>/` folder (app data is cached in `screenshots/.userdata/`). Use
-`pnpm run screenshots -- --no-build` to reuse the current build, `--pages overview,highlights,settings`
-to pick pages, `--size 1920x1080` (or `2560x1440` / `1100x680`) to check a target window size, or
-`--fresh` to clear the cached app data. Optional pages include the highlight studio variants
-(`highlights-by-match`, `highlights-queued`, `highlights-match`), the match tabs
-(`match-deaths`, `match-aim`, `match-weapons`, `match-heatmap`, `match-replay`, `match-highlights`),
-`overview-edit`, `utility`, `inventory` and `investments`; run with `--help` for the full list.
+**Linuxos ellenőrző build:** `pnpm install`, majd `pnpm start` (vagy `pnpm run dist` AppImage-hez, illetve `pnpm run dist -- --dir` a `dist/linux-unpacked` mappához). Linuxon a program felismeri a natív, Flatpak és Snap Steam/CS2-telepítéseket, vagy beállíthatod a **Beállítások → Counter-Strike 2 → CS2 mappa** mezőt. A demóbeolvasás, az elemzés, a 2D replay, a Highlights, a klipkönyvtár, a montázs és a Steam Communityből való letöltés használható. A HLAE-felvétel, a Valve meccslista, a 3D megjelenítő, az önfrissítés és a Steam storage unitok csak Windowson érhetők el.
+
+**Képernyőképes ellenőrzés Linuxon:** a `pnpm run screenshots` felépíti a `dist/linux-unpacked` verziót, fej nélküli módban elindítja a `demos/` mappával, és a verziókezelésből kizárt `screenshots/<timestamp>/` mappába menti a képeket, a `manifest.json`-t és a naplókat. A `--no-build` újrahasználja a jelenlegi buildet, a `--pages overview,highlights,settings` kiválasztja az oldalakat, a `--lang hu` magyar felületet kér, a `--size 1920x1080` (vagy `2560x1440` / `1100x680`) beállítja az ablakméretet, a `--fresh` pedig törli a mentett alkalmazásadatok gyorsítótárát. Az opcionális oldalak közé tartoznak a Highlight Studio változatai (`highlights-by-match`, `highlights-queued`, `highlights-stack`, `highlights-map`, `highlights-match`), a meccsfülek (`match-deaths`, `match-aim`, `match-weapons`, `match-heatmap`, `match-replay`, `match-highlights`), valamint az `overview-edit`, `utility`, `inventory` és `investments` oldalak; a teljes listát a `--help` mutatja.
 
 </details>
 
 > [!NOTE]
-> DemoLab used to be called **CS2 ClipMaker**. On its first start it moves `%APPDATA%\cs2-clipmaker` to
-> `%APPDATA%\cs2-demolab`, so parsed demos, settings, HLAE, the Steam sign-in and lineups carry over.
+> A DemoLab korábban **CS2 ClipMaker** néven futott. Első indításakor a `%APPDATA%\cs2-clipmaker` mappát `%APPDATA%\cs2-demolab` névre nevezi át, így a feldolgozott demók, a beállítások, a HLAE, a Steam-bejelentkezés és a lineupok megmaradnak.
 
-## 🎬 Making clips
+<a id="highlight-studio"></a>
 
-1. Download your matches in CS2 (**Watch → Your Matches**), or let the **Downloads** tab do it. They show up in DemoLab automatically.
-2. **Close CS2.** Recording needs its own CS2 session, started through HLAE.
-3. Open **Highlights** to browse all parsed matches, filter the moments and add them to the recording queue.
-   Or open a match and go to **Highlights & clips**, where the 2★-and-up highlights are already ticked.
-4. Record the queue or click **Record** in the match. Choose **Best quality** or a target file size in MB.
-   CS2 opens in a window and plays the demo. **Keep using your PC**: you can cover or
-   minimize CS2 (minimized, it renders more slowly). It closes by itself when it's done.
-5. Find your clips in the **Clips** tab and in `Videos\CS2 Clips`. Click them in order and hit **Create montage**.
+## 🎯 Highlight Studio
 
-From **Clips**, use **My highlights page** to publish selected clips, pick a featured clip and copy one
-link for friends. Published clips and pictures are hosted on qu.ax; short page links use catbox.moe.
-The page opens in a browser, and individual clip links can be shared in Discord.
+A **Highlights** oldal – a felületen **Highlight stúdió** – a klipválogatás fő helye. Minden beolvasott meccsen az összes résztvevőhöz készít jelölteket, nem csak a bejelentkezett fiókhoz. Így egy baráti meccs összes jó pillanata egy helyen jelenik meg, és nem kell minden játékos nézetét külön végigböngészned.
 
-## 🔎 What's in it
+A stúdió tetején a **Tartalék játékos** (Fallback player) adja meg, kinek a highlightjait mutassa a program azoknál a meccseknél, amelyekhez még nincs elmentett stack. Ez nem korlátozza a többieket: minden meccsnél külön kiválaszthatod, kik alkották a stacket.
 
-<details>
-<summary><b>Overview</b>: your dashboard</summary>
+- A **Stack erre a meccsre** sávban a meccs résztvevőiből bejelölheted, kik játszottak együtt. A **Javasolt stack** a csapattársaid alapján egy kattintással kiválasztja a szokásos kört: azokat, akik a meccseid legalább három alkalmával az oldaladon voltak. A **Csak én** beállítja, hogy csak a saját highlightjaid látszódjanak.
+- A stack kiválasztása a meccshez mentődik, így legközelebb is ugyanazt a kört látod.
+- Kereshetsz áldozat, fegyver, térkép vagy meccs alapján; szűrhetsz ratingre (1–5 csillag), fegyverre, killtípusra, oldalra és térképre, valamint bekapcsolhatod, hogy csak a még fel nem vett pillanatok jelenjenek meg.
+- A kártyákon látszik a játékos, a round, a fegyver, az áldozat, a pillanat címkéi és a **jelölés indoklása** is (például gyors reakció, fejlövés vagy clutch). A címkék és a rangsor magyarázata a kártyán és az egérrel a címkék fölé mozdulva olvasható.
+- A **Hozzáadás a sorhoz** gombbal kerülnek a kiválasztott pillanatok a **klipsorba**. A **Sor felvétele** csak a te kattintásodra indul, és csak azokat a pillanatokat veszi fel, amelyeket betettél a sorba.
 
-<br>
+> [!IMPORTANT]
+> Semmi nem kerül felvételre automatikusan. A program jelöl, rangsorol és magyaráz; a válogatás és a döntés a tiéd.
 
-- **Left:** your ≈ HLTV 2.0 rating with a breakdown (win rate, K/D, ADR, KAST, HS%) and your last 10 results.
-- **Right:** twelve stat tiles (K/D, ADR, KAST, HS%, kills/deaths per round, opening duels,
-  multi-kill rounds, reaction time, time to damage, utility damage, enemies flashed). Each has a histogram over your matches: the
-  dashed line is the whole selection, the solid one your last 10 matches.
-  The main number is green above a typical-player benchmark, white near it, and red below it
-  (lower is better for deaths and timing). Hover the number for its benchmark and neutral band.
-  K/D, ADR and headshot references use published player medians from
-  [CStrike](https://cstrike.gg/cs2-stats); other references are app estimates, not measured global averages.
-  These fixed references do not depend on your last 10 matches or adjust to rank or mode.
-- **Below:** rating per match, recent matches, clutches (1v1…1v5), opening duels and rounds won per side,
-  and multi-kills. Add maps, weapons, teammates and more through **Customize overview**.
-- Filter by mode (5v5, Wingman, Rush), map and period. Click a result or a point on the chart to open the match.
-- **Customize overview** (in the menu under your player card) turns the Overview into an editor. Drag
-  sections, the modules inside them and individual stat tiles to reorder them (or focus a grip and use
-  the arrow keys). The eye button hides an item. Hidden sections wait in the **Hidden** tray; hidden
-  modules and stats appear as **+** chips beside their section or beside Stats overview. Twenty extra
-  modules can be added this way: aim timing, headshots, utility, impact per round, four **Maps** modules
-  (map pool, rating by map, best side per map, best and worst map), three **Weapons** modules, two
-  **Squad** modules (frequent teammates, best duos) and seven **Habits & records** modules (streaks,
-  personal bests, rating spread, close games, time of day, weekdays, game modes). Spacing and stat
-  histograms preview live. **Save layout** keeps your choices on this computer for every player's
-  Overview. Drag a section or module's edges to resize it; double-click a resize handle to reset its size.
-  **Cancel** (or Escape) discards edits and **Reset to default** restores the original layout
-  when saved.
+Egy meccs **Highlights & klipek** fülében ugyanezek a jelöltek jelennek meg a kiválasztott POV-játékoshoz; ott alapból be vannak jelölve az erősnek jelölt, még fel nem vett pillanatok, de bármelyiket kiveheted vagy hozzáadhatod.
 
-**Compare** puts you next to any player from your demos, or next to **your lobbies** (the median of every
-player in every demo you have). Each stat shows how many of your lobbies' player-matches it beats, so a
-1.10 rating reads as "better than 68%". **Only your shared matches** compares two players on the same games.
+A generált indoklások és rangsor-szövegek egy része egyelőre angolul jelenik meg.
 
-</details>
+<a id="klipkeszites"></a>
 
-<details>
-<summary><b>Match pages</b>: scoreboard, duels, heatmap, 2D replay, integrity</summary>
+## 🎬 Klipkészítés
 
-<br>
+1. Töltsd le a meccseidet CS2-ben (**Watch → Your Matches**), vagy használd a **Letöltések** oldalt. A DemoLab a CS2 `replays` mappáját automatikusan figyeli; további mappákat a **Beállítások → Demó mappák** részben adhatsz hozzá (lásd [Demó mappák](#demomappak)).
+2. **Zárd be a CS2-t.** A felvételhez saját, HLAE-n keresztül indított CS2-munkamenetre van szükség.
+3. Nyisd meg a **Highlights** oldalt, válaszd ki a meccset és a stackjét, szűrj, majd tedd a kiválasztott pillanatokat a klipsorba. Vagy nyiss meg egy meccset, és a **Highlights & klipek** fülön jelöld ki a felvenni kívánt részeket.
+4. Indítsd el a klipsort a **Sor felvétele** gombbal, vagy kattints a meccsen a **Felvétel** gombra. Válaszd a **Legjobb minőség** lehetőséget, vagy adj meg egy célfájlméretet MB-ban. A CS2 megnyílik egy ablakban, és lejátssza a demót. **Közben használhatod a gépedet**: letakarhatod más ablakokkal, vagy minimalizálhatod (minimalizálva kicsit lassabban renderel). Ha végzett, magától bezáródik.
+5. A klipek a **Klipek** oldalon és a `Videos\CS2 Clips` mappában jelennek meg. Kattints rájuk a kívánt sorrendben, majd a **Montázs készítése** gombra az összefűzéshez.
 
-Use the funnel beside **Search matches or maps** to filter the match list by result, map, mode,
-period, rating, highlights and source. Open a match to switch between its analysis tabs:
+A **Klipek** oldalon a **Highlights oldalam** funkcióval közzétehetsz kiválasztott klipeket, kiemelhetsz egy kedvencet, és egyetlen linket másolhatsz a barátaidnak. A közzétett klipek és képek a qu.ax-ra kerülnek, a rövid oldallinkek pedig a catbox.moe-t használják. Az oldal böngészőben nyílik meg, és az egyes klipeket külön-külön is megoszthatod Discordban.
 
-| Tab                    | What it shows                                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Scoreboard**         | K/D/A, ADR, HS%, KAST and **≈ HLTV Rating 2.0** for every player. **Detailed** adds opening kills/deaths, multi-kills, clutches, trades, utility damage and flash assists |
-| **Duels**              | Who killed whom, for all kills or only each round's opening duel                                                                                                          |
-| **Economy**            | Round-by-round money, equipment and buy types for both teams                                                                                                              |
-| **Deaths**             | Your deaths in that match with their [death review](#death-review) tags, the killer, weapon and callout                                                                   |
-| **Aim**                | Reaction time, time to damage and crosshair placement from measured engagements                                                                                           |
-| **Weapons**            | Per-weapon kills, damage, accuracy, headshots and hit locations                                                                                                           |
-| **Heatmap**            | Kills, deaths, shots, damage and grenades, split by side. This match or every match on that map. Floor switch on Nuke, Train and Vertigo                                  |
-| **2D Replay**          | Players, view directions, health, weapons, smokes, fires, flashes, HEs, the bomb and a kill feed. `Space` play/pause · `←/→` 5 s · `↑/↓` round                            |
-| **Integrity**          | Red flags for cheating, per player, with the moments behind them ([details](#integrity-checks))                                                                           |
-| **Highlights & clips** | The moments to record                                                                                                                                                     |
+### HLAE és a felvétel biztonsága
 
-The rating uses the widely used community reconstruction of HLTV 2.0 (HLTV doesn't publish its formula), usually
-within about ±0.02 of HLTV's number. Click a column to sort, or a player to view the match as them.
-Double-click a match (or click the pencil) to rename it in DemoLab; the file keeps its name.
+A felvételhez a DemoLab letölti és elindítja a **HLAE**-t, amely beinjektálja magát a CS2-be, és közvetlenül a játék motorjából rögzíti a képet és a hangot. Ezért nem képernyőfelvételt készít, hanem a játékmotorból menti a képkockákat; a felvétel akkor is rendesen lefut, ha a CS2-ablak nincs előtérben.
 
-</details>
+> [!WARNING]
+> A felvétel alatt a CS2 **`-insecure`** kapcsolóval indul, így nem lehet VAC-védett szerverekre csatlakozni vele. **Soha ne menj online meccsre** ebből a munkamenetből, és ne használd online játékra a CS2-t, amíg a DemoLab felvételhez indította.
+
+- A felvétel előtt egy külön megerősítő ablak figyelmeztet a HLAE használatára.
+- A felvétel közben megnyílik egy CS2-ablak, de nem kell az előtérben tartanod: más ablakokkal letakarhatod, vagy minimalizálhatod. (Minimalizálva lassabban renderel, de működik.)
+- A klipfelvétel végén a program **automatikusan bezárja a CS2-t**: akkor is, ha minden sikerült, ha hiba történt, és akkor is, ha te megszakítottad a felvételt. Ha viszont a program vagy a Windows összeomlik, ez a takarítás nem garantált, ezért ilyenkor ellenőrizd, hogy a CS2 valóban bezáródott-e.
+- A **Megtekintés CS2-ben** (Watch in CS2) külön funkció: megnyitja a demót a CS2-ben HLAE-n keresztül, és szándékosan nyitva hagyja, amíg be nem zárod. Utána zárd be, és soha ne csatlakozz vele online meccshez.
+- A HLAE verziójának illeszkednie kell a telepített CS2 verziójához. CS2-frissítés után előfordulhat, hogy a felvétel csak a HLAE frissítése után működik; ezt a **Beállítások → Felvétel** részben tudod ellenőrizni és frissíteni.
+- A HLAE injektálása miatt egyes vírusirtók tévesen karanténba tehetik. Ilyenkor állítsd vissza, vagy adj hozzá kizárást a `%APPDATA%\cs2-demolab\hlae` mappához.
+
+### Alapértelmezett felvételi beállítások
+
+| Beállítás   | Alapérték                      | Hol módosítható                                          |
+| ----------- | ------------------------------ | -------------------------------------------------------- |
+| Felbontás   | **1920 × 1080**                | Beállítások → Felvétel → Felbontás                       |
+| Képsebesség | **60 fps**                     | Beállítások → Felvétel → Képsebesség                     |
+| Videó kodek | H.264                          | A hardver alapján automatikus (NVENC / AMF / QSV / x264) |
+| Hang        | AAC, 192 kbps, 48 kHz, sztereó | A DemoLab kezeli                                         |
+| Kimenet     | `Videos\CS2 Clips`             | Beállítások → Kimenet → Klipek mentése ide               |
+
+A felbontás 720p, 1080p és 1440p közül választható, a képsebesség 30, 60 vagy 120 fps lehet. Az alapértelmezett 1080p60 hétköznapi klipekhez a legbiztosabb választás. A 1440p60 vagy a nagyobb képsebesség csak akkor éri meg, ha a géped bírja; a magasabb fps lassításnál ad folyamatosabb mozgást, de a CS2 szimulációjának tickrate-jét nem növeli.
+
+A felvétel előtt megjelenő **Videó méret** ablakban klipenként beállíthatod a célfájlméretet, a bitrátát, a felbontást és a képsebességet, vagy hagyhatod az automatikus, illetve a **Legjobb minőség** értéket. A felbontás és a képsebesség itt legfeljebb az alapértelmezett felvételi beállításig növelhető; ha kisebbet választasz, a program utólag kicsinyíti a felvételt, ami nem tud új részletet visszaadni. Ugyanez az ablak a montázs összeállításakor is megjelenik, ott a teljes montázsra vonatkozik.
+
+<a id="mi-van-a-programban"></a>
+
+## 🔎 Mi van a programban
 
 <details>
-<summary><b>Maps</b> and <b>Aim</b></summary>
+<summary><b>Áttekintés</b>: a kezdőlapod</summary>
 
 <br>
 
-**Maps** lists every map you have demos of, with your record. Open one to see all its matches on one radar:
-kills, deaths, shots, damage and grenades, for **you** or **everyone**, per side. **Dots** shows every
-position, **Throw lines** connects each grenade to where it was thrown from (handy for lineups). Next to it:
-win rate, rating, K/D, ADR and round win rate per side.
+- **Bal oldalon:** a ≈ HLTV 2.0 ratinged bontása (győzelmi arány, K/D, ADR, KAST, HS%), valamint az utolsó 10 eredményed. Az ADR az egy roundra jutó átlagos sebzésed, a HS% a fejlövések aránya, a KAST pedig azt mutatja, a roundok hány százalékában voltál killben, asszisztban, túlélőként vagy trade-elve.
+- **Jobb oldalon:** tizenkét statisztikai csempe (K/D, ADR, KAST, HS%, kill/round, halál/round, megnyert nyitó párbajok, multi-kill roundok, reakcióidő, time to damage, utility sebzés, elvakított ellenfelek). Mindegyikhez hisztogram tartozik a meccseidről: a szaggatott vonal a teljes kijelölést, a folytonos vonal az utolsó 10 meccsedet jelöli. A fő érték zöld, ha egy tipikus játékos referenciaértéke fölött van, fehér, ha közel van hozzá, és piros, ha alatta; a haláloknál és az időméréseknél az alacsonyabb a jobb. Az egeret a szám fölé mozdítva látod a referenciaértéket és a semleges sávot. A K/D, az ADR és a fejlövés-arány referenciaértékei a [CStrike](https://cstrike.gg/cs2-stats) által közzétett mediánokon alapulnak; a többi érték a program becslése, nem mért globális átlag. Ezek a referenciák nem az utolsó 10 meccsedből számolódnak, és nem igazodnak a rankhez vagy a játékmódhoz.
+- **Alatta:** rating meccsenként, legutóbbi meccsek, clutchok (1v1…1v5), nyitó párbajok, oldalanként nyert roundok és multi-killek. Térképeket, fegyvereket, csapattársakat és további modulokat az **Áttekintés testreszabása** menüben adhatsz hozzá.
+- Szűrhetsz módra (5v5, Wingman, Rush), térképre és időszakra. Egy eredményre vagy egy diagram pontjára kattintva megnyílik a meccs.
+- Az **Áttekintés testreszabása** (a játékoskártya menüjében) szerkesztővé alakítja az oldalt. A szekciókat, a bennük lévő modulokat és az egyes statisztikacsempéket áthúzással rendezheted át (vagy egy fogantyúra fókuszálva a nyilakkal mozgathatod). A szem gomb elrejt egy elemet. A rejtett szekciók a **Rejtett szekciók** tálcán várnak; a rejtett modulok és statisztikák a szekciójuk vagy a Statisztika áttekintés mellett **+** gombként jelennek meg. Húsz további modul adható hozzá: aim időzítés, fejlövések, utility, hatás roundonként, négy **Térképek** modul (térképkészlet, rating térképenként, legjobb oldal térképenként, legjobb és legrosszabb térkép), három **Fegyverek** modul, két **Csapat** modul (leggyakoribb csapattársak, legjobb párosok) és hét **Szokások és rekordok** modul (sorozatok, egyéni csúcsok, rating eloszlás, szoros meccsek, napszak, hét napjai, játékmódok). A térköz és a hisztogramok élőben frissülnek. Az **Elrendezés mentése** ezen a gépen minden játékos Áttekintés oldalán megőrzi a beállítást. A szekciók és modulok szélei húzással átméretezhetők; a méretező fogantyú dupla kattintása visszaállítja az alapméretet. A **Mégse** (vagy az Esc) eldobja a szerkesztést, a **Visszaállítás alapértelmezettre** pedig visszaállítja az eredeti elrendezést; hogy megmaradjon, utána mentsd el.
 
-**Aim** is the match **Weapons** tab over all your matches: kills, HS %, damage, accuracy, kill types and
-where your bullets land on the body, per weapon. Filter by mode, map, period, side and weapon type.
-
-All radars zoom with the **mouse wheel**, **drag** to pan, and **double-click** (or ⤢) to reset.
-
-</details>
-
-<details id="death-review">
-<summary><b>Death review</b>: what each tag means</summary>
-
-<br>
-
-Open a match's **Deaths** tab to review its deaths and filter by tag. Each death can open in the
-match's 2D replay or in CS2, paused on the death.
-
-| Tag                                                                            | Meaning                                                                                                                                                                      |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Died alone**                                                                 | Not traded, and no living teammate within 1,100 units, so nobody could trade you                                                                                             |
-| **Not traded**                                                                 | A teammate was close, but nobody killed your killer within 5 seconds                                                                                                         |
-| **Grenades unused**                                                            | You died with grenades in hand                                                                                                                                               |
-| **Entry without utility**                                                      | First death of a T round, with no team grenade landing near the fight                                                                                                        |
-| **Caught off guard**                                                           | The killer came into view with your crosshair 15°+ from their head, hit first and killed you (about the worst quarter of engagements in your lobbies). Measured matches only |
-| **Fought on low HP** · **Died blind** · **Team-flashed** · **After the round** | As named (_after the round_ = a saved gun lost)                                                                                                                              |
-
-Descriptive tags: **Out-aimed** (your crosshair was close, they were faster), **Crossfire**, **Never saw them**,
-**Hit first, lost** and **Opening death**.
-
-Thresholds were checked on 1,015 deaths from 14 matches. The positions it needs are read once per demo
-(about a second); older demos get them in the background.
+Az **Összehasonlítás** oldal bármely demóbeli játékossal összevet, vagy a **saját lobbyid** mediánjához hasonlít (az összes demódban szereplő játékos mediánja). Minden statisztikánál látszik, hogy a lobbyid hány játékos-meccsénél jobb: például az 1.10-es rating azt jelenti, hogy „a lobbyid 68%-ánál jobb”. A **Csak a közös meccsetek** két játékost ugyanazokon a meccseken hasonlít össze, ami igazságosabb összehasonlítás.
 
 </details>
 
 <details>
-<summary><b>Training</b>: warm-up, scenarios and session results</summary>
+<summary><b>Meccsoldalak</b>: scoreboard, párbajok, gazdaság, heatmap, 2D replay, integrity</summary>
 
 <br>
 
-Open **Training** for four ways to practise: **Utility**, **My scenarios**, **Warm-up** and **Procedural map**.
-Close your normal CS2 session first and install HLAE from **Settings → Recording**.
+A **Meccsek vagy térképek keresése** mező melletti **Szűrők** gombbal az eredmény, térkép, mód, időszak, rating, highlightok és forrás szerint szűrhetsz. Egy meccs megnyitásakor az elemzési fülei között válthatsz:
 
-- **Warm-up** opens Aim Botz on a private server. Use **Subscribe in the Workshop** if it is not installed,
-  let Steam finish downloading it, then choose **Start in CS2**. Set the bots and weapons with the map's buttons.
-- **Procedural map** opens SCOPE.GG's training map, with a new room layout each run. Subscribe through its
-  Workshop button first, then choose the map's settings in CS2.
-- **My scenarios** lets you build repeatable fights with bots holding the positions and angles you choose.
-  Set their guns and behaviour, your loadout, the timer and either a repetition count or a first-to score.
-- **Utility** opens your lineup library and practice quiz.
+| Fül                     | Mit mutat                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Scoreboard**          | K/D/A, ADR, HS%, KAST és **≈ HLTV Rating 2.0** minden játékosnak. A **Részletes** nézet hozzáadja a nyitó killeket és halálokat, a multi-killeket, a clutchokat, a trade-eket, a utility sebzést és a flash asszisztokat |
+| **Párbajok**            | Ki ölte meg kit: minden kill, vagy csak az adott round nyitó párbaja                                                                                                                                                     |
+| **Gazdaság**            | Roundonkénti pénz, felszerelés és buy típusok mindkét csapatnak                                                                                                                                                          |
+| **Halálok**             | A halálaid ebben a meccsben, a [halál-elemzés](#halal-elemzes) címkéivel, a gyilkossal, a fegyverrel és a callouttal                                                                                                     |
+| **Aim**                 | Reakcióidő, sebzésig eltelt idő és crosshair placement a mérhető összecsapásokból                                                                                                                                        |
+| **Fegyverek**           | Fegyverenkénti killek, sebzés, pontosság, fejlövések és találati helyek                                                                                                                                                  |
+| **Heatmap**             | Killek, halálok, lövések, sebzés és gránátok oldal szerint. Ez a meccs vagy az adott térkép összes meccse. Szintváltó Nuke, Train és Vertigo térképeken                                                                  |
+| **2D Replay**           | Játékosok, nézési irányok, HP, fegyverek, smoke-ok, tüzek, flashek, HE-k, bomba és kill feed. `Space` indítás/szünet · `←/→` 5 mp · `↑/↓` round                                                                          |
+| **Integrity**           | Gyanús jelek játékosonként, a mögöttük lévő pillanatokkal ([részletek](#integrity-ellenorzes))                                                                                                                           |
+| **Highlights & klipek** | A felvehető pillanatok                                                                                                                                                                                                   |
 
-Finish a session with **Finish** or **F3** in CS2. DemoLab records and reads its demo, then saves the results:
-score, kills, deaths and the available aim and engagement metrics. Recent sessions, best scores and progress
-appear in Training; open a session for detailed results. Training demos stay separate from match demos.
-
-**Creating a scenario:** open **My scenarios → New scenario**, choose a map and select **Record in CS2**
-or the 2D editor. While recording, stand where a bot should be, aim where it should look and press **F5**;
-press **F6** at your own start spot. **F7** removes the last bot, **F8** tests your start position and **F3**
-finishes recording so you can edit and save. Crouching and the weapon in your hands are captured for each bot.
-
-The 2D editor lets you place and adjust the same spots on the radar. Heights come from downloaded map
-geometry or your parsed matches; opening a match's **Integrity** tab downloads the geometry if needed.
-The app includes **100 built-in scenarios across 10 maps**, available individually or in map mixes.
-Built-in scenarios cannot be edited or deleted; custom scenarios remain editable.
-
-Use **Share** and **Import** to exchange scenarios as `DLS2-` codes (or a longer `DLS1-` fallback).
+A rating a közösség által használt HLTV 2.0-rekonstrukció, mert a HLTV nem publikálja a képletét; általában körülbelül ±0.02-vel tér el a HLTV saját számától. Kattints egy oszlopfejre a rendezéshez, vagy egy játékosra, hogy az ő POV-jából nézd meg a meccset. Dupla kattintással vagy a ceruza gombbal átnevezheted a meccset a DemoLabban; a fájl neve nem változik.
 
 </details>
 
 <details>
-<summary><b>Utility</b>: lineups and share codes</summary>
+<summary><b>Térképek</b> és <b>Aim</b></summary>
 
 <br>
 
-**Training → Utility** keeps the grenade lineups you want to remember: where to stand, where to aim, how to throw,
-pictures, and a practice quiz. **Share** copies a lineup (or **Share these** for the whole list) as a short
-code like `DLU2-a1b2c3`, ready to paste in Discord: the lineups are a small file on catbox.moe and the code
-is its name. If catbox can't be reached you get a long `DLU1-` code instead, which holds everything itself
-(about 250 characters per lineup). **Import code** shows what's inside before adding anything and skips
-lineups you already have. Lineup pictures are backed up to qu.ax, and their links travel with the code so
-imported lineups can recover their screenshots. Sharing needs an internet connection.
+A **Térképek** oldal felsorolja az összes térképet, amelyről demód van, az eredményeddel együtt. Nyiss meg egy térképet, hogy az összes meccsét egyetlen radaron lásd: killek, halálok, lövések, sebzés és gránátok, **neked** vagy **mindenkinek**, oldal szerint. A **Pöttyök** nézet minden pozíciót mutat, a **Dobási vonalak** összekötik a gránátot a dobás helyével (lineupokhoz hasznos). Mellette látszik a győzelmi arány, a rating, a K/D, az ADR és az oldalankénti roundgyőzelmi arány. A fejléc **Highlights ezen a térképen** gombja az adott térkép highlightjaival nyitja meg a Highlight stúdiót.
+
+Az **Aim** oldal a meccs **Fegyverek** fülének összesítése az összes meccsedre: killek, HS%, sebzés, pontosság, killtípusok és a találatok testtáj szerinti eloszlása fegyverenként. Szűrhetsz módra, térképre, időszakra, oldalra és fegyvertípusra.
+
+Minden radar nagyítható az **egérgörgővel**, húzással mozgatható, dupla kattintással vagy a ⤢ gombbal pedig visszaállítható.
+
+</details>
+
+<details id="halal-elemzes">
+<summary><b>Halálok elemzése</b>: mit jelentenek a címkék</summary>
+
+<br>
+
+Nyisd meg egy meccs **Halálok** fülét, hogy átnézd a halálaidat és címkékre szűrj. Minden halál megnyitható a meccs 2D replay-ében vagy a CS2-ben, a halál pillanatában megállítva.
+
+| Címke                                                                              | Jelentése                                                                                                                          |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Egyedül halt meg**                                                               | Nem voltál trade-elve, és 1 100 egységen belül nem volt olyan élő csapattárs, aki visszaüthetett volna                             |
+| **Nincs trade-elve**                                                               | Volt elég közeli csapattárs, de senki sem ölte meg a gyilkosodat 5 másodpercen belül                                               |
+| **Kihasználatlan gránátok**                                                        | Gránátokkal a kezedben haltál meg                                                                                                  |
+| **Entry utility nélkül**                                                           | Egy T-oldali round első halála úgy, hogy közvetlenül előtte nem landolt csapat-flash, smoke, molotov vagy HE a harc közelében      |
+| **Váratlanul ért**                                                                 | A gyilkos úgy került látótérbe, hogy a crosshair legalább 15°-kal elállt a fejétől, ő talált előbb és megölt. Csak mért meccsekben |
+| **Alacsony HP-n harcolt** · **Vakon halt meg** · **Csapat flash** · **Round után** | A nevüknek megfelelően (a _Round után_ azt jelenti, hogy a round vége után haltál meg, pedig megmenthettél volna egy fegyvert)     |
+
+Leíró címkék: **Alulmaradtál aimban** (a crosshair közel volt a fejükhöz, de ők találtak előbb), **Kereszttűz** (két vagy több ellenfél sebzett az utolsó 4 másodpercben), **Sosem látta őket** (a gyilkos soha nem került a látóteredbe: hátulról, füstön vagy falon át jött), **Előbb talált, mégis veszített** (előbb találtad el a gyilkosodat, és mégis elvesztetted a párbajt) és **Nyitó halál** (a round első halála).
+
+A küszöbértékeket 14 meccs 1 015 halálán ellenőrizték. A szükséges pozíciókat meccsenként egyszer olvassa be a program (körülbelül egy másodperc); a régebbi demók ezeket a háttérben kapják meg.
 
 </details>
 
 <details>
-<summary><b>Themes</b></summary>
+<summary><b>Tréning</b>: bemelegítés, forgatókönyvek és munkamenet-eredmények</summary>
 
 <br>
 
-**Theme** (menu under your name, top right) changes the colors and the backdrop, which moves as you scroll:
+A **Tréning** oldalon négyféleképpen gyakorolhatsz: **Utility**, **Saját forgatókönyveim**, **Bemelegítés** és **Procedurális térkép**. Előtte zárd be a normál CS2-t, és telepítsd a HLAE-t a **Beállítások → Felvétel** részben.
 
-- **Teams**: HLTV's top 15 first (Spirit, Vitality, MOUZ, FURIA, Falcons, Aurora, Legacy, G2, FUT, NAVI,
-  PARIVISION, MIBR, BetBoom, Astralis, FaZe), then The MongolZ, Liquid, paiN, 3DMAX, Virtus.pro, HEROIC, NiP,
-  Fnatic, ENCE, Cloud9, Eternal Fire, TYLOO. The logo becomes a neon sign over a pattern.
-- **Maps**: Dust II, Mirage, Inferno, Nuke, Ancient, Anubis, Overpass, Vertigo, Train, Cache, Office, Italy.
-  A screenshot of the map that slides and blurs as you scroll. Pick any of the 4–6 angles CS2 has.
-- **DemoLab**: the app's own colors with a subtle pattern.
-- **Your own**: any colors, any map picture or any of the ~145 team logos CS2 ships, and a pattern.
+- A **Bemelegítés** az Aim Botzot nyitja meg privát szerveren. Ha még nincs meg, kattints a **Feliratkozás a Workshopon** gombra, várd meg, amíg a Steam letölti, majd válaszd az **Indítás CS2-ben** lehetőséget. A botokat és a fegyvereket a térkép saját gombjaival állíthatod be.
+- A **Procedurális térkép** a SCOPE.GG gyakorlópályáját nyitja meg, minden futásnál új szobaelrendezéssel. Előbb iratkozz fel a Workshopon a gombbal, majd a CS2-ben állítsd be a térkép beállításait.
+- A **Saját forgatókönyveim** funkcióval ismételhető botos harcokat építhetsz: a botok ott állnak és arra néznek, amerre te megadod. Beállíthatod a fegyvereiket és a viselkedésüket, a saját felszerelésedet, az időkorlátot, valamint az ismétlésszámot vagy az első elért pontszámot.
+- A **Utility** a lineup-könyvtáradat és a gyakorló kvízt nyitja meg.
 
-Logos and screenshots are read from your CS2 install (`pak01_dir.vpk`, see `src/lib/themeArt.js`) and cached
-in `%APPDATA%\cs2-demolab\theme-art`. Nothing is downloaded.
+A munkamenetet a **Befejezés** gombbal vagy a CS2-ben az `F3` billentyűvel fejezheted be. A DemoLab felveszi és beolvassa a demót, majd elmenti az eredményt: pontszám, killek, halálok és a rendelkezésre álló aim- és összecsapás-mutatók. A legutóbbi munkamenetek, a legjobb pontszámok és a fejlődés a Tréning oldalon láthatók; nyiss meg egy munkamenetet a részletes eredményekért. A tréninges demók külön maradnak a meccsdemóktól.
 
-The interface scales with the window (about 30% larger at 2560 × 1440, 80% at 3840 × 2160) and spreads
-cards over the extra room. **Theme → Display** sets the size by hand.
+**Forgatókönyv készítése:** a **Saját forgatókönyveim → Új forgatókönyv** útvonalon válassz térképet, majd válaszd a **Felvétel a CS2-ben** vagy a 2D szerkesztő lehetőséget. Felvétel közben állj oda, ahol egy botnak állnia kell, célozz arra, amerre néznie kell, és nyomd meg az `F5`-öt; a saját kezdőhelyedet az `F6`-tal rögzítheted. Az `F7` eltávolítja az utolsó botot, az `F8` kipróbálja a kezdőhelyedet, az `F3` pedig befejezi a felvételt, hogy szerkeszthesd és mentsd. Minden botnál rögzül, hogy guggol-e, és milyen fegyver van nála.
+
+A 2D szerkesztőben ugyanezeket a pontokat a radaron is elhelyezheted és módosíthatod. A magasságok a letöltött térképgeometriából vagy a beolvasott meccseidből származnak; ha szükséges, nyisd meg egy meccs **Integrity** fülét, ott letölti a geometriát. Az alkalmazás **100 beépített forgatókönyvet** tartalmaz **10 térképen**; ezek egyenként vagy térkép-mixekben is játszhatók. A beépített forgatókönyvek nem szerkeszthetők és nem törölhetők; a sajátjaidat továbbra is szerkesztheted és törölheted.
+
+A **Megosztás** és az **Importálás** gombokkal `DLS2-` kódként (vagy hosszabb `DLS1-` tartalékként) cserélhetsz forgatókönyveket.
 
 </details>
 
 <details>
-<summary><b>Automatic match downloads</b></summary>
+<summary><b>Utility</b>: lineupok és megosztási kódok</summary>
 
 <br>
 
-The **Downloads** tab collects your matches from Steam and saves new demos to CS2's `replays` folder:
-
-1. **Steam Community match history** (your private Personal Game Data pages). This is the **only** place that
-   lists **Scrimmage** and **Rush** replays. Click **Sign in to Steam** once: Steam's own login page opens in
-   a separate window, so the app never sees your password. **Sign out** clears it.
-2. **Valve's recent-match list**, through the Steam client already running on your PC, like CS2's Watch tab.
-   Only while CS2 is closed; Steam shows you as playing CS2 for about 5 seconds during the check.
-
-- Checked every 30 minutes, or right away with **Check now**.
-- Demos you already have under another name are recognized (map, rounds and players), so they aren't downloaded twice.
-- A demo you deleted or moved is never downloaded again automatically (**Download again** still works).
-- Valve deletes replays after a few weeks, so only recent matches can be downloaded.
+A **Tréning → Utility** oldal azokat a gránát-lineupokat tárolja, amelyeket meg akarsz jegyezni: hova kell állni, hova célozni, hogyan dobni, képekkel és gyakorló kvízzel. A **Megosztás** gombbal egy lineupot (vagy az adott térkép listáját) rövid kódként másolhatsz, például `DLU2-a1b2c3` formában, amelyet Discordba is beilleszthetsz: ilyenkor a lineupok egy kis fájlként a catbox.moe-n vannak, a kód pedig a fájl neve. Ha a catbox nem érhető el, hosszabb `DLU1-` kódot kapsz, amely magában hordozza az adatokat (körülbelül 250 karakter lineuponként). A **Kód beolvasása** megmutatja a tartalmat, mielőtt bármit hozzáadna, és kihagyja azokat a lineupokat, amelyek már megvannak. A lineup-képek biztonsági másolatként a qu.ax-ra kerülnek, és a linkjeik a kóddal együtt utaznak, így importáláskor visszakaphatók a képernyőképek. A megosztáshoz internetkapcsolat kell.
 
 </details>
 
 <details>
-<summary><b>New matches</b>: processed automatically</summary>
+<summary><b>Témák</b></summary>
 
 <br>
 
-A new demo (from Downloads, CS2's Watch tab, or copied into a demo folder) is read and measured straight
-away, and a Windows notification sums it up: score, your K–D, rating and ADR, highlights to clip and your
-most common death mistake. Click it to open the match. While CS2 is running this works at below-normal
-priority on fewer cores. **Settings → New matches** turns any of it off.
+A **Téma** (a neved alatti menüben, a jobb felső sarokban) megváltoztatja a színeket és a görgetésre mozgó hátteret:
 
-</details>
+- **Csapatok**: a HLTV ranglista első 15 csapata (Spirit, Vitality, MOUZ, FURIA, Falcons, Aurora, Legacy, G2, FUT, NAVI, PARIVISION, MIBR, BetBoom, Astralis, FaZe), majd a The MongolZ, Liquid, paiN, 3DMAX, Virtus.pro, HEROIC, NiP, Fnatic, ENCE, Cloud9, Eternal Fire, TYLOO. A logó neonfeliratként jelenik meg egy minta fölött.
+- **Térképek**: Dust II, Mirage, Inferno, Nuke, Ancient, Anubis, Overpass, Vertigo, Train, Cache, Office, Italy. A térkép képernyőképe csúszik és elmosódik görgetéskor; a CS2-ben található 4–6 nézet közül választhatsz.
+- **DemoLab**: a program saját színei finom mintával.
+- **Saját**: tetszőleges színek, térképkép vagy a CS2-ben található körülbelül 145 csapatlogó, valamint minta.
 
-## 🧰 Troubleshooting
+A logók és a képernyőképek a helyi CS2-telepítésből származnak (`pak01_dir.vpk`, lásd `src/lib/themeArt.js`), és a `%APPDATA%\cs2-demolab\theme-art` mappában tárolódnak. Semmit nem tölt le hozzá a program.
 
-| Problem                                                    | Fix                                                                                   |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| "CS2 is already running normally"                          | Close CS2 completely (check Steam says it isn't running), then click **Record** again |
-| CS2 opens but never records, or crashes after a CS2 update | Update HLAE in **Settings → Recording**                                               |
-| The first clip fails right after CS2 opens                 | Raise **CS2 startup wait** in **Settings → Advanced timing & commands**               |
-| "HLAE did not produce a video file"                        | Check the ffmpeg path in **Settings → Output**                                        |
-| Clips cut long pauses during clutches                      | Raise **Cut gaps longer than** in **Settings → Highlights** (e.g. 60 s)               |
-| Steam Community sign-in doesn't stick                      | Look at `%APPDATA%\cs2-demolab\demolab.log`                                           |
-
-Demos from game modes newer than the demo parser may not be readable.
-
-## ⚙️ Under the hood
-
-<details>
-<summary><b>How recording works</b></summary>
-
-<br>
-
-- CS2 is started in a window through HLAE with `-insecure` (no VAC servers) and `-afxFixNetCon`, and driven
-  through its console port. CS2 never needs focus.
-- HLAE's `mirv_streams` records frames straight from the engine at a fixed frame rate (60 fps by default) and
-  encodes them with ffmpeg; `mirv_cmd` starts and stops each recording on the exact demo tick.
-- CS2 is **always closed** when recording ends. Never use an HLAE / `-insecure` CS2 session to join matches.
-- HLAE has to match the installed CS2 version. DemoLab uses a pinned, checksum-verified HLAE release;
-  if a newer release is needed after a CS2 update, update the pin in `src/lib/hlae.js` and install it from **Settings → Recording**.
-- HLAE is looked for in `%APPDATA%\cs2-demolab\hlae`, then in the project's `tools\hlae` (**Browse** picks another folder).
-
-</details>
-
-<details id="integrity-checks">
-<summary><b>Integrity checks</b></summary>
-
-<br>
-
-Not proof, just moments worth watching; each opens in the 2D replay or in CS2 from that player's eyes.
-An "unknown" enemy is behind a wall, not seen by anyone on the team or on the radar for 2 s, and silent
-(no footsteps or shots within earshot).
-
-- **No-mouse aim**: the view snaps onto an enemy and the player fires, while the recorded mouse movement can't account for the turn.
-- **Tracked through walls**: the crosshair follows an unknown enemy behind a wall.
-- **Aim behind walls**: how often the crosshair rests on unknown enemies, compared with the lobby.
-- **Pre-aimed appearances**: how often the crosshair is already on an unknown enemy the moment they appear.
-- **Wall hits**: hits through walls on unknown enemies.
-
-Thresholds come from 532 player-matches; about 1 in 70 normal players gets "unusual". Line of sight uses each
-map's collision mesh from [awpy-data](https://github.com/pnxenopoulos/awpy-data) (47 MB, downloaded once and
-checked against the pinned release's SHA-256); without it the game's radar spotting is used, which lags behind quick
-peeks. Smokes and doors aren't taken into account. The first time a match's Integrity tab opens, every tick is
-read (under a minute). Information-only cheats (radar hacks) usually don't show in a single match.
+A felület az ablakhoz igazodik (2560 × 1440-en körülbelül 30%-kal nagyobb, 3840 × 2160-on 80%-kal), és a kártyák kitöltik a plusz helyet. A **Téma → Megjelenítés** részben kézzel is beállíthatod a méretet.
 
 </details>
 
 <details>
-<summary><b>Each demo is read only once</b></summary>
+<summary><b>Automatikus meccsletöltés</b></summary>
 
 <br>
 
-Demos are recognized by their content (size plus a hash of the first and last 256 KB), not their file name,
-so renaming, moving or copying one never makes DemoLab read it again. Results live in
-`%APPDATA%\cs2-demolab\demo-data`. They are raw facts (kills, damage, shots, grenades with positions) and
-stats are computed when shown, so new stats or formula changes don't need a re-read. Demos are re-read only
-when an update changes what is extracted.
+A **Letöltések** oldal összegyűjti a meccseidet a Steamből, és az új demókat a CS2 `replays` mappájába menti:
 
-The radar images come from CS2's files and are bundled in `src/renderer/radar`. After Valve changes a map,
-regenerate them with `node scripts/extract-radars.js <Source2Viewer-CLI.exe> <...gamecsgo>` (Source2Viewer's
-`cli-windows-x64.zip` from [its releases](https://github.com/ValveResourceFormat/ValveResourceFormat/releases)).
+1. **Steam Community meccstörténet** (a saját privát Personal Game Data oldalaid). Ez az **egyetlen** hely, ahol a **Scrimmage** és **Rush** replayek is szerepelnek. Kattints egyszer a **Bejelentkezés a Steambe** gombra: a Steam saját bejelentkező ablaka nyílik meg külön ablakban, így a program soha nem látja a jelszavadat. A **Kijelentkezés** törli a bejelentkezést.
+2. **A Valve legutóbbi meccseinek listája** a már futó Steam-kliensen keresztül, hasonlóan a CS2 Watch füléhez. Csak akkor működik, ha a CS2 zárva van; az ellenőrzés alatt a Steam körülbelül 5 másodpercig úgy mutatja, hogy CS2-ben játszol.
+
+- Az ellenőrzés 30 percenként történik, vagy azonnal az **Ellenőrzés most** gombbal.
+- A már más néven meglévő demókat felismeri (térkép, roundok és játékosok alapján), így nem tölti le őket kétszer.
+- Egy törölt vagy áthelyezett demót a program soha nem tölt le újra automatikusan (a **Letöltés újra** gomb továbbra is működik).
+- A Valve néhány hét után törli a replayeket, ezért csak a közelmúlt meccseit tudod letölteni.
+
+> A Rush demók nem támogatottak a demóparserben, még akkor sem, ha a Steam listázza őket.
+
+</details>
+
+<details id="demomappak">
+<summary><b>Demó mappák</b>: további helyek a demóknak</summary>
+
+<br>
+
+A DemoLab alapból a CS2 saját `replays` mappáját figyeli. Ha más helyen is tartasz demókat (például scrimmeket, community szerveres meccseket vagy régebbi meccseket külső merevlemezen), a **Beállítások → Demó mappák** részben a **Mappa hozzáadása** gombbal adhatsz hozzá további mappákat.
+
+- A program a hozzáadott mappákat is átnézi az új demók után, és amíg a DemoLab fut, az új `.dem` fájlokat is figyeli bennük.
+- A beállítás elmentődik, és a program újraindítása után is megmarad.
+- A demókat nem a fájlnevük, hanem a tartalmuk alapján azonosítja a program (méret és az első/utolsó 256 KB hash-e), ezért átnevezés, áthelyezés vagy másolás után általában nem kell újraolvasni őket.
+- Ha ugyanazt a demót két mappában is megtartod, a lista külön fájlként is mutathatja őket, de a feldolgozott elemzést közösen használják.
+- Külső meghajtón lévő mappánál a meghajtónak csatlakozva és elérhetőnek kell lennie, amikor a program be akarja olvasni. Ha futás közben kihúzod és visszadugod, a legbiztosabb újraindítani a DemoLabot.
 
 </details>
 
 <details>
-<summary><b>Demo parser (pinned build)</b></summary>
+<summary><b>Új meccsek</b>: automatikus feldolgozás</summary>
 
 <br>
 
-DemoLab ships Windows x64 and Linux x64 NAPI builds in `vendor/demoparser2/` from pinned upstream
-[LaihoE/demoparser](https://github.com/LaihoE/demoparser) commit `857808f`
-(`vendor/demoparser2/BASE_COMMIT`). They include the latest CS2 demo fixes (including the build 14197 `fixed8`
-encoder) and are built on GitHub Actions runners (`windows-latest` and `ubuntu-latest`) by
-`.github/workflows/parser.yml`, with their SHA-256 hashes recorded in `vendor/demoparser2/SHA256SUMS`.
-Rush-specific parser patches were dropped; Rush demos are not a supported parser target.
+Egy új demót – akár a Letöltésekből, a CS2 Watch füléről vagy egy demó mappába másolva érkezik – a program azonnal beolvas és elemez. Windowson egy értesítés is megjelenik, amely összegzi: pontszám, a saját K–D-d, rating és ADR, a klippelhető highlightok és a leggyakoribb halálhibád. Az értesítésre kattintva megnyílik a meccs. Amíg a CS2 fut, ez alacsonyabb prioritással, kevesebb magon történik. A **Beállítások → Új meccsek** részben bármelyik funkció kikapcsolható.
 
-`src/lib/parser.js` loads the platform-matching vendored binary and falls back to the npm package if it can't
-load (for example without the Visual C++ runtime); `DEMOLAB_PARSER=npm` forces the fallback. Demos the parser
-rejected are tried again when `BASE_COMMIT` changes. The `Parser` workflow verifies the upstream commit, builds
-with pinned Rust `1.100.1`, stages the addon, and records its SHA-256; download the workflow artifacts to update
-the vendored binaries and checksum pin.
+</details>
+
+<a id="hibaelharitas"></a>
+
+## 🧰 Hibaelhárítás
+
+| Probléma                                                             | Megoldás                                                                                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| „A CS2 már normál módban fut”                                        | Zárd be teljesen a CS2-t (a Steamben is ellenőrizd, hogy nem fut), majd kattints újra a **Felvétel** gombra |
+| A CS2 megnyílik, de nem vesz fel, vagy CS2-frissítés után összeomlik | Frissítsd a HLAE-t a **Beállítások → Felvétel** részben                                                     |
+| Az első klip közvetlenül a CS2 megnyílása után hibás lesz            | Növeld a **CS2 indítási várakozás** értékét a **Beállítások → Haladó időzítés és parancsok** részben        |
+| „A HLAE nem készített videofájlt”                                    | Ellenőrizd az ffmpeg elérési útját a **Beállítások → Kimenet** részben                                      |
+| A felvétel hosszú szüneteket vág ki a clutchok közben                | Növeld a **Hosszabb szünetek kivágása, mint** értékét a **Beállítások → Highlights** részben (pl. 60 s)     |
+| A Steam Community bejelentkezés nem marad meg                        | Nézd meg a `%APPDATA%\cs2-demolab\demolab.log` fájlt                                                        |
+| Egy demó nem olvasható                                               | Lehet, hogy olyan játékmódból származik, amelyet a demóparser még nem ismer                                 |
+
+<a id="motor"></a>
+
+## ⚙️ A motor működése
+
+<details>
+<summary><b>Hogyan működik a felvétel</b></summary>
+
+<br>
+
+- A CS2 HLAE-n keresztül, ablakban, `-insecure` (nincs VAC-szerver) és `-afxFixNetCon` kapcsolóval indul, és a program a konzolportján keresztül vezérli. A CS2-nek nem kell fókuszban lennie.
+- A HLAE `mirv_streams` része közvetlenül a motortól veszi a képkockákat rögzített képsebességgel (alapból 60 fps), és ffmpeg-gel kódolja őket; a `mirv_cmd` a pontos demótickre indítja és állítja le a felvételt.
+- A felvétel végén a CS2 **mindig bezáródik**. Soha ne használj HLAE-s vagy `-insecure` CS2-munkamenetet online meccshez.
+- A HLAE-nek illeszkednie kell a telepített CS2 verziójához. A DemoLab rögzített, ellenőrzőösszeggel védett HLAE-kiadást használ; ha CS2-frissítés után újabb kiadás kell, frissítsd a rögzített verziót a `src/lib/hlae.js` fájlban, és telepítsd a **Beállítások → Felvétel** részből.
+- A HLAE-t először a `%APPDATA%\cs2-demolab\hlae` mappában, majd a projekt `tools\hlae` mappájában keresi a program (a **Tallózás** más mappát is kiválaszt).
+
+</details>
+
+<details id="integrity-ellenorzes">
+<summary><b>Integrity ellenőrzés</b></summary>
+
+<br>
+
+Az Integrity oldal nem bizonyíték, hanem átnézésre érdemes pillanatok gyűjteménye; mindegyik megnyitható a 2D replay-ben vagy a CS2-ben az adott játékos POV-jából. Az „ismeretlen” ellenfél olyan, aki a fal mögött van, a csapatból senki sem látta, a radaron sem jelent meg 2 másodpercig, és csendben van (nem hallatszik lépte vagy lövés a hallótávolságon belül).
+
+- **No-mouse aim**: a nézet ráugrik egy ellenségre, és a játékos lő, miközben a rögzített egérmozgás nem magyarázza az elfordulást.
+- **Fal mögötti követés**: a crosshair követ egy ismeretlen, fal mögötti ellenséget.
+- **Fal mögé célzás**: milyen gyakran áll a crosshair ismeretlen, fal mögötti ellenségen a lobbyhoz képest.
+- **Előre odatartott crosshair**: milyen gyakran van már a crosshair az ismeretlen ellenségen abban a pillanatban, amikor láthatóvá válik.
+- **Falon át mért találatok**: találatok fal mögötti ismeretlen ellenségen.
+
+A küszöbértékek 532 játékos-meccs alapján lettek meghatározva; a normál játékosok közül nagyjából minden 70. kap „szokatlan” jelzést. A látótér-számítás minden térkép collision meshét használja a [awpy-data](https://github.com/pnxenopoulos/awpy-data) projektből (47 MB, egyszer letöltve, a rögzített kiadás SHA-256 ellenőrzőösszegével). Enélkül a játék radarja által jelzett láthatóság számít, amely elmarad a gyors peekektől. A smoke-okat és az ajtókat nem veszi figyelembe. Amikor egy meccs Integrity füle először megnyílik, a program végigolvassa az összes ticketet (kevesebb mint egy perc). A csak információt adó csalások (például radarhackek) egyetlen meccsben általában nem mutatkoznak.
 
 </details>
 
 <details>
-<summary><b>Updates and releases</b></summary>
+<summary><b>Minden demót csak egyszer olvasunk be</b></summary>
 
 <br>
 
-An installed DemoLab checks for a new [GitHub release](https://github.com/k0valik/demo_lab/releases) at
-start and every 6 hours, downloads it in the background (checked against GitHub's sha256) and shows an
-**Update** button in the top bar that restarts into the new version. Otherwise it installs when you close
-DemoLab. Matches, settings, lineups and the install folder are kept. **Settings → Updates** has the release
-notes, "Check now" and the on/off switch. Run from the source, DemoLab only reports new releases (`git pull` to update).
+A demókat a tartalmuk alapján azonosítja a program (méret, valamint az első és az utolsó 256 KB hash-e), nem a fájlnevük alapján. Ezért az átnevezés, áthelyezés vagy másolás soha nem kényszeríti újraolvasásra a DemoLabot. Az eredmények a `%APPDATA%\cs2-demolab\demo-data` mappában vannak. Ezek nyers tények (killek, sebzés, lövések, gránátok pozícióval), a statisztikák pedig megjelenítéskor számítódnak ki, így az új statisztikák vagy képletváltozások nem igényelnek újraolvasást. A demókat csak akkor olvassa be újra a program, ha egy frissítés megváltoztatja, mit kell kiolvasni belőlük.
 
-To publish a release: raise `version` in `package.json`, commit and push, then run `pnpm run release`
-(notes from the commits) or `pnpm run release -- notes.md`.
-It builds the installer and uploads it to a new `v<version>`
-release with the GitHub CLI (`gh`).
+A radarképek a CS2 fájljaiból származnak, és a `src/renderer/radar` mappában vannak csomagolva. Miután a Valve megváltoztat egy térképet, regenerálhatod őket a `node scripts/extract-radars.js <Source2Viewer-CLI.exe> <...gamecsgo>` paranccsal (a Source2Viewer `cli-windows-x64.zip` csomagja [a Source2Viewer kiadásai oldaláról](https://github.com/ValveResourceFormat/ValveResourceFormat/releases) tölthető le).
 
 </details>
 
 <details>
-<summary><b>Project layout</b></summary>
+<summary><b>A Highlight Studio működése</b></summary>
 
 <br>
 
-```
-src/main.js              Electron main process, IPC
-src/lib/demo.js          Demo → rounds/rosters/kills/damage/shots/grenades (demoparser2, in a worker)
-src/lib/store.js         Content-based demo ids, parsed data, failures and custom names on disk
-src/lib/stats.js         Scoreboard (KAST, ≈Rating 2.0, trades, clutches…) and duels
-src/lib/heat.js          Heatmap points per player (or everyone), grenades with their throw spot
-src/lib/profile.js       Your per-match summary for the overview and the Maps page
-src/lib/rounds.js        Money, loadouts, callouts per round; positions and grenades at each kill
-src/lib/deaths.js        Death review: tags for every death
-src/lib/utility.js       Utility lineups on disk, share codes
-src/lib/lineupImages.js   Lineup image validation and backup coordination
-src/lib/training.js      HLAE training sessions, scenario recording and live game state
-src/lib/drills.js        Training definitions and angles extracted from demos
-src/lib/scenarios.js     Saved scenarios, map heights and share codes
-src/lib/botBrains.js     Bot behaviour trees for drills and scenarios
-src/lib/drillStats.js    Training demo analysis and scores
-src/lib/track.js         Sampled player positions for the 2D replay
-src/lib/integrity.js     Aim/visibility anomalies per player (Integrity tab) and their scoring
-src/lib/geometry.js      Map collision meshes (awpy-data download) and line-of-sight ray casts
-src/lib/parser.js        Loads the vendored demo parser (or the npm package one)
-src/lib/highlights.js    Multi-kill / clutch / special-kill detection, clip segments
-src/lib/hlae.js          Starting CS2 through HLAE, console port, HLAE updates
-src/lib/recorder.js      Playback + recording orchestration
-src/lib/ffmpeg.js        Mux, join, montage, thumbnails
-src/lib/matches.js       Match downloads (gcWorker.js: Valve's list, community.js: Steam Community)
-src/lib/inventory.js     Inventory, pricing and Steam sales refreshes
-src/lib/gallery.js       Published highlights pages and clip uploads
-src/lib/steam.js         Finding Steam, CS2 and the logged-in account
-src/lib/updater.js       DemoLab's own updates from GitHub releases
-src/renderer/            UI (radar/: bundled radar images and their world coordinates)
-scripts/extract-radars.js  Regenerates src/renderer/radar from a CS2 install
-scripts/dist.js          Builds the installer (pnpm run dist)
-scripts/release.js       Publishes it as a GitHub release (pnpm run release)
+A Highlight Studio nem egyszerű videóvágó. A demókból kiolvasott nyers tényekből először közös jelöltlistát készít minden résztvevőnek, majd a kiválasztott stack szerint rangsorolja és jeleníti meg őket. A jelöltek lehetnek egyedi killek vagy összetartozó sorozatok is, így egy roundból több klipjavaslat is származhat.
+
+A feldolgozás rétegei:
+
+```text
+.dem fájl
+  → egyszeri beolvasás és gyorsítótár
+  → nyers játéktények
+  → killek és környezeti információk
+  → pillanat- és sorozatjelöltek
+  → rangsorolt, magyarázható Highlight Studio lista
+  → kézzel kiválasztott felvételi sor
+  → HLAE/CS2 + ffmpeg
+  → helyi klipkönyvtár
 ```
 
+A jelöltek pontosan tárolják, melyik demóhoz, játékoshoz, roundhoz és időpillanathoz tartoznak. A rangsorolás súlyai és küszöbértékei finomíthatók anélkül, hogy minden demót újra kellene olvasni. A cél nem az, hogy a program eldöntse, mi kerüljön a végső videóba, hanem hogy a manuális átnézés és válogatás lényegesen gyorsabb legyen.
+
 </details>
+
+<details>
+<summary><b>Demo parser (rögzített build)</b></summary>
+
+<br>
+
+A DemoLab Windows x64 és Linux x64 NAPI buildet szállít a `vendor/demoparser2/` mappában, a rögzített upstream [LaihoE/demoparser](https://github.com/LaihoE/demoparser) `857808f` commitjából (`vendor/demoparser2/BASE_COMMIT`). Ezek tartalmazzák a legújabb CS2-demójavításokat (köztük a build 14197 `fixed8` encoderét), és a GitHub Actions `windows-latest` és `ubuntu-latest` futtatóin készülnek a `.github/workflows/parser.yml` segítségével; a SHA-256 hash-eiket a `vendor/demoparser2/SHA256SUMS` tartalmazza. A Rush-specifikus parserjavítások kikerültek; a Rush demók nem támogatott parser-célpontok.
+
+A `src/lib/parser.js` betölti a platformhoz illeszkedő mellékelt binárist, és ha az nem tölthető be (például a Visual C++ futtatókörnyezet hiányában), visszaesik az npm-csomagra; a `DEMOLAB_PARSER=npm` a visszaesést kényszeríti ki. Azokat a demókat, amelyeket a parser korábban elutasított, a `BASE_COMMIT` változásakor újra próbálja. A `Parser` workflow ellenőrzi az upstream commitot, a rögzített Rust `1.100.1` verzióval épít, összeállítja az addont, és feljegyzi a SHA-256 hash-ét; a mellékelt binárisok és az ellenőrzőösszeg frissítéséhez töltsd le a workflow artifactjait.
+
+</details>
+
+<details>
+<summary><b>Frissítések és kiadások</b></summary>
+
+<br>
+
+A telepített DemoLab induláskor és 6 óránként új [GitHub-kiadást](https://github.com/k0valik/demo_lab/releases) keres, letölti a háttérben (a GitHub SHA-256 hash-ével ellenőrizve), és egy **Frissítés** gombot jelenít meg a felső sávban; erre kattintva újraindul a frissített verzióval. Egyébként a DemoLab bezárásakor települ. A meccsek, a beállítások, a lineupok és a telepítési mappa megmaradnak. A **Beállítások → Frissítések** részben megtalálod a kiadási megjegyzéseket, az „Ellenőrzés most” gombot és a be- és kikapcsolót. Forrásból futtatva a DemoLab csak jelzi az új kiadásokat (`git pull` a frissítéshez).
+
+Kiadás publikálásához emeld meg a `version` értékét a `package.json` fájlban, commitolj és pusholj, majd futtasd a `pnpm run release` parancsot (a megjegyzések a commitokból származnak), vagy a `pnpm run release -- notes.md` parancsot. A program felépíti a telepítőt, és a GitHub CLI-vel (`gh`) feltölti egy új `v<version>` kiadáshoz.
+
+</details>
+
+<details>
+<summary><b>Projekt felépítése</b></summary>
+
+<br>
+
+```text
+src/main.js                         Electron főfolyamat és IPC
+src/preload.js                      A felület felé szóló biztonságos API
+src/lib/demo.js                     Demó → roundok, játékosok, killek, sebzés, lövések, gránátok
+src/lib/store.js                    Tartalom alapú demóazonosítók, gyorsítótár és egyéni nevek
+src/lib/stats.js                    Scoreboard, KAST, ≈Rating 2.0, trade-ek, clutchok és párbajok
+src/lib/heat.js                     Heatmap pontok játékosonként (vagy mindenkihez), gránátok dobáshellyel
+src/lib/profile.js                  Meccsenkénti összegzés az Áttekintéshez és a Térképekhez
+src/lib/rounds.js                   Pénz, felszerelés és calloutok roundonként; pozíciók és gránátok killenként
+src/lib/deaths.js                   Halál-elemzés és címkék
+src/lib/aim.js / weapons.js         Aim-, fegyver- és találati statisztikák
+src/lib/highlightCandidates.js      Pillanat- és sorozatjelöltek
+src/lib/highlightAnalysis.js        Közös jelöltlista és stack szerinti rangsorolás
+src/lib/highlightRanking.js         Magyarázható pontozás és küszöbértékek
+src/lib/highlightSnapshots.js       Nyers játékosállapot a killtickekben
+src/lib/matchStacks.js              Meccsenként mentett stackek
+src/lib/integrity.js                Aim- és láthatósági anomáliák játékosonként
+src/lib/geometry.js / sight.js      Térkép collision mesh (awpy-data) és látótér-számítás
+src/lib/parser.js                   A mellékelt demóparser betöltése
+src/lib/hlae.js                     CS2 indítása HLAE-n keresztül, konzolport, HLAE-frissítés
+src/lib/recorder.js                 Lejátszás és felvétel vezérlése
+src/lib/ffmpeg.js                   Mux, összefűzés, montázs, miniatűrök
+src/lib/matches.js / gcWorker.js    Meccsletöltés (Valve és Steam Community)
+src/lib/training.js                 HLAE-s tréningmunkamenetek és forgatókönyv-felvétel
+src/lib/drills.js / scenarios.js    Gyakorlatok, forgatókönyvek és megosztási kódok
+src/lib/botBrains.js                Botviselkedés gyakorlatokhoz és forgatókönyvekhez
+src/lib/drillStats.js               Tréningdemók elemzése és pontozása
+src/lib/track.js                    2D replay-hez mintavételezett játékospozíciók
+src/lib/utility.js / lineupImages.js Utility lineupok, megosztási kódok, képek mentése
+src/lib/inventory.js / investments.js Inventory, árazás és befektetések
+src/lib/gallery.js                  Közzétett highlights-oldalak és klipfeltöltések
+src/lib/steam.js / steamClient.js   Steam, CS2 és a bejelentkezett fiók felismerése
+src/lib/updater.js                  DemoLab-frissítések a GitHub kiadásaiból
+src/renderer/                       Felület (radar/: beépített radarképek és koordináták)
+scripts/extract-radars.js           Radarképek újragenerálása CS2-telepítésből
+scripts/dist.js                     Telepítő készítése (pnpm run dist)
+scripts/release.js                  Kiadás publikálása (pnpm run release)
+scripts/screenshots.js              Képernyőképes ellenőrzés Linuxon
+```
+
+</details>
+
+---
+
+<sub>_Nyílt forráskódú megjegyzés: ez a projekt a [Ze-Chr0ME/demo_lab](https://github.com/Ze-Chr0ME/demo_lab) különálló, teljesen leválasztott forkja (hard detached fork). Nem követi az upstream kiadásokat, és nem nyújt upstream támogatást vagy kompatibilitást; a forkot [k0valik](https://github.com/k0valik) tartja karban._</sub>
