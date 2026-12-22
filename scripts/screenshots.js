@@ -36,6 +36,28 @@ const PAGE_DEFS = [
     timeout: 30000,
     wait: 1200
   },
+  {
+    name: 'highlights-by-match',
+    eval: "showView('highlights'); setTimeout(() => { state.hl.sort = 'match'; state.hl.limit = 60; renderHighlights(false); }, 900)",
+    waitFor:
+      "state.hl && !state.hl.loading && state.hl.items !== null && state.hl.sort === 'match' && !!document.querySelector('.hl-match-group')",
+    timeout: 30000,
+    wait: 1200
+  },
+  {
+    name: 'highlights-queued',
+    eval: "showView('highlights'); setTimeout(() => { const items = state.hl.items || []; for (const item of items.slice(0, 2)) state.hl.queue.set(JSON.stringify([item.demo.id, item.player.steamid, item.highlight.id]), item); state.hl.queueOpen = true; renderHighlights(false); }, 900)",
+    waitFor: 'state.hl && !state.hl.loading && state.hl.items !== null && state.hl.queue.size > 0',
+    timeout: 30000,
+    wait: 1200
+  },
+  {
+    name: 'highlights-match',
+    eval: "showView('highlights'); const hlMatchPoll = setInterval(() => { const cards = document.querySelectorAll('.hl-match-card:not(.hl-match-all)'); if (state.hl?.items && cards[1]) { clearInterval(hlMatchPoll); cards[1].click(); } }, 200)",
+    waitFor: 'state.hl && !state.hl.loading && state.hl.items !== null && !!state.hl.demo',
+    timeout: 30000,
+    wait: 1000
+  },
   { name: 'aim', eval: "showView('aim')", wait: 1200 },
   { name: 'maps', eval: "showView('maps')", wait: 1200 },
   { name: 'compare', eval: "showView('compare')", wait: 1200 },

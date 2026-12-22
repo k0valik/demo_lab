@@ -1742,7 +1742,15 @@ function registerIpc() {
       if (needsMoves(d.id)) noMoves.push(d.path);
       const a = analysis(d.path, data, me);
       if (!a.playerFound) continue;
-      const demo = { id: d.id, path: d.path, name: d.name, customName: d.customName, date: d.date };
+      const demo = {
+        id: d.id,
+        path: d.path,
+        name: d.name,
+        customName: d.customName,
+        date: d.date,
+        mode: gameMode(data),
+        rounds: Array.isArray(data.rounds) ? data.rounds.length : null
+      };
       for (const { segments, ...highlight } of a.highlights) {
         items.push({ demo, map: data.map, score: a.score, player: a.player, highlight: { ...highlight, segmentCount: segments.length } });
       }

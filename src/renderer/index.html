@@ -37,6 +37,11 @@
             <path d="M4 4h6.5v7H4zM13.5 4H20v4h-6.5zM13.5 11H20v9h-6.5zM4 14h6.5v6H4z" /></svg
           ><span class="nav-lbl">Overview</span>
         </button>
+        <button class="nav-btn hl-nav-btn" data-view="highlights" title="Highlights">
+          <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg
+          ><span class="nav-lbl">Highlights</span><span class="nav-count" id="hlCount"></span>
+        </button>
         <div class="nav-group" data-group="matches">
           <button class="nav-btn nav-head" data-view="matches" aria-haspopup="menu" title="Matches">
             <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -90,27 +95,12 @@
             <circle cx="12" cy="12" r=".6" fill="currentColor" /></svg
           ><span class="nav-lbl">Training</span><span id="utilCount" style="display: none"></span>
         </button>
-        <div class="nav-group" data-group="media">
-          <button class="nav-btn nav-head" data-view="highlights" aria-haspopup="menu" title="Media">
-            <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="2.5" />
-              <path d="m10 9.2 5 2.8-5 2.8z" fill="currentColor" /></svg
-            ><span class="nav-lbl">Media</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
-          </button>
-          <div class="nav-menu" role="menu">
-            <button class="nav-btn nav-item" role="menuitem" data-view="highlights">
-              <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg
-              ><span class="nav-lbl">Highlights</span><span class="nav-count" id="hlCount"></span>
-            </button>
-            <button class="nav-btn nav-item" role="menuitem" data-view="clips">
-              <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3.5" y="4" width="17" height="16" rx="2" />
-                <path d="M7.5 4v16M16.5 4v16M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4" /></svg
-              ><span class="nav-lbl">Clips</span><span class="nav-count" id="clipCount"></span>
-            </button>
-          </div>
-        </div>
+        <button class="nav-btn" data-view="clips" title="Clips">
+          <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="4" width="17" height="16" rx="2" />
+            <path d="M7.5 4v16M16.5 4v16M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4" /></svg
+          ><span class="nav-lbl">Clips</span><span class="nav-count" id="clipCount"></span>
+        </button>
         <div class="nav-group" data-group="skins">
           <button class="nav-btn nav-head" data-view="inventory" aria-haspopup="menu" title="Skins">
             <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
