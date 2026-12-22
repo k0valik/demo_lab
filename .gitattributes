@@ -8,5 +8,6 @@
 *.ico binary
 *.node binary
 *.zip binary
+*.tar.xz binary
 *.dem binary
 *.dem.info binary

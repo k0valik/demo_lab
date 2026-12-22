@@ -75,7 +75,9 @@
           "from": "build/ffmpeg",
           "to": "ffmpeg",
           "filter": [
-            "ffmpeg.exe"
+            "ffmpeg.exe",
+            "*.dll",
+            "LICENSE.txt"
           ]
         },
         {
@@ -104,7 +106,8 @@
           "from": "build/ffmpeg",
           "to": "ffmpeg",
           "filter": [
-            "ffmpeg"
+            "ffmpeg",
+            "LICENSE.txt"
           ]
         }
       ]

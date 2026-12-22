@@ -11,6 +11,8 @@ function resolve(custom) {
   if (custom) candidates.push(custom);
   // The installer ships ffmpeg in resources/ffmpeg (package.json → build.extraResources).
   if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+  // Source runs can use the extracted build from scripts/dist.js without installing ffmpeg globally.
+  candidates.push(path.join(__dirname, '..', '..', 'build', 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
   if (windows) {
     try {
       const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
