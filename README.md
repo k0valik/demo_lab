@@ -457,7 +457,8 @@ supported parser target.
 `src/lib/parser.js` falls back to the npm package if the vendored build can't load (for example without the
 Visual C++ runtime); `DEMOLAB_PARSER=npm` forces the fallback. Demos the parser rejected are tried again when
 `BASE_COMMIT` changes. The `Parser` workflow verifies the upstream commit, builds with pinned Rust `1.100.1`,
-stages the addon, and checks its checksum; download the workflow artifact to update the vendored binary.
+stages the addon, and records its SHA-256; download the workflow artifact to update the vendored binary and
+checksum pin.
 
 </details>
 
