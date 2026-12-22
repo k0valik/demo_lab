@@ -18,6 +18,7 @@ This is a small, private-ish tool for a few friends. Optimize for speed of itera
 - **Keep the trust boundary clean.** No credential exfiltration, no hidden network calls, no auto-updates from upstream. Retained sensitive local features (Steam login/inventory/download, cookie partitions) stay explicit and local; only CS.Money/FACEIT are removed (ADR-0015).
 - **Inherited-feature freeze.** Active development is the demo creation/parsing/demo-intelligence pipeline. Do not iterate on, redesign, update or expand inherited upstream features (Steam login/inventory/comparison/downloads, training, gallery/sharing, HLTV, 3D viewer, themes) unless they block the core workflow or have a security issue.
 - **Tooling bootstrap is done; app code is still unbuilt/unrun.** Do not build the installer or run the app unless the user asks; planning/docs work can continue.
+- **Static-first validation (ADR-0017).** Real-life validation with the actual Steam user/app/CS2/HLAE is delayed. Work from web research, CS2/Half-Life wikis, known CS2 repos, a local upstream `LaihoE/demoparser` clone and prior-art repos; log sources/findings in `fork_docs/references.md`. Verify what can be verified with source/tests; label runtime assumptions clearly. Never ask for, inspect or print real credentials; Steam login/storage smoke tests stay deferred.
 
 ## Local gate
 

@@ -19,6 +19,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`demoparser.md`](demoparser.md) — parser integration strategy, pinning and rebuild plan.
 - [`ci-validation.md`](ci-validation.md) — Windows validation, GitHub Actions, Docker/CI options.
 - [`web-exposure.md`](web-exposure.md) — investigation: can the app become an HTTPS page hosted in Docker? (deferred)
+- [`references.md`](references.md) — static-first research log: CS2/Half-Life wikis, known CS2 repos, local demoparser upstream clone, prior-art repos.
 
 ## ADRs
 
@@ -38,6 +39,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0014-davinci-handoff-and-export.md`](adr/0014-davinci-handoff-and-export.md) — accepted: clips + metadata for DaVinci; inherited sharing stays
 - [`adr/0015-active-development-focus.md`](adr/0015-active-development-focus.md) — accepted: centralized app, demo-intelligence focus, inherited-feature freeze
 - [`adr/0016-team-wide-highlight-generation.md`](adr/0016-team-wide-highlight-generation.md) — accepted direction: generate/review/record highlights for all tracked team players, not only logged-in user
+- [`adr/0017-static-first-validation.md`](adr/0017-static-first-validation.md) — accepted: static-first development/reference-driven validation; real-life Steam/app validation delayed
 
 ## Status snapshot (2026-12-22)
 
@@ -46,3 +48,4 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - Version policy: exact pins only; no ranges, no `latest`. HLAE gets an exact version + SHA-256.
 - Bootstrap baseline: pnpm lockfile + 7-day release-age policy, Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, Windows/Linux CI, CodeQL, Dependency Review, clean `pnpm audit`. See [`tooling.md`](tooling.md).
 - Scope/design baseline: centralized "my CS2" app; active development on demo parsing/intelligence/highlights; highlights generated for all tracked roster players (3–5 team), not only the logged-in user (ADR-0016); only CS.Money + FACEIT (+ upstream updater detachment) removed; Steam login/inventory/comparison and other inherited features retained/frozen (ADR-0015). No product/app features have been stripped or implemented yet.
+- Validation mode: static-first (ADR-0017). Real Steam login/app/CS2/HLAE validation is delayed; research is tracked in [`references.md`](references.md).

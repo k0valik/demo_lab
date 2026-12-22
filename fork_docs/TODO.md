@@ -30,7 +30,7 @@ Ordered working list. Check items off as they land; keep it short.
 - [x] Push to GitHub so Dependabot/CI/CodeQL/dependency-review run (remote `main` at `0b7ee8a`; pushing works via user `GH_TOKEN`, never print credentials).
 - [ ] Check the first CI/CodeQL/Dependabot runs after push and resolve any failures.
 - [ ] Pin HLAE to an exact release version + archive SHA-256; remove `releases/latest` / size-only update behavior.
-- [ ] Manually smoke-test real Steam login/storage flow with the `steam-appticket 2.0.1` override (Steam login/inventory/download remain per ADR-0015).
+- [ ] Deferred until real-life validation (ADR-0017): manually smoke-test real Steam login/storage flow with the `steam-appticket 2.0.1` override (Steam login/inventory/download remain per ADR-0015). Until then, study upstream source/tests statically and keep tests/mocks green.
 - [ ] Let Dependabot handle future bumps; verify its PRs pass `pnpm check` + audit.
 
 ## Phase 3 — narrow removal scope
@@ -57,10 +57,17 @@ Ordered working list. Check items off as they land; keep it short.
 
 ## Phase 5 — parser, CI, web investigation
 
+- [ ] Clone `LaihoE/demoparser` upstream locally at an exact commit for static source study/patch work; log findings in [`references.md`](references.md).
 - [ ] Pick a later `LaihoE/demoparser` checkout, rebuild the native parser reproducibly, and remove/replace the vendored prebuilt binary. See [`demoparser.md`](demoparser.md).
-- [ ] Add parser rebuild validation / friendly demo corpus tests; keep Windows CI validation and decide installer build in CI. See [`ci-validation.md`](ci-validation.md).
+- [ ] Add parser rebuild validation / friendly demo corpus tests; keep Windows CI validation and decide installer build in CI. See [`ci-validation.md`](ci-validation.md). Real-demo/Steam/HLAE validation is deferred (ADR-0017).
 - [ ] Pin/record map geometry release/hash and confirm offline fallback behavior.
 - [ ] Deferred: spike headless-core + browser-UI split only if Linux/Docker/LAN review is still worth it. See [`web-exposure.md`](web-exposure.md).
+
+## Research / prior art (static-first, ADR-0017)
+
+- [ ] Maintain [`references.md`](references.md) with CS2/Half-Life wiki pages, known CS2 repos, local `LaihoE/demoparser` clone commit and findings, and prior-art repos brought by the user (URL/commit/license/borrowed ideas).
+- [ ] Cross-check parser event/property names and game semantics against references; add unit tests/fixtures where possible; mark inferred/runtime-unverified behavior.
+- [ ] Deferred runtime validation backlog: real Steam login/storage, real friendly demo corpus parsing/analysis, HLAE/CS2 + ffmpeg recording, DaVinci manifest workflow.
 
 ## Later / keep in mind
 

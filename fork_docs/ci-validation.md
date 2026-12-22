@@ -40,9 +40,10 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 - Electron smoke/start test if feasible.
 - Installer packaging once release/rebranding is ready.
 - Keep CI fast; this is a small friend tool, not a production matrix.
+- **Static-first phase (ADR-0017):** real Steam login/storage, real friendly-demo parsing/analysis, HLAE/CS2 recording and DaVinci handoff validation are deferred. Until then, rely on source study/references, unit tests/fixtures and CI; label runtime assumptions as unverified.
 
 ## Open questions
 
 - Do we build the Windows installer in CI or locally on a Windows machine?
-- How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows.)
+- How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows, deferred per ADR-0017.)
 - Do we keep Rust `replay/` and add `cargo check/build` to CI? It stays as an inherited feature; no Cargo CI by default unless we touch it.

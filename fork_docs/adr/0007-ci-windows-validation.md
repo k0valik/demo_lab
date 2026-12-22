@@ -14,7 +14,7 @@ Development happens on Linux; the friend runs Windows 10/11. The app uses a Wind
 - Separate blocking `pnpm audit --audit-level high` job; Dependabot manages updates; CodeQL and Dependency Review are configured for the public repo.
 - Pin actions by full commit SHA and toolchain versions (ADR-0009).
 - Treat Windows Docker containers as optional: Linux cannot run Windows containers; only revisit if a clean Windows container build is actually needed.
-- Recording via HLAE/CS2 remains a manual Windows smoke test, not CI-automatable for now.
+- Recording via HLAE/CS2 remains a manual Windows smoke test, not CI-automatable for now. Real Steam login, real-demo and HLAE/CS2 validation are deferred during the static-first phase (ADR-0017).
 - The Rust 3D viewer is inherited/frozen (ADR-0015); do not add Cargo CI by default unless we start touching it.
 - When the parser rebuild lands, validate the pinned parser build on Windows CI or a documented Windows build step.
 
@@ -28,4 +28,6 @@ Development happens on Linux; the friend runs Windows 10/11. The app uses a Wind
 
 - [`../ci-validation.md`](../ci-validation.md)
 - [`../tooling.md`](../tooling.md)
+- [`../references.md`](../references.md)
 - [`0009-version-pinning.md`](0009-version-pinning.md)
+- [`0017-static-first-validation.md`](0017-static-first-validation.md)
