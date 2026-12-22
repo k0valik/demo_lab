@@ -65,8 +65,11 @@ Ordered working list. Check items off as they land; keep it short.
 
 ## Research / prior art (static-first, ADR-0017)
 
-- [ ] Maintain [`references.md`](references.md) with CS2/Half-Life wiki pages, known CS2 repos, local `LaihoE/demoparser` clone commit and findings, and prior-art repos brought by the user (URL/commit/license/borrowed ideas).
+- [ ] Maintain [`references.md`](references.md) with CS2/Half-Life wiki pages, known CS2 repos, local `LaihoE/demoparser` (`https://github.com/LaihoE/demoparser`) clone commit and findings, and prior-art repos brought by the user (URL/commit/license/borrowed ideas).
 - [ ] Cross-check parser event/property names and game semantics against references; add unit tests/fixtures where possible; mark inferred/runtime-unverified behavior.
+- [ ] Keep real CS2 demos in gitignored `/demos/` (`*.dem`/`*.dem.info` also ignored); never commit real demos.
+- [ ] Plan/implement Windows validation harness: Windows Docker image/container (or Windows host) parses `/demos/` and outputs inspectable normalized `demo-data`/analysis facts; Linux cannot run Windows containers.
+- [ ] Real-life validation under Windows host with CS2 installed: Electron app, real Steam login/storage, HLAE/CS2 + ffmpeg recording, DaVinci manifest workflow.
 - [ ] Deferred runtime validation backlog: real Steam login/storage, real friendly demo corpus parsing/analysis, HLAE/CS2 + ffmpeg recording, DaVinci manifest workflow.
 
 ## Later / keep in mind
