@@ -3594,6 +3594,10 @@
       "en": "Save layout",
       "hu": "Elrendezés mentése"
     },
+    "customize_overview": {
+      "en": "Customize overview",
+      "hu": "Áttekintés testreszabása"
+    },
     "hidden_sections": {
       "en": "Hidden sections",
       "hu": "Rejtett szekciók"

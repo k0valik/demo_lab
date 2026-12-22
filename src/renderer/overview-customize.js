@@ -1,4 +1,4 @@
-/* global OverviewLayout, state, h, icon, toggle, api, toast, renderOverview, $ */
+/* global OverviewLayout, state, h, icon, trKey, toggle, api, toast, renderOverview, $ */
 // Overview editor: Customize turns the Overview itself into the editor. Cards, stat tiles and whole sections are
 // dragged into place, hidden with their eye button and brought back from the Hidden tray. Nothing is saved until Save.
 const OverviewEditor = (() => {
@@ -20,6 +20,18 @@ const OverviewEditor = (() => {
   function open() {
     if (!state.ovEdit) state.ovEdit = { draft: OverviewLayout.normalize(state.settings?.overviewLayout), saving: false, note: '' };
     renderOverview();
+  }
+  // Direct entry point beside the Overview player name; the account menu keeps a secondary shortcut.
+  function button() {
+    const label = trKey('overviewCustomize.customize_overview');
+    return h(
+      'button',
+      { class: 'btn ov-customize-button', type: 'button', title: label, onclick: open },
+      icon(
+        '<rect x="3" y="3" width="8" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="16" width="8" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13.5 20.5v-2.6l5.2-5.2a1.8 1.8 0 0 1 2.6 2.6l-5.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
+      ),
+      label
+    );
   }
   function cancel() {
     if (state.ovEdit?.saving) return;
@@ -522,7 +534,7 @@ const OverviewEditor = (() => {
       cancel();
     });
   }
-  return { open, cancel, save, reset, paused, reorder, step, sortable, editable, chips, hideRatingStat, section, bar };
+  return { open, cancel, save, reset, paused, reorder, step, sortable, editable, chips, hideRatingStat, section, bar, button };
 })();
 const customizeOverview = () => OverviewEditor.open();
 if (typeof module !== 'undefined' && module.exports) module.exports = OverviewEditor;

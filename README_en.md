@@ -201,7 +201,7 @@ The page opens in a browser, and individual clip links can be shared in Discord.
 - **Below:** rating per match, recent matches, clutches (1v1…1v5), opening duels and rounds won per side,
   and multi-kills. Add maps, weapons, teammates and more through **Customize overview**.
 - Filter by mode (5v5, Wingman, Rush), map and period. Click a result or a point on the chart to open the match.
-- **Customize overview** (in the menu under your player card) turns the Overview into an editor. Drag
+- **Customize overview** (beside your player name on the Overview, also in the menu under your player card) turns the Overview into an editor. Drag
   sections, the modules inside them and individual stat tiles to reorder them (or focus a grip and use
   the arrow keys). The eye button hides an item. Hidden sections wait in the **Hidden** tray; hidden
   modules and stats appear as **+** chips beside their section or beside Stats overview. Twenty extra

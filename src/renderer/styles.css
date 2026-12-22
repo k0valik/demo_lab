@@ -19293,3 +19293,31 @@ table.sb {
     display: block;
   }
 }
+
+/* Direct Customize overview entry point beside the Overview player name. */
+.ov-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.ov-customize-button {
+  min-height: 32px;
+  padding: 5px 11px;
+  gap: 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--base) 45%, transparent);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ov-customize-button:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.ov-customize-button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-2);
+}

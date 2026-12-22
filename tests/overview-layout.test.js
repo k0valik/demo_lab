@@ -104,6 +104,7 @@ function renderer(saved, ovEdit = null) {
     OverviewEditor: {
       paused: () => false,
       bar: () => h('editbar'),
+      button: () => h('button', { class: 'btn ov-customize-button' }, 'Customize overview'),
       chips: () => null,
       editable: node => node,
       sortable: node => node,
@@ -124,7 +125,7 @@ function renderer(saved, ovEdit = null) {
 }
 const descendants = node => (typeof node === 'object' ? [node, ...node.children.flatMap(descendants)] : []);
 
-test('default Overview keeps all modules and the current twelve stats', () => {
+test('default Overview keeps all modules, the current twelve stats and the header Customize button', () => {
   const page = renderer(null),
     nodes = descendants(page);
   assert.deepEqual(
@@ -132,6 +133,8 @@ test('default Overview keeps all modules and the current twelve stats', () => {
     OverviewLayout.stats.map(s => s.id)
   );
   assert.equal(nodes.filter(n => /ov-module-/.test(n.attrs.class || '')).length, 12);
+  const customize = nodes.filter(n => /ov-customize-button/.test(n.attrs.class || ''));
+  assert.equal(customize.length, 1);
 });
 
 test('Overview applies section/module order, visibility, stat order, spacing and histogram preference', () => {
@@ -614,6 +617,21 @@ test('editor saves a reset and keeps failed edits available to retry', async () 
   assert.equal(ui.state.ovEdit.saving, false);
   assert.equal(ui.state.ovEdit.draft.histograms, false);
   assert(ui.bar().some(n => n.children.includes('Could not save layout: disk unavailable')));
+});
+
+test('OverviewEditor exposes a direct header button that opens the editor', () => {
+  const ui = editor(OverviewLayout.normalize(null));
+  ui.ed.cancel();
+  const before = ui.renders;
+  const button = ui.ed.button();
+  assert.equal(button.tag, 'button');
+  assert.match(button.attrs.class, /\bov-customize-button\b/);
+  assert.equal(button.attrs.title, 'overviewCustomize.customize_overview');
+  assert(button.children.includes('overviewCustomize.customize_overview'));
+  assert.equal(ui.state.ovEdit, null);
+  button.attrs.onclick();
+  assert(ui.state.ovEdit);
+  assert.equal(ui.renders, before + 1);
 });
 
 test('edit mode renders the draft, keeps empty sections editable and replaces the Customize button', () => {

@@ -6189,10 +6189,15 @@ function renderOverview() {
       'div',
       { class: 'dash-title' },
       h(
-        'h2',
-        {},
-        playerMenu({ trigger: p.name || 'Your stats' }),
-        other ? h('span', { class: 'dash-tag', title: `SteamID ${p.steamid}` }, 'Player') : null
+        'div',
+        { class: 'ov-title-row' },
+        h(
+          'h2',
+          {},
+          playerMenu({ trigger: p.name || 'Your stats' }),
+          other ? h('span', { class: 'dash-tag', title: `SteamID ${p.steamid}` }, 'Player') : null
+        ),
+        editing ? null : OverviewEditor.button()
       ),
       h(
         'div',

@@ -65,6 +65,7 @@ test('translation lookup handles exact strings, whitespace, interpolation and te
   assert.equal(tr.tr('Round won'), 'Round megnyerve');
   assert.equal(tr.tr('Highlights on this map'), 'Highlights ezen a térképen');
   assert.equal(tr.tr('5s long'), '5s hosszú');
+  assert.equal(tr.tr('Customize overview'), 'Áttekintés testreszabása');
   // A generic plural template used to turn any two-word phrase ending in "s" into a singular one.
   assert.equal(tr.tr('T / CT sides'), 'T / CT oldalak');
   assert.equal(tr.tr('Habits & records'), 'Szokások és rekordok');
