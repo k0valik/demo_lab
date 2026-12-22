@@ -808,6 +808,7 @@ function buildCandidate({ meta, playerId, rosterEntry, team, kills, clutch, sequ
   const clipStartTick = Math.max(round.startTick, actionStart - padTicks);
   const upper = round.nextStartTick ?? round.endTick + 3 * tr;
   const clipEndTick = Math.min(upper, actionEnd + padTicks);
+  const clipLimits = { startTick: round.startTick, endTick: upper };
 
   const first = kills[0];
   const weaponNames = [...new Set(spectacle.weapons.map(w => w.name))];
@@ -896,6 +897,7 @@ function buildCandidate({ meta, playerId, rosterEntry, team, kills, clutch, sequ
       startSec: sec(actionStart, tr),
       endSec: sec(actionEnd, tr)
     },
+    clipLimits,
     clipWindow: {
       startTick: clipStartTick,
       endTick: clipEndTick,

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { toHighlightView } = require('../src/lib/highlightAnalysis');
+const ClipTiming = require('../src/lib/clipTiming');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 const app = read('src/renderer/app.js');
@@ -30,7 +31,8 @@ function setup() {
   let dialog;
   let size;
   const ctx = vm.createContext({
-    state: { settings: { timing: { startupWait: 35 } }, env: { outputDir: 'clips' } },
+    state: { settings: { timing: { startupWait: 35 }, clipTiming: { beforeSec: 2, afterSec: 2 } }, env: { outputDir: 'clips' } },
+    ClipTiming,
     h,
     modal: content => {
       dialog = h('div', {}, content);
@@ -67,6 +69,57 @@ test('recording confirmation accepts a candidate-derived highlight', () => {
 test('recording estimates work for both full views and compact queue views', () => {
   const { ctx, full } = setup();
   assert.equal(ctx.estimateSeconds([full]), ctx.estimateSeconds([{ ...full, segments: undefined, segmentCount: 1 }]));
+});
+
+function timedView(id, tick, demoId = 'demo-1') {
+  return toHighlightView(
+    {
+      id,
+      summary: 'kill',
+      round: { num: 1, side: 'T' },
+      score: 50,
+      demo: { id: demoId },
+      actionWindow: { startTick: tick, endTick: tick, startSec: tick / 64, endSec: tick / 64 },
+      clipWindow: { startTick: tick - 128, endTick: tick + 128, startSec: (tick - 128) / 64, endSec: (tick + 128) / 64 },
+      clipLimits: { startTick: 0, endTick: 100000 },
+      members: [{ tick, victimName: 'Victim', weapon: 'ak47', weaponName: 'AK-47' }]
+    },
+    { tickrate: 64 }
+  );
+}
+
+test('recording confirmation exposes separate bounded clip timing and updates clip durations', () => {
+  const { ctx, dialog, size } = setup();
+  const view = timedView('timed', 1000);
+  ctx.confirmRecord([view], {}, { beforeSec: 1.5, afterSec: 5 });
+  const inputs = nodes(dialog()).filter(n => n.tag === 'input' && n.attrs.type === 'number');
+  assert.equal(inputs.length, 2);
+  assert.deepEqual(
+    inputs.map(i => [i.attrs.value, i.attrs.min, i.attrs.max, i.attrs.step]),
+    [
+      [1.5, ClipTiming.MIN_SEC, ClipTiming.MAX_SEC, ClipTiming.STEP_SEC],
+      [5, ClipTiming.MIN_SEC, ClipTiming.MAX_SEC, ClipTiming.STEP_SEC]
+    ]
+  );
+  const next = nodes(dialog()).find(n => n.tag === 'button' && n.children.includes('Next'));
+  next.attrs.onclick();
+  assert.equal(size().clips[0].seconds, (1000 + 320 - (1000 - 96)) / 64);
+});
+
+test('recording confirmation warns about overlapping / too-close clips in the same match', () => {
+  const { ctx, dialog } = setup();
+  const first = timedView('first', 1000, 'same-demo');
+  const second = timedView('second', 1500, 'same-demo');
+  ctx.confirmRecord([first, second], {}, { beforeSec: 1.5, afterSec: 1.5 });
+  assert.equal(
+    nodes(dialog()).some(n => n.children.includes('Clip overlap risk')),
+    false
+  );
+  ctx.confirmRecord([first, second], {}, { beforeSec: 5, afterSec: 5 });
+  assert.equal(
+    nodes(dialog()).some(n => n.children.includes('Clip overlap risk')),
+    true
+  );
 });
 
 test('a list summary without segments still opens recording confirmation', () => {

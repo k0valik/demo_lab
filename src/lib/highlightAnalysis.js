@@ -8,6 +8,7 @@ const { VERSION: CANDIDATES_VERSION, buildCandidates, indexSnapshots } = require
 const { VERSION: RANKING_VERSION, CONFIG, rankCandidates, selectCandidates } = require('./highlightRanking');
 const { FLICK_DEG, FAST_REACTION_MS, isLucky } = require('./killMoves');
 const { isKnife } = require('./weaponNames');
+const ClipTiming = require('./clipTiming');
 
 const SPECIAL_TAGS = {
   noscope: { key: 'noscope', label: 'No-scope' },
@@ -194,9 +195,13 @@ function highlightTags(candidate) {
 
 // Presentation adapter: candidate in, the highlight card/recording view the existing UI and recorder
 // understand. This is only a view/recording bridge, not a second detection or ranking path.
-function toHighlightView(candidate, { tickrate = 64 } = {}) {
-  const win = candidate.clipWindow || {};
+function toHighlightView(candidate, { tickrate = 64, clipTiming = null } = {}) {
   const action = candidate.actionWindow || {};
+  let win = candidate.clipWindow || {};
+  if (clipTiming) {
+    const computed = ClipTiming.windowFor({ actionWindow: action, clipLimits: candidate.clipLimits, tickrate }, clipTiming, tickrate);
+    if (computed) win = computed;
+  }
   const start = Number.isFinite(win.startTick) ? win.startTick : action.startTick || 0;
   const end = Number.isFinite(win.endTick) ? win.endTick : action.endTick || start;
   const startSec = Number.isFinite(win.startSec) ? win.startSec : start / tickrate;
@@ -219,6 +224,8 @@ function toHighlightView(candidate, { tickrate = 64 } = {}) {
   return {
     id: candidate.id,
     candidateId: candidate.id,
+    demoId: candidate.demo?.id || null,
+    tickrate,
     round: candidate.round?.num ?? candidate.round,
     side: candidate.round?.side || null,
     tags,
@@ -231,6 +238,15 @@ function toHighlightView(candidate, { tickrate = 64 } = {}) {
     confidence: candidate.confidence || null,
     weapons: [...new Set(kills.map(k => k.weapon).filter(Boolean))],
     kills,
+    actionWindow: {
+      startTick: Number.isFinite(action.startTick) ? action.startTick : null,
+      endTick: Number.isFinite(action.endTick) ? action.endTick : null,
+      startSec: Number.isFinite(action.startSec) ? action.startSec : Number.isFinite(action.startTick) ? action.startTick / tickrate : null,
+      endSec: Number.isFinite(action.endSec) ? action.endSec : Number.isFinite(action.endTick) ? action.endTick / tickrate : null
+    },
+    clipLimits: candidate.clipLimits
+      ? { startTick: candidate.clipLimits.startTick ?? null, endTick: candidate.clipLimits.endTick ?? null }
+      : null,
     segments: [{ start, end }],
     segmentCount: 1,
     duration: Math.max(0, endSec - startSec),

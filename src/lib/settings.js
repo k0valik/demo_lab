@@ -18,6 +18,7 @@ const DEFAULTS = {
     setup: 'cl_drawhud 1; cl_draw_only_deathnotices 0'
   },
   montage: { fade: 0.25 },
+  clipTiming: { beforeSec: 2, afterSec: 2 }, // extra footage kept before/after each highlight moment (1.5–5 s)
   videoSize: { clip: 0, montage: 0, minHeight: 360, minFps: 30 }, // target size in MB picked before recording / building a montage, 0 = best quality; minHeight/minFps = lowest resolution height / fps the size fitter may drop to
   downloads: { auto: true, intervalMin: 30 },
   uiScale: 0, // 0 = automatic (bigger on 1440p and up), else a zoom factor like 1.1

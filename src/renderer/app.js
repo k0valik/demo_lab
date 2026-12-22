@@ -8977,12 +8977,13 @@ function highlightCard(hl) {
   );
 }
 
-function estimateSeconds(hls) {
+function estimateSeconds(hls, timingOverride = null) {
   const t = state.settings.timing;
+  const timing = ClipTiming.normalize(timingOverride || state.settings.clipTiming);
   // The cross-match Highlights list carries a count instead of the full segment data.
   // Fall back to one for lists loaded before the main process was updated.
   const segs = hls.reduce((n, x) => n + (x.segments?.length ?? x.segmentCount ?? 1), 0);
-  const play = hls.reduce((n, x) => n + x.duration, 0);
+  const play = hls.reduce((n, x) => n + ClipTiming.durationFor(x, timing), 0);
   // CS2 start + demo load + ~1.3x game time (more if CS2 is minimized) + closing CS2.
   return t.startupWait + 40 + 15 + segs * 6 + play * 1.3 + hls.length * 4 + 20;
 }
@@ -9357,84 +9358,129 @@ function sizeDialog({ kind, title, clips = [], ids, goLabel, goIcon, onBack, onG
   refresh();
 }
 
-function confirmRecord(hls, context = {}) {
+function confirmRecord(hls, context = {}, timingOverride = null) {
   if (state.env?.capabilities?.recording === false) return toast('Recording with HLAE is only supported on Windows.', 'error');
-  const mins = Math.ceil((estimateSeconds(hls) + Math.max(0, (context.demoCount || 1) - 1) * 40) / 60);
-  const steps = [
-    h(
-      'li',
-      {},
-      'CS2 opens ',
-      h('b', {}, 'in a window through HLAE'),
-      '. ',
-      h('b', {}, 'Keep using your PC'),
-      ': put other windows over it or minimize it (it renders a bit slower when minimized).'
-    ),
-    state.env.cs2Running ? h('li', {}, h('b', {}, 'Close your running CS2 first'), ' — the recording session needs its own CS2.') : null,
-    h(
-      'li',
-      {},
-      'CS2 runs with ',
-      h('code', {}, '-insecure'),
-      ' (no VAC servers) and ',
-      h('b', {}, 'is closed automatically'),
-      ' when done. Never join matches from that session.'
-    ),
-    h('li', {}, 'Clips are saved to ', h('code', {}, state.env.outputDir))
-  ];
-  const dup = hls.filter(x => (context.isClipped ? context.isClipped(x) : clipsOf(x).length));
-  const fresh = hls.filter(x => !dup.includes(x));
-  modal([
-    h('h2', {}, `Record ${hls.length} clip${hls.length > 1 ? 's' : ''}?`),
-    h(
-      'p',
-      {},
-      `CS2 will play the demo in the background and HLAE will record each highlight frame by frame. This takes about ${mins} minute${mins > 1 ? 's' : ''}.`
-    ),
-    dup.length
-      ? h(
-          'div',
-          { class: 'warn-box' },
-          h(
-            'b',
-            {},
-            `${dup.length === hls.length ? (dup.length > 1 ? 'All of these were' : 'This one was') : `${dup.length} of these ${dup.length > 1 ? 'were' : 'was'}`} already clipped`
-          ),
-          ` (round${dup.length > 1 ? 's' : ''} ${dup.map(x => x.round).join(', ')}). Recording ${dup.length > 1 ? 'them' : 'it'} again makes duplicates.`
-        )
-      : null,
-    h('ul', { class: 'steps' }, ...steps),
-    h(
-      'div',
-      { class: 'actions' },
-      h('button', { class: 'btn', onclick: () => closeModal() }, 'Cancel'),
-      dup.length && fresh.length
-        ? h('button', { class: 'btn', onclick: () => pickRecordSize(hls, fresh, context) }, `Skip clipped · record ${fresh.length}`)
-        : null,
+  const open = rawTiming => {
+    const timing = ClipTiming.normalize(rawTiming || timingOverride || state.settings.clipTiming);
+    const mins = Math.ceil((estimateSeconds(hls, timing) + Math.max(0, (context.demoCount || 1) - 1) * 40) / 60);
+    const timingField = (key, label) =>
       h(
-        'button',
-        { class: 'btn primary', onclick: () => pickRecordSize(hls, hls, context) },
-        dup.length ? `Record all ${hls.length}` : 'Next'
+        'label',
+        { class: 'clip-timing-field' },
+        h('span', {}, label),
+        h('input', {
+          type: 'number',
+          value: timing[key],
+          min: ClipTiming.MIN_SEC,
+          max: ClipTiming.MAX_SEC,
+          step: ClipTiming.STEP_SEC,
+          onchange: e => open({ ...timing, [key]: ClipTiming.clampSec(e.target.value, timing[key]) })
+        }),
+        h('span', { class: 'unit' }, 's')
+      );
+    const steps = [
+      h(
+        'li',
+        {},
+        'CS2 opens ',
+        h('b', {}, 'in a window through HLAE'),
+        '. ',
+        h('b', {}, 'Keep using your PC'),
+        ': put other windows over it or minimize it (it renders a bit slower when minimized).'
+      ),
+      state.env.cs2Running ? h('li', {}, h('b', {}, 'Close your running CS2 first'), ' — the recording session needs its own CS2.') : null,
+      h(
+        'li',
+        {},
+        'CS2 runs with ',
+        h('code', {}, '-insecure'),
+        ' (no VAC servers) and ',
+        h('b', {}, 'is closed automatically'),
+        ' when done. Never join matches from that session.'
+      ),
+      h('li', {}, 'Clips are saved to ', h('code', {}, state.env.outputDir))
+    ];
+    const dup = hls.filter(x => (context.isClipped ? context.isClipped(x) : clipsOf(x).length));
+    const fresh = hls.filter(x => !dup.includes(x));
+    const risks = ClipTiming.recordingRisks(hls, timing);
+    modal([
+      h('h2', {}, `Record ${hls.length} clip${hls.length > 1 ? 's' : ''}?`),
+      h(
+        'p',
+        {},
+        `CS2 will play the demo in the background and HLAE will record each highlight frame by frame. This takes about ${mins} minute${mins > 1 ? 's' : ''}.`
+      ),
+      h(
+        'div',
+        { class: 'clip-timing' },
+        h('h3', {}, 'Clip timing'),
+        h('div', { class: 'clip-timing-fields' }, timingField('beforeSec', 'Before moment'), timingField('afterSec', 'After moment')),
+        h('div', { class: 'hint' }, 'Extra footage kept before and after each moment (1.5–5 s), clamped to the round boundaries.')
+      ),
+      risks.length
+        ? h(
+            'div',
+            { class: 'warn-box' },
+            h('b', {}, 'Clip overlap risk'),
+            h(
+              'div',
+              {},
+              'Some clips from the same match overlap or are closer than the recorder’s 3 s lead-in. Recording may target the wrong player — shorten the timing or record them separately.'
+            )
+          )
+        : null,
+      dup.length
+        ? h(
+            'div',
+            { class: 'warn-box' },
+            h(
+              'b',
+              {},
+              `${dup.length === hls.length ? (dup.length > 1 ? 'All of these were' : 'This one was') : `${dup.length} of these ${dup.length > 1 ? 'were' : 'was'}`} already clipped`
+            ),
+            ` (round${dup.length > 1 ? 's' : ''} ${dup.map(x => x.round).join(', ')}). Recording ${dup.length > 1 ? 'them' : 'it'} again makes duplicates.`
+          )
+        : null,
+      h('ul', { class: 'steps' }, ...steps),
+      h(
+        'div',
+        { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => closeModal() }, 'Cancel'),
+        dup.length && fresh.length
+          ? h(
+              'button',
+              { class: 'btn', onclick: () => pickRecordSize(hls, fresh, context, timing) },
+              `Skip clipped · record ${fresh.length}`
+            )
+          : null,
+        h(
+          'button',
+          { class: 'btn primary', onclick: () => pickRecordSize(hls, hls, context, timing) },
+          dup.length ? `Record all ${hls.length}` : 'Next'
+        )
       )
-    )
-  ]);
+    ]);
+  };
+  open(timingOverride);
 }
 
-function pickRecordSize(all, hls, context = {}) {
+function pickRecordSize(all, hls, context = {}, timingOverride = null) {
+  const timing = ClipTiming.normalize(timingOverride || state.settings.clipTiming);
   sizeDialog({
     kind: 'clip',
     title: `Video size · ${hls.length} clip${hls.length > 1 ? 's' : ''}`,
-    clips: hls.map(x => ({ label: `R${x.round} ${x.title}`, seconds: x.duration })),
+    clips: hls.map(x => ({ label: `R${x.round} ${x.title}`, seconds: ClipTiming.durationFor(x, timing) })),
     goLabel: 'Start recording',
     goIcon: ICONS.rec,
-    onBack: () => confirmRecord(all, context),
-    onGo: (mb, overrides) => startRecord(hls, mb, context, overrides)
+    onBack: () => confirmRecord(all, context, timing),
+    onGo: (mb, overrides) => startRecord(hls, mb, context, overrides, timing)
   });
 }
 
-async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, context = {}, overrides = []) {
+async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, context = {}, overrides = [], timingOverride = null) {
   if (state.env?.capabilities?.recording === false) return toast('Recording with HLAE is only supported on Windows.', 'error');
   if (state.recording || state.recordStarting) return;
+  const clipTiming = ClipTiming.normalize(timingOverride || state.settings.clipTiming);
   const items = context.itemsFor ? context.itemsFor(hls) : hls.map(x => ({ demoPath: state.demo.path, candidateId: x.id }));
   items.forEach((item, i) => {
     if (overrides[i]) item.video = { ...overrides[i] };
@@ -9442,7 +9488,10 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
   const steamid = context.itemsFor ? undefined : state.analysis.player?.steamid;
   state.recordStarting = true;
   try {
-    const r = await api.record(items, steamid, { mb });
+    if (state.settings.clipTiming?.beforeSec !== clipTiming.beforeSec || state.settings.clipTiming?.afterSec !== clipTiming.afterSec) {
+      await save({ clipTiming });
+    }
+    const r = await api.record(items, steamid, { mb, clipTiming });
     state.recording = { total: r.count, log: [] };
     context.onStarted?.(hls);
     renderRecording({ state: 'running', step: 'Starting…', progress: 0 });
@@ -9464,7 +9513,7 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
                 toast(`HLAE ${r.version} installed`, 'ok');
                 await refreshEnv();
                 closeModal();
-                startRecord(hls, mb, context, overrides);
+                startRecord(hls, mb, context, overrides, clipTiming);
               } catch (err) {
                 status.textContent = '✗ ' + trText(err.message);
                 btn.disabled = false;
@@ -10881,6 +10930,28 @@ function renderSettings() {
           num(st.montage.fade, v => save({ montage: { fade: v } }), { max: 2, step: 0.05 }),
           h('span', { class: 'unit' }, 's')
         )
+      ),
+      row(
+        'Clip timing',
+        h(
+          'div',
+          { class: 'ctl' },
+          h('span', { class: 'ctl-k' }, 'Before'),
+          num(
+            ClipTiming.normalize(st.clipTiming).beforeSec,
+            v => save({ clipTiming: { beforeSec: ClipTiming.clampSec(v, ClipTiming.DEFAULT_SEC) } }),
+            { min: ClipTiming.MIN_SEC, max: ClipTiming.MAX_SEC, step: ClipTiming.STEP_SEC }
+          ),
+          h('span', { class: 'unit' }, 's'),
+          h('span', { class: 'ctl-k' }, 'After'),
+          num(
+            ClipTiming.normalize(st.clipTiming).afterSec,
+            v => save({ clipTiming: { afterSec: ClipTiming.clampSec(v, ClipTiming.DEFAULT_SEC) } }),
+            { min: ClipTiming.MIN_SEC, max: ClipTiming.MAX_SEC, step: ClipTiming.STEP_SEC }
+          ),
+          h('span', { class: 'unit' }, 's')
+        ),
+        'Extra footage kept before and after each moment (1.5–5 s), clamped to the round boundaries.'
       ),
       cap.recording !== false
         ? row(

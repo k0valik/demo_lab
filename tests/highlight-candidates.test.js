@@ -157,6 +157,7 @@ test('builds one merged clutch candidate with trade, fast sequence and pressure 
   assert.equal(clutch.tags.includes('fast_2k'), false);
   assert(clutch.clipWindow.startTick <= clutch.actionWindow.startTick);
   assert(clutch.clipWindow.endTick >= clutch.actionWindow.endTick);
+  assert.deepEqual(clutch.clipLimits, { startTick: 100, endTick: 1450 });
 
   const scored = scoreCandidate(clutch);
   assert(scored.tags.includes('low_hp'));

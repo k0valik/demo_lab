@@ -12119,5 +12119,32 @@
       "en": "Custom path",
       "hu": "Egyéni útvonal"
     }
+  },
+  "clipTiming": {
+    "clip_timing": {
+      "en": "Clip timing",
+      "hu": "Klip időzítés",
+      "note": "Before/after padding controls in Settings and the recording confirmation"
+    },
+    "before_moment": {
+      "en": "Before moment",
+      "hu": "Pillanat előtt"
+    },
+    "after_moment": {
+      "en": "After moment",
+      "hu": "Pillanat után"
+    },
+    "clip_timing_hint": {
+      "en": "Extra footage kept before and after each moment (1.5–5 s), clamped to the round boundaries.",
+      "hu": "További felvétel minden pillanat előtt és után (1,5–5 s), a round határaihoz vágva."
+    },
+    "clip_overlap_risk": {
+      "en": "Clip overlap risk",
+      "hu": "Klip átfedés kockázata"
+    },
+    "clip_overlap_warning": {
+      "en": "Some clips from the same match overlap or are closer than the recorder’s 3 s lead-in. Recording may target the wrong player — shorten the timing or record them separately.",
+      "hu": "Ugyanabból a meccsből származó klipek átfedik egymást, vagy közelebb vannak, mint a felvevő 3 s-os előfutása. A felvétel rossz játékost vehet célba — csökkentsd az időzítést, vagy vedd fel őket külön."
+    }
   }
 }

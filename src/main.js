@@ -30,6 +30,7 @@ const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
 const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
+const ClipTiming = require('./lib/clipTiming');
 const { buildParserHealthState } = require('./lib/parseHealth');
 const { parserBuild } = require('./lib/parserAdapter');
 const { DemoStore } = require('./lib/store');
@@ -1365,7 +1366,7 @@ function analysisFromPool(file, data, pool, steamid) {
     player: info.player || { steamid: id, name: participant?.name || id },
     stats: info.stats,
     score: matchScore(data, id),
-    highlights: ranked.map(c => toHighlightView(c, { tickrate: data.tickrate || 64 }))
+    highlights: ranked.map(c => toHighlightView(c, { tickrate: data.tickrate || 64, clipTiming: ClipTiming.normalize(s().clipTiming) }))
   };
 }
 
@@ -1381,7 +1382,7 @@ async function candidateViewOf(file, data, candidateId) {
   const raw = pool.find(c => c.id === candidateId);
   if (!raw) return null;
   const ranked = rankForStack([raw], null);
-  return toHighlightView(ranked[0], { tickrate: data.tickrate || 64 });
+  return toHighlightView(ranked[0], { tickrate: data.tickrate || 64, clipTiming: ClipTiming.normalize(s().clipTiming) });
 }
 
 // ---------- Training ----------
@@ -1961,7 +1962,7 @@ function registerIpc() {
           map: data.map,
           score: matchScore(data, candidate.player.steamid),
           player: { steamid: candidate.player.steamid, name: candidate.player.name, person: candidate.player.person },
-          highlight: toHighlightView(candidate, { tickrate: data.tickrate || 64 })
+          highlight: toHighlightView(candidate, { tickrate: data.tickrate || 64, clipTiming: ClipTiming.normalize(s().clipTiming) })
         });
       }
       const scorePlayer = stack.players[0] || defaultPlayer;
@@ -2465,6 +2466,8 @@ function registerIpc() {
       );
     }
 
+    const clipTiming = ClipTiming.normalize(opts.clipTiming ?? s().clipTiming);
+    log(`record: clip timing ${clipTiming.beforeSec}s before / ${clipTiming.afterSec}s after`);
     const jobs = [];
     for (const it of items) {
       const data = await parseDemo(it.demoPath);
@@ -2472,7 +2475,7 @@ function registerIpc() {
       const raw = pool.find(c => c.id === it.candidateId);
       if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
       const ranked = rankForStack([raw], null);
-      const h = toHighlightView(ranked[0], { tickrate: data.tickrate || 64 });
+      const h = toHighlightView(ranked[0], { tickrate: data.tickrate || 64, clipTiming });
       const identity = resolvePlayerIdentity(data, { steamid: raw.player.steamid, name: raw.player.name }, h.round);
       const player = {
         steamid: raw.player.steamid,

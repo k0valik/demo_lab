@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { Settings } = require('../src/lib/settings');
+const ClipTiming = require('../src/lib/clipTiming');
 
 const root = path.join(__dirname, '..');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
@@ -19,6 +20,7 @@ function renderSettingsFor(capabilities) {
     children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false)
   });
   const context = {
+    ClipTiming,
     state: {
       settings,
       env: {
@@ -99,6 +101,9 @@ test('Settings renders all Windows-only recording and update cards', () => {
     assert.ok(copy.includes(heading), `renders "${heading}"`);
   }
   assert.match(JSON.stringify(page), /"value":35/, 'startup wait reads the saved timing value');
+  assert.ok(copy.includes('Clip timing'), 'renders Clip timing');
+  assert.ok(copy.includes('Before') && copy.includes('After'), 'renders both clip timing fields');
+  assert.match(JSON.stringify(page), /"min":1\.5/);
 });
 
 test('Settings still renders on Linux capability gating', () => {
