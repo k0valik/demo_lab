@@ -58,7 +58,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 ## Phase 5 — parser, CI, web investigation
 
 - [x] Clone `LaihoE/demoparser` at `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` for static source study; logged findings in [`references.md`](references.md).
-- [x] Rebuild the native parser in Windows CI (`.github/workflows/parser.yml`) from `857808f`; vendored binary replaced and SHA-256 pinned in `vendor/demoparser2/SHA256SUM` (`fd33b675…2ea6c7`). See [`demoparser.md`](demoparser.md).
+- [x] Rebuild the native parser in Windows + Linux CI (`.github/workflows/parser.yml`) from `857808f`; both vendored binaries pinned in `vendor/demoparser2/SHA256SUMS`. See [`demoparser.md`](demoparser.md).
 - [ ] Add parser rebuild validation / friendly demo corpus tests; keep Windows CI validation and decide installer build in CI. See [`ci-validation.md`](ci-validation.md). Real-demo/Steam/HLAE validation is deferred (ADR-0017).
 - [x] Pin/record map geometry to awpy-data release `2000955` with `geometry.zip` SHA-256 verification; cached-mesh/offline behavior preserved and tested.
 - [ ] Deferred: spike headless-core + browser-UI split only if Linux/Docker/LAN review is still worth it. See [`web-exposure.md`](web-exposure.md).
@@ -82,6 +82,14 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [ ] Plan/implement Windows validation harness: Windows Docker image/container (or Windows host) parses `/demos/` and outputs inspectable normalized `demo-data`/analysis facts; Linux cannot run Windows containers.
 - [ ] Real-life validation under Windows host with CS2 installed: Electron app, real Steam login/storage, HLAE/CS2 + ffmpeg recording, clip library/optional metadata export workflow.
 - [ ] Deferred runtime validation backlog: real Steam login/storage, real friendly demo corpus parsing/analysis, HLAE/CS2 + ffmpeg recording, clip library/optional metadata export workflow.
+
+## Phase 7 — Linux validation / dual-OS support (design done; execute after compaction)
+
+- [ ] Implement Linux Steam/CS2 path discovery (native/Flatpak/Snap candidates + `libraryfolders.vdf` + custom `cs2Dir` normalization) with fixture tests; never hardcode a user path. See [`linux-support.md`](linux-support.md).
+- [ ] Add main-process capability flags and guards for Windows-only services (HLAE/recording, GC download source, Steam storage until validated, 3D viewer, training/scenario live actions) and Linux-safe `ffmpeg.resolve`.
+- [ ] Gate Windows-only renderer actions using capability flags; keep analysis/review/Compare/2D replay/inventory/gallery/HLTV usable on Linux.
+- [ ] Validate the Electron app locally on Linux against gitignored `/demos/` and fix Linux-only breakages; Windows runtime/recording validation stays deferred.
+- [ ] Make `scripts/dist.js`/electron-builder platform-aware and add a Linux validation build target (keep Windows release CI/OIDC plan unchanged).
 
 ## Later / keep in mind
 

@@ -1,12 +1,12 @@
 # Demoparser rebuild, pinning and integration
 
-Status: implemented pin + CI build path (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a native addon loaded into Electron worker threads via `src/lib/parser.js`, rebuilt from pinned upstream in GitHub Actions. Upstream repo: `https://github.com/LaihoE/demoparser`; built binary SHA-256 is in `vendor/demoparser2/SHA256SUM` (`fd33b67503e5712a8bb8d9029179093417f91ed92503ea29ab0437c7d82ea6c7`).
+Status: implemented pin + dual-OS CI build path (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` and `demoparser2.linux-x64-gnu.node` are native addons loaded by platform in `src/lib/parser.js`, rebuilt from pinned upstream in GitHub Actions. Upstream repo: `https://github.com/LaihoE/demoparser`; built binary SHA-256s are in `vendor/demoparser2/SHA256SUMS`.
 
 ## Current setup
 
 - `src/lib/parser.js` prefers `vendor/demoparser2/demoparser2.win32-x64-msvc.node`, falls back to npm `@laihoe/demoparser2` (currently `0.42.0`). `DEMOLAB_PARSER=npm` forces npm.
 - `vendor/demoparser2/BASE_COMMIT` = `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` (latest `main` on 2026-12-22; 14 commits after `v0.42.2`/`dd71c09`). `rush-fixes.patch` was removed; Rush support is explicitly not a parser target, and latest upstream already contains the `fixed8` encoder fix.
-- `.github/workflows/parser.yml` checks out that exact upstream commit on `windows-latest`, verifies it against `BASE_COMMIT`, builds with pinned Rust `1.100.1`, smoke-tests exports, records the built SHA-256 in `vendor/demoparser2/SHA256SUM`, and uploads the addon artifact. Build scripts `src/csgoproto/build.rs` and `src/parser/build.rs` are stubbed to avoid protoc/network and use upstream's committed generated tables; the committed vendored binary is checked against `SHA256SUM` in tests.
+- `.github/workflows/parser.yml` checks out that exact upstream commit on `windows-latest` and `ubuntu-latest`, verifies it against `BASE_COMMIT`, builds with pinned Rust `1.100.1`, smoke-tests exports, records each built SHA-256, and uploads per-platform addon artifacts. Build scripts `src/csgoproto/build.rs` and `src/parser/build.rs` are stubbed to avoid protoc/network and use upstream's committed generated tables; the committed vendored binaries are checked against `SHA256SUMS` in tests.
 - Vetting: binary imports only standard Win32/CRT/bcrypt/advapi/ntdll APIs, exports only `napi_register_module_v1`, no network/process/registry APIs or suspicious URLs/commands; looks like a normal Rust N-API build. Still an unverified prebuilt binary — replace it.
 - The parser is a Rust crate + NAPI binding (`LaihoE/demoparser`), not a Go/JS parser. A ChatGPT suggestion to switch to `demoinfocs-golang` v6 was considered; it is **not** being adopted now.
 

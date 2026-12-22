@@ -21,6 +21,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`web-exposure.md`](web-exposure.md) — investigation: can the app become an HTTPS page hosted in Docker? (deferred)
 - [`references.md`](references.md) — static-first research log: CS2/Half-Life wikis, known CS2 repos, local demoparser upstream clone, prior-art repos.
 - [`packaging-release.md`](packaging-release.md) — planned Windows build CI, tagged GitHub releases, GitHub OIDC verified build provenance/attestations and release artifacts.
+- [`linux-support.md`](linux-support.md) — dual-OS design: Linux validation target, path discovery, capability gating and Linux build plan (design only; execute after compaction).
 
 ## ADRs
 

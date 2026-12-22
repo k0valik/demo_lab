@@ -447,18 +447,18 @@ regenerate them with `node scripts/extract-radars.js <Source2Viewer-CLI.exe> <..
 
 <br>
 
-DemoLab ships a Windows NAPI build in `vendor/demoparser2/` from pinned upstream
+DemoLab ships Windows x64 and Linux x64 NAPI builds in `vendor/demoparser2/` from pinned upstream
 [LaihoE/demoparser](https://github.com/LaihoE/demoparser) commit `857808f`
-(`vendor/demoparser2/BASE_COMMIT`). It includes the latest CS2 demo fixes (including the build 14197 `fixed8`
-encoder) and is built on a Windows GitHub Actions runner by `.github/workflows/parser.yml`, with its SHA-256
-recorded in `vendor/demoparser2/SHA256SUM`. Rush-specific parser patches were dropped; Rush demos are not a
-supported parser target.
+(`vendor/demoparser2/BASE_COMMIT`). They include the latest CS2 demo fixes (including the build 14197 `fixed8`
+encoder) and are built on GitHub Actions runners (`windows-latest` and `ubuntu-latest`) by
+`.github/workflows/parser.yml`, with their SHA-256 hashes recorded in `vendor/demoparser2/SHA256SUMS`.
+Rush-specific parser patches were dropped; Rush demos are not a supported parser target.
 
-`src/lib/parser.js` falls back to the npm package if the vendored build can't load (for example without the
-Visual C++ runtime); `DEMOLAB_PARSER=npm` forces the fallback. Demos the parser rejected are tried again when
-`BASE_COMMIT` changes. The `Parser` workflow verifies the upstream commit, builds with pinned Rust `1.100.1`,
-stages the addon, and records its SHA-256; download the workflow artifact to update the vendored binary and
-checksum pin.
+`src/lib/parser.js` loads the platform-matching vendored binary and falls back to the npm package if it can't
+load (for example without the Visual C++ runtime); `DEMOLAB_PARSER=npm` forces the fallback. Demos the parser
+rejected are tried again when `BASE_COMMIT` changes. The `Parser` workflow verifies the upstream commit, builds
+with pinned Rust `1.100.1`, stages the addon, and records its SHA-256; download the workflow artifacts to update
+the vendored binaries and checksum pin.
 
 </details>
 
