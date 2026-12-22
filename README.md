@@ -26,6 +26,8 @@
   <a href="#-under-the-hood">Under the hood</a>
 </p>
 
+**Magyar verzió: [readme_hu.md](readme_hu.md).**
+
 <p align="center">
   <img src="docs/screenshots/overview.jpg" alt="DemoLab overview dashboard" width="100%">
 </p>
