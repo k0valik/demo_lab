@@ -149,6 +149,12 @@ Windows-only and gated. `pnpm run dist` verifies and bundles the pinned FFmpeg a
 for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
 from `PATH` / `Settings → Output`.
 
+**Visual check (Linux):** `pnpm run screenshots` builds `dist/linux-unpacked`, starts it headless against
+`demos/`, and saves page screenshots plus `manifest.json`/logs to the gitignored
+`screenshots/<timestamp>/` folder (app data is cached in `screenshots/.userdata/`). Use
+`pnpm run screenshots -- --no-build` to reuse the current build, `--pages overview,highlights,settings`
+to pick pages, or `--fresh` to clear the cached app data.
+
 </details>
 
 > [!NOTE]

@@ -11,6 +11,7 @@
     "dist": "node scripts/dist.js",
     "release": "node scripts/release.js",
     "test": "node scripts/test.js",
+    "screenshots": "node scripts/screenshots.js",
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
