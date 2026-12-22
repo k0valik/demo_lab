@@ -92,6 +92,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [x] Validate the Electron app locally on Linux against gitignored `/demos/` (source, `dist/linux-unpacked`, and AppImage started headless; demo parsed; Overview/Highlights/Settings screenshots checked) and smoke-test the Linux parser binary on a demo; Windows runtime/recording validation stays deferred.
 - [x] Make `scripts/dist.js`/electron-builder platform-aware and add a Linux validation build target (`AppImage`/`--dir`); keep Windows NSIS/release CI/OIDC plan unchanged.
 - [x] Vendored FFmpeg verified on Linux (extracted binary reports `N-130505-g065ec55e1d-20261221`; `probe`, `thumbnail`, `pickEncoder('libx264')` and packaged `resources/ffmpeg` validated).
+- [x] Add headless screenshot harness (`pnpm run screenshots` → `scripts/screenshots.js`): builds/runs `dist/linux-unpacked` headless, waits for pages, saves timestamped `screenshots/<timestamp>/` + manifest/logs (gitignored; persistent `screenshots/.userdata/` cache); supports `--no-build`, `--pages`, `--demos`, `--steamid`, `--fresh`.
 
 ## Later / keep in mind
 

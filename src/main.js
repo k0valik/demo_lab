@@ -222,7 +222,7 @@ function createWindow() {
     );
   }
   // Dev aid: DEMOLAB_SHOTS=<plan.json> captures several pages in one run. The plan is
-  // { "out": "<dir>", "shots": [{ "name": "overview", "eval": "showView('overview')", "wait": 2500 }] }.
+  // { "out": "<dir>", "shots": [{ "name": "overview", "eval": "showView('overview')", "waitFor": "state.profile", "wait": 2500 }] }.
   if (process.env.DEMOLAB_SHOTS) {
     const plan = JSON.parse(fs.readFileSync(process.env.DEMOLAB_SHOTS, 'utf8'));
     fs.mkdirSync(plan.out, { recursive: true });
@@ -234,6 +234,16 @@ function createWindow() {
         async () => {
           for (const shot of plan.shots) {
             if (shot.eval) await win.webContents.executeJavaScript(shot.eval).catch(e => console.log(`[${shot.name}]`, e.message));
+            if (shot.waitFor) {
+              const until = Date.now() + (shot.timeout ?? 30000);
+              let ready = false;
+              while (Date.now() < until) {
+                ready = await win.webContents.executeJavaScript(`Boolean(${shot.waitFor})`).catch(() => false);
+                if (ready) break;
+                await new Promise(r => setTimeout(r, 250));
+              }
+              if (!ready) console.log(`[${shot.name}] waitFor timed out`);
+            }
             await new Promise(r => setTimeout(r, shot.wait ?? 2500));
             fs.writeFileSync(path.join(plan.out, `${shot.name}.png`), (await win.webContents.capturePage()).toPNG());
             console.log('shot', shot.name);

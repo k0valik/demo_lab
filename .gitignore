@@ -2,6 +2,7 @@ node_modules/
 tools/
 dist/
 build/ffmpeg/
+screenshots/
 replay/target/
 .ai-jail
 
