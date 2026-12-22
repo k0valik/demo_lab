@@ -9,7 +9,11 @@ function guardOutputStream(stream, reportError) {
     reportError(error);
   });
 }
-function guardOutputPipes(reportError = error => { throw error; }) {
+function guardOutputPipes(
+  reportError = error => {
+    throw error;
+  }
+) {
   guardOutputStream(process.stdout, reportError);
   guardOutputStream(process.stderr, reportError);
 }

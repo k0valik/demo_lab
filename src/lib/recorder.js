@@ -12,11 +12,20 @@ const secs = since => `${((Date.now() - since) / 1000).toFixed(1)} s`;
 class Cancelled extends Error {}
 
 function fill(template, vars) {
-  return template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
-    .split(';').map(s => s.trim()).filter(Boolean);
+  return template
+    .replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
+    .split(';')
+    .map(s => s.trim())
+    .filter(Boolean);
 }
 
-function safeName(s) { return s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80); }
+function safeName(s) {
+  return s
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
 
 // playdemo only accepts paths relative to game/csgo, so demos elsewhere get linked/copied in.
 function demoRef(csgoDir, demoPath, tmpDir) {
@@ -25,7 +34,11 @@ function demoRef(csgoDir, demoPath, tmpDir) {
   fs.mkdirSync(tmpDir, { recursive: true });
   const target = path.join(tmpDir, 'current.dem');
   fs.rmSync(target, { force: true });
-  try { fs.linkSync(demoPath, target); } catch { fs.copyFileSync(demoPath, target); }
+  try {
+    fs.linkSync(demoPath, target);
+  } catch {
+    fs.copyFileSync(demoPath, target);
+  }
   return `${path.basename(tmpDir)}/current`;
 }
 
@@ -36,7 +49,8 @@ function mp4Complete(file) {
     fd = fs.openSync(file, 'r');
     const size = fs.fstatSync(fd).size;
     const head = Buffer.alloc(16);
-    let pos = 0, moov = false;
+    let pos = 0,
+      moov = false;
     while (pos + 8 <= size) {
       fs.readSync(fd, head, 0, 16, pos);
       let len = head.readUInt32BE(0);
@@ -46,7 +60,11 @@ function mp4Complete(file) {
       pos += len;
     }
     return moov && pos === size;
-  } catch { return false; } finally { if (fd !== undefined) fs.closeSync(fd); }
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 // True once the wav header has been fixed up with the final length (or there is no wav at all).
@@ -58,7 +76,9 @@ function wavComplete(file) {
     fs.readSync(fd, head, 0, 8, 0);
     fs.closeSync(fd);
     return head.readUInt32LE(4) + 8 === size;
-  } catch (e) { return e.code === 'ENOENT'; }
+  } catch (e) {
+    return e.code === 'ENOENT';
+  }
 }
 
 class Recorder {
@@ -69,12 +89,21 @@ class Recorder {
     this.cancelled = false;
   }
 
-  cancel() { this.cancelled = true; }
-  check() { if (this.cancelled) throw new Cancelled('Cancelled'); }
-  log(msg) { this.emit({ log: msg }); }
+  cancel() {
+    this.cancelled = true;
+  }
+  check() {
+    if (this.cancelled) throw new Cancelled('Cancelled');
+  }
+  log(msg) {
+    this.emit({ log: msg });
+  }
   async wait(seconds) {
     const until = Date.now() + seconds * 1000;
-    while (Date.now() < until) { this.check(); await sleep(Math.min(250, until - Date.now())); }
+    while (Date.now() < until) {
+      this.check();
+      await sleep(Math.min(250, until - Date.now()));
+    }
   }
 
   /**
@@ -99,7 +128,10 @@ class Recorder {
 
   groupByDemo(jobs) {
     const byDemo = new Map();
-    jobs.forEach((j, i) => { if (!byDemo.has(j.demoPath)) byDemo.set(j.demoPath, []); byDemo.get(j.demoPath).push({ ...j, index: i }); });
+    jobs.forEach((j, i) => {
+      if (!byDemo.has(j.demoPath)) byDemo.set(j.demoPath, []);
+      byDemo.get(j.demoPath).push({ ...j, index: i });
+    });
     return byDemo;
   }
 
@@ -108,11 +140,19 @@ class Recorder {
     const t = this.s.timing;
     const hs = this.s.hlae;
     const session = new HlaeSession({
-      dir: hs.path, cs2Dir: this.env.cs2Dir, port: hs.port, width: hs.width, height: hs.height,
-      ffmpegPath: ffmpeg.path, log: m => this.log(m),
+      dir: hs.path,
+      cs2Dir: this.env.cs2Dir,
+      port: hs.port,
+      width: hs.width,
+      height: hs.height,
+      ffmpegPath: ffmpeg.path,
+      log: m => this.log(m)
     });
     const cancelled = () => this.cancelled;
-    const send = async cmds => { this.check(); await session.send(cmds); };
+    const send = async cmds => {
+      this.check();
+      await session.send(cmds);
+    };
     const total = jobs.length;
     const tmpDir = path.join(this.env.csgoDir, 'demolab_tmp');
     const rawRoot = path.join(this.s.outputDir, '_raw');
@@ -137,18 +177,28 @@ class Recorder {
       const preset = `demolab_${ffmpeg.encoder}`;
       const opts = `${FFMPEG_OPTS[ffmpeg.encoder] || FFMPEG_OPTS.libx264} {QUOTE}{AFX_STREAM_PATH}\\\\video.mp4{QUOTE}`;
       await send([
-        'demo_ui_mode 0', 'r_show_build_info 0', 'cl_trueview_show_status 0', 'cl_hud_telemetry_frametime_show 0',
-        'cl_hud_telemetry_ping_show 0', 'cl_hud_telemetry_net_misdelivery_show 0', 'cl_demo_predict 1',
+        'demo_ui_mode 0',
+        'r_show_build_info 0',
+        'cl_trueview_show_status 0',
+        'cl_hud_telemetry_frametime_show 0',
+        'cl_hud_telemetry_ping_show 0',
+        'cl_hud_telemetry_net_misdelivery_show 0',
+        'cl_demo_predict 1',
         ...fill(this.s.commands.setup, {}),
         `mirv_streams settings add ffmpeg ${preset} "${opts}"`,
         `mirv_streams settings edit ${preset} options "${opts}"`,
-        'mirv_streams record screen enabled 1', `mirv_streams record screen settings ${preset}`,
-        `mirv_streams record fps ${hs.fps}`, 'mirv_streams record startMovieWav 1',
+        'mirv_streams record screen enabled 1',
+        `mirv_streams record screen settings ${preset}`,
+        `mirv_streams record fps ${hs.fps}`,
+        'mirv_streams record startMovieWav 1'
       ]);
       for (const [cvar, value] of Object.entries(throttle)) {
         const was = await session.query(cvar);
         if (was === null) continue; // unknown in this CS2 build: leave it alone
-        if (was !== value) { restore[cvar] = was; await send([`${cvar} ${value}`]); }
+        if (was !== value) {
+          restore[cvar] = was;
+          await send([`${cvar} ${value}`]);
+        }
       }
 
       // Each job's segments are filled in as they get recorded (in demo order, see below).
@@ -171,20 +221,27 @@ class Recorder {
         this.log(`Loaded ${path.basename(demoPath)} in ${secs(since)}`);
 
         // Recorded in the order they happen in the demo, so CS2 only ever skips forward.
-        const segs = list.flatMap(job => job.highlight.segments.map((seg, si) => ({ job, seg, si })))
+        const segs = list
+          .flatMap(job => job.highlight.segments.map((seg, si) => ({ job, seg, si })))
           .sort((a, b) => a.seg.start - b.seg.start);
         for (const { job, seg, si } of segs) {
           const h = job.highlight;
           const name = job.player.name.replace(/[";]/g, '');
           since = Date.now();
-          this.emit({ step: `Recording ${job.index + 1}/${total}: Round ${h.round} – ${h.title}` + (h.segments.length > 1 ? ` (part ${si + 1}/${h.segments.length})` : ''), progress: doneSegs / totalSegs });
+          this.emit({
+            step:
+              `Recording ${job.index + 1}/${total}: Round ${h.round} – ${h.title}` +
+              (h.segments.length > 1 ? ` (part ${si + 1}/${h.segments.length})` : ''),
+            progress: doneSegs / totalSegs
+          });
           const id = `${Date.now().toString(36)}${si}`;
           const dir = path.join(rawRoot, id);
           fs.mkdirSync(dir, { recursive: true });
           // The 3 s lead-in (camera on the player, smoothing settled) plays at 4x, the last half second
           // at normal speed so nothing sped-up ends up in the recording.
           await send([
-            'demo_pause', 'mirv_cmd clear',
+            'demo_pause',
+            'mirv_cmd clear',
             `mirv_streams record name "${dir}"`,
             `mirv_cmd addAtTick ${seg.start - 64} spec_player "${name}"`,
             `mirv_cmd addAtTick ${seg.start - 60} spec_mode 2`,
@@ -192,7 +249,7 @@ class Recorder {
             `mirv_cmd addAtTick ${seg.start} mirv_streams record start`,
             `mirv_cmd addAtTick ${seg.end} mirv_streams record end`,
             `mirv_cmd addAtTick ${seg.end} demo_pause`,
-            `mirv_cmd addAtTick ${seg.end} echo DEMOLAB_DONE_${id}`,
+            `mirv_cmd addAtTick ${seg.end} echo DEMOLAB_DONE_${id}`
           ]);
           session.mark();
           await send([`demo_gototick ${Math.max(1, seg.start - 192)}`, 'demo_timescale 4', 'demo_resume']);
@@ -215,7 +272,8 @@ class Recorder {
       await session.send(['demo_timescale 1', ...back]).catch(() => {});
       await session.quit().catch(() => {});
       fs.rmSync(tmpDir, { recursive: true, force: true });
-      if (this.cancelled) for (const r of this.raws || []) for (const s of r.segRaws) if (s) fs.rmSync(s.dir, { recursive: true, force: true });
+      if (this.cancelled)
+        for (const r of this.raws || []) for (const s of r.segRaws) if (s) fs.rmSync(s.dir, { recursive: true, force: true });
     }
   }
 
@@ -225,9 +283,16 @@ class Recorder {
     let videoDone = 0;
     while (Date.now() < until) {
       let take = null;
-      try { take = fs.readdirSync(dir).filter(d => /^take\d+/.test(d)).sort().pop(); } catch {}
+      try {
+        take = fs
+          .readdirSync(dir)
+          .filter(d => /^take\d+/.test(d))
+          .sort()
+          .pop();
+      } catch {}
       if (take) {
-        const video = path.join(dir, take, 'video.mp4'), audio = path.join(dir, take, 'audio.wav');
+        const video = path.join(dir, take, 'video.mp4'),
+          audio = path.join(dir, take, 'audio.wav');
         if (!videoDone && mp4Complete(video)) videoDone = Date.now();
         // HLAE closes the wav itself at "record end"; don't hang on a header we can't read
         if (videoDone && (wavComplete(audio) || Date.now() - videoDone > 1500)) return { video, audio };
@@ -235,17 +300,25 @@ class Recorder {
       await sleep(100);
     }
     // Not seen as finished: fall back to whatever is there, as before.
-    const take = fs.readdirSync(dir).filter(d => /^take\d+/.test(d)).sort().pop();
+    const take = fs
+      .readdirSync(dir)
+      .filter(d => /^take\d+/.test(d))
+      .sort()
+      .pop();
     const video = take && path.join(dir, take, 'video.mp4');
     return video && fs.existsSync(video) ? { video, audio: path.join(dir, take, 'audio.wav') } : null;
   }
 
   // Removes the _raw work folder once it is empty.
   cleanupRaw() {
-    try { fs.rmdirSync(path.join(this.s.outputDir, '_raw')); } catch {}
+    try {
+      fs.rmdirSync(path.join(this.s.outputDir, '_raw'));
+    } catch {}
   }
 
-  demoRef(demoPath, tmpDir) { return demoRef(this.env.csgoDir, demoPath, tmpDir); }
+  demoRef(demoPath, tmpDir) {
+    return demoRef(this.env.csgoDir, demoPath, tmpDir);
+  }
 
   async finish(job, segRaws) {
     const out = this.s.outputDir;
@@ -273,11 +346,19 @@ class Recorder {
       const tmp = `${file}.fit.mp4`;
       this.emit({ step: manual ? `Encoding "${h.title}"…` : `Fitting "${h.title}" into ${mb} MB…` });
       try {
-        const r = await ffmpeg.encodeClip(file, tmp, { mb, height: video.height, fps: video.fps, videoKbps: video.videoKbps,
-          floor: { minHeight: this.s.videoSize?.minHeight, minFps: this.s.videoSize?.minFps } });
+        const r = await ffmpeg.encodeClip(file, tmp, {
+          mb,
+          height: video.height,
+          fps: video.fps,
+          videoKbps: video.videoKbps,
+          floor: { minHeight: this.s.videoSize?.minHeight, minFps: this.s.videoSize?.minFps }
+        });
         fs.renameSync(tmp, file);
         encoded = r;
-        if (!r.kept) this.log(`${path.basename(file)}: ${(r.bytes / 1048576).toFixed(1)} MB at ${r.width}×${r.height} ${r.fps} fps, ${(r.videoKbps / 1000).toFixed(1)} Mbps`);
+        if (!r.kept)
+          this.log(
+            `${path.basename(file)}: ${(r.bytes / 1048576).toFixed(1)} MB at ${r.width}×${r.height} ${r.fps} fps, ${(r.videoKbps / 1000).toFixed(1)} Mbps`
+          );
       } catch (e) {
         fs.rmSync(tmp, { force: true });
         this.log(`Could not encode ${path.basename(file)}, kept full quality: ${e.message}`);
@@ -295,15 +376,30 @@ class Recorder {
     return {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       kind: 'clip',
-      file, thumb: fs.existsSync(thumb) ? thumb : null,
-      title: h.title, tags: h.tags.map(t => t.label), score: h.score, round: h.round, side: h.side,
-      weapons: h.weapons, killWeapons: h.kills.map(k => k.weapon), map: job.map, player: job.player.name, demo: path.basename(job.demoPath),
+      file,
+      thumb: fs.existsSync(thumb) ? thumb : null,
+      title: h.title,
+      tags: h.tags.map(t => t.label),
+      score: h.score,
+      round: h.round,
+      side: h.side,
+      weapons: h.weapons,
+      killWeapons: h.kills.map(k => k.weapon),
+      map: job.map,
+      player: job.player.name,
+      demo: path.basename(job.demoPath),
       // which highlight this is, so the match view can mark it as already clipped
-      demoId: job.demoId, steamid: job.player.steamid, highlightId: h.id,
-      matchDate: job.demoDate, duration: info.duration, createdAt: Date.now(),
-      width: info.width || encoded?.width, height: info.height || encoded?.height, fps: info.fps || encoded?.fps,
+      demoId: job.demoId,
+      steamid: job.player.steamid,
+      highlightId: h.id,
+      matchDate: job.demoDate,
+      duration: info.duration,
+      createdAt: Date.now(),
+      width: info.width || encoded?.width,
+      height: info.height || encoded?.height,
+      fps: info.fps || encoded?.fps,
       // kills with their time in the clip, for slow motion and the kill feed when exporting for sharing
-      kills: clipKills(h).map(k => ({ t: Math.round(k.t * 100) / 100, victim: k.victim, weapon: k.weapon, headshot: k.headshot })),
+      kills: clipKills(h).map(k => ({ t: Math.round(k.t * 100) / 100, victim: k.victim, weapon: k.weapon, headshot: k.headshot }))
     };
   }
 }

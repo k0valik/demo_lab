@@ -4,10 +4,20 @@
 const { enemyKill } = require('./stats');
 
 const UTIL_FIELDS = [
-  'flashThrown', 'enemiesBlinded', 'enemyBlindSec', 'teamBlinded', 'flashAssists', 'flashKills',
-  'heThrown', 'heDamage', 'heHits', 'heTeamDamage',
-  'mollyThrown', 'mollyDamage', 'mollyTeamDamage',
-  'smokeThrown',
+  'flashThrown',
+  'enemiesBlinded',
+  'enemyBlindSec',
+  'teamBlinded',
+  'flashAssists',
+  'flashKills',
+  'heThrown',
+  'heDamage',
+  'heHits',
+  'heTeamDamage',
+  'mollyThrown',
+  'mollyDamage',
+  'mollyTeamDamage',
+  'smokeThrown'
 ];
 const MIN_BLIND = 0.7; // shorter blinds barely matter (and include the edge of a flash behind you)
 
@@ -29,7 +39,10 @@ function utilityStats(core, events) {
   for (const b of events.blinds || []) {
     if (!b.attacker || b.attacker === b.victim || !(b.duration >= MIN_BLIND)) continue;
     const r = row(b.attacker);
-    if (b.attackerTeam && b.attackerTeam === b.victimTeam) { r[F.teamBlinded]++; continue; }
+    if (b.attackerTeam && b.attackerTeam === b.victimTeam) {
+      r[F.teamBlinded]++;
+      continue;
+    }
     r[F.enemiesBlinded]++;
     r[F.enemyBlindSec] += b.duration;
     blinds.push(b);
@@ -39,17 +52,24 @@ function utilityStats(core, events) {
     const team = d.attackerTeam && d.attackerTeam === d.victimTeam;
     if (d.weapon === 'hegrenade') {
       const r = row(d.attacker);
-      if (team) r[F.heTeamDamage] += d.dmg; else { r[F.heDamage] += d.dmg; r[F.heHits]++; }
+      if (team) r[F.heTeamDamage] += d.dmg;
+      else {
+        r[F.heDamage] += d.dmg;
+        r[F.heHits]++;
+      }
     } else if (d.weapon === 'inferno' || d.weapon === 'molotov' || d.weapon === 'incgrenade') {
       const r = row(d.attacker);
-      if (team) r[F.mollyTeamDamage] += d.dmg; else r[F.mollyDamage] += d.dmg;
+      if (team) r[F.mollyTeamDamage] += d.dmg;
+      else r[F.mollyDamage] += d.dmg;
     }
   }
   for (const k of core.kills || []) {
     if (!enemyKill(k)) continue;
     if (k.flashAssist && k.assister) row(k.assister)[F.flashAssists]++;
     // A kill on an enemy one of your flashes had blinded at that moment (yours or a teammate's kill).
-    const b = blinds.find(x => x.victim === k.victim && x.attackerTeam === k.attackerTeam && k.tick >= x.tick && k.tick <= x.tick + x.duration * tickrate);
+    const b = blinds.find(
+      x => x.victim === k.victim && x.attackerTeam === k.attackerTeam && k.tick >= x.tick && k.tick <= x.tick + x.duration * tickrate
+    );
     if (b) row(b.attacker)[F.flashKills]++;
   }
   for (const r of Object.values(out)) r[F.enemyBlindSec] = Math.round(r[F.enemyBlindSec] * 10) / 10;

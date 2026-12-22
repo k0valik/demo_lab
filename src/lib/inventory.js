@@ -16,13 +16,13 @@ const { loadCatalogue, itemDescription } = require('./itemNames');
 
 const round2 = v => Math.round(v * 100) / 100;
 const PRICE_TTL = 6 * 3600e3;
-const INV_TTL = 10 * 60e3;       // a fresh inventory is reused for 10 min unless a refresh is asked for
+const INV_TTL = 10 * 60e3; // a fresh inventory is reused for 10 min unless a refresh is asked for
 const HISTORY_GAP = 3600e3;
 const PARALLEL = 4;
 const IMG = 'https://community.akamai.steamstatic.com/economy/image/';
 const SOURCES = {
   steam: { label: 'Steam Market', url: 'https://prices.csgotrader.app/latest/steam.json' },
-  skinport: { label: 'Skinport', url: 'https://api.skinport.com/v1/items?app_id=730&currency=USD&tradable=0' },
+  skinport: { label: 'Skinport', url: 'https://api.skinport.com/v1/items?app_id=730&currency=USD&tradable=0' }
 };
 const FX_URL = 'https://prices.csgotrader.app/latest/exchange_rates.json';
 const MARKET_TTL = 3 * 3600e3;
@@ -43,8 +43,14 @@ function salesPrice(m) {
   const last = m.prices[m.prices.length - 1]?.[0];
   if (!last) return null;
   const avg = days => {
-    let w = 0, n = 0;
-    for (const [t, p, c] of m.prices) if (t > last - days * 864e5) { const k = Math.max(1, c); w += p * k; n += k; }
+    let w = 0,
+      n = 0;
+    for (const [t, p, c] of m.prices)
+      if (t > last - days * 864e5) {
+        const k = Math.max(1, c);
+        w += p * k;
+        n += k;
+      }
     return n ? { v: w / n, n } : null;
   };
   let now = avg(1);
@@ -52,9 +58,47 @@ function salesPrice(m) {
   return { price: now.v, avg7: avg(7)?.v ?? null, avg30: avg(30)?.v ?? null, lastSale: last };
 }
 // Steam's ECurrencyCode → ISO code (the price history comes in the currency of the viewer's country).
-const ECURRENCY = { 1: 'USD', 2: 'GBP', 3: 'EUR', 4: 'CHF', 5: 'RUB', 6: 'PLN', 7: 'BRL', 8: 'JPY', 9: 'NOK', 10: 'IDR', 11: 'MYR', 12: 'PHP', 13: 'SGD',
-  14: 'THB', 15: 'VND', 16: 'KRW', 17: 'TRY', 18: 'UAH', 19: 'MXN', 20: 'CAD', 21: 'AUD', 22: 'NZD', 23: 'CNY', 24: 'INR', 25: 'CLP', 26: 'PEN', 27: 'COP',
-  28: 'ZAR', 29: 'HKD', 30: 'TWD', 31: 'SAR', 32: 'AED', 34: 'ARS', 35: 'ILS', 37: 'KZT', 38: 'KWD', 39: 'QAR', 40: 'CRC', 41: 'UYU' };
+const ECURRENCY = {
+  1: 'USD',
+  2: 'GBP',
+  3: 'EUR',
+  4: 'CHF',
+  5: 'RUB',
+  6: 'PLN',
+  7: 'BRL',
+  8: 'JPY',
+  9: 'NOK',
+  10: 'IDR',
+  11: 'MYR',
+  12: 'PHP',
+  13: 'SGD',
+  14: 'THB',
+  15: 'VND',
+  16: 'KRW',
+  17: 'TRY',
+  18: 'UAH',
+  19: 'MXN',
+  20: 'CAD',
+  21: 'AUD',
+  22: 'NZD',
+  23: 'CNY',
+  24: 'INR',
+  25: 'CLP',
+  26: 'PEN',
+  27: 'COP',
+  28: 'ZAR',
+  29: 'HKD',
+  30: 'TWD',
+  31: 'SAR',
+  32: 'AED',
+  34: 'ARS',
+  35: 'ILS',
+  37: 'KZT',
+  38: 'KWD',
+  39: 'QAR',
+  40: 'CRC',
+  41: 'UYU'
+};
 
 // The Steam Market listing page carries the page's data as JSON (<script id="valve-ssr-data">), with a
 // "pricehistory" query for the item: a median sale price and a sale count per day, per hour for the last month.
@@ -68,7 +112,10 @@ function marketHistory(html, name) {
   if (!data?.prices) return null;
   const currency = ECURRENCY[data.ecurrency];
   if (!currency) throw new Error(`unknown Steam currency ${data.ecurrency}`);
-  return { currency, prices: data.prices.filter(p => p.price_median > 0).map(p => [p.time * 1000, Math.round(p.price_median * 1e4) / 1e4, p.purchases || 0]) };
+  return {
+    currency,
+    prices: data.prices.filter(p => p.price_median > 0).map(p => [p.time * 1000, Math.round(p.price_median * 1e4) / 1e4, p.purchases || 0])
+  };
 }
 
 const clampShare = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0.1);
@@ -76,7 +123,13 @@ const isSteamId = id => typeof id === 'string' && /^7656119\d{10}$/.test(id);
 const httpError = (what, res) => Object.assign(new Error(`${what}: HTTP ${res.status}`), { status: res.status });
 const num = v => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
-function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
 function writeJson(file, v) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(`${file}.tmp`, JSON.stringify(v));
@@ -101,9 +154,22 @@ function pricesOf(source, raw) {
 }
 
 const tag = (d, cat) => d.tags?.find(t => t.category === cat);
-const plain = html => String(html || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const plain = html =>
+  String(html || '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-const decode = t => String(t).replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const decode = t =>
+  String(t)
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 
 // Stickers, patches and charms on an item, from the "sticker_info" / "keychain_info" blocks: one
 // <img src title="Sticker: name"> each, in the order of the asset's accessories. name is the market name.
@@ -119,7 +185,14 @@ function applied(d) {
     if (out.length > before) continue;
     // no pictures: the caption ("Sticker: a, b, c")
     const m = /(Sticker|Patch|Charm)s?:\s*(.+)$/i.exec(plain(x.value));
-    if (m) out.push(...m[2].split(/,\s*(?![^()]*\))/).map(n => n.trim()).filter(n => n.length > 1).map(n => ({ kind: m[1], name: `${m[1]} | ${decode(n)}`, img: null })));
+    if (m)
+      out.push(
+        ...m[2]
+          .split(/,\s*(?![^()]*\))/)
+          .map(n => n.trim())
+          .filter(n => n.length > 1)
+          .map(n => ({ kind: m[1], name: `${m[1]} | ${decode(n)}`, img: null }))
+      );
   }
   return out;
 }
@@ -151,8 +224,12 @@ function buildItems(inv) {
       const rarity = tag(d, 'Rarity');
       const type = tag(d, 'Type');
       r = {
-        key, name: d.name, hash: d.market_hash_name, marketName: d.market_name,
-        type: type?.localized_tag_name || d.type || 'Other', typeId: type?.internal_name || '',
+        key,
+        name: d.name,
+        hash: d.market_hash_name,
+        marketName: d.market_name,
+        type: type?.localized_tag_name || d.type || 'Other',
+        typeId: type?.internal_name || '',
         weapon: tag(d, 'Weapon')?.localized_tag_name || null,
         exterior: tag(d, 'Exterior')?.localized_tag_name || null,
         quality: tag(d, 'Quality')?.localized_tag_name || null,
@@ -160,8 +237,13 @@ function buildItems(inv) {
         rarity: rarity ? { name: rarity.localized_tag_name, color: `#${rarity.color || 'b0c3d9'}` } : null,
         nameColor: d.name_color ? `#${d.name_color}` : null,
         icon: d.icon_url_large || d.icon_url || null,
-        marketable: !!d.marketable, count: 0, tradable: 0, copies: [],
-        applied: app, stickers: app.map(x => x.name), nameTag,
+        marketable: !!d.marketable,
+        count: 0,
+        tradable: 0,
+        copies: [],
+        applied: app,
+        stickers: app.map(x => x.name),
+        nameTag
       };
       rows.set(key, r);
     }
@@ -192,14 +274,16 @@ class InventoryStore {
     this.marketMem = new Map(); // market name -> sales history read from disk
     this.marketFailed = new Map(); // market name -> when Steam last had nothing for it
     this.salesJob = null;
-    this.prices = {};   // source -> { t, p }
+    this.prices = {}; // source -> { t, p }
     this.jobs = new Map();
     this.imgQueue = [];
     this.imgQueued = new Set();
     this.imgRunning = 0;
   }
 
-  file(name) { return path.join(this.dir, name); }
+  file(name) {
+    return path.join(this.dir, name);
+  }
 
   // The inventory with prices. refresh: read it again from Steam even when the last copy is recent.
   // stickerShare: the part of an applied sticker's price added to the item (charms come off and count in full).
@@ -216,27 +300,49 @@ class InventoryStore {
         notes.push(`Could not read the inventory again (${err.message}): showing the copy from ${new Date(inv.t).toLocaleString()}.`);
       }
     }
-    let list = null, fx = null;
-    try { list = await this.priceList(source); } catch (err) { notes.push(`No ${SOURCES[source].label} prices (${err.message}).`); }
-    try { fx = await this.rates(); } catch (err) { notes.push(`No exchange rates (${err.message}): prices are in US dollars.`); }
+    let list = null,
+      fx = null;
+    try {
+      list = await this.priceList(source);
+    } catch (err) {
+      notes.push(`No ${SOURCES[source].label} prices (${err.message}).`);
+    }
+    try {
+      fx = await this.rates();
+    } catch (err) {
+      notes.push(`No exchange rates (${err.message}): prices are in US dollars.`);
+    }
 
     const items = buildItems(inv);
     const stored = readJson(this.file(`storage-${steamid}.json`));
     const storage = {
-      signedIn: !!storageAccount?.signedIn, account: storageAccount?.account ?? null, busy: !!storageAccount?.busy,
-      mine: storageAccount?.steamid === steamid, t: stored?.t || null, units: [], value: 0, count: 0,
+      signedIn: !!storageAccount?.signedIn,
+      account: storageAccount?.account ?? null,
+      busy: !!storageAccount?.busy,
+      mine: storageAccount?.steamid === steamid,
+      t: stored?.t || null,
+      units: [],
+      value: 0,
+      count: 0
     };
     if (stored?.units?.length) {
       let catalogue = null;
-      try { catalogue = await this.once('catalogue', () => loadCatalogue(this.file('catalogue.json'), this.fetch)); }
-      catch (err) { notes.push(`Could not name storage items (${err.message}): their prices are unavailable.`); }
+      try {
+        catalogue = await this.once('catalogue', () => loadCatalogue(this.file('catalogue.json'), this.fetch));
+      } catch (err) {
+        notes.push(`Could not name storage items (${err.message}): their prices are unavailable.`);
+      }
       for (const unit of stored.units) {
         const raw = unit.items || [];
         const descriptions = raw.map((a, i) => ({ ...itemDescription(a, catalogue), classid: String(i), instanceid: '0' }));
         const assets = raw.map((a, i) => ({ assetid: a.id, classid: String(i), instanceid: '0', amount: 1 }));
-        const props = raw.map(a => ({ assetid: a.id, asset_properties: [
-          { propertyid: 2, float_value: a.paint_wear }, { propertyid: 1, int_value: a.paint_seed },
-        ] }));
+        const props = raw.map(a => ({
+          assetid: a.id,
+          asset_properties: [
+            { propertyid: 2, float_value: a.paint_wear },
+            { propertyid: 1, int_value: a.paint_seed }
+          ]
+        }));
         for (const r of buildItems({ assets, descriptions, props })) {
           r.storage = { id: unit.id, name: unit.name };
           r.key = `su:${unit.id}|${r.key}`;
@@ -245,7 +351,8 @@ class InventoryStore {
         storage.units.push({ id: unit.id, name: unit.name, count: unit.count ?? raw.length, value: 0, priced: 0 });
       }
     }
-    if (stored?.t && Date.now() - stored.t > 30 * 864e5) notes.push(`Storage units were last read ${new Date(stored.t).toLocaleDateString()}.`);
+    if (stored?.t && Date.now() - stored.t > 30 * 864e5)
+      notes.push(`Storage units were last read ${new Date(stored.t).toLocaleDateString()}.`);
     const rates = fx?.r || { USD: 1 };
     const useSales = source === 'steam';
     // [price, avg7, avg30] in dollars: the item's own Steam sales when we have them, else the price list.
@@ -255,7 +362,18 @@ class InventoryStore {
         if (!sales.has(name)) {
           const m = this.marketCached(name);
           const sp = m && rates[m.currency] && Date.now() - m.t < SALES_USE ? salesPrice(m) : null;
-          sales.set(name, sp && { p: [sp.price / rates[m.currency], sp.avg7 == null ? null : sp.avg7 / rates[m.currency], sp.avg30 == null ? null : sp.avg30 / rates[m.currency]], at: m.t, lastSale: sp.lastSale });
+          sales.set(
+            name,
+            sp && {
+              p: [
+                sp.price / rates[m.currency],
+                sp.avg7 == null ? null : sp.avg7 / rates[m.currency],
+                sp.avg30 == null ? null : sp.avg30 / rates[m.currency]
+              ],
+              at: m.t,
+              lastSale: sp.lastSale
+            }
+          );
         }
         const sp = sales.get(name);
         if (sp) return { p: sp.p, from: 'sales', at: sp.at, lastSale: sp.lastSale };
@@ -263,7 +381,13 @@ class InventoryStore {
       const p = name && list?.p[name];
       return p ? { p, from: 'list' } : null;
     };
-    let total = 0, applied = 0, priced = 0, avg30 = 0, avg30Base = 0, fromSales = 0, salesValue = 0;
+    let total = 0,
+      applied = 0,
+      priced = 0,
+      avg30 = 0,
+      avg30Base = 0,
+      fromSales = 0,
+      salesValue = 0;
     for (const r of items) {
       const q = priceOf(r.hash);
       const p = q?.p;
@@ -288,36 +412,68 @@ class InventoryStore {
       total += r.value * r.count;
       applied += r.appliedValue * r.count;
       priced += r.count;
-      if (r.avg30 != null) { avg30 += r.avg30 * r.count; avg30Base += r.price * r.count; }
-      if (r.priceFrom === 'sales') { fromSales += r.count; salesValue += r.price * r.count; }
+      if (r.avg30 != null) {
+        avg30 += r.avg30 * r.count;
+        avg30Base += r.price * r.count;
+      }
+      if (r.priceFrom === 'sales') {
+        fromSales += r.count;
+        salesValue += r.price * r.count;
+      }
     }
     const job = useSales ? this.checkSales(steamid, items) : null;
-    for (const r of items) if (r.storage) {
-      const unit = storage.units.find(u => u.id === r.storage.id);
-      storage.count += r.count;
-      storage.value += (r.value || 0) * r.count;
-      unit.value += (r.value || 0) * r.count;
-      if (r.value != null) unit.priced += r.count;
-    }
+    for (const r of items)
+      if (r.storage) {
+        const unit = storage.units.find(u => u.id === r.storage.id);
+        storage.count += r.count;
+        storage.value += (r.value || 0) * r.count;
+        unit.value += (r.value || 0) * r.count;
+        if (r.value != null) unit.priced += r.count;
+      }
     // Once storage units have been read, each point also keeps their value: all of them and each unit by id.
-    const su = stored?.t ? { usd: round2(storage.value), units: Object.fromEntries(storage.units.map(u => [u.id, round2(u.value)])) } : null;
-    const history = this.record(steamid, inv, total, items.reduce((n, r) => n + r.count, 0), useSales ? 'steam-sales' : source, su);
+    const su = stored?.t
+      ? { usd: round2(storage.value), units: Object.fromEntries(storage.units.map(u => [u.id, round2(u.value)])) }
+      : null;
+    const history = this.record(
+      steamid,
+      inv,
+      total,
+      items.reduce((n, r) => n + r.count, 0),
+      useSales ? 'steam-sales' : source,
+      su
+    );
     const icons = [...items.map(r => r.icon), ...items.flatMap(r => r.applied.map(x => x.img))];
     this.queueImages(icons);
     return {
-      steamid, t: inv.t, total, applied, stickerShare: clampShare(stickerShare), priced, count: items.reduce((n, r) => n + r.count, 0), inventoryCount: inv.total ?? null,
+      steamid,
+      t: inv.t,
+      total,
+      applied,
+      stickerShare: clampShare(stickerShare),
+      priced,
+      count: items.reduce((n, r) => n + r.count, 0),
+      inventoryCount: inv.total ?? null,
       // the value of the priced items at their 30-day average price, against the same items now
       trend30: avg30Base ? { now: avg30Base, then: avg30 } : null,
-      items, history, notes, storage,
-      source, sources: Object.fromEntries(Object.entries(SOURCES).map(([k, v]) => [k, v.label])), pricesAt: list?.t || null,
+      items,
+      history,
+      notes,
+      storage,
+      source,
+      sources: Object.fromEntries(Object.entries(SOURCES).map(([k, v]) => [k, v.label])),
+      pricesAt: list?.t || null,
       rates: fx?.r || { USD: 1 },
       images: this.knownImages(icons),
-      sales: useSales ? { items: fromSales, value: salesValue, job } : null,
+      sales: useSales ? { items: fromSales, value: salesValue, job } : null
     };
   }
 
   once(key, fn) {
-    if (!this.jobs.has(key)) this.jobs.set(key, fn().finally(() => this.jobs.delete(key)));
+    if (!this.jobs.has(key))
+      this.jobs.set(
+        key,
+        fn().finally(() => this.jobs.delete(key))
+      );
     return this.jobs.get(key);
   }
 
@@ -325,7 +481,9 @@ class InventoryStore {
   // market purchase), which Steam only shows to the owner, so it needs the Steam Community sign-in and is
   // skipped quietly when it can't be read.
   async download(steamid) {
-    const assets = [], descriptions = [], props = [];
+    const assets = [],
+      descriptions = [],
+      props = [];
     const seen = new Set();
     let total = null;
     for (const context of [2, 16]) {
@@ -335,7 +493,10 @@ class InventoryStore {
         const url = `https://steamcommunity.com/inventory/${steamid}/730/${context}?l=english&count=1000${start ? `&start_assetid=${start}` : ''}`;
         const res = await this.steamFetch(url);
         if (!main && !res.ok) break;
-        if (res.status === 403 || res.status === 401) throw new Error('This inventory is private. Make it public in Steam (Profile → Edit Profile → Privacy Settings), or sign in to Steam Community in the Downloads tab to see your own.');
+        if (res.status === 403 || res.status === 401)
+          throw new Error(
+            'This inventory is private. Make it public in Steam (Profile → Edit Profile → Privacy Settings), or sign in to Steam Community in the Downloads tab to see your own.'
+          );
         if (res.status === 404) throw new Error('Steam has no CS2 inventory for this player (or it is private).');
         if (res.status === 429) throw new Error('Steam is limiting inventory requests right now. Try again in a minute.');
         if (!res.ok) throw httpError('Steam inventory', res);
@@ -349,7 +510,10 @@ class InventoryStore {
         props.push(...(j.asset_properties || []));
         for (const d of j.descriptions || []) {
           const k = `${d.classid}_${d.instanceid}`;
-          if (!seen.has(k)) { seen.add(k); descriptions.push(d); }
+          if (!seen.has(k)) {
+            seen.add(k);
+            descriptions.push(d);
+          }
         }
         if (!j.more_items || !j.last_assetid) break;
         start = j.last_assetid;
@@ -379,7 +543,10 @@ class InventoryStore {
       });
       return (this.prices[source] = fresh);
     } catch (err) {
-      if (disk) { this.log(`prices ${source}: ${err.message}, keeping the list from ${new Date(disk.t).toISOString()}`); return (this.prices[source] = disk); }
+      if (disk) {
+        this.log(`prices ${source}: ${err.message}, keeping the list from ${new Date(disk.t).toISOString()}`);
+        return (this.prices[source] = disk);
+      }
       throw err;
     }
   }
@@ -403,7 +570,9 @@ class InventoryStore {
   }
 
   // Steam Market sales of one item over its whole life (cached 3 h): { t, currency, prices: [[ms, price, sold]] }.
-  marketFile(name) { return path.join(this.dir, 'market', `${crypto.createHash('sha1').update(name).digest('hex').slice(0, 24)}.json`); }
+  marketFile(name) {
+    return path.join(this.dir, 'market', `${crypto.createHash('sha1').update(name).digest('hex').slice(0, 24)}.json`);
+  }
   marketCached(name) {
     if (!this.marketMem.has(name)) this.marketMem.set(name, readJson(this.marketFile(name)));
     return this.marketMem.get(name);
@@ -414,23 +583,32 @@ class InventoryStore {
   checkSales(steamid, items) {
     if (this.salesJob) return this.salesStatus();
     const worth = new Map();
-    const add = (name, usd) => { if (name && usd > 0) worth.set(name, (worth.get(name) || 0) + usd); };
+    const add = (name, usd) => {
+      if (name && usd > 0) worth.set(name, (worth.get(name) || 0) + usd);
+    };
     for (const r of items) {
       if (r.marketable) add(r.hash, (r.price || 0) * r.count);
       for (const x of r.applied) add(x.name, (x.price || 0) * x.share * r.count);
     }
-    const top = [...worth].filter(([, v]) => v >= STEAM_MIN_USD).sort((a, b) => b[1] - a[1]).slice(0, STEAM_ITEMS).map(([n]) => n);
+    const top = [...worth]
+      .filter(([, v]) => v >= STEAM_MIN_USD)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, STEAM_ITEMS)
+      .map(([n]) => n);
     const todo = top.filter(n => {
       const m = this.marketCached(n);
       const failed = this.marketFailed.get(n);
       return (!m || Date.now() - m.t > SALES_REFRESH) && !(failed && Date.now() - failed < SALES_REFRESH);
     });
     if (!todo.length) return null;
-    const job = this.salesJob = { steamid, total: todo.length, done: 0 };
+    const job = (this.salesJob = { steamid, total: todo.length, done: 0 });
     let pauseUntil = 0;
     const one = async name => {
       for (let attempt = 0; attempt < 2; attempt++) {
-        try { await this.market(name, { force: true }); break; } catch (err) {
+        try {
+          await this.market(name, { force: true });
+          break;
+        } catch (err) {
           // Steam answers too many requests with 429, and sometimes with a 500 that works a bit later.
           const busy = err.status === 429 || err.status >= 500;
           if (busy && !attempt) {
@@ -457,13 +635,17 @@ class InventoryStore {
         await sleep(STEAM_GAP);
       }
       await Promise.all(running);
-    })().catch(err => this.log('Steam sales check:', err.message)).finally(() => {
-      this.salesJob = null;
-      this.onSales?.({ ...job, running: false });
-    });
+    })()
+      .catch(err => this.log('Steam sales check:', err.message))
+      .finally(() => {
+        this.salesJob = null;
+        this.onSales?.({ ...job, running: false });
+      });
     return this.salesStatus();
   }
-  salesStatus() { return this.salesJob ? { ...this.salesJob, running: true } : null; }
+  salesStatus() {
+    return this.salesJob ? { ...this.salesJob, running: true } : null;
+  }
 
   async market(name, { force = false } = {}) {
     if (typeof name !== 'string' || !name || name.length > 200) throw new Error('No market name');
@@ -473,8 +655,11 @@ class InventoryStore {
     try {
       return await this.once(`market|${name}`, async () => {
         // The page is 2-4 MB and can take 10 s; a request that hangs must not stall the whole sales check.
-        const res = await this.fetch(`https://steamcommunity.com/market/listings/730/${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(45e3) });
-        if (res.status === 429) throw Object.assign(new Error('Steam is limiting market requests right now. Try again in a minute.'), { status: 429 });
+        const res = await this.fetch(`https://steamcommunity.com/market/listings/730/${encodeURIComponent(name)}`, {
+          signal: AbortSignal.timeout(45e3)
+        });
+        if (res.status === 429)
+          throw Object.assign(new Error('Steam is limiting market requests right now. Try again in a minute.'), { status: 429 });
         if (!res.ok) throw httpError('Steam Market', res);
         const h = marketHistory(await res.text(), name);
         if (!h) throw new Error('Steam has no sales of this item');
@@ -500,19 +685,33 @@ class InventoryStore {
     if (usd > 0) {
       const last = hist[hist.length - 1];
       const point = { t: inv.t, usd: round2(usd), n, m, ...(su ? { su } : {}) };
-      if (last && last.t === point.t && Math.abs(last.usd - point.usd) < 0.005 && JSON.stringify(last.su) === JSON.stringify(point.su)) return hist;
+      if (last && last.t === point.t && Math.abs(last.usd - point.usd) < 0.005 && JSON.stringify(last.su) === JSON.stringify(point.su))
+        return hist;
       if (last && point.t - last.t < HISTORY_GAP) all[all.indexOf(last)] = hist[hist.length - 1] = point;
-      else { all.push(point); hist.push(point); }
-      try { writeJson(file, all); } catch (err) { this.log('inventory history:', err.message); }
+      else {
+        all.push(point);
+        hist.push(point);
+      }
+      try {
+        writeJson(file, all);
+      } catch (err) {
+        this.log('inventory history:', err.message);
+      }
     }
     return hist;
   }
 
   // ---- item pictures (Steam's CDN, cached on disk; the page's CSP only allows local files)
-  imgFile(icon) { return path.join(this.imgDir, `${crypto.createHash('sha1').update(icon).digest('hex').slice(0, 24)}.png`); }
+  imgFile(icon) {
+    return path.join(this.imgDir, `${crypto.createHash('sha1').update(icon).digest('hex').slice(0, 24)}.png`);
+  }
   knownImages(icons) {
     const out = {};
-    for (const i of icons) if (i) { const f = this.imgFile(i); if (fs.existsSync(f)) out[i] = f; }
+    for (const i of icons)
+      if (i) {
+        const f = this.imgFile(i);
+        if (fs.existsSync(f)) out[i] = f;
+      }
     return out;
   }
   queueImages(icons) {
@@ -530,11 +729,14 @@ class InventoryStore {
       this.fetchImage(icon)
         .then(file => this.onImages?.({ [icon]: file }))
         .catch(err => this.log('item picture:', err.message))
-        .finally(() => { this.imgRunning--; this.pumpImages(); });
+        .finally(() => {
+          this.imgRunning--;
+          this.pumpImages();
+        });
     }
   }
   async fetchImage(icon) {
-    const res = await this.fetch(/^https:\/\//.test(icon) ? icon : `${IMG}${icon}/256fx256f`);
+    const res = await this.fetch(icon.startsWith('https://') ? icon : `${IMG}${icon}/256fx256f`);
     if (!res.ok) throw httpError('picture', res);
     const file = this.imgFile(icon);
     fs.mkdirSync(this.imgDir, { recursive: true });
@@ -546,9 +748,48 @@ class InventoryStore {
 
 // The currency people in this country see on Steam, when the exchange rates have it.
 const EURO = new Set('AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' '));
-const CURRENCY = { GB: 'GBP', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', CZ: 'CZK', HU: 'HUF', RO: 'RON', BG: 'BGN', TR: 'TRY', RU: 'RUB',
-  UA: 'UAH', BR: 'BRL', CA: 'CAD', AU: 'AUD', NZ: 'NZD', JP: 'JPY', CN: 'CNY', KR: 'KRW', IN: 'INR', MX: 'MXN', AR: 'ARS', CL: 'CLP', CO: 'COP', PE: 'PEN',
-  ZA: 'ZAR', IL: 'ILS', SA: 'SAR', AE: 'AED', KZ: 'KZT', SG: 'SGD', HK: 'HKD', TW: 'TWD', TH: 'THB', MY: 'MYR', ID: 'IDR', PH: 'PHP', VN: 'VND', IS: 'ISK' };
+const CURRENCY = {
+  GB: 'GBP',
+  CH: 'CHF',
+  SE: 'SEK',
+  NO: 'NOK',
+  DK: 'DKK',
+  PL: 'PLN',
+  CZ: 'CZK',
+  HU: 'HUF',
+  RO: 'RON',
+  BG: 'BGN',
+  TR: 'TRY',
+  RU: 'RUB',
+  UA: 'UAH',
+  BR: 'BRL',
+  CA: 'CAD',
+  AU: 'AUD',
+  NZ: 'NZD',
+  JP: 'JPY',
+  CN: 'CNY',
+  KR: 'KRW',
+  IN: 'INR',
+  MX: 'MXN',
+  AR: 'ARS',
+  CL: 'CLP',
+  CO: 'COP',
+  PE: 'PEN',
+  ZA: 'ZAR',
+  IL: 'ILS',
+  SA: 'SAR',
+  AE: 'AED',
+  KZ: 'KZT',
+  SG: 'SGD',
+  HK: 'HKD',
+  TW: 'TWD',
+  TH: 'THB',
+  MY: 'MYR',
+  ID: 'IDR',
+  PH: 'PHP',
+  VN: 'VND',
+  IS: 'ISK'
+};
 const localCurrency = country => (EURO.has(country) ? 'EUR' : CURRENCY[country] || 'USD');
 
 module.exports = { InventoryStore, buildItems, pricesOf, marketHistory, localCurrency, SOURCES };

@@ -12,8 +12,8 @@
 const parser = require('./parser');
 
 const ROUNDS_VERSION = 2;
-const BUY_TIME = 20;   // seconds after freeze end players can still buy (mp_buytime)
-const SAMPLE = 64;     // one position sample per second
+const BUY_TIME = 20; // seconds after freeze end players can still buy (mp_buytime)
+const SAMPLE = 64; // one position sample per second
 const NADES = /grenade|flashbang|molotov|incendiary|decoy/i;
 const KNIFE = /knife|bayonet|karambit|daggers|^c4|bomb/i;
 
@@ -26,7 +26,21 @@ function extractRounds(file, core) {
   const live = rounds.map(r => r.freezeEndTick);
   const late = rounds.map(r => Math.min(r.endTick, r.freezeEndTick + BUY_TIME * tr));
   const econ = new Map();
-  for (const row of parser.parseTicks(file, ['balance', 'current_equip_value', 'cash_spent_this_round', 'armor_value', 'has_helmet', 'has_defuser', 'inventory', 'is_alive', 'team_num'], [...new Set([...live, ...late])])) {
+  for (const row of parser.parseTicks(
+    file,
+    [
+      'balance',
+      'current_equip_value',
+      'cash_spent_this_round',
+      'armor_value',
+      'has_helmet',
+      'has_defuser',
+      'inventory',
+      'is_alive',
+      'team_num'
+    ],
+    [...new Set([...live, ...late])]
+  )) {
     if (sid(row.steamid) && (row.team_num === 2 || row.team_num === 3)) econ.set(`${row.tick}|${row.steamid}`, row);
   }
 
@@ -35,21 +49,30 @@ function extractRounds(file, core) {
   const places = [];
   const place = name => {
     if (!name) return -1;
-    if (!placeIndex.has(name)) { placeIndex.set(name, places.length); places.push(name); }
+    if (!placeIndex.has(name)) {
+      placeIndex.set(name, places.length);
+      places.push(name);
+    }
     return placeIndex.get(name);
   };
   const samples = [];
   for (const r of rounds) for (let t = r.freezeEndTick; t <= r.endTick; t += SAMPLE) samples.push(t);
   const killTicks = core.kills.map(k => k.tick);
   const at = new Map();
-  for (const row of parser.parseTicks(file, ['last_place_name', 'is_alive'], [...new Set([...samples, ...killTicks])].sort((a, b) => a - b))) {
+  for (const row of parser.parseTicks(
+    file,
+    ['last_place_name', 'is_alive'],
+    [...new Set([...samples, ...killTicks])].sort((a, b) => a - b)
+  )) {
     if (sid(row.steamid)) at.set(`${row.tick}|${row.steamid}`, row);
   }
 
   const out = rounds.map((r, i) => {
-    const eco = {}, pos = {};
+    const eco = {},
+      pos = {};
     for (const id of Object.keys(r.roster)) {
-      const a = econ.get(`${live[i]}|${id}`), b = econ.get(`${late[i]}|${id}`);
+      const a = econ.get(`${live[i]}|${id}`),
+        b = econ.get(`${late[i]}|${id}`);
       if (a) {
         const spentLate = b && b.is_alive ? Math.max(0, (b.cash_spent_this_round || 0) - (a.cash_spent_this_round || 0)) : 0;
         const inv = (b && b.is_alive ? b.inventory : a.inventory) || a.inventory || [];
@@ -60,8 +83,11 @@ function extractRounds(file, core) {
           (a.cash_spent_this_round || 0) + spentLate,
           armor,
           a.has_defuser || b?.has_defuser ? 1 : 0,
-          Math.max((a.inventory || []).filter(x => NADES.test(x)).length, (b?.is_alive ? b.inventory || [] : []).filter(x => NADES.test(x)).length),
-          inv.filter(x => !KNIFE.test(x)),
+          Math.max(
+            (a.inventory || []).filter(x => NADES.test(x)).length,
+            (b?.is_alive ? b.inventory || [] : []).filter(x => NADES.test(x)).length
+          ),
+          inv.filter(x => !KNIFE.test(x))
         ];
       }
       const list = [];
@@ -83,7 +109,8 @@ function extractRounds(file, core) {
   }
   const rosterOf = new Map(rounds.map(r => [r.num, r.roster]));
   const killState = core.kills.map(k => {
-    const t = Math.max(1, k.tick - 2), pos = {};
+    const t = Math.max(1, k.tick - 2),
+      pos = {};
     for (const id of Object.keys(rosterOf.get(k.round) || {})) {
       const row = before.get(`${t}|${id}`);
       if (row) pos[id] = [Math.round(row.X), Math.round(row.Y), Math.round(row.Z)];
@@ -94,7 +121,7 @@ function extractRounds(file, core) {
 
   const killPlaces = core.kills.map(k => [
     k.attacker ? place(at.get(`${k.tick}|${k.attacker}`)?.last_place_name) : -1,
-    place(at.get(`${k.tick}|${k.victim}`)?.last_place_name),
+    place(at.get(`${k.tick}|${k.victim}`)?.last_place_name)
   ]);
   return { version: ROUNDS_VERSION, sample: SAMPLE, places, rounds: out, killPlaces, killState };
 }

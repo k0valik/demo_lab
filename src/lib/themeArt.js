@@ -20,7 +20,12 @@ function readVpkIndex(dirFile, keep) {
   if (buf.readUInt32LE(0) !== 0x55aa1234) throw new Error('not a VPK file');
   const treeEnd = 28 + buf.readUInt32LE(8);
   let p = 28;
-  const str = () => { const e = buf.indexOf(0, p); const s = buf.toString('utf8', p, e); p = e + 1; return s; };
+  const str = () => {
+    const e = buf.indexOf(0, p);
+    const s = buf.toString('utf8', p, e);
+    p = e + 1;
+    return s;
+  };
   const files = new Map();
   for (let ext; (ext = str());) {
     for (let dir; (dir = str());) {
@@ -28,7 +33,13 @@ function readVpkIndex(dirFile, keep) {
         const pre = buf.readUInt16LE(p + 4);
         const file = `${dir === ' ' ? '' : `${dir}/`}${name}.${ext}`;
         if (keep(file)) {
-          files.set(file, { crc: buf.readUInt32LE(p), arc: buf.readUInt16LE(p + 6), off: buf.readUInt32LE(p + 8), len: buf.readUInt32LE(p + 12), preload: Buffer.from(buf.subarray(p + 18, p + 18 + pre)) });
+          files.set(file, {
+            crc: buf.readUInt32LE(p),
+            arc: buf.readUInt16LE(p + 6),
+            off: buf.readUInt32LE(p + 8),
+            len: buf.readUInt32LE(p + 12),
+            preload: Buffer.from(buf.subarray(p + 18, p + 18 + pre))
+          });
         }
         p += 18 + pre;
       }
@@ -47,7 +58,9 @@ function readVpkFile(dirFile, index, file) {
     const b = Buffer.alloc(e.len);
     fs.readSync(fd, b, 0, e.len, inDir ? index.treeEnd + e.off : e.off);
     return Buffer.concat([e.preload, b]);
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 // The PNG inside a compiled panorama texture: from its signature to the end of the IEND chunk.
@@ -65,7 +78,8 @@ const XML_ENTITIES = new Set(['amp', 'lt', 'gt', 'quot', 'apos']);
 const KNOWN_NS = { ns_svg: 'http://www.w3.org/2000/svg', ns_xlink: 'http://www.w3.org/1999/xlink' };
 function embeddedSvg(buf) {
   const text = buf.toString('utf8');
-  const start = text.indexOf('<svg'), end = text.lastIndexOf('</svg>');
+  const start = text.indexOf('<svg'),
+    end = text.lastIndexOf('</svg>');
   if (start < 0 || end < 0) return null;
   const declared = new Map([...text.slice(0, start).matchAll(/<!ENTITY\s+(\w+)\s+"([^"]*)"/g)].map(m => [m[1], m[2]]));
   let svg = text.slice(start, end + 6).replace(/&(\w+);/g, (m, name) => {
@@ -95,9 +109,17 @@ class ThemeArt {
     if (!csgo) return null;
     const file = path.join(csgo, 'pak01_dir.vpk');
     let key;
-    try { const st = fs.statSync(file); key = `${file}|${st.mtimeMs}|${st.size}`; } catch { return null; }
+    try {
+      const st = fs.statSync(file);
+      key = `${file}|${st.mtimeMs}|${st.size}`;
+    } catch {
+      return null;
+    }
     if (key !== this.indexKey) {
-      this.index = readVpkIndex(file, f => f.startsWith(MAP_ICONS) || f.startsWith(TEAMS) || f.startsWith(EQUIP) || f.startsWith(DEATHNOTICE));
+      this.index = readVpkIndex(
+        file,
+        f => f.startsWith(MAP_ICONS) || f.startsWith(TEAMS) || f.startsWith(EQUIP) || f.startsWith(DEATHNOTICE)
+      );
       this.indexKey = key;
     }
     return { file, index: this.index };
@@ -108,7 +130,9 @@ class ThemeArt {
   list() {
     const v = this.vpk();
     if (!v) return null;
-    const maps = {}, icons = [], teams = [];
+    const maps = {},
+      icons = [],
+      teams = [];
     for (const f of v.index.files.keys()) {
       const shot = f.startsWith(SHOTS) && f.slice(SHOTS.length).match(/^(\w+)_png\.vtex_c$/)?.[1];
       const icon = f.startsWith(MAP_ICONS) && f.slice(MAP_ICONS.length).match(/^map_icon_(\w+)\.vsvg_c$/)?.[1];
@@ -117,7 +141,8 @@ class ThemeArt {
       else if (icon) icons.push(icon);
       else if (team) teams.push(team);
     }
-    for (const list of Object.values(maps)) list.sort((a, b) => (+a.match(/_(\d+)$/)?.[1] || 0) - (+b.match(/_(\d+)$/)?.[1] || 0) || a.length - b.length);
+    for (const list of Object.values(maps))
+      list.sort((a, b) => (+a.match(/_(\d+)$/)?.[1] || 0) - (+b.match(/_(\d+)$/)?.[1] || 0) || a.length - b.length);
     return { maps, icons: icons.sort(), teams: teams.filter(t => !/^(nologo|nosticker|center_icon)$/.test(t)).sort() };
   }
 
@@ -134,7 +159,8 @@ class ThemeArt {
     const data = make(readVpkFile(v.file, v.index, source));
     if (!data) return null;
     fs.mkdirSync(folder, { recursive: true });
-    for (const old of fs.readdirSync(folder)) if (old.startsWith(`${name}.`) && old.endsWith(ext)) fs.rmSync(path.join(folder, old), { force: true });
+    for (const old of fs.readdirSync(folder))
+      if (old.startsWith(`${name}.`) && old.endsWith(ext)) fs.rmSync(path.join(folder, old), { force: true });
     fs.writeFileSync(file, data);
     return file;
   }
@@ -159,7 +185,9 @@ class ThemeArt {
     if (this.oldThumbsGone) return;
     this.oldThumbsGone = true;
     const folder = path.join(this.dir, 'maps');
-    try { for (const f of fs.readdirSync(folder)) if (f.endsWith('.thumb.jpg')) fs.rmSync(path.join(folder, f), { force: true }); } catch {}
+    try {
+      for (const f of fs.readdirSync(folder)) if (f.endsWith('.thumb.jpg')) fs.rmSync(path.join(folder, f), { force: true });
+    } catch {}
   }
 
   // The map's emblem from CS2's map picker (a 32 × 32 vector drawing, so it is sharp at any size).

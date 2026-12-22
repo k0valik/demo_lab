@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    "node_modules/**",
+    "vendor/**",
+    "dist/**",
+    "build/**",
+    "replay/**",
+    "docs/**",
+    "repo-vet-c26824f462d2/**",
+    "fork_docs/**"
+  ]
+}

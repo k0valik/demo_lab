@@ -11,16 +11,24 @@ function parseVdf(text) {
   const skip = () => {
     while (i < text.length) {
       if (/\s/.test(text[i])) i++;
-      else if (text[i] === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; }
-      else break;
+      else if (text[i] === '/' && text[i + 1] === '/') {
+        while (i < text.length && text[i] !== '\n') i++;
+      } else break;
     }
   };
   const str = () => {
-    if (text[i] !== '"') { const m = /^[^\s{}"]+/.exec(text.slice(i)); i += m[0].length; return m[0]; }
+    if (text[i] !== '"') {
+      const m = /^[^\s{}"]+/.exec(text.slice(i));
+      i += m[0].length;
+      return m[0];
+    }
     i++;
     let s = '';
     while (i < text.length && text[i] !== '"') {
-      if (text[i] === '\\' && i + 1 < text.length) { s += text[i + 1]; i += 2; } else s += text[i++];
+      if (text[i] === '\\' && i + 1 < text.length) {
+        s += text[i + 1];
+        i += 2;
+      } else s += text[i++];
     }
     i++;
     return s;
@@ -29,10 +37,16 @@ function parseVdf(text) {
     const o = {};
     for (;;) {
       skip();
-      if (i >= text.length || text[i] === '}') { i++; return o; }
+      if (i >= text.length || text[i] === '}') {
+        i++;
+        return o;
+      }
       const k = str();
       skip();
-      if (text[i] === '{') { i++; o[k] = obj(); } else o[k] = str();
+      if (text[i] === '{') {
+        i++;
+        o[k] = obj();
+      } else o[k] = str();
     }
   };
   return obj();
@@ -72,16 +86,28 @@ function findCs2Dir(steamPath) {
 function findSteamUser(steamPath) {
   try {
     const vdf = parseVdf(fs.readFileSync(path.join(steamPath, 'config', 'loginusers.vdf'), 'utf8'));
-    const users = Object.entries(vdf.users || {}).map(([id, u]) => ({ steamid: id, name: u.PersonaName, recent: u.MostRecent === '1', ts: +u.Timestamp || 0 }));
-    users.sort((a, b) => (b.recent - a.recent) || (b.ts - a.ts));
+    const users = Object.entries(vdf.users || {}).map(([id, u]) => ({
+      steamid: id,
+      name: u.PersonaName,
+      recent: u.MostRecent === '1',
+      ts: +u.Timestamp || 0
+    }));
+    users.sort((a, b) => b.recent - a.recent || b.ts - a.ts);
     return users[0] || null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function detect() {
   const steamPath = findSteamPath();
   const cs2Dir = findCs2Dir(steamPath);
-  return { steamPath, cs2Dir, csgoDir: cs2Dir ? path.join(cs2Dir, 'game', 'csgo') : null, steamUser: steamPath ? findSteamUser(steamPath) : null };
+  return {
+    steamPath,
+    cs2Dir,
+    csgoDir: cs2Dir ? path.join(cs2Dir, 'game', 'csgo') : null,
+    steamUser: steamPath ? findSteamUser(steamPath) : null
+  };
 }
 
 module.exports = { detect, parseVdf };

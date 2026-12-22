@@ -34,14 +34,18 @@ test('existing copies are not duplicated and custom saves keep the collection se
   const custom = s.save({ ...bundled[0], id: 'custom1', name: 'My practice' });
   assert.equal(s.list().length, 101);
   assert.equal(s.get(custom.id).builtin, false);
-  assert.deepEqual(JSON.parse(fs.readFileSync(s.file, 'utf8')).map(x => x.id), ['custom1']);
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(s.file, 'utf8')).map(x => x.id),
+    ['custom1']
+  );
   assert.deepEqual(s.get(bundled[0].id), { ...bundled[0], builtin: true });
   s.remove(custom.id);
   assert.equal(s.list().length, 100);
 });
 
 test('built-ins cannot be overwritten, deleted or changed by training mutations', t => {
-  const s = store(t), original = s.list()[0];
+  const s = store(t),
+    original = s.list()[0];
   assert.throws(() => s.save({ ...original, name: 'Changed' }), /cannot be edited/);
   assert.throws(() => s.remove(original.id), /cannot be deleted/);
   original.bots[0].jiggleAt = [[0, 0, 0]];
@@ -54,11 +58,16 @@ test('built-in cards have no edit or delete actions, while custom cards keep the
   const source = fs.readFileSync(path.join(__dirname, '../src/renderer/scenarios.js'), 'utf8');
   const ctx = vm.createContext({
     h: (tag, props, ...children) => ({ tag, props, children: children.flat().filter(Boolean) }),
-    scPreview: () => null, scVersions: () => null, running: () => false,
-    icon: () => null, ICONS: {}, SC_ICONS: {},
+    scPreview: () => null,
+    scVersions: () => null,
+    running: () => false,
+    icon: () => null,
+    ICONS: {},
+    SC_ICONS: {}
   });
   vm.runInContext(source.slice(source.indexOf('function scCard('), source.indexOf('// ---------- the buy menu')), ctx);
-  const titles = node => [node.props?.title, ...(node.children || []).flatMap(c => typeof c === 'object' ? titles(c) : [])].filter(Boolean);
+  const titles = node =>
+    [node.props?.title, ...(node.children || []).flatMap(c => (typeof c === 'object' ? titles(c) : []))].filter(Boolean);
   const builtin = ctx.scCard({ ...bundled[0], builtin: true }, []);
   assert.equal(builtin.children[0].tag, 'div');
   assert.equal(builtin.children[0].props.onclick, undefined);

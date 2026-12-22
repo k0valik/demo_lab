@@ -71,14 +71,16 @@ function parseCsmoneyCaptures(captures) {
     if (!Number.isFinite(createTime)) continue;
     const time = new Date(createTime);
     if (Number.isNaN(time.getTime())) continue;
-    const date = [String(time.getFullYear()).padStart(4, '0'), String(time.getMonth() + 1).padStart(2, '0'), String(time.getDate()).padStart(2, '0')].join('-');
+    const date = [
+      String(time.getFullYear()).padStart(4, '0'),
+      String(time.getMonth() + 1).padStart(2, '0'),
+      String(time.getDate()).padStart(2, '0')
+    ].join('-');
     offers++;
     for (const { name, qty, unit, assetId } of groupSkins(row.details?.offer?.skins)) {
       // Multiply cent-denominated prices as integers to avoid floating-point drift.
       const cents = Math.round(unit * 100);
-      const total = cents / 100 === unit && Number.isSafeInteger(cents * qty)
-        ? (cents * qty) / 100
-        : Number((qty * unit).toFixed(2));
+      const total = cents / 100 === unit && Number.isSafeInteger(cents * qty) ? (cents * qty) / 100 : Number((qty * unit).toFixed(2));
       receipts.push({
         createTime,
         id: `csmoney:${sourceId}:${assetId}`,
@@ -87,7 +89,7 @@ function parseCsmoneyCaptures(captures) {
         total,
         currency: 'USD',
         protected: row.status === 'trade_protected',
-        lines: [{ name, qty, unit }],
+        lines: [{ name, qty, unit }]
       });
     }
   }

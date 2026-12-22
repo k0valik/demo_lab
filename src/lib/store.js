@@ -27,19 +27,28 @@ function fingerprint(file, size) {
     const buf = Buffer.alloc(Math.min(CHUNK, size));
     hash.update(buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0)));
     if (size > CHUNK) hash.update(buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, Math.max(CHUNK, size - CHUNK))));
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
   return hash.digest('hex').slice(0, 24);
 }
 
 class JsonFile {
   constructor(file) {
     this.file = file;
-    try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { this.data = {}; }
+    try {
+      this.data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      this.data = {};
+    }
     this.timer = null;
   }
-  get(k) { return this.data[k]; }
+  get(k) {
+    return this.data[k];
+  }
   set(k, v) {
-    if (v === undefined) delete this.data[k]; else this.data[k] = v;
+    if (v === undefined) delete this.data[k];
+    else this.data[k] = v;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), 500);
   }
@@ -63,18 +72,26 @@ class DemoStore {
     this.names = new JsonFile(path.join(this.dir, 'names.json'));
     this.failures = new JsonFile(path.join(this.dir, 'failures.json'));
     this.derivedFile = new JsonFile(path.join(this.dir, 'derived.json'));
-    this.core = new Map();   // id -> core data (small, all demos stay in memory)
+    this.core = new Map(); // id -> core data (small, all demos stay in memory)
     this.events = new Map(); // id -> events data (bigger, only the last few)
     // The previous cache was keyed by file path; its contents are superseded by demo-data.
     fs.rm(path.join(userData, 'demo-cache'), { recursive: true, force: true }, () => {});
   }
 
-  flush() { this.index.flush(); this.names.flush(); this.failures.flush(); this.derivedFile.flush(); }
+  flush() {
+    this.index.flush();
+    this.names.flush();
+    this.failures.flush();
+    this.derivedFile.flush();
+  }
 
   idOf(file, st = fs.statSync(file)) {
     const key = `${file.toLowerCase()}|${st.size}|${st.mtimeMs}`;
     let id = this.index.get(key);
-    if (!id) { id = fingerprint(file, st.size); this.index.set(key, id); }
+    if (!id) {
+      id = fingerprint(file, st.size);
+      this.index.set(key, id);
+    }
     return id;
   }
 
@@ -82,7 +99,10 @@ class DemoStore {
     if (this.core.has(id)) return this.core.get(id);
     try {
       const data = JSON.parse(fs.readFileSync(path.join(this.dir, `${id}.json`), 'utf8'));
-      if (data.version === this.version) { this.core.set(id, data); return data; }
+      if (data.version === this.version) {
+        this.core.set(id, data);
+        return data;
+      }
     } catch {}
     return null;
   }
@@ -124,28 +144,53 @@ class DemoStore {
     const f = this.failures.get(id);
     return f && f.version === this.version && f.parser === this.parser ? f : null;
   }
-  setFailure(id, info) { this.failures.set(id, { version: this.version, parser: this.parser, ...info }); }
+  setFailure(id, info) {
+    this.failures.set(id, { version: this.version, parser: this.parser, ...info });
+  }
 
   // Values computed from the stored facts, so they are never stale: the key includes both versions.
   derived(key, version) {
     const v = this.derivedFile.get(key);
     return v && v.v === `${this.version}.${version}` ? v.value : undefined;
   }
-  setDerived(key, version, value) { this.derivedFile.set(key, { v: `${this.version}.${version}`, value }); }
+  setDerived(key, version, value) {
+    this.derivedFile.set(key, { v: `${this.version}.${version}`, value });
+  }
 
-  name(id) { return this.names.get(id) || null; }
-  setName(id, name) { this.names.set(id, (name || '').trim().slice(0, 80) || undefined); }
+  name(id) {
+    return this.names.get(id) || null;
+  }
+  setName(id, name) {
+    this.names.set(id, (name || '').trim().slice(0, 80) || undefined);
+  }
 
-  trackFile(id) { return path.join(this.dir, `${id}.track.bin`); }
-  integrityFile(id) { return path.join(this.dir, `${id}.integrity.json`); }
-  roundsFile(id) { return path.join(this.dir, `${id}.rounds.json`); }
-  aimFile(id) { return path.join(this.dir, `${id}.aim.json`); }
-  movesFile(id) { return path.join(this.dir, `${id}.moves.json`); }
-  metaFile(id) { return path.join(this.dir, `${id}.meta.json`); }
+  trackFile(id) {
+    return path.join(this.dir, `${id}.track.bin`);
+  }
+  integrityFile(id) {
+    return path.join(this.dir, `${id}.integrity.json`);
+  }
+  roundsFile(id) {
+    return path.join(this.dir, `${id}.rounds.json`);
+  }
+  aimFile(id) {
+    return path.join(this.dir, `${id}.aim.json`);
+  }
+  movesFile(id) {
+    return path.join(this.dir, `${id}.moves.json`);
+  }
+  metaFile(id) {
+    return path.join(this.dir, `${id}.meta.json`);
+  }
 
   // A JSON file of one of the extra passes, or null when missing or written by an older version.
   readExtra(file, version) {
-    try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d.version === version ? d : null; } catch { return null; }
+    try {
+      const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return d.version === version ? d : null;
+    } catch {
+      return null;
+    }
   }
 }
 

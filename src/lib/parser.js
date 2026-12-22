@@ -8,7 +8,9 @@ const VENDORED = path.join(__dirname, '..', '..', 'vendor', 'demoparser2', 'demo
 
 function load() {
   if (process.env.DEMOLAB_PARSER !== 'npm' && fs.existsSync(VENDORED)) {
-    try { return { parser: require(VENDORED), source: 'vendored' }; } catch {}
+    try {
+      return { parser: require(VENDORED), source: 'vendored' };
+    } catch {}
   }
   return { parser: require('@laihoe/demoparser2'), source: 'npm' };
 }

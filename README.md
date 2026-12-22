@@ -47,22 +47,22 @@ The installer and updater use version `1.0.6`.
 
 ## ✨ Features
 
-| Feature | What you get |
-| --- | --- |
-| 📊 **Overview** | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates |
-| 🧾 **Match pages** | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match |
-| 🎥 **2D replay** | Every round with players, view directions, utility, the bomb and a kill feed |
-| 🗺️ **Maps** | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map |
-| 💀 **Death review** | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard… |
-| ⚖️ **Compare** | You against any player from your demos, or against the median of your lobbies |
-| 📈 **Investments** | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, CS2 store purchases and CS.Money purchases |
-| 💰 **Inventory** | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history |
-| 🎯 **Training** | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results |
-| 💨 **Utility** | Your grenade lineups under Training, with a practice quiz and share codes including screenshots |
-| ⭐ **Highlights** | Highlights from every parsed match, with weapon, map, kill-type and star filters, Flick, Fast reaction and Lucky tags, and a recording queue |
-| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page |
-| 📥 **Downloads** | Steam matches including Scrimmage and Rush, plus FACEIT demo downloads |
-| 🎨 **Themes** | Neon team logos and map backdrops taken from your own CS2 install |
+| Feature                 | What you get                                                                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                                     |
+| 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                                    |
+| 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                                          |
+| 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                                                |
+| 💀 **Death review**     | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard…                                                                   |
+| ⚖️ **Compare**          | You against any player from your demos, or against the median of your lobbies                                                                                         |
+| 📈 **Investments**      | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, CS2 store purchases and CS.Money purchases |
+| 💰 **Inventory**        | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history                                  |
+| 🎯 **Training**         | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results                                          |
+| 💨 **Utility**          | Your grenade lineups under Training, with a practice quiz and share codes including screenshots                                                                       |
+| ⭐ **Highlights**       | Highlights from every parsed match, with weapon, map, kill-type and star filters, Flick, Fast reaction and Lucky tags, and a recording queue                          |
+| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page                                                            |
+| 📥 **Downloads**        | Steam matches including Scrimmage and Rush, plus FACEIT demo downloads                                                                                                |
+| 🎨 **Themes**           | Neon team logos and map backdrops taken from your own CS2 install                                                                                                     |
 
 ## 📸 Screenshots
 
@@ -124,7 +124,7 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 You need:
 
 - **Windows 10/11 (64-bit)** with **Steam** and **CS2** (start CS2 once so its folders exist)
-- **[Node.js](https://nodejs.org) 22.12+** (LTS)
+- **[Node.js](https://nodejs.org) 22.12+** (LTS) and **pnpm** (`corepack enable` or [pnpm install](https://pnpm.io/installation))
 - **ffmpeg**, for example the [gyan.dev essentials build](https://www.gyan.dev/ffmpeg/builds/)
   or `winget install Gyan.FFmpeg`. DemoLab looks on your `PATH`, in `C:\ffmpeg\bin` and in `C:\ffmpeg`;
   anywhere else, set it in **Settings → Output → ffmpeg**.
@@ -132,11 +132,11 @@ You need:
 
 Then:
 
-1. Double-click **`Start DemoLab.bat`**. The first launch runs `npm install` and downloads Electron, which
-   takes a few minutes. (Or run `npm install` then `npm start`.)
+1. Double-click **`Start DemoLab.bat`**. The first launch runs `pnpm install` and downloads Electron, which
+   takes a few minutes. (Or run `pnpm install` then `pnpm start`.)
 2. Install HLAE from **Settings → Recording**, as above.
 
-To build the installer yourself: `npm install --no-save electron-builder@26`, then `npm run dist`. It copies
+To build the installer yourself: `pnpm add -D electron-builder@26`, then `pnpm run dist`. It copies
 the ffmpeg found on your PC into the installer and writes it to `dist\`.
 
 </details>
@@ -206,18 +206,18 @@ player in every demo you have). Each stat shows how many of your lobbies' player
 Use the funnel beside **Search matches or maps** to filter the match list by result, map, mode,
 period, rating, highlights and source. Open a match to switch between its analysis tabs:
 
-| Tab | What it shows |
-| --- | --- |
-| **Scoreboard** | K/D/A, ADR, HS%, KAST and **≈ HLTV Rating 2.0** for every player. **Detailed** adds opening kills/deaths, multi-kills, clutches, trades, utility damage and flash assists |
-| **Duels** | Who killed whom, for all kills or only each round's opening duel |
-| **Economy** | Round-by-round money, equipment and buy types for both teams |
-| **Deaths** | Your deaths in that match with their [death review](#death-review) tags, the killer, weapon and callout |
-| **Aim** | Reaction time, time to damage and crosshair placement from measured engagements |
-| **Weapons** | Per-weapon kills, damage, accuracy, headshots and hit locations |
-| **Heatmap** | Kills, deaths, shots, damage and grenades, split by side. This match or every match on that map. Floor switch on Nuke, Train and Vertigo |
-| **2D Replay** | Players, view directions, health, weapons, smokes, fires, flashes, HEs, the bomb and a kill feed. `Space` play/pause · `←/→` 5 s · `↑/↓` round |
-| **Integrity** | Red flags for cheating, per player, with the moments behind them ([details](#integrity-checks)) |
-| **Highlights & clips** | The moments to record |
+| Tab                    | What it shows                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scoreboard**         | K/D/A, ADR, HS%, KAST and **≈ HLTV Rating 2.0** for every player. **Detailed** adds opening kills/deaths, multi-kills, clutches, trades, utility damage and flash assists |
+| **Duels**              | Who killed whom, for all kills or only each round's opening duel                                                                                                          |
+| **Economy**            | Round-by-round money, equipment and buy types for both teams                                                                                                              |
+| **Deaths**             | Your deaths in that match with their [death review](#death-review) tags, the killer, weapon and callout                                                                   |
+| **Aim**                | Reaction time, time to damage and crosshair placement from measured engagements                                                                                           |
+| **Weapons**            | Per-weapon kills, damage, accuracy, headshots and hit locations                                                                                                           |
+| **Heatmap**            | Kills, deaths, shots, damage and grenades, split by side. This match or every match on that map. Floor switch on Nuke, Train and Vertigo                                  |
+| **2D Replay**          | Players, view directions, health, weapons, smokes, fires, flashes, HEs, the bomb and a kill feed. `Space` play/pause · `←/→` 5 s · `↑/↓` round                            |
+| **Integrity**          | Red flags for cheating, per player, with the moments behind them ([details](#integrity-checks))                                                                           |
+| **Highlights & clips** | The moments to record                                                                                                                                                     |
 
 The rating uses the widely used community reconstruction of HLTV 2.0 (HLTV doesn't publish its formula), usually
 within about ±0.02 of HLTV's number. Click a column to sort, or a player to view the match as them.
@@ -250,14 +250,14 @@ All radars zoom with the **mouse wheel**, **drag** to pan, and **double-click** 
 Open a match's **Deaths** tab to review its deaths and filter by tag. Each death can open in the
 match's 2D replay or in CS2, paused on the death.
 
-| Tag | Meaning |
-| --- | --- |
-| **Died alone** | Not traded, and no living teammate within 1,100 units, so nobody could trade you |
-| **Not traded** | A teammate was close, but nobody killed your killer within 5 seconds |
-| **Grenades unused** | You died with grenades in hand |
-| **Entry without utility** | First death of a T round, with no team grenade landing near the fight |
-| **Caught off guard** | The killer came into view with your crosshair 15°+ from their head, hit first and killed you (about the worst quarter of engagements in your lobbies). Measured matches only |
-| **Fought on low HP** · **Died blind** · **Team-flashed** · **After the round** | As named (*after the round* = a saved gun lost) |
+| Tag                                                                            | Meaning                                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Died alone**                                                                 | Not traded, and no living teammate within 1,100 units, so nobody could trade you                                                                                             |
+| **Not traded**                                                                 | A teammate was close, but nobody killed your killer within 5 seconds                                                                                                         |
+| **Grenades unused**                                                            | You died with grenades in hand                                                                                                                                               |
+| **Entry without utility**                                                      | First death of a T round, with no team grenade landing near the fight                                                                                                        |
+| **Caught off guard**                                                           | The killer came into view with your crosshair 15°+ from their head, hit first and killed you (about the worst quarter of engagements in your lobbies). Measured matches only |
+| **Fought on low HP** · **Died blind** · **Team-flashed** · **After the round** | As named (_after the round_ = a saved gun lost)                                                                                                                              |
 
 Descriptive tags: **Out-aimed** (your crosshair was close, they were faster), **Crossfire**, **Never saw them**,
 **Hit first, lost** and **Opening death**.
@@ -375,14 +375,14 @@ priority on fewer cores. **Settings → New matches** turns any of it off.
 
 ## 🧰 Troubleshooting
 
-| Problem | Fix |
-| --- | --- |
-| "CS2 is already running normally" | Close CS2 completely (check Steam says it isn't running), then click **Record** again |
-| CS2 opens but never records, or crashes after a CS2 update | Update HLAE in **Settings → Recording** |
-| The first clip fails right after CS2 opens | Raise **CS2 startup wait** in **Settings → Advanced timing & commands** |
-| "HLAE did not produce a video file" | Check the ffmpeg path in **Settings → Output** |
-| Clips cut long pauses during clutches | Raise **Cut gaps longer than** in **Settings → Highlights** (e.g. 60 s) |
-| Steam Community sign-in doesn't stick | Look at `%APPDATA%\cs2-demolab\demolab.log` |
+| Problem                                                    | Fix                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| "CS2 is already running normally"                          | Close CS2 completely (check Steam says it isn't running), then click **Record** again |
+| CS2 opens but never records, or crashes after a CS2 update | Update HLAE in **Settings → Recording**                                               |
+| The first clip fails right after CS2 opens                 | Raise **CS2 startup wait** in **Settings → Advanced timing & commands**               |
+| "HLAE did not produce a video file"                        | Check the ffmpeg path in **Settings → Output**                                        |
+| Clips cut long pauses during clutches                      | Raise **Cut gaps longer than** in **Settings → Highlights** (e.g. 60 s)               |
+| Steam Community sign-in doesn't stick                      | Look at `%APPDATA%\cs2-demolab\demolab.log`                                           |
 
 Demos from game modes newer than the demo parser may not be readable.
 
@@ -478,8 +478,8 @@ start and every 6 hours, downloads it in the background (checked against GitHub'
 DemoLab. Matches, settings, lineups and the install folder are kept. **Settings → Updates** has the release
 notes, "Check now" and the on/off switch. Run from the source, DemoLab only reports new releases (`git pull` to update).
 
-To publish a release: raise `version` in `package.json` and the root package versions in `package-lock.json`,
-commit and push, then run `npm run release` (notes from the commits) or `npm run release -- notes.md`.
+To publish a release: raise `version` in `package.json`, commit and push, then run `pnpm run release`
+(notes from the commits) or `pnpm run release -- notes.md`.
 It builds the installer and uploads it to a new `v<version>`
 release with the GitHub CLI (`gh`).
 
@@ -509,7 +509,7 @@ src/lib/drillStats.js    Training demo analysis and scores
 src/lib/track.js         Sampled player positions for the 2D replay
 src/lib/integrity.js     Aim/visibility anomalies per player (Integrity tab) and their scoring
 src/lib/geometry.js      Map collision meshes (awpy-data download) and line-of-sight ray casts
-src/lib/parser.js        Loads the vendored demo parser (or the npm one)
+src/lib/parser.js        Loads the vendored demo parser (or the npm package one)
 src/lib/highlights.js    Multi-kill / clutch / special-kill detection, clip segments
 src/lib/hlae.js          Starting CS2 through HLAE, console port, HLAE updates
 src/lib/recorder.js      Playback + recording orchestration
@@ -522,8 +522,8 @@ src/lib/steam.js         Finding Steam, CS2 and the logged-in account
 src/lib/updater.js       DemoLab's own updates from GitHub releases
 src/renderer/            UI (radar/: bundled radar images and their world coordinates)
 scripts/extract-radars.js  Regenerates src/renderer/radar from a CS2 install
-scripts/dist.js          Builds the installer (npm run dist)
-scripts/release.js       Publishes it as a GitHub release (npm run release)
+scripts/dist.js          Builds the installer (pnpm run dist)
+scripts/release.js       Publishes it as a GitHub release (pnpm run release)
 ```
 
 </details>

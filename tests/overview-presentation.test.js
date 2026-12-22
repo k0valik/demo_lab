@@ -5,12 +5,14 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
 const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat(Infinity).filter(x => x != null) });
-const descendants = node => typeof node === 'object' ? [node, ...node.children.flatMap(descendants)] : [];
+const descendants = node => (typeof node === 'object' ? [node, ...node.children.flatMap(descendants)] : []);
 
 test('stat values compare with fixed player references independently of recent form and match count', () => {
   const context = vm.createContext({ h });
-  vm.runInContext(source.slice(source.indexOf('const STAT_BENCHMARKS ='), source.indexOf('const RATING_LEVELS ='))
-    + '\nthis.statTile = statTile;', context);
+  vm.runInContext(
+    source.slice(source.indexOf('const STAT_BENCHMARKS ='), source.indexOf('const RATING_LEVELS =')) + '\nthis.statTile = statTile;',
+    context
+  );
   const render = (value, recent, id = 'kd', low = false, count = 11) => {
     const def = { id, k: 'Test', d: 2, low, m: m => m.value, t: t => t.value };
     const list = Array.from({ length: count }, () => ({ value }));
@@ -49,28 +51,61 @@ function trendContext() {
       const node = h(tag, attrs, ...children);
       if (attrs?.class === 'trend-wrap') {
         chart = node;
-        Object.assign(node, { clientWidth: 600, clientHeight: 200, isConnected: true,
-          addEventListener: (name, callback) => { node[name] = callback; } });
+        Object.assign(node, {
+          clientWidth: 600,
+          clientHeight: 200,
+          isConnected: true,
+          addEventListener: (name, callback) => {
+            node[name] = callback;
+          }
+        });
       }
       return node;
     },
-    card: (title, content) => ({ title, content }), mapName: name => name, fmtShort: d => String(d), openMatch: match => { opened = match; },
-    ResizeObserver: class {
-      constructor(callback) { onresize = callback; }
-      observe() { onresize(); }
-      disconnect() {}
+    card: (title, content) => ({ title, content }),
+    mapName: name => name,
+    fmtShort: d => String(d),
+    openMatch: match => {
+      opened = match;
     },
+    ResizeObserver: class {
+      constructor(callback) {
+        onresize = callback;
+      }
+      observe() {
+        onresize();
+      }
+      disconnect() {}
+    }
   });
-  vm.runInContext(source.slice(source.indexOf('function smoothRatingPath('), source.indexOf('\nfunction multiCard('))
-    + '\nthis.curve = smoothRatingPath; this.trend = trendCard;', context);
-  return { context, get chart() { return chart; }, get opened() { return opened; }, resize: () => onresize() };
+  vm.runInContext(
+    source.slice(source.indexOf('function smoothRatingPath('), source.indexOf('\nfunction multiCard(')) +
+      '\nthis.curve = smoothRatingPath; this.trend = trendCard;',
+    context
+  );
+  return {
+    context,
+    get chart() {
+      return chart;
+    },
+    get opened() {
+      return opened;
+    },
+    resize: () => onresize()
+  };
 }
 
 test('rating curves pass through every sample without overshooting between matches', () => {
   const { context } = trendContext();
   assert.equal(context.curve([]), '');
   assert.equal(context.curve([[0, 10]]), 'M0.00,10.00');
-  for (const values of [[10, 20], [20, 20, 20], [10, 50, 15, 70], [0, 1, 100, 101], [100, 99, 1, 0]]) {
+  for (const values of [
+    [10, 20],
+    [20, 20, 20],
+    [10, 50, 15, 70],
+    [0, 1, 100, 101],
+    [100, 99, 1, 0]
+  ]) {
     const path = context.curve(values.map((y, i) => [i * 30, y]));
     const segments = [...path.matchAll(/C([\d., -]+)/g)];
     assert.equal(segments.length, values.length - 1);
@@ -80,7 +115,8 @@ test('rating curves pass through every sample without overshooting between match
       assert.equal(y3, values[i + 1]);
       assert(x1 < x2 && x2 < x3);
       for (let j = 0; j <= 100; j++) {
-        const t = j / 100, u = 1 - t;
+        const t = j / 100,
+          u = 1 - t;
         const y = u ** 3 * values[i] + 3 * u ** 2 * t * y1 + 3 * u * t ** 2 * y2 + t ** 3 * y3;
         assert(y >= Math.min(values[i], y3) - 0.01 && y <= Math.max(values[i], y3) + 0.01);
       }
@@ -90,8 +126,13 @@ test('rating curves pass through every sample without overshooting between match
 
 test('rating chart curves both series and area, keeps clickable matches and redraws on resize', () => {
   const ui = trendContext();
-  const matches = [1.5, 0.7, 1.1].map((rating, i) => ({ rating, date: 1700000000000 - i * 86400000,
-    map: 'de_dust2', score: [13, 10], result: 'W' }));
+  const matches = [1.5, 0.7, 1.1].map((rating, i) => ({
+    rating,
+    date: 1700000000000 - i * 86400000,
+    map: 'de_dust2',
+    score: [13, 10],
+    result: 'W'
+  }));
   ui.context.trend(matches);
   const svg = ui.chart.innerHTML;
   const path = cls => svg.match(new RegExp(`<path d="([^"]+)" class="${cls}"`))[1];

@@ -4,15 +4,20 @@ const { parsePage, CURRENCIES } = require('../src/lib/marketHistory');
 
 function fixture(type = 4) {
   return {
-    success: true, total_count: 1, pagesize: 100, start: 0,
+    success: true,
+    total_count: 1,
+    pagesize: 100,
+    start: 0,
     events: [{ listingid: '100', purchaseid: '200', event_type: type, time_event: 1735776000 }],
     purchases: {
       '100_200': {
         asset: { appid: 730, contextid: '2', id: '300', new_id: '301', amount: '2' },
-        paid_amount: 1000, paid_fee: 150, currencyid: 2001,
-      },
+        paid_amount: 1000,
+        paid_fee: 150,
+        currencyid: 2001
+      }
     },
-    assets: { '730': { '2': { '300': { market_hash_name: 'AK-47 | Test (Factory New)', name: 'Test', icon_url: 'test-icon' } } } },
+    assets: { 730: { 2: { 300: { market_hash_name: 'AK-47 | Test (Factory New)', name: 'Test', icon_url: 'test-icon' } } } }
   };
 }
 
@@ -20,11 +25,23 @@ test('buy includes fees, quantity, UTC date and new asset id', () => {
   const parsed = parsePage(fixture());
   assert.equal(parsed.success, true);
   assert.equal(parsed.total, 1);
-  assert.deepEqual(parsed.entries, [{
-    id: '100_200', kind: 'buy', name: 'AK-47 | Test (Factory New)', icon: 'test-icon',
-    qty: 2, price: 11.5, fee: 1.5, received: null, receivedCurrency: null, currency: 'USD',
-    date: '2025-01-02', time: 1735776000, assetId: '301',
-  }]);
+  assert.deepEqual(parsed.entries, [
+    {
+      id: '100_200',
+      kind: 'buy',
+      name: 'AK-47 | Test (Factory New)',
+      icon: 'test-icon',
+      qty: 2,
+      price: 11.5,
+      fee: 1.5,
+      received: null,
+      receivedCurrency: null,
+      currency: 'USD',
+      date: '2025-01-02',
+      time: 1735776000,
+      assetId: '301'
+    }
+  ]);
 });
 
 test('sale keeps buyer total, seller fee, received amount and original asset id', () => {
@@ -41,7 +58,8 @@ test('sale keeps buyer total, seller fee, received amount and original asset id'
 });
 
 test('sale falls back to the sum of Steam and publisher fees', () => {
-  const json = fixture(3), purchase = json.purchases['100_200'];
+  const json = fixture(3),
+    purchase = json.purchases['100_200'];
   delete purchase.paid_fee;
   Object.assign(purchase, { steam_fee: 50, publisher_fee: 100 });
   assert.equal(parsePage(json).entries[0].fee, 1.5);
@@ -71,29 +89,38 @@ test('duplicate events produce one entry', () => {
 });
 
 test('false success signals signed out without Electron; a missing one is a format error', () => {
-  assert.throws(() => parsePage({}), e => e.message === 'Steam returned market history in an unexpected format.' && !e.signedOut);
+  assert.throws(
+    () => parsePage({}),
+    e => e.message === 'Steam returned market history in an unexpected format.' && !e.signedOut
+  );
   for (const json of [{ success: false }, null, false]) {
-    assert.throws(() => parsePage(json), e => e instanceof Error && e.signedOut === true);
+    assert.throws(
+      () => parsePage(json),
+      e => e instanceof Error && e.signedOut === true
+    );
   }
 });
 
 test('successful responses require an events array without signalling signed out', () => {
   for (const events of [undefined, null, {}, 'html']) {
-    assert.throws(() => parsePage({ success: true, events }), e =>
-      e.message === 'Steam returned market history in an unexpected format.' && !e.signedOut);
+    assert.throws(
+      () => parsePage({ success: true, events }),
+      e => e.message === 'Steam returned market history in an unexpected format.' && !e.signedOut
+    );
   }
   assert.deepEqual(parsePage({ success: true, events: [] }).entries, []);
 });
 
 test('asset metadata resolves purchase id, new id, listing id and unowned ids in order', () => {
-  const json = fixture(), asset = json.purchases['100_200'].asset;
+  const json = fixture(),
+    asset = json.purchases['100_200'].asset;
   asset.unowned_id = '302';
-  json.listings = { '100': { asset: { appid: 730, contextid: '3', id: '400', unowned_id: '401' } } };
+  json.listings = { 100: { asset: { appid: 730, contextid: '3', id: '400', unowned_id: '401' } } };
   json.assets['730']['2']['301'] = { name: 'Purchase new', icon_url: 'new-icon' };
   json.assets['730']['2']['302'] = { name: 'Purchase unowned', icon_url: 'purchase-unowned-icon' };
   json.assets['730']['3'] = {
-    '400': { name: 'Listing', icon_url: 'listing-icon' },
-    '401': { name: 'Listing unowned', icon_url: 'listing-unowned-icon' },
+    400: { name: 'Listing', icon_url: 'listing-icon' },
+    401: { name: 'Listing unowned', icon_url: 'listing-unowned-icon' }
   };
   // Identical ids in another context must not supply the metadata.
   json.assets['730']['2']['400'] = { name: 'Wrong context' };
@@ -102,7 +129,7 @@ test('asset metadata resolves purchase id, new id, listing id and unowned ids in
     ['2', '301', 'Purchase new', 'new-icon'],
     ['3', '400', 'Listing', 'listing-icon'],
     ['2', '302', 'Purchase unowned', 'purchase-unowned-icon'],
-    ['3', '401', 'Listing unowned', 'listing-unowned-icon'],
+    ['3', '401', 'Listing unowned', 'listing-unowned-icon']
   ]) {
     const [entry] = parsePage(json).entries;
     assert.equal(entry.name, name);
@@ -113,7 +140,8 @@ test('asset metadata resolves purchase id, new id, listing id and unowned ids in
 });
 
 test('seller proceeds accept zero and require a known received currency', () => {
-  const json = fixture(3), purchase = json.purchases['100_200'];
+  const json = fixture(3),
+    purchase = json.purchases['100_200'];
   Object.assign(purchase, { received_amount: 0, received_currencyid: 2001 });
   assert.equal(parsePage(json).entries[0].received, 0);
   delete purchase.received_currencyid;
@@ -121,20 +149,30 @@ test('seller proceeds accept zero and require a known received currency', () => 
 });
 
 function communityFixture(fetch) {
-  const fs = require('node:fs'), vm = require('node:vm');
+  const fs = require('node:fs'),
+    vm = require('node:vm');
   const file = require.resolve('../src/lib/community');
   const module = { exports: {} };
   const session = { fetch, cookies: { get: async () => [], flushStore: async () => {} } };
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    module, setTimeout, URL,
-    require: name => name === 'electron' ? { session: { fromPartition: () => session } }
-      : require(name.startsWith('./') ? `../src/lib/${name.slice(2)}` : name),
-  }, { filename: file });
+  vm.runInNewContext(
+    fs.readFileSync(file, 'utf8'),
+    {
+      module,
+      setTimeout,
+      URL,
+      require: name =>
+        name === 'electron'
+          ? { session: { fromPartition: () => session } }
+          : require(name.startsWith('./') ? `../src/lib/${name.slice(2)}` : name)
+    },
+    { filename: file }
+  );
   return new module.exports.Community();
 }
 
 test('market requests raw events and re-reads every page sharing the boundary second', async () => {
-  const boundary = 1735776000, urls = [];
+  const boundary = 1735776000,
+    urls = [];
   const community = communityFixture(async (url, options) => {
     urls.push(new URL(url));
     assert.equal(options.credentials, 'include');
@@ -149,7 +187,10 @@ test('market requests raw events and re-reads every page sharing the boundary se
   const result = await community.marketHistory({ stopBefore: boundary, delayMs: 0 });
   assert.equal(result.complete, true);
   assert.equal(result.entries.length, 3);
-  assert.deepEqual(urls.map(u => u.searchParams.get('start')), ['0', '1', '2']);
+  assert.deepEqual(
+    urls.map(u => u.searchParams.get('start')),
+    ['0', '1', '2']
+  );
   assert(urls.every(u => u.searchParams.get('norender') === '1'));
 });
 
@@ -159,8 +200,10 @@ test('unexpected successful market response throws without attempting login refr
     calls++;
     return { ok: true, json: async () => ({ success: true, results_html: '<div></div>' }) };
   });
-  await assert.rejects(community.marketHistory(), e =>
-    e.message === 'Steam returned market history in an unexpected format.' && !e.signedOut);
+  await assert.rejects(
+    community.marketHistory(),
+    e => e.message === 'Steam returned market history in an unexpected format.' && !e.signedOut
+  );
   assert.equal(calls, 1);
 });
 
@@ -172,7 +215,8 @@ test('USD hundredths produce 12.34 without arithmetic residue', () => {
 });
 
 test('optional metadata and fees have clean defaults', () => {
-  const json = fixture(), purchase = json.purchases['100_200'];
+  const json = fixture(),
+    purchase = json.purchases['100_200'];
   delete purchase.paid_fee;
   delete purchase.asset.new_id;
   purchase.asset.amount = 0;

@@ -1,0 +1,9 @@
+minimumReleaseAge: 10080
+allowBuilds:
+  koffi: true
+  protobufjs: true
+  simple-git-hooks: true
+overrides:
+  adm-zip: 0.6.1
+  protobufjs: 7.6.6
+  steam-appticket: 2.0.1

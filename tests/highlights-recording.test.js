@@ -11,17 +11,37 @@ const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.fl
 const nodes = el => [el, ...(el.children || []).filter(x => typeof x === 'object').flatMap(nodes)];
 
 function setup() {
-  const full = { id: 'r1', round: 1, title: '3K', duration: 12, segments: [{ start: 10, end: 20 }, { start: 30, end: 40 }] };
+  const full = {
+    id: 'r1',
+    round: 1,
+    title: '3K',
+    duration: 12,
+    segments: [
+      { start: 10, end: 20 },
+      { start: 30, end: 40 }
+    ]
+  };
   let list;
   const ctx = vm.createContext({
     state: { settings: { timing: { startupWait: 35 } }, env: { outputDir: 'clips' } },
-    handle: (name, fn) => { if (name === 'highlights:all') list = fn; },
+    handle: (name, fn) => {
+      if (name === 'highlights:all') list = fn;
+    },
     scanDemos: () => [{ id: 'demo1', path: 'match.dem', name: 'match.dem', date: 1 }],
-    store: { readCore: () => ({ map: 'de_mirage' }) }, mySteamId: () => 'player1',
+    store: { readCore: () => ({ map: 'de_mirage' }) },
+    mySteamId: () => 'player1',
     analysis: () => ({ playerFound: true, player: { steamid: 'player1' }, highlights: [full] }),
-    needsMoves: () => false, fillRounds: () => {},
-    h, modal: content => { ctx.dialog = h('div', {}, content); },
-    sizeDialog: options => { ctx.size = options; }, clipsOf: () => [], ICONS: {},
+    needsMoves: () => false,
+    fillRounds: () => {},
+    h,
+    modal: content => {
+      ctx.dialog = h('div', {}, content);
+    },
+    sizeDialog: options => {
+      ctx.size = options;
+    },
+    clipsOf: () => [],
+    ICONS: {}
   });
   const start = main.indexOf("  handle('highlights:all'");
   vm.runInContext(main.slice(start, main.indexOf('\n\n  // The overview dashboard', start)), ctx);

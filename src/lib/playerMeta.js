@@ -17,7 +17,7 @@ function extractMeta(file, core) {
   for (const r of rows) {
     const sid = r.steamid != null ? String(r.steamid) : '';
     if (!/^7656\d{13}$/.test(sid)) continue;
-    const p = players[sid] ||= { rank: 0, rankType: 0, wins: 0, ifWin: 0, ifLoss: 0, crosshair: '' };
+    const p = (players[sid] ||= { rank: 0, rankType: 0, wins: 0, ifWin: 0, ifLoss: 0, crosshair: '' });
     if (r.comp_rank_type) p.rankType = r.comp_rank_type;
     if (r.rank) p.rank = r.rank;
     if (r.comp_wins) p.wins = r.comp_wins;

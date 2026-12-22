@@ -5,17 +5,44 @@ const { randomUUID } = require('crypto');
 const SITES = {
   csfloat: { label: 'CSFloat', start: 'https://csfloat.com/', hosts: ['csfloat.com'] },
   skinport: { label: 'Skinport', start: 'https://skinport.com/', hosts: ['skinport.com'] },
-  csmoney: { label: 'CS.Money', start: 'https://cs.money/', hosts: ['cs.money'] },
+  csmoney: { label: 'CS.Money', start: 'https://cs.money/', hosts: ['cs.money'] }
 };
 const STEAM_HOSTS = ['steamcommunity.com', 'steampowered.com'];
 const MAX_BODY = 5 * 1024 * 1024;
 const MAX_TOTAL = 40 * 1024 * 1024;
 const MAX_TEXT = 200 * 1024;
 const PRIVATE_COMPONENTS = new Set([
-  'token', 'secret', 'password', 'passwd', 'pwd', 'cookie', 'session', 'sessionid', 'sid',
-  'auth', 'authorization', 'bearer', 'jwt', 'csrf', 'xsrf', 'apikey', 'credential', 'credentials',
-  'email', 'mail', 'phone', 'iban', 'card', 'cvv', 'address', 'ip', 'otp', 'totp', 'signature',
-  'sig', 'private',
+  'token',
+  'secret',
+  'password',
+  'passwd',
+  'pwd',
+  'cookie',
+  'session',
+  'sessionid',
+  'sid',
+  'auth',
+  'authorization',
+  'bearer',
+  'jwt',
+  'csrf',
+  'xsrf',
+  'apikey',
+  'credential',
+  'credentials',
+  'email',
+  'mail',
+  'phone',
+  'iban',
+  'card',
+  'cvv',
+  'address',
+  'ip',
+  'otp',
+  'totp',
+  'signature',
+  'sig',
+  'private'
 ]);
 const PRIVATE_PAIRS = new Set(['api key', 'access key', 'refresh token']);
 const AUTH_PATH = /(login|logout|auth|oauth|openid|token|session|captcha|recaptcha|challenge|cdn-cgi)/i;
@@ -29,13 +56,10 @@ const TEXT_VALUES = new RegExp(`(${TEXT_URL.source})|${BEARER.source}|${JWT.sour
 const JSON_STRING = /"(?:[^"\\\r\n]|\\[^\r\n])*"/;
 const TEXT_ASSIGNMENTS = new RegExp(
   `${TEXT_VALUES.source}|(?<![\\w\\\\.-])(?<name>${JSON_STRING.source}|'[^'\\r\\n]*'|[\\w.-]+)\\s*(?<separator>[:=])\\s*`,
-  'gi',
+  'gi'
 );
 const TEXT_COLON_VALUE = new RegExp(JSON_STRING.source, 'y');
-const TEXT_EQUALS_VALUE = new RegExp(
-  `${JSON_STRING.source}|'[^'\\r\\n]*'|${BEARER.source}|[^\\s&;,{}\\[\\]"'<>]+`,
-  'iy',
-);
+const TEXT_EQUALS_VALUE = new RegExp(`${JSON_STRING.source}|'[^'\\r\\n]*'|${BEARER.source}|[^\\s&;,{}\\[\\]"'<>]+`, 'iy');
 const activeCaptures = new Map();
 
 function matchesHost(host, hosts) {
@@ -48,7 +72,9 @@ function allowedPopupHost(host, site) {
 }
 
 function isAuthPath(pathname) {
-  try { pathname = decodeURIComponent(pathname); } catch {}
+  try {
+    pathname = decodeURIComponent(pathname);
+  } catch {}
   return AUTH_PATH.test(pathname);
 }
 
@@ -76,12 +102,13 @@ function privateKey(key) {
     .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
     .toLowerCase()
     .split(/[_\-.\s]+/);
-  return components.some((component, index) => PRIVATE_COMPONENTS.has(component)
-    || PRIVATE_PAIRS.has(`${component} ${components[index + 1]}`));
+  return components.some(
+    (component, index) => PRIVATE_COMPONENTS.has(component) || PRIVATE_PAIRS.has(`${component} ${components[index + 1]}`)
+  );
 }
 
 function redactString(value) {
-  const redactOpaque = text => text.replace(OPAQUE, run => IDENTIFIER.test(run) ? run : REDACTED);
+  const redactOpaque = text => text.replace(OPAQUE, run => (IDENTIFIER.test(run) ? run : REDACTED));
   const parts = [];
   let end = 0;
   // Match structured values first so the opaque scan cannot split a JWT or an image URL.
@@ -123,7 +150,9 @@ function redactFragment(fragment) {
     return params === null ? fragment : fragment.slice(0, start) + params;
   }
   let decoded = fragment;
-  try { decoded = decodeURIComponent(fragment); } catch {}
+  try {
+    decoded = decodeURIComponent(fragment);
+  } catch {}
   const safe = redactString(decoded);
   return safe === decoded ? fragment : encodeURIComponent(safe);
 }
@@ -154,7 +183,11 @@ function sanitizeText(text) {
     if (!name) continue; // URLs and credential values are handled by redactString.
     let key = name;
     if (key.startsWith('"')) {
-      try { key = JSON.parse(key); } catch { key = key.slice(1, -1); }
+      try {
+        key = JSON.parse(key);
+      } catch {
+        key = key.slice(1, -1);
+      }
     } else if (key.startsWith("'")) {
       key = key.slice(1, -1);
     }
@@ -199,7 +232,11 @@ function partition(key) {
 
 function parseJson(text, onInvalid = () => undefined) {
   let value;
-  try { value = JSON.parse(text); } catch { return onInvalid(); }
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return onInvalid();
+  }
   return redact(value);
 }
 
@@ -220,9 +257,11 @@ async function runCapture(key, { dir, log = () => {} } = {}, capture) {
   const site = SITES[key];
   const { BrowserWindow } = require('electron');
   const w = new BrowserWindow({
-    width: 1280, height: 860, autoHideMenuBar: true,
+    width: 1280,
+    height: 860,
+    autoHideMenuBar: true,
     title: `${site.label}: sign in, open your trade history and scroll it, then close this window`,
-    webPreferences,
+    webPreferences
   });
   capture.window = w;
   w.on('page-title-updated', event => event.preventDefault());
@@ -261,7 +300,11 @@ async function runCapture(key, { dir, log = () => {} } = {}, capture) {
   async function record(requestId, entry, postData) {
     let response;
     // Chromium can evict a response before the debugger reads it.
-    try { response = await devtools.sendCommand('Network.getResponseBody', { requestId }); } catch { return; }
+    try {
+      response = await devtools.sendCommand('Network.getResponseBody', { requestId });
+    } catch {
+      return;
+    }
     if (capped || Buffer.byteLength(response.body, response.base64Encoded ? 'base64' : 'utf8') > MAX_BODY) return;
     const body = response.base64Encoded ? Buffer.from(response.body, 'base64').toString('utf8') : response.body;
     if (postData !== undefined) entry.request = parseJson(postData);
@@ -301,8 +344,7 @@ async function runCapture(key, { dir, log = () => {} } = {}, capture) {
         entry.method = request?.method ?? null;
         const task = record(requestId, entry, request?.postData);
         pending.add(task);
-        task.catch(() => log(`site capture (${key}): skipped a response that could not be processed`))
-          .finally(() => pending.delete(task));
+        task.catch(() => log(`site capture (${key}): skipped a response that could not be processed`)).finally(() => pending.delete(task));
       }
     }
   }
@@ -321,7 +363,9 @@ async function runCapture(key, { dir, log = () => {} } = {}, capture) {
     devtools.attach('1.3');
     devtools.on('message', onMessage);
     await devtools.sendCommand('Network.enable', {
-      maxPostDataSize: MAX_BODY, maxResourceBufferSize: MAX_BODY, maxTotalBufferSize: MAX_TOTAL,
+      maxPostDataSize: MAX_BODY,
+      maxResourceBufferSize: MAX_BODY,
+      maxTotalBufferSize: MAX_TOTAL
     });
     if (!w.isDestroyed()) {
       log(`site capture (${key}): recording started`);
@@ -359,6 +403,16 @@ async function signOutSite(key) {
 }
 
 module.exports = {
-  SITES, captureSite, signOutSite, matchesHost, allowedPopupHost, isAuthPath, keepResponse,
-  redact, redactUrl, sanitizeText, stamp, captureFilename,
+  SITES,
+  captureSite,
+  signOutSite,
+  matchesHost,
+  allowedPopupHost,
+  isAuthPath,
+  keepResponse,
+  redact,
+  redactUrl,
+  sanitizeText,
+  stamp,
+  captureFilename
 };

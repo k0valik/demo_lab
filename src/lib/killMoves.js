@@ -21,15 +21,15 @@
 const parser = require('./parser');
 
 const MOVES_VERSION = 2;
-const SWEEP_TICKS = 16;      // a quarter second at 64 tick
+const SWEEP_TICKS = 16; // a quarter second at 64 tick
 const FLICK_DEG = 25;
 const FAST_REACTION_MS = 200;
 // miss also in units (from the kill distance): up close, lag compensation and strafing alone move the
 // victim a few degrees from where the server's tick has them.
 const LUCKY = { miss: 3, missUnits: 16, side: 3.5, maxTurn: 1.5, noRecoilBullets: 2, overHead: 1 };
-const SPRAY = 12;            // aim.js: shots this close together belong to one spray
-const FRESH = 32;            // aim.js: a first bullet comes after half a second without shooting
-const BODY_RADIUS = 14;      // units
+const SPRAY = 12; // aim.js: shots this close together belong to one spray
+const FRESH = 32; // aim.js: a first bullet comes after half a second without shooting
+const BODY_RADIUS = 14; // units
 const NOT_GUNS = /grenade|flashbang|molotov|incgrenade|inferno|decoy|knife|bayonet|c4|taser|world/;
 const SHOTGUNS = /^(nova|xm1014|mag7|sawedoff)$/; // pellets spread by design
 
@@ -37,7 +37,11 @@ const isGunKill = k => !!k.attacker && k.attacker !== k.victim && k.attackerTeam
 const RAD = Math.PI / 180;
 const wrap = d => ((d + 540) % 360) - 180;
 const r1 = v => Math.round(v * 10) / 10;
-const dir = (pitch, yaw) => [Math.cos(pitch * RAD) * Math.cos(yaw * RAD), Math.cos(pitch * RAD) * Math.sin(yaw * RAD), -Math.sin(pitch * RAD)];
+const dir = (pitch, yaw) => [
+  Math.cos(pitch * RAD) * Math.cos(yaw * RAD),
+  Math.cos(pitch * RAD) * Math.sin(yaw * RAD),
+  -Math.sin(pitch * RAD)
+];
 const between = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / RAD;
 
 // Largest angle between the view at the kill tick and any view in the SWEEP_TICKS before it.
@@ -59,16 +63,23 @@ function sweepOf(views, tick) {
 function crosshairOn(a, a0, v) {
   const eye = [a.X, a.Y, a.Z + (a.duck_amount > 0.5 ? 46 : 64)];
   const view = dir(a.pitch, a.yaw);
-  const top = v.Z + (v.duck_amount > 0.5 ? 50 : 68), bottom = v.Z + 10;
-  let best = Infinity, dist = 1;
+  const top = v.Z + (v.duck_amount > 0.5 ? 50 : 68),
+    bottom = v.Z + 10;
+  let best = Infinity,
+    dist = 1;
   for (let z = bottom; z <= top; z += 2) {
-    const w = [v.X - eye[0], v.Y - eye[1], z - eye[2]], len = Math.hypot(w[0], w[1], w[2]) || 1;
+    const w = [v.X - eye[0], v.Y - eye[1], z - eye[2]],
+      len = Math.hypot(w[0], w[1], w[2]) || 1;
     const ang = between(view, [w[0] / len, w[1] / len, w[2] / len]);
-    if (ang < best) { best = ang; dist = len; }
+    if (ang < best) {
+      best = ang;
+      dist = len;
+    }
   }
   const radius = Math.atan(BODY_RADIUS / dist) / RAD;
   const flat = Math.hypot(v.X - eye[0], v.Y - eye[1]) || 1;
-  const pitchTop = -Math.atan2(top - eye[2], flat) / RAD, pitchBottom = -Math.atan2(bottom - eye[2], flat) / RAD;
+  const pitchTop = -Math.atan2(top - eye[2], flat) / RAD,
+    pitchBottom = -Math.atan2(bottom - eye[2], flat) / RAD;
   const above = a.pitch < pitchTop ? a.pitch - pitchTop : a.pitch > pitchBottom ? a.pitch - pitchBottom : 0;
   const c = [v.X - eye[0], v.Y - eye[1], (top + bottom) / 2 - eye[2]];
   const pitchTo = -Math.asin(c[2] / (Math.hypot(c[0], c[1], c[2]) || 1)) / RAD;
@@ -97,24 +108,34 @@ function bulletOf(shots, kills) {
 function extractKillMoves(file, core, shots = null) {
   const guns = core.kills.map(isGunKill);
   const ticks = new Set();
-  core.kills.forEach((k, i) => { if (guns[i]) for (let t = Math.max(1, k.tick - SWEEP_TICKS); t <= k.tick; t++) ticks.add(t); });
+  core.kills.forEach((k, i) => {
+    if (guns[i]) for (let t = Math.max(1, k.tick - SWEEP_TICKS); t <= k.tick; t++) ticks.add(t);
+  });
   const rows = new Map(); // `${tick}|${steamid}` -> row
   const views = new Map(); // steamid -> Map(tick -> [pitch, yaw])
   if (ticks.size) {
-    for (const row of parser.parseTicks(file, ['pitch', 'yaw', 'X', 'Y', 'Z', 'duck_amount'], [...ticks].sort((a, b) => a - b))) {
+    for (const row of parser.parseTicks(
+      file,
+      ['pitch', 'yaw', 'X', 'Y', 'Z', 'duck_amount'],
+      [...ticks].sort((a, b) => a - b)
+    )) {
       if (!row.steamid || !Number.isFinite(row.pitch) || !Number.isFinite(row.yaw)) continue;
       rows.set(`${row.tick}|${row.steamid}`, row);
       (views.get(row.steamid) || views.set(row.steamid, new Map()).get(row.steamid)).set(row.tick, [row.pitch, row.yaw]);
     }
   }
   if (!shots) {
-    shots = parser.parseEvents(file, ['weapon_fire'], [], []).filter(e => e.user_steamid)
-      .map(e => [e.tick, 0, e.user_steamid, 0, 0, 0, (e.weapon || '').replace(/^weapon_/, '')]).sort((a, b) => a[0] - b[0]);
+    shots = parser
+      .parseEvents(file, ['weapon_fire'], [], [])
+      .filter(e => e.user_steamid)
+      .map(e => [e.tick, 0, e.user_steamid, 0, 0, 0, (e.weapon || '').replace(/^weapon_/, '')])
+      .sort((a, b) => a[0] - b[0]);
   }
   const bullets = bulletOf(shots, core.kills);
   const sweep = core.kills.map((k, i) => (guns[i] && views.has(k.attacker) ? sweepOf(views.get(k.attacker), k.tick) : -1));
   const aim = core.kills.map((k, i) => {
-    const a = guns[i] && rows.get(`${k.tick}|${k.attacker}`), v = rows.get(`${k.tick - 1}|${k.victim}`);
+    const a = guns[i] && rows.get(`${k.tick}|${k.attacker}`),
+      v = rows.get(`${k.tick - 1}|${k.victim}`);
     if (!a || !v || !Number.isFinite(a.X) || !Number.isFinite(v.X)) return null;
     const c = crosshairOn(a, rows.get(`${k.tick - 1}|${k.attacker}`), v);
     return [r1(c.miss), r1(c.above), r1(c.side), r1(Math.min(99, c.turn)), bullets[i]];
@@ -132,8 +153,8 @@ function reactionsOf(aim, core) {
     let seen = null;
     for (const e of f.eng) if (e[1] === k.victim && e[0] <= k.tick && k.tick - e[0] <= 3 * tr) seen = e[0];
     if (seen == null) return null;
-    const shot = f.shots.find(s => s[0] >= seen && s[0] <= Math.min(k.tick, seen + 1.5 * tr) && (s[3] & 8) && s[4] >= FRESH);
-    return shot ? Math.round((shot[0] - seen) * 1000 / tr) : null;
+    const shot = f.shots.find(s => s[0] >= seen && s[0] <= Math.min(k.tick, seen + 1.5 * tr) && s[3] & 8 && s[4] >= FRESH);
+    return shot ? Math.round(((shot[0] - seen) * 1000) / tr) : null;
   });
 }
 
@@ -159,4 +180,16 @@ function markKills(kills, moves, reactions) {
   });
 }
 
-module.exports = { extractKillMoves, reactionsOf, markKills, sweepOf, crosshairOn, bulletOf, isLucky, MOVES_VERSION, FLICK_DEG, FAST_REACTION_MS, LUCKY };
+module.exports = {
+  extractKillMoves,
+  reactionsOf,
+  markKills,
+  sweepOf,
+  crosshairOn,
+  bulletOf,
+  isLucky,
+  MOVES_VERSION,
+  FLICK_DEG,
+  FAST_REACTION_MS,
+  LUCKY
+};

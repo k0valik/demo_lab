@@ -25,7 +25,8 @@ function heatPoints(core, events, steamid) {
   const enemy = (a, b) => a && b && a !== b;
 
   for (const k of core.kills) {
-    if (k.attacker && is(k.attacker) && k.victim !== k.attacker && enemy(k.attackerTeam, k.victimTeam)) push('kill', k.attackerTeam, k.weapon, k.attackerPos);
+    if (k.attacker && is(k.attacker) && k.victim !== k.attacker && enemy(k.attackerTeam, k.victimTeam))
+      push('kill', k.attackerTeam, k.weapon, k.attackerPos);
     if (is(k.victim)) push('death', k.victimTeam, k.weapon, k.victimPos);
   }
   for (const d of events.damage) {
@@ -52,7 +53,10 @@ function heatPoints(core, events, steamid) {
     for (let i = list.length - 1; i >= 0; i--) {
       const t = list[i];
       if (t.used || t.type !== g.type || t.tick > g.tick) continue;
-      if (g.tick - t.tick <= MAX_FLIGHT) { t.used = true; from = t.from; }
+      if (g.tick - t.tick <= MAX_FLIGHT) {
+        t.used = true;
+        from = t.from;
+      }
       break;
     }
     push(g.type, g.team, null, g.pos, from);

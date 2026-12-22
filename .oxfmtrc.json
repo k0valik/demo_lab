@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "semi": true,
+  "trailingComma": "none",
+  "arrowParens": "avoid",
+  "printWidth": 140,
+  "ignorePatterns": [
+    "node_modules/**",
+    "vendor/**",
+    "dist/**",
+    "build/**",
+    "replay/target/**",
+    "repo-vet-c26824f462d2/**",
+    "docs/**",
+    "src/data/**",
+    "src/renderer/radar/**"
+  ]
+}

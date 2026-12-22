@@ -11,12 +11,20 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const [cli, csgo = 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo'] = process.argv.slice(2);
-if (!cli) { console.error('usage: node scripts/extract-radars.js <Source2Viewer-CLI.exe> [<csgo folder>]'); process.exit(1); }
+const [cli, csgo = 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo'] =
+  process.argv.slice(2);
+if (!cli) {
+  console.error('usage: node scripts/extract-radars.js <Source2Viewer-CLI.exe> [<csgo folder>]');
+  process.exit(1);
+}
 
 const out = path.join(__dirname, '..', 'src', 'renderer', 'radar');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'radars-'));
-execFileSync(cli, ['-i', path.join(csgo, 'pak01_dir.vpk'), '-o', tmp, '-d', '-f', 'panorama/images/overheadmaps/,resource/overviews/', '--threads', '4'], { stdio: 'ignore' });
+execFileSync(
+  cli,
+  ['-i', path.join(csgo, 'pak01_dir.vpk'), '-o', tmp, '-d', '-f', 'panorama/images/overheadmaps/,resource/overviews/', '--threads', '4'],
+  { stdio: 'ignore' }
+);
 
 // Valve KeyValues, just enough for overview files: nested "key" { … } blocks and "key" "value" pairs.
 function parseKv(text) {
@@ -26,7 +34,11 @@ function parseKv(text) {
     const o = {};
     while (i < tokens.length && tokens[i] !== '}') {
       const key = tokens[i++].s;
-      if (tokens[i] === '{') { i++; o[key] = block(); i++; } else o[key] = tokens[i++]?.s;
+      if (tokens[i] === '{') {
+        i++;
+        o[key] = block();
+        i++;
+      } else o[key] = tokens[i++]?.s;
     }
     return o;
   };

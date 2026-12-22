@@ -20,7 +20,9 @@ class Replay3d {
     this.building = null;
   }
 
-  exe() { return this.paths.find(p => fs.existsSync(p)) || null; }
+  exe() {
+    return this.paths.find(p => fs.existsSync(p)) || null;
+  }
 
   status(map) {
     return {
@@ -29,7 +31,7 @@ class Replay3d {
       ready: !!this.exe(),
       buildable: fs.existsSync(path.join(this.src, 'Cargo.toml')),
       building: !!this.building,
-      running: !!this.child && this.child.exitCode === null,
+      running: !!this.child && this.child.exitCode === null
     };
   }
 
@@ -38,7 +40,7 @@ class Replay3d {
     if (!MAPS.includes(map)) throw new Error('The 3D replay covers Dust II only for now');
     const exe = this.exe();
     if (!exe) throw new Error('The 3D viewer is not built yet');
-    if (!/\.dem$/i.test(demo || '') || !fs.existsSync(demo)) throw new Error('The 3D replay needs the match\'s .dem file');
+    if (!/\.dem$/i.test(demo || '') || !fs.existsSync(demo)) throw new Error("The 3D replay needs the match's .dem file");
     if (this.child && this.child.exitCode === null) this.child.kill();
     const args = [demo];
     if (Number.isFinite(tick)) args.push('--tick', String(Math.round(tick)));
@@ -46,7 +48,10 @@ class Replay3d {
     this.log('replay3d: open', path.basename(demo), args.slice(1).join(' '));
     const child = spawn(exe, args, { cwd: path.dirname(exe), stdio: 'ignore', windowsHide: false });
     child.on('error', e => this.log('replay3d:', e.message));
-    child.on('exit', code => { if (this.child === child) this.child = null; if (code) this.log('replay3d: exited', code); });
+    child.on('exit', code => {
+      if (this.child === child) this.child = null;
+      if (code) this.log('replay3d: exited', code);
+    });
     this.child = child;
     return { started: true };
   }
@@ -58,7 +63,9 @@ class Replay3d {
     if (!fs.existsSync(path.join(this.src, 'Cargo.toml'))) return Promise.reject(new Error('The 3D viewer source (replay/) is not here'));
     this.building = new Promise((resolve, reject) => {
       const child = spawn('cargo', ['build', '--locked', '--release'], { cwd: this.src, windowsHide: true });
-      try { os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+      try {
+        os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW);
+      } catch {}
       let tail = '';
       const read = buf => {
         tail += buf.toString();
@@ -69,8 +76,14 @@ class Replay3d {
       child.stdout.on('data', read);
       child.stderr.on('data', read);
       child.on('error', e => reject(new Error(e.code === 'ENOENT' ? 'Rust (cargo) is not installed: see replay/README.md' : e.message)));
-      child.on('exit', code => (code === 0 && this.exe() ? resolve({ built: true }) : reject(new Error(`The build failed (cargo exit ${code}): ${tail || 'see the log'}`))));
-    }).finally(() => { this.building = null; });
+      child.on('exit', code =>
+        code === 0 && this.exe()
+          ? resolve({ built: true })
+          : reject(new Error(`The build failed (cargo exit ${code}): ${tail || 'see the log'}`))
+      );
+    }).finally(() => {
+      this.building = null;
+    });
     return this.building;
   }
 }

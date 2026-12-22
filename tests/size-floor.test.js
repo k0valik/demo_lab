@@ -56,20 +56,20 @@ test('a target plan cannot claim a bitrate higher than best quality', () => {
   const result = preferBest(plan, best, 50);
   assert.equal(result.kept, false);
   assert.equal(result.videoKbps, 8000);
-  assert.equal(result.bytes, (8000 + plan.audioKbps) * 1000 / 8 * 37);
+  assert.equal(result.bytes, (((8000 + plan.audioKbps) * 1000) / 8) * 37);
   assert.equal(result.quality, 'good');
 });
 
 test('a 120-second 720p30 clip above 10 MiB still needs fitting', () => {
   const source = { width: 1280, height: 720, fps: 30 };
-  const videoKbps = Math.round(0.02 * source.width * source.height * source.fps / 1000);
-  const best = { ...source, videoKbps, audioKbps: 192, bytes: (videoKbps + 192) * 1000 / 8 * 120 };
+  const videoKbps = Math.round((0.02 * source.width * source.height * source.fps) / 1000);
+  const best = { ...source, videoKbps, audioKbps: 192, bytes: (((videoKbps + 192) * 1000) / 8) * 120 };
   const plan = { ...sizePlan(10, 120, source), seconds: 120 };
   const result = preferBest(plan, best, 10);
   assert(best.bytes > 10 * MB);
   assert.equal(result.kept, false);
   assert.equal(result.videoKbps, videoKbps);
-  assert.equal(result.bytes, (videoKbps + plan.audioKbps) * 1000 / 8 * 120);
+  assert.equal(result.bytes, (((videoKbps + plan.audioKbps) * 1000) / 8) * 120);
   assert.equal(result.quality, 'low');
 });
 
@@ -78,27 +78,34 @@ function sizeHandler(items, probe, statSync) {
   let handler;
   const ctx = vm.createContext({
     s: () => ({ hlae: { width: 2560, height: 1440, fps: 60 } }),
-    library: () => ({ list: () => items }), sizeProbeCache: new Map(),
-    ffmpeg: { probe, sizePlan, preferBest }, fs: { statSync },
-    handle: (_name, fn) => { handler = fn; },
+    library: () => ({ list: () => items }),
+    sizeProbeCache: new Map(),
+    ffmpeg: { probe, sizePlan, preferBest },
+    fs: { statSync },
+    handle: (_name, fn) => {
+      handler = fn;
+    }
   });
   vm.runInContext(main.slice(main.indexOf("  handle('video:sizePlan'"), main.indexOf("  handle('montage:make'")), ctx);
   return handler;
 }
 
 test('history uses probed dimensions and duration, caches concurrent probes, and refreshes changed files', async () => {
-  let calls = 0, mtimeMs = 1;
+  let calls = 0,
+    mtimeMs = 1;
   const item = { kind: 'clip', file: 'old.mp4' };
   const bpp = 0.06;
-  const handler = sizeHandler([item], async () => {
-    calls++;
-    return { ...src, duration: 37 };
-  }, () => ({ size: (bpp * src.width * src.height * src.fps + 192000) * 37 / 8, mtimeMs }));
-  const [best, target] = await Promise.all([
-    handler({ mb: 0, seconds: [37] }), handler({ mb: 100, seconds: [37] }),
-  ]);
+  const handler = sizeHandler(
+    [item],
+    async () => {
+      calls++;
+      return { ...src, duration: 37 };
+    },
+    () => ({ size: ((bpp * src.width * src.height * src.fps + 192000) * 37) / 8, mtimeMs })
+  );
+  const [best, target] = await Promise.all([handler({ mb: 0, seconds: [37] }), handler({ mb: 100, seconds: [37] })]);
   assert.equal(calls, 1);
-  assert.equal(best[0].videoKbps, Math.round(bpp * 2560 * 1440 * 60 / 1000));
+  assert.equal(best[0].videoKbps, Math.round((bpp * 2560 * 1440 * 60) / 1000));
   assert.equal(target[0].videoKbps, best[0].videoKbps);
   assert.equal(target[0].kept, true);
   mtimeMs++;
@@ -108,26 +115,46 @@ test('history uses probed dimensions and duration, caches concurrent probes, and
 
 test('history limits probing to eight recent clips and ignores failed probes', async () => {
   let calls = 0;
-  const items = [{ kind: 'montage', duration: 10 }, { kind: 'clip', duration: 2 },
-    ...Array.from({ length: 10 }, (_, i) => ({ kind: 'clip', duration: 10, file: `${i}.mp4` }))];
-  const handler = sizeHandler(items, async () => { calls++; throw new Error('missing stream'); },
-    () => ({ size: MB, mtimeMs: 1 }));
+  const items = [
+    { kind: 'montage', duration: 10 },
+    { kind: 'clip', duration: 2 },
+    ...Array.from({ length: 10 }, (_, i) => ({ kind: 'clip', duration: 10, file: `${i}.mp4` }))
+  ];
+  const handler = sizeHandler(
+    items,
+    async () => {
+      calls++;
+      throw new Error('missing stream');
+    },
+    () => ({ size: MB, mtimeMs: 1 })
+  );
   const [best] = await handler({ mb: 0, seconds: [37] });
   assert.equal(calls, 8);
-  assert.equal(best.videoKbps, Math.round(0.12 * 2560 * 1440 * 60 / 1000));
+  assert.equal(best.videoKbps, Math.round((0.12 * 2560 * 1440 * 60) / 1000));
 });
 
 test('stored history metadata avoids probes and supports the lower bpp clamp', async () => {
-  const handler = sizeHandler([{ kind: 'clip', file: 'clip.mp4', ...src, duration: 10 }],
-    async () => { assert.fail('complete metadata needs no probe'); },
-    () => ({ size: (0.01 * src.width * src.height * src.fps + 192000) * 10 / 8, mtimeMs: 1 }));
+  const handler = sizeHandler(
+    [{ kind: 'clip', file: 'clip.mp4', ...src, duration: 10 }],
+    async () => {
+      assert.fail('complete metadata needs no probe');
+    },
+    () => ({ size: ((0.01 * src.width * src.height * src.fps + 192000) * 10) / 8, mtimeMs: 1 })
+  );
   const [best] = await handler({ mb: 0, seconds: [37] });
-  assert.equal(best.videoKbps, Math.round(0.02 * 2560 * 1440 * 60 / 1000));
+  assert.equal(best.videoKbps, Math.round((0.02 * 2560 * 1440 * 60) / 1000));
 });
 
 test('montage targets use the summed input sizes for best quality', async () => {
-  const clips = [{ id: 'a', file: 'a.mp4', duration: 20 }, { id: 'b', file: 'b.mp4', duration: 17 }];
-  const handler = sizeHandler(clips, async () => src, () => ({ size: 20 * MB }));
+  const clips = [
+    { id: 'a', file: 'a.mp4', duration: 20 },
+    { id: 'b', file: 'b.mp4', duration: 17 }
+  ];
+  const handler = sizeHandler(
+    clips,
+    async () => src,
+    () => ({ size: 20 * MB })
+  );
   const [best] = await handler({ mb: 0, ids: ['a', 'b'] });
   const [target] = await handler({ mb: 50, ids: ['a', 'b'] });
   assert.equal(best.bytes, 40 * MB);
@@ -140,51 +167,76 @@ test('montage below the target runs the best-quality encoding path', async () =>
   const source = fs.readFileSync(path.join(__dirname, '../src/lib/ffmpeg.js'), 'utf8');
   let args;
   const ctx = vm.createContext({
-    MB, probe: async () => ({ ...src, duration: 20 }),
+    MB,
+    probe: async () => ({ ...src, duration: 20 }),
     fs: { statSync: () => ({ size: 20 * MB }) },
-    videoArgs: () => ['best-video'], audioArgs: ['best-audio'],
-    montageOnce: async (...values) => { args = values; },
-    encodeToSize: () => { assert.fail('fitting is unnecessary'); },
+    videoArgs: () => ['best-video'],
+    audioArgs: ['best-audio'],
+    montageOnce: async (...values) => {
+      args = values;
+    },
+    encodeToSize: () => {
+      assert.fail('fitting is unnecessary');
+    }
   });
   vm.runInContext(source.slice(source.indexOf('async function montage('), source.indexOf('async function montageOnce(')), ctx);
   await ctx.montage(['a.mp4', 'b.mp4'], 'out.mp4', { mb: 50 });
   assert.deepEqual(Array.from(args[5]), ['best-video', 'best-audio']);
 });
 
-for (const fail of [false, true]) test(`oversized best-quality montage fits and cleans up${fail ? ' on failure' : ''}`, async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src/lib/ffmpeg.js'), 'utf8');
-  const calls = [];
-  const floor = { minHeight: 720 }, seen = [], onProgress = p => seen.push(p);
-  const plan = { bytes: 49 * MB };
-  const ctx = vm.createContext({
-    MB, probe: async () => ({ ...src, duration: 20 }),
-    fs: {
-      statSync: file => ({ size: (file === 'out.mp4' ? 60 : 20) * MB }),
-      renameSync: (...args) => calls.push(['rename', ...args]),
-      rmSync: file => calls.push(['remove', file]),
-    },
-    videoArgs: () => ['best-video'], audioArgs: ['best-audio'],
-    montageOnce: async (_i, _n, _o, _s, _f, _a, progress) => { progress(0.5); progress(1); },
-    fitToSize: async (input, output, mb, options) => {
-      assert.equal(input, 'out.mp4');
-      assert.equal(output, 'out.mp4.fit.mp4');
-      assert.equal(mb, 50);
-      assert.equal(options.floor, floor);
-      options.onProgress(0.01); options.onProgress(1);
-      // The fitting pass continues the bar instead of restarting it.
-      assert.deepEqual(seen.map(p => +p.toFixed(3)), [0.3, 0.6, 0.604, 1]);
-      if (fail) throw new Error('fit failed');
-      return plan;
-    },
+for (const fail of [false, true])
+  test(`oversized best-quality montage fits and cleans up${fail ? ' on failure' : ''}`, async () => {
+    const source = fs.readFileSync(path.join(__dirname, '../src/lib/ffmpeg.js'), 'utf8');
+    const calls = [];
+    const floor = { minHeight: 720 },
+      seen = [],
+      onProgress = p => seen.push(p);
+    const plan = { bytes: 49 * MB };
+    const ctx = vm.createContext({
+      MB,
+      probe: async () => ({ ...src, duration: 20 }),
+      fs: {
+        statSync: file => ({ size: (file === 'out.mp4' ? 60 : 20) * MB }),
+        renameSync: (...args) => calls.push(['rename', ...args]),
+        rmSync: file => calls.push(['remove', file])
+      },
+      videoArgs: () => ['best-video'],
+      audioArgs: ['best-audio'],
+      montageOnce: async (_i, _n, _o, _s, _f, _a, progress) => {
+        progress(0.5);
+        progress(1);
+      },
+      fitToSize: async (input, output, mb, options) => {
+        assert.equal(input, 'out.mp4');
+        assert.equal(output, 'out.mp4.fit.mp4');
+        assert.equal(mb, 50);
+        assert.equal(options.floor, floor);
+        options.onProgress(0.01);
+        options.onProgress(1);
+        // The fitting pass continues the bar instead of restarting it.
+        assert.deepEqual(
+          seen.map(p => +p.toFixed(3)),
+          [0.3, 0.6, 0.604, 1]
+        );
+        if (fail) throw new Error('fit failed');
+        return plan;
+      }
+    });
+    vm.runInContext(source.slice(source.indexOf('async function montage('), source.indexOf('async function montageOnce(')), ctx);
+    const result = ctx.montage(['a.mp4', 'b.mp4'], 'out.mp4', { mb: 50, floor, onProgress });
+    if (fail) await assert.rejects(result, /fit failed/);
+    else {
+      const value = await result;
+      assert.equal(value.duration, 40);
+      assert.equal(value.plan, plan);
+    }
+    assert.deepEqual(
+      calls,
+      fail
+        ? [['remove', 'out.mp4.fit.mp4']]
+        : [
+            ['rename', 'out.mp4.fit.mp4', 'out.mp4'],
+            ['remove', 'out.mp4.fit.mp4']
+          ]
+    );
   });
-  vm.runInContext(source.slice(source.indexOf('async function montage('), source.indexOf('async function montageOnce(')), ctx);
-  const result = ctx.montage(['a.mp4', 'b.mp4'], 'out.mp4', { mb: 50, floor, onProgress });
-  if (fail) await assert.rejects(result, /fit failed/);
-  else {
-    const value = await result;
-    assert.equal(value.duration, 40);
-    assert.equal(value.plan, plan);
-  }
-  assert.deepEqual(calls, fail ? [['remove', 'out.mp4.fit.mp4']]
-    : [['rename', 'out.mp4.fit.mp4', 'out.mp4'], ['remove', 'out.mp4.fit.mp4']]);
-});
