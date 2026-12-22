@@ -85,7 +85,7 @@ Investigate Valve's `bullet_damage` event and the parser's exposure of it before
 - Store exact trade gaps and derive trade tags at read time.
 - Keep action windows and suggested clip windows separate. Clip suggestions should include roughly 1–2 seconds of setup before the first engagement and 1–2 seconds after the final kill or round-ending event, rather than cutting exactly on the first/last kill.
 - Merge overlapping candidates for the same player/action into one canonical moment before ranking. Preserve member events for drill-down.
-- Keep detector/schema versions on derived caches so stale shapes can be invalidated without migrations (ADR-0002).
+- Keep detector/schema versions on derived caches so stale shapes can be invalidated without migrations (ADR-0002). The app stores raw kill-tick player state in `<id>.snapshots.json` (worker pass, versioned) and builds raw candidate pools in memory from cached facts; ranking/threshold edits never reparse `.dem`.
 
 ### Candidate shape (proposed)
 
@@ -186,7 +186,7 @@ Current baseline implementation (`src/lib/highlightCandidates.js` + `src/lib/hig
 - **Confidence/provenance stay separate** from the score. Every candidate stores its lane scores, weighted contributions, human-readable reasons and per-facet evidence provenance (state, bomb, execution, utility).
 - **Curation** uses soft penalties for repeated player/demo/primary shape and overlapping clip windows, rather than hard quotas.
 
-Still deferred/not in this baseline: full visibility/reaction pass enrichment, WPA/personal percentiles, cross-player teamplay candidates where the tracked player only assisted (e.g. threw the flash), the separate chaos/funny candidate lane, and wiring this candidate/ranker path into the app's cached analysis/recording pipeline.
+App integration baseline (`highlightAnalysis.js`, `matchStacks.js`, `renderer/highlights.js`, `renderer/party.js`): the app shares one candidate pool per demo for all participants, ranks for each match's effective stack (saved → default single player), exposes `highlights:queue`/`stacks:set`, renders candidate-backed studio/match cards with evidence reasons, and carries candidate IDs + clip windows through recording, clip library context and sharing; the legacy single-player `buildHighlights` path is removed. Still deferred: full visibility/reaction pass enrichment, WPA/personal percentiles, cross-player teamplay candidates where the tracked player only assisted (e.g. threw the flash), the separate chaos/funny candidate lane, configurable scoring UI, feedback UI, and optional editor handoff manifest.
 
 ### Selection and coverage
 
@@ -223,7 +223,7 @@ Deterministic extraction, ranking and label ingestion are kept in versioned repo
 - [`scripts/highlight-review-labels.js`](../scripts/highlight-review-labels.js) maps numbered structural labels (`keep`/`maybe`/`skip`/`duplicate`/`bad_detection`) back to candidate IDs.
 - [`scripts/highlight-inspect.js`](../scripts/highlight-inspect.js) prints a compact top-candidate and review-shortlist summary from local `eval/` outputs.
 - [`scripts/highlight-tune.js`](../scripts/highlight-tune.js) sweeps selection coverage penalties against local `eval/candidates.json` outputs.
-- Tests: [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js), [`tests/highlight-ranking.test.js`](../tests/highlight-ranking.test.js), [`tests/highlight-review-labels.test.js`](../tests/highlight-review-labels.test.js) and [`tests/highlight-eval-tooling.test.js`](../tests/highlight-eval-tooling.test.js).
+- Tests: [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js), [`tests/highlight-ranking.test.js`](../tests/highlight-ranking.test.js), [`tests/highlight-review-labels.test.js`](../tests/highlight-review-labels.test.js), [`tests/highlight-eval-tooling.test.js`](../tests/highlight-eval-tooling.test.js), [`tests/highlight-analysis.test.js`](../tests/highlight-analysis.test.js), [`tests/match-stacks.test.js`](../tests/match-stacks.test.js) and [`tests/party-estimate.test.js`](../tests/party-estimate.test.js).
 
 Run with:
 

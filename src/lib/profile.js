@@ -1,7 +1,7 @@
 // One player's numbers for one match, for the overview dashboard and the per-map stats. Small enough to
 // keep for every demo; the renderer adds them up with whatever filters are picked (mode, map, period).
 const { buildMatchStats, enemyKill } = require('./stats');
-const { weaponName } = require('./highlights');
+const { weaponName } = require('./weaponNames');
 const { utilityStats } = require('./utilityStats');
 
 const PROFILE_VERSION = 2; // bump when the summary below changes

@@ -9,14 +9,16 @@ Turn 8–15 friendly demos per session into a ranked, explainable review queue o
 ## Existing foundation
 
 - `demo.js` extracts raw facts in one pass: `core` (map, players, rounds, kills with headshot/wallbang/smoke/blind/noscope/jumpshot/distance/positions/penetration count/assister) and `events` (damage, shots, flashes, grenades, bomb including defuse start/abort, and compact `bulletDamage` rows from Valve's `bullet_damage` event with pen count, inaccuracy, recoil, scope/air state and distance).
-- `store.js` keeps content-addressed `demo-data/` files (`<id>.json`, `.events.json`, `.moves.json`, `.aim.json`, `.integrity.json`, `.rounds.json`, `.meta.json`, `.track.bin`) with version stamps and derived caches.
-- `parseWorker.js` runs parsing and lazy extra passes off the UI thread (`moves`, `aim`/`integrity`, `rounds`, `track`, `meta`, etc.).
+- `store.js` keeps content-addressed `demo-data/` files (`<id>.json`, `.events.json`, `.moves.json`, `.snapshots.json`, `.aim.json`, `.integrity.json`, `.rounds.json`, `.meta.json`, `.track.bin`) with version stamps and derived caches.
+- `parseWorker.js` runs parsing and lazy extra passes off the UI thread (`moves`, `snapshots`, `aim`/`integrity`, `rounds`, `track`, `meta`, etc.). Default parse also writes `moves`, `rounds`, `meta` and raw kill-tick `snapshots` when available; older demos build missing snapshots in the same one-at-a-time queue.
 - `killMoves.js` stores raw per-kill facts: flick sweep (max view-angle change over the preceding 16 ticks), crosshair placement (`miss`, `above`, `side`, `turn`), spray bullet index, and `lucky`; thresholds are applied at read time (`FLICK_DEG = 25`, `FAST_REACTION_MS = 200` for the highlight tag).
 - `highlightCandidates.js` now consumes `killMoves`, raw `weapon_fire`/`player_hurt` events (probable first-shot facts), `bullet_damage` shot facts, blinds/assists and bomb state; it keeps raw values on candidates while `highlightRanking.js` applies thresholds/weights at scoring time.
 - `aim.js`/`integrity.js` store per-player shot/engagement facts and compute reaction, time-to-damage, crosshair placement and spray/first-bullet statistics. `integrity.js` uses `FAST_REACTION = 150` for its own anomaly signal; do not conflate it with the 200 ms highlight tag.
-- `highlights.js` currently builds **one highlight per player per round**, combining multikills (default `minMultiKill: 3`), clutches (`minClutch: 2`) and special tags: no-scope, wallbang, smoke, blind, jumpshot, knife, Zeus, flick, fast reaction, lucky, collateral.
-- Current highlight orchestration is **single-player oriented**: `analysis(file, data, steamid)` and `buildHighlights(data, steamid, opts)` take one player; `highlights:all` defaults to `mySteamId()` or a single selected player; `demos:list`/auto-processing summaries use the logged-in user only. Team-wide generation across the tracked roster requires rework (ADR-0016).
-- `recorder.js` records highlight segments via HLAE/CS2 + ffmpeg; `library.js` stores finished clips.
+- `highlightCandidates.js` + `highlightRanking.js` are the permanent moment/ranker layer; the legacy single-player `highlights.js` builder has been removed. `highlightAnalysis.js` builds one raw candidate pool per demo for all participants and ranks a selected stack at read time (the eval harness uses the same module). `highlightSnapshots.js` extracts raw player state at kill ticks; `weaponNames.js` holds shared weapon display names.
+- App orchestration is **team-wide per selected match stack**: `highlights:queue` returns candidate items and all parsed matches with participants/saved stack/effective stack; `stacks:set` saves a validated stack per demo content id in local `match-stacks.json`. With no saved stack the default remains the single logged-in/selected player, so the app still shows highlights immediately. `matchStacks.effectiveStack()` resolves saved → default → none.
+- `analysis(file, data, steamid)` and the match page still accept one player (for point-of-view match tabs and existing profile flows), but now return candidate-derived views ranked from the same pool rather than legacy round highlights. `demos:list`/auto-processing summaries and `highlights:queue` use the candidate pool for the default/effective stack. Candidate pools are cached in memory per demo from cached facts; ranking changes do not reparse or re-extract.
+- `renderer/party.js` shares the Overview Party size heuristic (`teammates on your side in 3+ of your matches`) with the Highlight studio stack picker as a non-binding “Suggested stack” action. `match-stacks.json` is explicit user choice only.
+- `recorder.js` records candidate clip windows as segments via HLAE/CS2 + ffmpeg; clip library entries carry `candidateId` plus candidate-derived title/tags/kills, and clip context/share resolve candidates from the same pool. `library.js` stores finished clips.
 
 ## Target layers
 
@@ -106,13 +108,13 @@ Low-health kills, long-distance headshots, opening kills, fast multikills as a s
 ## Roster, team-wide generation and configuration
 
 - Identify the regular group by **SteamID64**; names are display labels only.
-- Keep a **tracked highlight roster** (3–5 friend stack, configurable) separate from `settings.steamId`/logged-in Steam account. The logged-in user remains for profile/inventory/self views.
-- **Generate candidates for every tracked roster player present in each demo**, not only the logged-in user. Share raw facts/moves/aim/integrity data across players; loop candidate generation over tracked players present in the match. Tag candidates with player SteamID64/name, side/team and roster membership; handle roster subsets and split teams.
-- Default review/queue should show all tracked players' candidates, with player/team filters; recording jobs carry each candidate's player SteamID64 and can queue multiple players from one or more demos.
+- Identify players by **SteamID64**; names are labels only. `settings.steamId`/logged-in Steam user stays the default single-player anchor for profile/inventory/self views.
+- **Per-match saved stack is the current tracking mechanism** (rather than a separate global roster UI). Selecting a match in Highlights opens the participant picker; the friend can pick the exact stack that played (for example 3 of 5 regulars) or use the one-click **Suggested stack** from the Party size heuristic. Saved selections live locally in `<userData>/match-stacks.json` keyed by demo content id and are validated against participants on read/write.
+- **Candidate pools are built for every participant in a demo** from shared cached facts (`core`, `events`, `moves`, `snapshots`); selecting a stack only filters/ranks from that pool. A match with no saved stack falls back to the default single player, preserving immediate display. Matches with zero candidates for the selected stack still appear in the match strip so the stack picker remains reachable.
+- Review/queue shows candidates for each match’s effective stack (saved stack or default); recording jobs carry each candidate’s player SteamID64/candidateId and can queue multiple players from one or more demos.
 - Retain all match participants for team/utility context, flash assists and teammate interactions.
-- Keep the roster in local config (likely a JSON settings/roster file; avoid adding a TOML parser dependency just for this).
-- Detection settings currently live under `settings.json` (`detection.minMultiKill`, `minClutch`, `specials`, timing pads). Extend with configurable weights/thresholds rather than hard-coding new values.
-- Proposed local config sketch:
+- Legacy detection/timing settings UI was removed when `buildHighlights` retired; ranking thresholds/weights currently live in `highlightRanking.js` `CONFIG` and should gain a configuration UI once calibrated.
+- Local evaluation roster file sketch (still used by `scripts/highlight-eval.js`):
 
 ```json
 {
@@ -139,25 +141,24 @@ Actual file location/schema is still open; values above are placeholders.
 
 ## Recomputation and performance
 
-- Parse each demo once; lazy extra passes (`moves`, `aim`/`integrity`, `rounds`, `track`, `meta`) run only when needed and are cached with version stamps.
+- Parse each demo once; lazy extra passes (`moves`, `snapshots`, `aim`/`integrity`, `rounds`, `track`, `meta`) run only when needed and are cached with version stamps.
 - Candidate generation/scoring should be cheap enough to rerun from cached facts for all parsed demos when settings change.
 - Preserve low-end mode and one-at-a-time parsing queue; avoid spawning a parser per query.
 - No schema migrations: bump cache/pass versions or delete stale data when shapes change (ADR-0002).
 
 ## Implementation slices
 
-1. **Candidate layer:** add normalized moment/sequence candidate builder alongside `highlights.js`; preserve round grouping as an option; tests for multiple candidates in one round.
-2. **Team-wide roster orchestration:** separate tracked roster from logged-in account; generate candidates for all tracked players present in a demo from shared facts; update `analysis`/`highlights:all`/`demos:list`/auto summaries; tests with multiple tracked players in one round/demo.
-3. **Roster + direct signals:** SteamID64 roster config, single-kill ranking, existing tags/attributes, candidate evidence/explanation.
-4. **Aim/sequence signals:** connect `moves`/`aim`/`integrity` facts with confidence; add fast-multikill/clutch/entry/low-health/etc. as justified.
-5. **Review + recording:** team-wide candidate review UI with player filters, manual selection, clip segments, recorder job metadata (multi-player) and DaVinci manifest.
-6. **Feedback/tuning:** local keep/maybe/skip/duplicate/bad_detection/missed feedback and threshold tuning.
+1. **Candidate layer (done):** normalized moment/sequence candidate builder, read-time ranker and eval harness; legacy `highlights.js` removed.
+2. **Team-wide orchestration (done):** shared candidate pool for all participants, cached raw snapshots, per-match saved stack picker with default single-player fallback, `highlights:queue`/`stacks:set`, `analysis`/`demos:list`/auto summaries and match page on candidates.
+3. **Roster + direct signals (partly done):** per-match saved SteamID64 stacks + Party size estimate suggestion; single-kill ranking/tags/evidence implemented; configurable weights/thresholds UI and global roster defaults remain open.
+4. **Aim/sequence signals (done for baseline):** moves/first-shot/bullet facts wired with provenance; full visibility/`aim` reaction pass remains optional/lazy and deferred.
+5. **Review + recording (done for baseline):** candidate review UI with stack picker, filters, manual selection, candidate clip segments, recorder metadata and clip library/share resolution; optional DaVinci manifest remains open.
+6. **Feedback/tuning (open):** local keep/maybe/skip/duplicate/bad_detection/missed feedback and threshold tuning.
 
 ## Open questions
 
 - Final tag catalog, default weights and thresholds after calibrating on real demos.
-- Roster/scoring config file shape and UI; how the tracked roster is selected per demo/session (default whole roster vs subset).
-- Whether candidates for non-roster players should ever be shown (default: only tracked roster; all participants remain context).
-- Whether `highlights.js` round highlights remain a visible grouping or become purely a clip-building helper.
+- How configurable scoring weights/thresholds should be exposed in Settings; current per-match stack selections live in local `match-stacks.json`.
+- Whether a separate global roster/default-suggestion list is useful beyond per-match saved stacks and the Party size heuristic.
 - How much aim/visibility analysis is worth the compute for every demo versus on-demand review.
 - Manifest format and whether DaVinci import via EDL/FCPXML is worth adding.

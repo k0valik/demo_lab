@@ -17,12 +17,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const parser = require('../src/lib/parser');
 const { extractDemo } = require('../src/lib/demo');
 const { extractKillMoves } = require('../src/lib/killMoves');
 const { fingerprint } = require('../src/lib/store');
-const { VERSION, SNAPSHOT_PROPS, snapshotTicks, indexSnapshots, buildCandidates } = require('../src/lib/highlightCandidates');
-const { VERSION: RANKING_VERSION, rankCandidates, selectCandidates } = require('../src/lib/highlightRanking');
+const { VERSION } = require('../src/lib/highlightCandidates');
+const { extractSnapshots } = require('../src/lib/highlightSnapshots');
+const { RANKING_VERSION, buildDemoCandidatePool, rankForStack } = require('../src/lib/highlightAnalysis');
+const { selectCandidates } = require('../src/lib/highlightRanking');
 
 function parseArgs(argv) {
   const args = { demos: 'demos', roster: path.join('eval', 'roster.json'), out: 'eval', top: 80, review: 30, evidence: 60 };
@@ -313,20 +314,16 @@ function main() {
     const demoId = fingerprint(file, st.size);
     const t0 = Date.now();
     const extracted = extractDemo(file);
-    const tr = extracted.core.tickrate || 64;
-    const ticks = snapshotTicks(extracted.core);
-    const rows = ticks.length ? parser.parseTicks(file, SNAPSHOT_PROPS, ticks) : [];
-    const snapshots = indexSnapshots(rows);
+    const snapshots = extractSnapshots(file, extracted.core);
     const moves = extractKillMoves(file, extracted.core, extracted.events.shots);
-    const candidates = buildCandidates({
+    const candidates = buildDemoCandidatePool({
       demoId,
       demoFile: path.basename(file),
       core: extracted.core,
       events: extracted.events,
       snapshots,
       moves,
-      rosterByAccount: roster.byAccount,
-      tickrate: tr
+      rosterByAccount: roster.byAccount
     });
     const stats = demoStats(candidates);
     demos.push({
@@ -336,7 +333,7 @@ function main() {
       rounds: extracted.core.rounds.length,
       kills: extracted.core.kills.length,
       trackedCandidates: candidates.length,
-      snapshotRows: rows.length,
+      snapshotRows: snapshots.rows.length,
       byPrimary: stats.byPrimary,
       byPerson: stats.byPerson
     });
@@ -348,7 +345,7 @@ function main() {
     );
   }
 
-  const ranked = rankCandidates(allCandidates);
+  const ranked = rankForStack(allCandidates, null);
   const review = selectCandidates(ranked, { limit: args.review });
   const result = {
     version: VERSION,

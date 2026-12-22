@@ -1,5 +1,5 @@
 /* global h, card, kv, big, icon, ICONS, pct, fmtNum, fmtDate, mapName, mapIconUrl, artImg, state, api, modal, closeModal, toast, clamp,
-   rerender, copyText, spinner, UI_LOCALE, OverviewModules, weaponIcon, drawCrosshair, crosshairKey, shownProfile, ratingClass, avatar, selectPlayer */
+   rerender, copyText, spinner, UI_LOCALE, OverviewModules, weaponIcon, drawCrosshair, crosshairKey, shownProfile, ratingClass, avatar, selectPlayer, PartyEstimate */
 // The player card modules of the Overview (Ranks, Crosshair, Party size, Utility rating) and the helpers the
 // Compare page shares with them (rank badges, utility ratings).
 
@@ -521,13 +521,11 @@ function crosshairCard() {
 }
 
 // ---------- Party size ----------
-// Demos don't say who queued together, so a teammate counts as your party when they were on your team in
-// 3 or more of your matches (randoms almost never come back that often).
+// The together-count heuristic is shared with the Highlights match stack picker (party.js).
 function partyData(list) {
   const p = shownProfile();
   const mates = new Map(); // party mates in these matches: id -> { id, name, n, won }
-  const together = new Map();
-  for (const m of p?.matches || []) for (const [id] of m.mates || []) together.set(id, (together.get(id) || 0) + 1);
+  const together = PartyEstimate.togetherCounts(p?.matches || []);
   const groups = { solo: [], stack: [], five: [] };
   for (const m of list) {
     if (m.mode !== '5v5' && m.mode !== 'Wingman') continue;

@@ -13,7 +13,7 @@ Electron main process (src/main.js, ~2.4k lines)
   └─ network — GitHub (k0valik/demo_lab updater/releases), Steam, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (CS.Money/FACEIT removed)
 ```
 
-Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USERDATA`): `settings.json`, `demo-data/`, `avatars/`, `inventory/`, `training/`, `geometry/`, `theme-art/`, `utility/`, `gallery.json`, `matches.json`, `updates/`, `hlae/`, `steam-client.json`, `demolab.log`. Electron persistent partitions hold Steam Community/marketplace/HLTV cookies. Clips default to `Videos\CS2 Clips`.
+Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USERDATA`): `settings.json`, `match-stacks.json` (per-match saved highlight stacks), `demo-data/`, `avatars/`, `inventory/`, `training/`, `geometry/`, `theme-art/`, `utility/`, `gallery.json`, `matches.json`, `updates/`, `hlae/`, `steam-client.json`, `demolab.log`. Electron persistent partitions hold Steam Community/marketplace/HLTV cookies. Clips default to `Videos\CS2 Clips`.
 
 ## Main modules (grouped)
 
@@ -23,16 +23,18 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `parserAdapter.js` — thin first slice of the parser seam: normalized header/version fingerprint, parser identity, and forwarded core parser calls for `demo.js`/worker header reads; remaining lazy passes still call `parser.js` directly until migrated.
 - `parseHealth.js` — silent/partial parse-breakage checks and main-process health-state aggregation; warnings/failures feed the top-bar parser health UI.
 - `demo.js` — one parser pass into `core` (map, players, rounds, kills) and `events` (damage, shots, flashes, grenades, bomb/defuse events, compact `bulletDamage` rows), plus a `health` result.
-- `parseWorker.js` — worker entry: default parse plus `track`, `integrity`, `rounds`, `moves`, `meta`, `drill`, `ticks`, `flights` modes.
-- `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures/health. Raw facts and derived caches are separate; pass versions invalidate stale extras.
-- `stats.js`, `profile.js`, `weapons.js`, `economy.js`, `rounds.js`, `deaths.js`, `heat.js`, `utilityStats.js`, `highlights.js`, `killMoves.js`, `playerMeta.js`, `crosshair.js`, `aim.js`, `integrity.js`, `track.js`, `sight.js`, `geometry.js` — analysis and derived facts.
+- `parseWorker.js` — worker entry: default parse plus `track`, `integrity`, `rounds`, `moves`, `snapshots`, `meta`, `drill`, `ticks`, `flights` modes. Default parse also stores `rounds`, `moves`, `meta` and raw `snapshots` extras when available.
+- `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures/health. Raw facts and derived caches are separate; pass versions invalidate stale extras. `<id>.snapshots.json` holds raw player state at kill ticks for highlight candidates.
+- `highlightCandidates.js`, `highlightRanking.js`, `highlightAnalysis.js`, `highlightSnapshots.js`, `matchStacks.js` — the permanent candidate/ranker path: raw candidate pool for all participants, read-time lane scoring/tags, candidate view/recording adapter, per-match saved stack selection and raw snapshot extraction. The legacy single-player `highlights.js` builder has been removed.
+- `weaponNames.js` — shared weapon id → display name/isKnife helper used by analysis and profile/economy/deaths/heat modules.
+- `stats.js`, `profile.js`, `weapons.js`, `economy.js`, `rounds.js`, `deaths.js`, `heat.js`, `utilityStats.js`, `killMoves.js`, `playerMeta.js`, `crosshair.js`, `aim.js`, `integrity.js`, `track.js`, `sight.js`, `geometry.js` — analysis and derived facts.
 - `geometry.js` — downloads awpy-data map meshes (SHA-256 checked when manifest provides it) for line-of-sight checks; static collision geometry only (no smokes/doors/penetration).
 - `replay3d.js` — launches/builds `replay/` Rust Dust II viewer (`dust-replay.exe`); upstream WIP, `models.rs` does not compile per commit message; inherited/frozen feature (ADR-0015).
 
 ### Recording / clips (core for highlights)
 
 - `hlae.js` — locates/downloads HLAE, launches CS2 via HLAE `-insecure`, drives console over localhost TCP, kills CS2 on quit.
-- `recorder.js` — schedules `mirv_streams` recording on demo ticks, muxes segments; jobs currently carry `{ demoPath, demoDate, map, player, highlight }` with `highlight.segments`.
+- `recorder.js` — schedules `mirv_streams` recording on demo ticks, muxes segments; jobs carry `{ demoPath, demoDate, map, player, highlight }` with `highlight.segments` built from a candidate clip window, and finished clips store `candidateId` metadata.
 - `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; inherited gallery/share paths remain.
 - `library.js` — clip/montage library JSON in the output folder.
 
@@ -62,7 +64,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads GitHub release installer from upstream `Ze-Chr0ME/demo_lab`, sha256 if provided, runs installer silently on quit/restart. **Must repoint or disable** (disable preferred).
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
-- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `highlights.js`, `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
+- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
 
 ## Intended analysis/review pipeline
 
@@ -81,8 +83,8 @@ See [`highlight-pipeline.md`](highlight-pipeline.md), [`review-workflow.md`](rev
 Key implications:
 
 - Keep `store.js`/`parseWorker.js`; add candidate/scoring layer rather than rewrite parsing/storage.
-- Evolve `highlights.js` from one-highlight-per-round into moment/sequence candidates; reuse `killMoves.js`/`aim.js`/`integrity.js` facts.
-- Rework current single-player highlight orchestration (`analysis(file, data, steamid)`, `buildHighlights(data, steamid, opts)`, `highlights:all` defaulting to `mySteamId()`/one `state.who`, `demos:list`/auto summaries using the logged-in user) into team-wide generation for all tracked roster players present in a demo; track roster separately from `settings.steamId`; review/queue/recording support multiple players (ADR-0016).
+- Candidate/ranker path is the app's canonical highlight path: shared `highlightAnalysis.js` builds one candidate pool per demo from cached raw facts and ranks per selected stack; `highlights:queue`/`stacks:set` expose the team-wide queue and per-match saved stacks (default single-player fallback); `analysis()` and the match page use candidate views; recording/clips use candidate IDs.
+- Per-match stack selection is the tracking mechanism for now (no separate global roster UI): local `match-stacks.json` keyed by demo id; Party size's `renderer/party.js` heuristic is reused as a one-click suggested stack. Configurable scoring/weights, feedback and optional clip manifest remain open (ADR-0016).
 - Keep the standard 2D radar replay (`src/renderer/radar/maps.json` 18 entries + `scripts/extract-radars.js`); 3D viewer is inherited/frozen, not an active development target.
 - Recording stays Windows-specific; parsing/analysis should stay headless-friendly for Linux dev/testing.
 
@@ -93,7 +95,7 @@ Key implications:
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
-- `tests/` — 182 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
+- `tests/` — 236 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
 - `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`); separate `Start 3D Replay.bat`; inherited/frozen feature.
 
 ## Network surface

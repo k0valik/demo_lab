@@ -11,6 +11,7 @@
 //   <id>.events.json  damage, shots, flashes, grenades, bomb (scoreboard, heatmap)
 //   <id>.track.bin    2D replay: sampled player positions, grenade flights, shots, bomb events; built on first use
 //   <id>.rounds.json  money, loadouts and callouts per round (economy, round strip, positions)
+//   <id>.snapshots.json  raw player state at kill ticks for highlight candidates, built once
 //   <id>.integrity.json  aim and visibility facts for the Integrity tab; built on first use
 //   <id>.aim.json     aim mechanics (Aim tab), built in the same pass as the integrity facts
 const fs = require('fs');
@@ -124,10 +125,11 @@ class DemoStore {
     return data;
   }
 
-  write(id, { core, events, rounds, moves, meta, health }) {
+  write(id, { core, events, rounds, moves, meta, health, snapshots }) {
     fs.writeFileSync(path.join(this.dir, `${id}.events.json`), JSON.stringify(events));
     if (rounds) fs.writeFileSync(this.roundsFile(id), JSON.stringify(rounds));
     if (moves) fs.writeFileSync(this.movesFile(id), JSON.stringify(moves));
+    if (snapshots) fs.writeFileSync(this.snapshotsFile(id), JSON.stringify(snapshots));
     if (meta) fs.writeFileSync(this.metaFile(id), JSON.stringify(meta));
     fs.writeFileSync(path.join(this.dir, `${id}.json`), JSON.stringify(core));
     this.core.set(id, core);
@@ -197,6 +199,9 @@ class DemoStore {
   }
   metaFile(id) {
     return path.join(this.dir, `${id}.meta.json`);
+  }
+  snapshotsFile(id) {
+    return path.join(this.dir, `${id}.snapshots.json`);
   }
 
   // A JSON file of one of the extra passes, or null when missing or written by an older version.

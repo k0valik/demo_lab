@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -6,7 +6,9 @@
 
 state.hl = {
   items: null,
+  matches: null,
   loading: false,
+  stackBusy: false,
   error: null,
   parsed: 0,
   total: 0,
@@ -28,7 +30,7 @@ state.hl = {
 const hlRating = hl => clamp(Math.round(hl.score / 25), 1, 5);
 const hlTag = tag => (tag.type === 'clutch' ? 'Clutch' : tag.label);
 
-// The kill feed's marks: [source, file] per special kill (lib/highlights.js SPECIALS), shown as icons.
+// The kill feed's marks: [source, file] per special kill, shown as icons.
 const HL_MARKS = {
   headshot: ['kill', 'icon_headshot'],
   noscope: ['kill', 'noscope'],
@@ -133,9 +135,10 @@ async function loadHighlights() {
   st.error = null;
   renderHighlights(false);
   try {
-    const data = await api.allHighlights(who || undefined);
+    const data = await api.highlightQueue(who || undefined);
     if (st.request !== request) return;
     st.items = data.items;
+    st.matches = data.matches || [];
     // Refresh queued metadata without losing selections hidden by filters or removed matches.
     for (const item of st.items) if (st.queue.has(hlQueueKey(item))) st.queue.set(hlQueueKey(item), item);
     st.parsed = data.parsed;
@@ -150,22 +153,21 @@ async function loadHighlights() {
   }
 }
 
-// Match clipsOf's demo/round/player identity without changing the match currently open.
-function hlClipKey(demo, round, player) {
-  return JSON.stringify([demo, round, player]);
+// Clips recorded from the candidate path carry candidateId; matching only round/player would mark
+// every candidate in a round as clipped now that one round can have several moments.
+function hlClipKey(demo, candidate) {
+  return JSON.stringify([demo, candidate]);
 }
 function hlClipKeys() {
   const keys = new Set();
   for (const c of state.clips || []) {
-    if (c.kind !== 'clip') continue;
-    keys.add(hlClipKey(c.demoId ? `id:${c.demoId}` : `file:${c.demo}`, c.round, c.steamid ? `id:${c.steamid}` : `name:${c.player}`));
+    if (c.kind !== 'clip' || !c.candidateId) continue;
+    keys.add(hlClipKey(c.demoId || null, c.candidateId));
   }
   return keys;
 }
 function hlIsClipped(item, keys) {
-  const demos = [`id:${item.demo.id}`, `file:${item.demo.path.split(/[\\/]/).pop()}`];
-  const players = [`id:${item.player.steamid}`, `name:${item.player.name}`];
-  return demos.some(d => players.some(p => keys.has(hlClipKey(d, item.highlight.round, p))));
+  return keys.has(hlClipKey(item.demo.id, item.highlight.id));
 }
 
 async function openHighlight(item) {
@@ -370,7 +372,7 @@ function hlMatchStrip(all, matches, st, change) {
   const selected = st.demo;
   return h(
     'section',
-    { class: 'hl-match-strip', 'aria-label': 'Matches with highlights' },
+    { class: 'hl-match-strip', 'aria-label': 'Matches' },
     h(
       'div',
       { class: 'hl-match-strip-head' },
@@ -399,7 +401,7 @@ function hlMatchStrip(all, matches, st, change) {
           { class: 'hl-match-info' },
           h('b', {}, 'All matches'),
           h('span', { class: 'hl-match-meta' }, `${all.length} highlight${all.length === 1 ? '' : 's'}`),
-          h('small', {}, `${matches.length} match${matches.length === 1 ? '' : 'es'} with clips`)
+          h('small', {}, `${matches.length} parsed match${matches.length === 1 ? '' : 'es'}`)
         ),
         h('span', { class: 'hl-match-count' }, all.length)
       ),
@@ -437,6 +439,115 @@ function hlMatchStrip(all, matches, st, change) {
   );
 }
 
+function hlSaveStack(demoId, players) {
+  const st = state.hl;
+  if (st.stackBusy) return;
+  st.stackBusy = true;
+  api
+    .setMatchStack(demoId, players)
+    .then(() => {
+      st.stackBusy = false;
+      return loadHighlights();
+    })
+    .catch(e => {
+      st.stackBusy = false;
+      toast(e.message, 'error');
+      if (state.view === 'highlights') renderHighlights(false);
+    });
+}
+
+function hlStackPicker(match) {
+  if (!match || !match.participants?.length) return null;
+  const anchor = state.who || state.env?.mySteamId || null;
+  const selected = new Set(match.effectiveStack || []);
+  const participants = [...match.participants].sort((a, b) => (a.team || 'Z').localeCompare(b.team || 'Z') || a.name.localeCompare(b.name));
+  const est = anchor ? PartyEstimate.forMatch({ profileMatches: shownProfile()?.matches || [], participants, anchorId: anchor }) : null;
+  const suggested = est && est.players.length > 1 ? est.players : null;
+  const saved = (match.savedStack || []).length > 0;
+  const busy = !!state.hl.stackBusy;
+  const apply = players => {
+    if (!busy) hlSaveStack(match.id, players);
+  };
+  const toggle = p => {
+    if (busy) return;
+    const next = new Set(selected);
+    if (next.has(p.steamid)) {
+      if (next.size === 1) return; // at least one player stays visible; use Just me to reset
+      next.delete(p.steamid);
+    } else next.add(p.steamid);
+    apply([...next]);
+  };
+  const action = (label, players, cls = '') =>
+    h('button', { class: `btn hl-stack-action ${cls}`, type: 'button', disabled: busy, onclick: () => apply(players) }, label);
+  const chip = p => {
+    const on = selected.has(p.steamid);
+    const count = est?.together?.get(p.steamid) || 0;
+    return h(
+      'button',
+      {
+        class: `hl-stack-pick ${on ? 'on' : ''}`,
+        type: 'button',
+        'aria-pressed': String(on),
+        disabled: busy,
+        title: count ? `${p.name}: ${count} matches together with ${anchor}` : p.name,
+        onclick: () => toggle(p)
+      },
+      avatar(p.name, p.steamid, 'sm'),
+      h('span', { class: 'hl-stack-name' }, p.name),
+      p.steamid === anchor ? h('small', { class: 'hl-stack-you' }, 'You') : null,
+      count >= PartyEstimate.THRESHOLD ? h('small', { class: 'hl-stack-count' }, `${count} together`) : null
+    );
+  };
+  const groups = new Map();
+  for (const p of participants) {
+    const key = p.team || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  return h(
+    'section',
+    { class: 'hl-stack-panel', 'aria-label': 'Stack for this match' },
+    h(
+      'div',
+      { class: 'hl-stack-head' },
+      h(
+        'div',
+        { class: 'hl-stack-title' },
+        h('b', {}, 'Stack for this match'),
+        h('span', {}, `${selected.size} selected · ${participants.length} players`)
+      ),
+      h(
+        'div',
+        { class: 'hl-stack-actions' },
+        suggested ? action(`Suggested stack (${suggested.length})`, suggested, 'hl-stack-suggest') : null,
+        anchor && participants.some(p => p.steamid === anchor) ? action('Just me', [anchor]) : null,
+        saved ? action('Reset', []) : null
+      )
+    ),
+    h(
+      'div',
+      { class: 'hl-stack-groups' },
+      ...[...groups.entries()].map(([team, list]) =>
+        h(
+          'div',
+          { class: 'hl-stack-group' },
+          team ? h('span', { class: 'hl-stack-team' }, sideTag(team, team)) : null,
+          h('div', { class: 'hl-stack-chips' }, ...list.map(chip))
+        )
+      )
+    ),
+    h(
+      'div',
+      { class: 'hl-stack-hint' },
+      suggested && selected.size > 1
+        ? 'Suggested from teammates on your side in 3+ of your matches. Click players to edit the stack.'
+        : suggested
+          ? 'Estimated: teammates on your side in 3+ of your matches count as your party. Pick one or edit the stack.'
+          : 'Pick the players in your stack for this match. Saved locally for this match.'
+    )
+  );
+}
+
 function hlToggleQueue(item) {
   const queue = state.hl.queue,
     key = hlQueueKey(item);
@@ -457,7 +568,7 @@ function hlRecordQueue() {
       itemsFor: hls =>
         hls.map(hl => {
           const item = byHighlight.get(hl);
-          return { demoPath: item.demo.path, highlightId: hl.id, steamid: item.player.steamid };
+          return { demoPath: item.demo.path, candidateId: hl.id, steamid: item.player.steamid };
         }),
       onStarted: hls => {
         for (const hl of hls) state.hl.queue.delete(hlQueueKey(byHighlight.get(hl)));
@@ -627,6 +738,8 @@ function hlCard(item) {
       h(
         'div',
         { class: 'hl-card-body' },
+        h('div', { class: 'hl-card-summary' }, hl.summary || hl.title),
+        hl.reasons?.length ? h('div', { class: 'hl-card-reasons' }, hl.reasons.slice(0, 3).join(' · ')) : null,
         h(
           'div',
           { class: 'hl-card-tags' },
@@ -724,7 +837,7 @@ function renderHighlights(check = true) {
     }
     mapCounts.set(item.map, (mapCounts.get(item.map) || 0) + 1);
   }
-  const matches = hlMatchSummary(all);
+  const matches = st.matches?.length ? st.matches : hlMatchSummary(all);
   if (st.demo && !matches.some(m => m.id === st.demo)) st.demo = null;
   const clipped = st.notClipped ? hlClipKeys() : null,
     q = st.q.trim().toLowerCase();
@@ -962,10 +1075,11 @@ function renderHighlights(check = true) {
     maps.length ? group('Map', mapList) : null
   );
 
+  const currentMatch = st.demo ? matches.find(m => m.id === st.demo) : null;
   const shown = items.slice(0, st.limit);
   let body;
   if (st.loading && !st.items) body = h('div', { class: 'empty' }, spinner(28), h('h2', {}, 'Loading highlights…'));
-  else if (!all.length)
+  else if (!all.length && !matches.length)
     body = h(
       'div',
       { class: 'empty' },
@@ -985,8 +1099,23 @@ function renderHighlights(check = true) {
     body = h(
       'div',
       { class: 'empty' },
-      h('h2', {}, 'No highlights match'),
-      h('div', {}, 'Try clearing a filter or searching for another victim, weapon, map or match.'),
+      h(
+        'h2',
+        {},
+        currentMatch &&
+          !q &&
+          !st.weapons.size &&
+          !st.tags.size &&
+          !st.stars &&
+          !st.maps.size &&
+          !st.bannedMaps.size &&
+          st.side === 'all' &&
+          !st.hsOnly &&
+          !st.notClipped
+          ? 'No highlights for this stack'
+          : 'No highlights match'
+      ),
+      h('div', {}, 'Try picking another stack or clearing a filter.'),
       active ? h('button', { class: 'btn', style: { marginTop: '16px' }, onclick: clearFilters }, 'Clear filters') : null
     );
   else if (st.sort === 'match') {
@@ -1034,7 +1163,6 @@ function renderHighlights(check = true) {
     );
   } else body = h('div', { class: 'hl-grid' }, ...shown.map(hlCard));
 
-  const currentMatch = st.demo ? matches.find(m => m.id === st.demo) : null;
   view.replaceChildren(
     h(
       'div',
@@ -1056,7 +1184,7 @@ function renderHighlights(check = true) {
           h(
             'div',
             { class: 'hl-studio-actions' },
-            h('div', { class: 'hl-player-pick' }, h('span', { class: 'hl-control-label' }, 'Player'), playerMenu()),
+            h('div', { class: 'hl-player-pick' }, h('span', { class: 'hl-control-label' }, 'Default player'), playerMenu()),
             select(
               st.sort,
               [
@@ -1092,6 +1220,7 @@ function renderHighlights(check = true) {
           )
         ),
         hlMatchStrip(all, matches, st, change),
+        currentMatch ? hlStackPicker(currentMatch) : null,
         st.parsed < st.total
           ? h(
               'div',

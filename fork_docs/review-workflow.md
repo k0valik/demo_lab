@@ -44,10 +44,10 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
    - Scoreboard/stats, round timeline, kills/deaths, 2D radar replay; aim/integrity views optional for deeper inspection.
    - Jump from any candidate to the round/tick in 2D replay or open in CS2 through HLAE.
 3. **Moments / highlight queue**
-   - Cross-match, **team-wide** list of moment and sequence candidates for all tracked roster players (not just the logged-in/selected player), sortable by score/date/player/tag; filters for roster players, maps, tags, confidence, not-yet-clipped. The current single-player `state.who`/`highlights:all` behavior needs rework per ADR-0016.
-   - Candidate detail: match/map, round, player + team/side, weapon/victims, tags, metrics/evidence, confidence, explanation, tick + demo time, suggested clip window.
-   - Actions: select/queue, mark `keep` / `maybe` / `skip` / `duplicate` / `bad_detection` (plus `missed` for unproposed moments), inspect in replay/CS2.
-   - A round can show multiple candidates; optional grouped round/sequence clip remains available.
+   - Cross-match, **team-wide** candidate queue: every parsed match has a saved per-match stack selection (defaulting to the single logged-in/selected player when unset), chosen through the match participant picker in Highlight studio; the Party size heuristic offers a one-click suggested stack. Candidates are ranked from one shared pool per demo; filters cover map, side, tags, weapons, rating, not-yet-clipped. Matches with no candidate for the selected stack still appear so the stack picker stays reachable.
+   - Candidate detail: match/map, round, player + team/side, weapon/victims, tags, evidence reasons, confidence, candidate summary, tick + demo time, suggested clip window. The match page Highlights & clips tab shows the same candidate views for the selected point-of-view player.
+   - Implemented actions: select/queue, open match, inspect candidate evidence/reasons; recording jobs carry candidate IDs and clip windows. Open: local `keep` / `maybe` / `skip` / `duplicate` / `bad_detection` feedback and direct jump-to-replay/CS2 from a candidate.
+   - A round can show multiple candidates; clip duplicate matching uses candidate IDs, not round/player.
 4. **Recording queue and clip library**
    - Queue groups jobs by demo; supports multiple players' clips in one run; shows progress/cancel; output folder and clip library list.
    - Finished clips retain metadata linking back to candidate/demo/round/tick/player and export to a local manifest.
@@ -76,7 +76,7 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
 
 - Final app/display name and rebranding (ADR-0001).
 - Final CS.Money/FACEIT removal diff (keep Steam login/download, inventory/investments, comparison and other inherited features; ADR-0004/0015).
-- How the tracked roster is selected per demo/session (default whole roster vs subset) and whether non-roster players' candidates should ever be shown.
+- Per-match saved stack selection is implemented (participant picker + Party size estimate suggestion, default single-player fallback); whether a separate global roster/default list is useful remains open.
 - Archive folder UX and whether importing copies or references originals by default.
 - Exact manifest schema and whether DaVinci import via EDL/FCPXML is needed.
 - Whether recording happens only on the friend's PC or the developer also pre-generates clips.

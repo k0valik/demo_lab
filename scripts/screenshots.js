@@ -58,6 +58,14 @@ const PAGE_DEFS = [
     timeout: 30000,
     wait: 1000
   },
+  {
+    name: 'highlights-stack',
+    eval: "showView('highlights'); const hlStackPoll = setInterval(() => { const cards = [...document.querySelectorAll('.hl-match-card:not(.hl-match-all)')]; if (!state.hl?.matches || !cards.length) return; if (!state.hl.demo) { (cards[1] || cards[0]).click(); return; } const btn = document.querySelector('.hl-stack-suggest'); if (btn) { clearInterval(hlStackPoll); btn.click(); } }, 250)",
+    waitFor:
+      'state.hl && !state.hl.loading && state.hl.demo && (state.hl.matches?.find(m => m.id === state.hl.demo)?.effectiveStack?.length || 0) > 1',
+    timeout: 30000,
+    wait: 1200
+  },
   { name: 'aim', eval: "showView('aim')", wait: 1200 },
   { name: 'maps', eval: "showView('maps')", wait: 1200 },
   { name: 'compare', eval: "showView('compare')", wait: 1200 },

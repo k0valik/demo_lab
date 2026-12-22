@@ -1,6 +1,6 @@
 # ADR-0016: Team-wide highlight generation for the tracked roster
 
-- **Status:** accepted direction — requires reworking the current single-player highlight path
+- **Status:** accepted direction; first implementation slice landed 2026-12-22 (per-match saved stacks + shared candidate pool)
 - **Date:** 2026-12-22
 
 ## Context
@@ -40,3 +40,13 @@ Shared raw facts and aim/move passes are already mostly player-agnostic (`demo.j
 - [`0015-active-development-focus.md`](0015-active-development-focus.md)
 - [`../highlight-pipeline.md`](../highlight-pipeline.md)
 - [`../review-workflow.md`](../review-workflow.md)
+
+## Implementation update (2026-12-22)
+
+The first implementation slice chose **per-match saved stack selection** over a separate global roster configuration for now:
+
+- `src/lib/highlightAnalysis.js` builds one raw candidate pool per demo for all participants and ranks a selected stack at read time; cached raw kill-tick snapshots (`.snapshots.json`) avoid reparsing on scoring changes.
+- `src/lib/matchStacks.js` stores explicit SteamID64 selections in local `<userData>/match-stacks.json` keyed by demo content id; validation drops unknown participants. Resolution order is saved stack → default single player (`settings.steamId`/logged-in/selected player) → none, so the app still displays highlights normally.
+- `highlights:queue` / `stacks:set` replace the single-player `highlights:all` path; the Highlight studio participant picker shows all match participants grouped by side and reuses `src/renderer/party.js` (the Overview Party size heuristic) as a one-click Suggested stack. Suggested stacks are never saved automatically.
+- `analysis()` / the match page return candidate-derived views for one point-of-view player; recording jobs, clip library metadata, clip context and share resolve `candidateId`s through the same candidate pool. Legacy `buildHighlights` and dead detection/timing settings UI were removed.
+- Still open: configurable scoring weights/thresholds UI, retention feedback UI, and an optional local editor manifest. A separate global roster/default list may be added later if per-match stacks prove too repetitive to choose.

@@ -8492,20 +8492,12 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Highlights & recording ----------
-// Clips in the library recorded from this highlight: same demo, round and point-of-view player.
-// Clips made before demo ids were stored only know the demo's file name and the player's name.
+// Clips in the library recorded from this candidate: candidate ids are unique even when one round
+// has several moments, so match on candidateId instead of round/player.
 function clipsOf(hl) {
-  const d = state.demo,
-    p = state.analysis?.player;
-  if (!d || !p) return [];
-  const base = d.path.split(/[\\/]/).pop();
-  return (state.clips || []).filter(
-    c =>
-      c.kind === 'clip' &&
-      c.round === hl.round &&
-      (c.demoId ? c.demoId === d.id : c.demo === base) &&
-      (c.steamid ? c.steamid === p.steamid : c.player === p.name)
-  );
+  const d = state.demo;
+  if (!d || !hl?.id) return [];
+  return (state.clips || []).filter(c => c.kind === 'clip' && c.candidateId === hl.id && (!c.demoId || c.demoId === d.id));
 }
 
 function highlightCard(hl) {
@@ -8565,7 +8557,8 @@ function highlightCard(hl) {
             h('span', { class: 'v' }, k.victim)
           );
         })
-      )
+      ),
+      hl.reasons?.length ? h('div', { class: 'hl-reasons', title: hl.reasons.join(' · ') }, hl.reasons.slice(0, 3).join(' · ')) : null
     ),
     h(
       'div',
@@ -9020,7 +9013,7 @@ function pickRecordSize(all, hls, context = {}) {
 async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, context = {}, overrides = []) {
   if (state.env?.capabilities?.recording === false) return toast('Recording with HLAE is only supported on Windows.', 'error');
   if (state.recording || state.recordStarting) return;
-  const items = context.itemsFor ? context.itemsFor(hls) : hls.map(x => ({ demoPath: state.demo.path, highlightId: x.id }));
+  const items = context.itemsFor ? context.itemsFor(hls) : hls.map(x => ({ demoPath: state.demo.path, candidateId: x.id }));
   items.forEach((item, i) => {
     if (overrides[i]) item.video = { ...overrides[i] };
   });
@@ -10330,21 +10323,6 @@ function renderSettings() {
     e = state.env;
   const cap = e.capabilities || {};
   const sep = cap.platform === 'win32' ? '\\' : '/';
-  const d = st.detection,
-    t = st.timing;
-  const SPECIAL_LABELS = {
-    noscope: 'No-scope',
-    wallbang: 'Wallbang',
-    smoke: 'Through smoke',
-    blind: 'While flashed',
-    jumpshot: 'Jumpshot',
-    knife: 'Knife',
-    zeus: 'Zeus',
-    flick: 'Flick',
-    fastReaction: 'Fast reaction',
-    lucky: 'Lucky',
-    collateral: 'Collateral'
-  };
 
   const systemLang = I18n.resolveLanguage('', state.i18n?.systemLocale);
   const languageCard = h(
@@ -10369,81 +10347,6 @@ function renderSettings() {
   const cards = [
     ...(cap.updater !== false ? [appUpdateCard()] : []),
     languageCard,
-
-    h(
-      'div',
-      { class: 'card' },
-      h('h3', {}, 'Highlights'),
-      h('div', { class: 'desc' }, 'What counts as a highlight. Each round becomes at most one clip.'),
-      row(
-        'Multi-kill from',
-        select(
-          String(d.minMultiKill),
-          [
-            ['2', '2 kills'],
-            ['3', '3 kills (3K)'],
-            ['4', '4 kills (4K)'],
-            ['5', 'Aces only']
-          ],
-          v => save({ detection: { minMultiKill: +v } }, true),
-          { seg: true, icon: false }
-        )
-      ),
-      row(
-        'Clutches',
-        h(
-          'div',
-          { class: 'ctl' },
-          toggle('Include clutches', d.clutch, v => save({ detection: { clutch: v } }, true)),
-          select(
-            String(d.minClutch),
-            [
-              ['1', 'from 1v1'],
-              ['2', 'from 1v2'],
-              ['3', 'from 1v3'],
-              ['4', 'from 1v4'],
-              ['5', '1v5 only']
-            ],
-            v => save({ detection: { minClutch: +v } }, true),
-            { seg: true, icon: false }
-          )
-        )
-      ),
-      row(
-        'Special kills',
-        h(
-          'div',
-          { class: 'chips' },
-          ...Object.entries(SPECIAL_LABELS).map(([k, l]) =>
-            toggle(l, d.specials[k], v => save({ detection: { specials: { [k]: v } } }, true))
-          )
-        )
-      ),
-      row(
-        'Seconds before / after',
-        h(
-          'div',
-          { class: 'ctl' },
-          h('span', { class: 'ctl-k' }, 'Before'),
-          num(t.padBefore, v => save({ timing: { padBefore: v } }, true), { max: 15, step: 0.5 }),
-          h('span', { class: 'unit' }, 's'),
-          h('span', { class: 'ctl-k' }, 'After'),
-          num(t.padAfter, v => save({ timing: { padAfter: v } }, true), { max: 15, step: 0.5 }),
-          h('span', { class: 'unit' }, 's')
-        ),
-        'Footage kept around each kill.'
-      ),
-      row(
-        'Cut gaps longer than',
-        h(
-          'div',
-          { class: 'ctl' },
-          num(t.mergeGap, v => save({ timing: { mergeGap: v } }, true), { max: 120, step: 1 }),
-          h('span', { class: 'unit' }, 's')
-        ),
-        'Long waits between kills are cut out. Set high (e.g. 60) to keep full sequences.'
-      )
-    ),
 
     cap.recording !== false
       ? h(

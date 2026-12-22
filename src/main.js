@@ -27,7 +27,7 @@ const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
-const { buildHighlights, weaponName } = require('./lib/highlights');
+const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
 const { buildParserHealthState } = require('./lib/parseHealth');
 const { parserBuild } = require('./lib/parserAdapter');
@@ -40,7 +40,18 @@ const { unpackTrack } = require('./lib/track');
 const { INTEGRITY_VERSION, scoreIntegrity } = require('./lib/integrity');
 const { AIM_VERSION, summarizeAim, aimTotals } = require('./lib/aim');
 const { ROUNDS_VERSION } = require('./lib/rounds');
-const { MOVES_VERSION, reactionsOf, markKills } = require('./lib/killMoves');
+const { MOVES_VERSION, reactionsOf } = require('./lib/killMoves');
+const { SNAPSHOT_VERSION } = require('./lib/highlightSnapshots');
+const {
+  CANDIDATES_VERSION,
+  buildDemoCandidatePool,
+  rankForStack,
+  toHighlightView,
+  matchScore,
+  playerStats,
+  participantsOf
+} = require('./lib/highlightAnalysis');
+const { MatchStacks, effectiveStack } = require('./lib/matchStacks');
 const { buildRounds, roundPositions } = require('./lib/economy');
 const { reviewDeaths, DEATHS_VERSION } = require('./lib/deaths');
 const { META_VERSION } = require('./lib/playerMeta');
@@ -98,6 +109,7 @@ let downloader;
 const community = new Community();
 let communityState = 'unknown'; // 'ok' | 'signedOut' | 'unknown' (not checked yet)
 let store; // DemoStore: parsed data, failures and custom names, keyed by demo content
+let matchStacks; // MatchStacks: per-match selected highlight stacks (local JSON)
 let utility; // UtilityStore: the Utility page's lineups
 let hltv; // Hltv: pro stats for the Compare page (hltv.json)
 let replay3d; // Replay3d: the native 3D replay viewer (replay/)
@@ -578,6 +590,36 @@ async function demoMoves(file) {
     parseQueue = job.catch(() => {});
   }
   return movesJobs.get(id);
+}
+
+// Raw player state at the ticks before each kill (highlight candidates). New demos get it with the
+// first parse; demos read before that get it here, in the same one-at-a-time queue.
+const snapshotJobs = new Map();
+async function demoSnapshots(file) {
+  const core = await parseDemo(file);
+  const id = store.idOf(file);
+  const cached = store.readExtra(store.snapshotsFile(id), SNAPSHOT_VERSION);
+  if (cached) return cached;
+  if (!snapshotJobs.has(id)) {
+    const job = parseQueue
+      .then(
+        () =>
+          new Promise((resolve, reject) => {
+            const w = new Worker(path.join(__dirname, 'lib', 'parseWorker.js'), { workerData: { file, mode: 'snapshots', core } });
+            w.once('message', msg => {
+              w.terminate();
+              if (!msg.ok) return reject(new Error(`Could not read the round state: ${msg.error}`));
+              fs.writeFileSync(store.snapshotsFile(id), JSON.stringify(msg.data));
+              resolve(msg.data);
+            });
+            w.once('error', reject);
+          })
+      )
+      .finally(() => snapshotJobs.delete(id));
+    snapshotJobs.set(id, job);
+    parseQueue = job.catch(() => {});
+  }
+  return snapshotJobs.get(id);
 }
 
 // Ranks and crosshair codes of the players (lib/playerMeta.js). New demos get them with the first parse; demos
@@ -1152,6 +1194,9 @@ async function autoProcess(file) {
     try {
       await demoMoves(file);
     } catch {}
+    try {
+      await demoSnapshots(file);
+    } catch {}
     const me = mySteamId();
     let measured = false;
     if (cfg.measure && me && core.players.some(p => p.steamid === me)) {
@@ -1165,7 +1210,7 @@ async function autoProcess(file) {
       }
     }
     const sum = me ? summaryOf(id, me) : null;
-    const a = analysis(file, core, me);
+    const a = await analysis(file, core, me);
     const dth = me ? deathsOf(id, me) : null;
     const result = {
       id,
@@ -1235,31 +1280,99 @@ function notifyMatch(r) {
   n.show();
 }
 
-function highlightOpts() {
-  const d = s().detection,
-    t = s().timing;
-  return { ...d, padBefore: t.padBefore, padAfter: t.padAfter, mergeGap: t.mergeGap };
+// One raw candidate pool per demo, built from the cached raw facts and kept in memory. Ranking is
+// applied per selected player/stack at read time, so weight/threshold edits never reparse a demo.
+const candidatePools = new Map();
+function candidatePoolSync(id, core) {
+  if (!core) return null;
+  const events = store.readEvents(id);
+  const snapshots = store.readExtra(store.snapshotsFile(id), SNAPSHOT_VERSION);
+  if (!events || !snapshots) return null;
+  const facts = killFactsOf(id, core);
+  const key = `${CANDIDATES_VERSION}|${core.version || 0}|${facts.key}|${snapshots.version}`;
+  const hit = candidatePools.get(id);
+  if (hit?.key === key) return hit.pool;
+  const pool = buildDemoCandidatePool({
+    demoId: id,
+    core,
+    events,
+    snapshots,
+    moves: facts.moves,
+    reactions: facts.reactions
+  });
+  candidatePools.set(id, { key, pool });
+  return pool;
 }
 
-function analysis(file, data, steamid) {
-  const id = steamid && data.players.some(p => p.steamid === steamid) ? steamid : null;
-  let marked = data;
-  if (id) {
+async function candidatePoolOf(file, core) {
+  const data = core || (await parseDemo(file));
+  const id = store.idOf(file);
+  if (!store.readExtra(store.snapshotsFile(id), SNAPSHOT_VERSION)) {
     try {
-      const { moves, reactions } = killFactsOf(store.idOf(file), data);
-      marked = { ...data, kills: markKills(data.kills, moves, reactions) };
-    } catch {}
+      await demoSnapshots(file);
+    } catch (e) {
+      log('snapshots failed', path.basename(file), e.message);
+    }
   }
-  const res = id ? buildHighlights(marked, id, highlightOpts()) : null;
-  return {
+  if (!store.readExtra(store.movesFile(id), MOVES_VERSION)) {
+    try {
+      await demoMoves(file);
+    } catch (e) {
+      log('moves failed', path.basename(file), e.message);
+    }
+  }
+  const ready = candidatePoolSync(id, data);
+  if (ready) return ready;
+  const events = store.readEvents(id);
+  if (!events) return [];
+  const facts = killFactsOf(id, data);
+  return buildDemoCandidatePool({
+    demoId: id,
+    core: data,
+    events,
+    snapshots: { version: 0, rows: [] },
+    moves: facts.moves,
+    reactions: facts.reactions
+  });
+}
+
+function analysisFromPool(file, data, pool, steamid) {
+  const id = steamid && (data.players.some(p => p.steamid === steamid) || data.rounds.some(r => r.roster?.[steamid])) ? steamid : null;
+  const result = {
     path: file,
     map: data.map,
     server: data.server,
     rounds: data.rounds.length,
     players: data.players,
-    playerFound: !!id,
-    ...res
+    playerFound: false
   };
+  if (!id) return result;
+  const ranked = pool ? rankForStack(pool, [id]) : [];
+  const info = playerStats(data, id);
+  const participant = participantsOf(data).find(p => p.steamid === id);
+  return {
+    ...result,
+    playerFound: true,
+    player: info.player || { steamid: id, name: participant?.name || id },
+    stats: info.stats,
+    score: matchScore(data, id),
+    highlights: ranked.map(c => toHighlightView(c, { tickrate: data.tickrate || 64 }))
+  };
+}
+
+async function analysis(file, data, steamid) {
+  const pool = steamid ? await candidatePoolOf(file, data) : [];
+  return analysisFromPool(file, data, pool, steamid);
+}
+
+// Resolve a stored candidate id back to its presentation/recording view. Used by queue recording
+// and by clip context/kill-time export instead of re-running the retired legacy detector.
+async function candidateViewOf(file, data, candidateId) {
+  const pool = await candidatePoolOf(file, data);
+  const raw = pool.find(c => c.id === candidateId);
+  if (!raw) return null;
+  const ranked = rankForStack([raw], null);
+  return toHighlightView(ranked[0], { tickrate: data.tickrate || 64 });
 }
 
 // ---------- Training ----------
@@ -1778,18 +1891,22 @@ function registerIpc() {
   });
 
   handle('demos:list', () => {
+    const me = mySteamId();
     const list = scanDemos().map(d => {
       const data = store.readCore(d.id);
       let summary = null;
       if (data) {
-        const a = analysis(d.path, data, mySteamId());
-        summary = {
-          map: data.map,
-          highlights: a.highlights?.length ?? null,
-          best: a.highlights?.reduce((m, h) => Math.max(m, h.score), 0) ?? 0,
-          score: a.score || null,
-          stats: a.stats || null
-        };
+        const pool = candidatePoolSync(d.id, data);
+        if (pool) {
+          const a = analysisFromPool(d.path, data, pool, me);
+          summary = {
+            map: data.map,
+            highlights: a.playerFound ? a.highlights.length : null,
+            best: a.highlights?.reduce((m, h) => Math.max(m, h.score), 0) ?? 0,
+            score: a.score || null,
+            stats: a.stats || null
+          };
+        }
       }
       const failure = store.failure(d.id);
       return { ...d, summary, failure: failure && { map: failure.map } };
@@ -1799,12 +1916,15 @@ function registerIpc() {
   });
   handle('parserHealth:get', () => parserHealthState());
 
-  // Every highlight for a player across parsed demos, counting copied demos once.
-  handle('highlights:all', steamid => {
-    const items = [],
-      seen = new Set(),
-      noMoves = [];
-    const me = steamid || mySteamId();
+  // Team-wide candidate queue across parsed demos. Each match uses its saved stack, falling back to
+  // the requested/default single player when no explicit stack has been chosen. Copied demos count
+  // once. Match metadata is returned even when the current stack has zero candidates so the picker
+  // remains reachable.
+  handle('highlights:queue', async steamid => {
+    const items = [];
+    const matches = [];
+    const seen = new Set();
+    const defaultPlayer = steamid || mySteamId();
     let parsed = 0;
     for (const d of scanDemos()) {
       if (seen.has(d.id)) continue;
@@ -1812,9 +1932,11 @@ function registerIpc() {
       const data = store.readCore(d.id);
       if (!data) continue;
       parsed++;
-      if (needsMoves(d.id)) noMoves.push(d.path);
-      const a = analysis(d.path, data, me);
-      if (!a.playerFound) continue;
+      const pool = await candidatePoolOf(d.path, data);
+      const participants = participantsOf(data);
+      const savedStack = matchStacks ? matchStacks.get(d.id, participants) : [];
+      const stack = effectiveStack(savedStack, participants, defaultPlayer);
+      const ranked = rankForStack(pool, stack.players);
       const demo = {
         id: d.id,
         path: d.path,
@@ -1824,12 +1946,41 @@ function registerIpc() {
         mode: gameMode(data),
         rounds: Array.isArray(data.rounds) ? data.rounds.length : null
       };
-      for (const { segments, ...highlight } of a.highlights) {
-        items.push({ demo, map: data.map, score: a.score, player: a.player, highlight: { ...highlight, segmentCount: segments.length } });
+      for (const candidate of ranked) {
+        items.push({
+          demo,
+          map: data.map,
+          score: matchScore(data, candidate.player.steamid),
+          player: { steamid: candidate.player.steamid, name: candidate.player.name, person: candidate.player.person },
+          highlight: toHighlightView(candidate, { tickrate: data.tickrate || 64 })
+        });
       }
+      const scorePlayer = stack.players[0] || defaultPlayer;
+      matches.push({
+        id: d.id,
+        demo,
+        map: data.map,
+        score: matchScore(data, scorePlayer),
+        count: ranked.length,
+        participants,
+        savedStack,
+        effectiveStack: stack.players,
+        stackSource: stack.source
+      });
     }
-    fillRounds(noMoves);
-    return { items, parsed, total: seen.size };
+    return { items, matches, parsed, total: seen.size };
+  });
+
+  // Save (or clear) the friend's explicit stack selection for one match. Validated against the
+  // parsed demo's participants; clearing falls back to the single-player default on the next query.
+  handle('stacks:set', (demoId, players) => {
+    const d = scanDemos().find(x => x.id === demoId);
+    if (!d) throw new Error('This match is no longer in your demo folders.');
+    const data = store.readCore(d.id);
+    if (!data) throw new Error('This match is not parsed yet.');
+    const participants = participantsOf(data);
+    const saved = matchStacks.set(d.id, players, participants);
+    return { demoId: d.id, savedStack: saved };
   });
 
   // The overview dashboard: a player's summary (me unless another SteamID is given) for every parsed demo
@@ -2306,15 +2457,17 @@ function registerIpc() {
     const jobs = [];
     for (const it of items) {
       const data = await parseDemo(it.demoPath);
-      const a = analysis(it.demoPath, data, it.steamid || steamid || mySteamId());
-      const h = a.highlights?.find(x => x.id === it.highlightId);
-      if (!h) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
+      const pool = await candidatePoolOf(it.demoPath, data);
+      const raw = pool.find(c => c.id === it.candidateId);
+      if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
+      const ranked = rankForStack([raw], null);
+      const h = toHighlightView(ranked[0], { tickrate: data.tickrate || 64 });
       jobs.push({
         demoPath: it.demoPath,
         demoId: store.idOf(it.demoPath),
         demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath)),
         map: data.map,
-        player: a.player,
+        player: { steamid: raw.player.steamid, name: raw.player.name },
         highlight: h,
         ...(it.video && typeof it.video === 'object' && !Array.isArray(it.video) ? { video: { ...it.video } } : {})
       });
@@ -2814,11 +2967,11 @@ function registerIpc() {
   // What the page tells about a clip: its kills (time in the clip, weapon, victim, headshot, wallbang…,
   // where on the map) and its round (side, score before it, both teams' buys, won or lost).
   async function clipContext(c) {
-    if (c?.kind !== 'clip' || !c.demoId || !c.highlightId) return {};
+    if (c?.kind !== 'clip' || !c.demoId || !c.candidateId) return {};
     const d = scanDemos().find(x => x.id === c.demoId);
     if (!d) return {};
     const data = await parseDemo(d.path);
-    const h = analysis(d.path, data, c.steamid).highlights?.find(x => x.id === c.highlightId);
+    const h = await candidateViewOf(d.path, data, c.candidateId);
     if (!h || Math.abs(h.duration - (c.duration || 0)) > 0.75) return {};
     let round = null,
       eco = null;
@@ -2933,11 +3086,11 @@ function registerIpc() {
   // from their highlight, as long as it still has the clip's length (the timing settings may have changed).
   async function clipKillsOf(c) {
     if (c.kills) return c.kills;
-    if (!c.demoId || !c.highlightId) return null;
+    if (!c.demoId || !c.candidateId) return null;
     const d = scanDemos().find(x => x.id === c.demoId);
     if (!d) return null;
     const data = await parseDemo(d.path);
-    const h = analysis(d.path, data, c.steamid).highlights?.find(x => x.id === c.highlightId);
+    const h = await candidateViewOf(d.path, data, c.candidateId);
     if (!h || Math.abs(h.duration - (c.duration || 0)) > 0.75) return null;
     return share.clipKills(h, data.tickrate || 64).map(k => ({ t: k.t, victim: k.victim, weapon: k.weapon, headshot: k.headshot }));
   }
@@ -3255,6 +3408,7 @@ app.whenReady().then(() => {
   settings = new Settings(app.getPath('userData'));
   parserThreads(settings.get().lowEnd);
   store = new DemoStore(app.getPath('userData'), DATA_VERSION, parserBuild());
+  matchStacks = new MatchStacks(app.getPath('userData'));
   utility = new UtilityStore(app.getPath('userData'));
   hltv = new Hltv(path.join(app.getPath('userData'), 'hltv.json'));
   replay3d = new Replay3d({ root: path.join(__dirname, '..'), resources: app.isPackaged ? process.resourcesPath : null, log });

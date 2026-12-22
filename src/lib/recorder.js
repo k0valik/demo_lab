@@ -370,7 +370,7 @@ class Recorder {
     const thumbDir = path.join(out, '.thumbs');
     fs.mkdirSync(thumbDir, { recursive: true });
     const thumb = path.join(thumbDir, path.basename(file, '.mp4') + '.jpg');
-    await ffmpeg.thumbnail(file, thumb, Math.min(this.s.timing.padBefore, 2)).catch(() => {});
+    await ffmpeg.thumbnail(file, thumb, Math.min(2, Math.max(0, h.duration / 2))).catch(() => {});
     const info = await ffmpeg.probe(file).catch(() => ({ duration: h.duration }));
 
     return {
@@ -391,7 +391,7 @@ class Recorder {
       // which highlight this is, so the match view can mark it as already clipped
       demoId: job.demoId,
       steamid: job.player.steamid,
-      highlightId: h.id,
+      candidateId: h.id,
       matchDate: job.demoDate,
       duration: info.duration,
       createdAt: Date.now(),

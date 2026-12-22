@@ -550,7 +550,7 @@ function roundAt(rounds, tick) {
 // aim: the same pass's aim facts (<id>.aim.json), for reaction times; without it that signal shows —.
 function scoreIntegrity(facts, core, mySteamId, aim = null) {
   const { assignTeams } = require('./stats');
-  const { weaponName } = require('./highlights');
+  const { weaponName } = require('./weaponNames');
   const tr = facts.tickrate || 64;
   const names = Object.fromEntries(core.players.map(p => [p.steamid, p.name]));
   const { team } = assignTeams(core.rounds);

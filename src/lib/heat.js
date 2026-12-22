@@ -4,7 +4,7 @@
 //  shot   where they fired from                            dealt  where they stood when they hit an enemy
 //  taken  where they stood when an enemy hit them          smoke / flash / he / molotov  where their grenade landed
 // Grenades also carry where they were thrown from (fromX, fromY) when the throw could be matched.
-const { weaponName } = require('./highlights');
+const { weaponName } = require('./weaponNames');
 
 const KINDS = ['kill', 'death', 'shot', 'dealt', 'taken', 'smoke', 'flash', 'he', 'molotov'];
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));

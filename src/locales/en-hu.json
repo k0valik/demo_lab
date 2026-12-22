@@ -2391,6 +2391,55 @@
     "no_vars_with_the_var": {
       "en": "No {unit}s with the {label}",
       "hu": "Nincs {unit} ezzel: {label}"
+    },
+    "default_player": {
+      "en": "Default player",
+      "hu": "Alapértelmezett játékos",
+      "note": "Highlights studio fallback player when a match has no saved stack"
+    },
+    "stack_for_this_match": {
+      "en": "Stack for this match",
+      "hu": "Stack ehhez a meccshez"
+    },
+    "just_me": {
+      "en": "Just me",
+      "hu": "Csak én"
+    },
+    "suggested_stack_var": {
+      "en": "Suggested stack ({n})",
+      "hu": "Javasolt stack ({n})"
+    },
+    "var_selected_var_players": {
+      "en": "{n} selected · {m} players",
+      "hu": "{n} kijelölve · {m} játékos"
+    },
+    "no_highlights_for_this_stack": {
+      "en": "No highlights for this stack",
+      "hu": "Ehhez a stackhez nincs highlight"
+    },
+    "try_picking_another_stack_or_clearing_a_filter": {
+      "en": "Try picking another stack or clearing a filter.",
+      "hu": "Próbálj más stacket választani, vagy törölj egy szűrőt."
+    },
+    "pick_the_players_in_your_stack_for_this_match_saved": {
+      "en": "Pick the players in your stack for this match. Saved locally for this match.",
+      "hu": "Válaszd ki a stack játékosait ehhez a meccshez. Helyben elmentve ehhez a meccshez."
+    },
+    "estimated_teammates_on_your_side_in_3_of_your_matches_count_as_your_party_pick_one": {
+      "en": "Estimated: teammates on your side in 3+ of your matches count as your party. Pick one or edit the stack.",
+      "hu": "Becslés: azok a csapattársak, akik a meccseid 3+ alkalmával az oldaladon voltak, a party-hoz tartoznak. Válaszd ki vagy szerkeszd a stacket."
+    },
+    "var_parsed_match": {
+      "en": "{n} parsed match",
+      "hu": "{n} beolvasott meccs"
+    },
+    "var_parsed_matches": {
+      "en": "{n} parsed matches",
+      "hu": "{n} beolvasott meccs"
+    },
+    "suggested_from_teammates_on_your_side_in_3_of_your_matches": {
+      "en": "Suggested from teammates on your side in 3+ of your matches. Click players to edit the stack.",
+      "hu": "Javaslat azokból a csapattársakból, akik a meccseid 3+ alkalmával az oldaladon voltak. Kattints a játékosokra a stack szerkesztéséhez."
     }
   },
   "overview": {

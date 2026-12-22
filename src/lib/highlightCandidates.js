@@ -9,7 +9,7 @@
 // at read/scoring time, so changing them does not require re-parsing demos. Ranking is separate and
 // candidates are not scores.
 
-const { weaponName } = require('./highlights');
+const { weaponName } = require('./weaponNames');
 
 const VERSION = 2;
 const DEFAULTS = Object.freeze({

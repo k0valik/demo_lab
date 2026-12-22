@@ -2,7 +2,7 @@
 // facts (demo.js) and the per-round money and callouts (rounds.js). Used by the round strip under the
 // match header, the Economy tab and the per-map positions.
 const { assignTeams, enemyKill } = require('./stats');
-const { weaponName } = require('./highlights');
+const { weaponName } = require('./weaponNames');
 
 // Buy types from the team's average loadout value when the round goes live (CS2 prices: an AK with
 // vest and helmet is $3,700, a pistol-round loadout $200 to $1,000, a pistol with vest and helmet about $1,700).

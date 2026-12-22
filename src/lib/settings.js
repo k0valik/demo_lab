@@ -11,28 +11,7 @@ const DEFAULTS = {
   encoder: 'auto',
   keepRaw: false,
   hlae: { path: '', width: 1920, height: 1080, fps: 60, port: 2121 }, // path empty = <app data>/hlae
-  detection: {
-    minMultiKill: 3,
-    clutch: true,
-    minClutch: 2,
-    specials: {
-      noscope: true,
-      wallbang: true,
-      smoke: true,
-      blind: true,
-      jumpshot: false,
-      knife: true,
-      zeus: true,
-      flick: true,
-      fastReaction: true,
-      lucky: true,
-      collateral: true
-    }
-  },
   timing: {
-    padBefore: 3, // seconds kept before the first kill of a segment
-    padAfter: 2, // seconds kept after the last kill
-    mergeGap: 4, // kills closer than this (after padding) stay in one continuous shot
     startupWait: 35 // seconds to wait after CS2's console answers before sending commands
   },
   commands: {

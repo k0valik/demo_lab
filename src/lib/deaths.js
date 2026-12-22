@@ -17,7 +17,7 @@
 //  hitfirst   hit the killer first and still lost the duel
 //  opening    the first death of the round
 const { enemyKill } = require('./stats');
-const { weaponName } = require('./highlights');
+const { weaponName } = require('./weaponNames');
 
 const DEATHS_VERSION = 1;
 const TRADE_SECONDS = 5; // same as the scoreboard's trades

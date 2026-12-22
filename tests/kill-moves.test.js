@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sweepOf, reactionsOf, markKills, crosshairOn, bulletOf, isLucky, FLICK_DEG } = require('../src/lib/killMoves');
-const { buildHighlights } = require('../src/lib/highlights');
 
 const ME = '76561190000000001',
   FOE = '76561190000000002',
@@ -50,43 +49,15 @@ test('reactionsOf times the first fresh aimed shot after the victim came into vi
   assert.deepEqual(reactionsOf(aim, core), [125, null]); // (1008 - 1000) ticks; knife kills don't count
 });
 
-test('flick and fast reaction kills become highlights with their tags', () => {
-  const core = {
-    tickrate: 64,
-    players: [{ steamid: ME, name: 'Me' }],
-    rounds: [
-      {
-        num: 1,
-        startTick: 0,
-        freezeEndTick: 64,
-        endTick: 6400,
-        winner: 'T',
-        roster: { [ME]: { team: 'T', alive: true }, [FOE]: { team: 'CT', alive: true }, [FOE2]: { team: 'CT', alive: true } }
-      }
-    ],
-    kills: [kill(1000, FOE), kill(3000, FOE2)]
-  };
-  const opts = {
-    minMultiKill: 3,
-    clutch: false,
-    minClutch: 2,
-    specials: { flick: true, fastReaction: true },
-    padBefore: 3,
-    padAfter: 2,
-    mergeGap: 4
-  };
-  assert.equal(buildHighlights(core, ME, opts).highlights.length, 0);
-  const kills = markKills(core.kills, { sweep: [FLICK_DEG + 5, 3] }, [400, 150]);
-  const [hl] = buildHighlights({ ...core, kills }, ME, opts).highlights;
+test('markKills marks flicks and fast reactions independently', () => {
+  const kills = markKills([kill(1000, FOE), kill(3000, FOE2)], { sweep: [FLICK_DEG + 5, 3] }, [400, 150]);
   assert.deepEqual(
-    hl.tags.map(t => t.key),
-    ['flick', 'fastReaction']
+    kills.map(k => [!!k.flick, !!k.fastReaction]),
+    [
+      [true, false],
+      [false, true]
+    ]
   );
-  assert.deepEqual(
-    hl.kills.map(k => k.flags),
-    [['Flick'], ['Fast reaction']]
-  );
-  assert.equal(buildHighlights({ ...core, kills }, ME, { ...opts, specials: {} }).highlights.length, 0);
 });
 
 test('crosshairOn: on the body is no miss; aimed over the head is a miss with the body below', () => {

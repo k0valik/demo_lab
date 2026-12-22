@@ -3,6 +3,7 @@ const { extractDemo } = require('./demo');
 const parser = require('./parserAdapter');
 const { extractRounds } = require('./rounds');
 const { extractKillMoves } = require('./killMoves');
+const { extractSnapshots } = require('./highlightSnapshots');
 const { extractTrack, packTrack, flightsHelper } = require('./track');
 const { extractIntegrity, tickHelper } = require('./integrity');
 const { loadGeometry } = require('./geometry');
@@ -13,6 +14,7 @@ const { extractMeta } = require('./playerMeta');
 // mode 'integrity': aim and visibility facts for the Integrity and Aim tabs (needs the core data too).
 // mode 'rounds': money, loadouts and callouts per round (for demos read before that existed).
 // mode 'moves': the killers' crosshair before each kill (killMoves.js, for demos read before that existed).
+// mode 'snapshots': raw player state at kill ticks for highlight candidates, cached once per demo.
 // mode 'ticks': helper of 'integrity', reads part of the ticks into shared memory (see integrity.js).
 // mode 'flights': helper of 'track', reads the grenade flights (see track.js).
 // mode 'meta': ranks and crosshair codes of the players (playerMeta.js, for demos read before that existed).
@@ -55,6 +57,12 @@ if (workerData.mode === 'ticks') {
   } catch (err) {
     parentPort.postMessage({ ok: false, error: String((err && err.message) || err) });
   }
+} else if (workerData.mode === 'snapshots') {
+  try {
+    parentPort.postMessage({ ok: true, data: extractSnapshots(workerData.file, workerData.core) });
+  } catch (err) {
+    parentPort.postMessage({ ok: false, error: String((err && err.message) || err) });
+  }
 } else if (workerData.mode === 'meta') {
   try {
     parentPort.postMessage({ ok: true, data: extractMeta(workerData.file, workerData.core) });
@@ -76,6 +84,9 @@ if (workerData.mode === 'ticks') {
     } catch {}
     try {
       data.moves = extractKillMoves(workerData.file, data.core, data.events.shots);
+    } catch {}
+    try {
+      data.snapshots = extractSnapshots(workerData.file, data.core);
     } catch {}
     try {
       data.meta = extractMeta(workerData.file, data.core);
