@@ -21,10 +21,22 @@ env:
   RUST_TOOLCHAIN: 1.100.1
 
 jobs:
-  windows:
-    name: Build Windows NAPI parser
-    runs-on: windows-latest
+  build:
+    name: Build parser (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64-msvc
+            lib: laihoe_demoparser2.dll
+            out: demoparser2.win32-x64-msvc.node
+          - os: ubuntu-latest
+            target: linux-x64-gnu
+            lib: liblaihoe_demoparser2.so
+            out: demoparser2.linux-x64-gnu.node
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out pinned demoparser source
@@ -58,21 +70,25 @@ jobs:
         run: cargo build --release
       - name: Stage and smoke-test addon
         shell: bash
+        env:
+          PARSER_OUT: ${{ matrix.out }}
         run: |
-          cp upstream/demoparser/src/node/target/release/laihoe_demoparser2.dll vendor/demoparser2/demoparser2.win32-x64-msvc.node
-          node -e "const p=require('./vendor/demoparser2/demoparser2.win32-x64-msvc.node'); for (const name of ['parseHeader','parseEvents','parseTicks','parseGrenades','parseWeapons','parsePlayerInfo']) if (typeof p[name] !== 'function') throw new Error('missing '+name); console.log('parser exports OK');"
+          cp "upstream/demoparser/src/node/target/release/${{ matrix.lib }}" "vendor/demoparser2/$PARSER_OUT"
+          node -e "const p=require('./vendor/demoparser2/' + process.env.PARSER_OUT); for (const name of ['parseHeader','parseEvents','parseTicks','parseGrenades','parseWeapons','parsePlayerInfo']) if (typeof p[name] !== 'function') throw new Error('missing '+name); console.log('parser exports OK:', process.env.PARSER_OUT);"
       - name: Record parser checksum
-        shell: pwsh
+        shell: bash
+        env:
+          PARSER_OUT: ${{ matrix.out }}
         run: |
-          $actual = (Get-FileHash -Algorithm SHA256 vendor/demoparser2/demoparser2.win32-x64-msvc.node).Hash.ToLowerInvariant()
-          Write-Host "Parser SHA-256: $actual"
-          Set-Content -Path vendor/demoparser2/SHA256SUM -Value "$actual  demoparser2.win32-x64-msvc.node" -Encoding ascii
+          hash="$(node -e "const fs=require('fs'),crypto=require('crypto');console.log(crypto.createHash('sha256').update(fs.readFileSync(process.argv[1])).digest('hex'))" "vendor/demoparser2/$PARSER_OUT")"
+          echo "$hash  $PARSER_OUT" > "vendor/demoparser2/$PARSER_OUT.sha256"
+          echo "Parser SHA-256 ($PARSER_OUT): $hash"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: demoparser2-win32-x64-msvc
+          name: demoparser2-${{ matrix.target }}
           path: |
-            vendor/demoparser2/demoparser2.win32-x64-msvc.node
-            vendor/demoparser2/SHA256SUM
+            vendor/demoparser2/${{ matrix.out }}
+            vendor/demoparser2/${{ matrix.out }}.sha256
             vendor/demoparser2/BASE_COMMIT
           if-no-files-found: error
           retention-days: 14
