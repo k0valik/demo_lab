@@ -30,7 +30,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `weaponNames.js` — shared weapon id → display name/isKnife helper used by analysis and profile/economy/deaths/heat modules.
 - `stats.js`, `profile.js`, `weapons.js`, `economy.js`, `rounds.js`, `deaths.js`, `heat.js`, `utilityStats.js`, `killMoves.js`, `playerMeta.js`, `crosshair.js`, `aim.js`, `integrity.js`, `track.js`, `sight.js`, `geometry.js` — analysis and derived facts.
 - `geometry.js` — downloads awpy-data map meshes (SHA-256 checked when manifest provides it) for line-of-sight checks; static collision geometry only (no smokes/doors/penetration).
-- `replay3d.js` — launches/builds `replay/` Rust Dust II viewer (`dust-replay.exe`); upstream WIP, `models.rs` does not compile per commit message; inherited/frozen feature (ADR-0015).
+- `replay3d.js` — launches/builds `replay/` Rust Dust II viewer (`dust-replay.exe` on Windows, `dust-replay` on Linux); upstream `feat/3d-replay` viewer vendored, Linux/Snap + X11/Wayland supported, Dust II only; `pnpm run replay:shots` headless Xvfb capture.
 
 ### Recording / clips (core for highlights)
 
@@ -86,7 +86,7 @@ Key implications:
 - Keep `store.js`/`parseWorker.js`; add candidate/scoring layer rather than rewrite parsing/storage.
 - Candidate/ranker path is the app's canonical highlight path: shared `highlightAnalysis.js` builds one candidate pool per demo from cached raw facts and ranks per selected stack; `highlights:queue`/`stacks:set` expose the team-wide queue and per-match saved stacks (default single-player fallback); `analysis()` and the match page use candidate views; recording/clips use candidate IDs.
 - Per-match stack selection is the tracking mechanism for now (no separate global roster UI): local `match-stacks.json` keyed by demo id; Party size's `renderer/party.js` heuristic is reused as a one-click suggested stack. Configurable scoring/weights, feedback and optional clip manifest remain open (ADR-0016).
-- Keep the standard 2D radar replay (`src/renderer/radar/maps.json` 18 entries + `scripts/extract-radars.js`); 3D viewer is inherited/frozen, not an active development target.
+- Keep the standard 2D radar replay (`src/renderer/radar/maps.json` 18 entries + `scripts/extract-radars.js`); the 3D Dust II viewer is vendored/revived for Windows+Linux, with other maps still to adapt.
 - Recording stays Windows-specific; parsing/analysis should stay headless-friendly for Linux dev/testing.
 
 ## Build / release / tests
@@ -97,7 +97,7 @@ Key implications:
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
 - `tests/` — 238 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
-- `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`); separate `Start 3D Replay.bat`; inherited/frozen feature.
+- `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`/`rodio`/`egui_extras`) vendored from upstream `feat/3d-replay`; separate `Start 3D Replay.bat` / Linux `dust-replay`; Dust II only, headless screenshots via `pnpm run replay:shots`.
 
 ## Network surface
 

@@ -7,8 +7,10 @@ build/hlae/
 build/hlae-cache/
 /screenshots/
 replay/target/
+!replay/tools/
 .ai-jail
-
+__pycache__/
+*.py[cod]
 # Local CS2 demo corpus (user-provided; never commit real demos)
 /demos/
 *.dem

@@ -1,15 +1,18 @@
 // The 3D replay: a native viewer (replay/, Rust + OpenGL) that draws the match on the real map, with
 // its textures and lighting read from the installed CS2. DemoLab only finds it, starts it at the moment
 // and in the eyes of the player shown in the 2D replay (--tick, --player), and can build it from source
-// when it is missing. It covers Dust II for now (it loads maps/de_dust2.vpk).
+// when it is missing. It covers Dust II for now (it loads maps/de_dust2.vpk) and runs on
+// Windows and Linux (native X11/Wayland through eframe/glutin).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
 const MAPS = ['de_dust2'];
-const EXE = 'dust-replay.exe';
-const supportedPlatform = () => process.platform === 'win32';
+const EXE = process.platform === 'win32' ? 'dust-replay.exe' : 'dust-replay';
+const SUPPORTED = new Set(['win32', 'linux']);
+const supportedPlatform = () => SUPPORTED.has(process.platform);
+const UNSUPPORTED = 'The 3D replay is only supported on Windows and Linux.';
 
 class Replay3d {
   // root: the project folder (replay/ lives there in a checkout); resources: process.resourcesPath.
@@ -39,7 +42,7 @@ class Replay3d {
 
   // Starts the viewer on a demo. One viewer at a time: opening another moment replaces it.
   open({ demo, map, tick, steamid }) {
-    if (!supportedPlatform()) throw new Error('The 3D replay is only supported on Windows.');
+    if (!supportedPlatform()) throw new Error(UNSUPPORTED);
     if (!MAPS.includes(map)) throw new Error('The 3D replay covers Dust II only for now');
     const exe = this.exe();
     if (!exe) throw new Error('The 3D viewer is not built yet');
@@ -62,7 +65,7 @@ class Replay3d {
   // cargo build --release in replay/, at low priority so a game running alongside keeps its frames.
   // onLine gets cargo's progress lines ("Compiling heatel v0.2.1" ...).
   build(onLine = () => {}) {
-    if (!supportedPlatform()) return Promise.reject(new Error('The 3D replay is only supported on Windows.'));
+    if (!supportedPlatform()) return Promise.reject(new Error(UNSUPPORTED));
     if (this.building) return this.building;
     if (!fs.existsSync(path.join(this.src, 'Cargo.toml'))) return Promise.reject(new Error('The 3D viewer source (replay/) is not here'));
     this.building = new Promise((resolve, reject) => {

@@ -12,6 +12,7 @@
     "release": "node scripts/release.js",
     "test": "node scripts/test.js",
     "screenshots": "node scripts/screenshots.js",
+    "replay:shots": "node scripts/replay-shots.js",
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -120,6 +121,13 @@
           "filter": [
             "ffmpeg",
             "LICENSE.txt"
+          ]
+        },
+        {
+          "from": "replay/target/release",
+          "to": "replay",
+          "filter": [
+            "dust-replay"
           ]
         }
       ]
