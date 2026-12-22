@@ -1,6 +1,6 @@
 # Highlight pipeline and candidate model
 
-Status: design baseline for ADR-0010, ADR-0011 and ADR-0016. This maps the friend workflow onto the existing DemoLab analysis code; it is not a greenfield rewrite.
+Status: design baseline for ADR-0010, ADR-0011 and ADR-0016. This maps the friend workflow onto the existing DemoLab analysis code; it is not a greenfield rewrite. For the agreed moment/evidence/ranking/evaluation design, see [`highlight-recommendation-design.md`](highlight-recommendation-design.md).
 
 ## Goal
 

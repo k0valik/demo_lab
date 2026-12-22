@@ -44,6 +44,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 ## Phase 4 — intended review/highlight product (active focus)
 
 - [x] Write ADRs/design docs for the analysis pipeline/candidate model, local ingestion/archive, review workflow, 2D replay/maps and clip handoff (no specific NLE required).
+- [x] Agree highlight recommendation design: round timeline/event-indexed state, one canonical moment with facets, evidence provenance + confidence separate from quality, lane ranking, soft coverage/dedup, separate chaos lane and a 25-moment evidence-curated evaluation set. See [`highlight-recommendation-design.md`](highlight-recommendation-design.md).
 - [ ] Add local demo archive workflow (configurable archive folder/copy-on-import, metadata; keep local replays folder scanning + Steam download). See ADR-0013.
 - [ ] Add normalized parser adapter seam around `parser.js`; keep Rust NAPI initially. See ADR-0006.
 - [ ] Implement candidate layer (moment + sequence candidates, multiple per round, clip suggestions) alongside/evolving `highlights.js`; tests for multiple moments in one round. See ADR-0011.

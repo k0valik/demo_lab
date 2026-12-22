@@ -7,6 +7,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`TODO.md`](TODO.md) — ordered, checkable work list.
 - [`product-direction.md`](product-direction.md) — centralized "my CS2" app with active development focused on demo review/highlight intelligence for friendlies; DaVinci Resolve is the external editor.
 - [`highlight-pipeline.md`](highlight-pipeline.md) — raw facts → derived signals → moment/sequence candidates → clip segments, team-wide roster generation, scoring/feedback design.
+- [`highlight-recommendation-design.md`](highlight-recommendation-design.md) — agreed design for moments, event-indexed state, evidence/confidence, ranking, soft coverage and the 25-moment evaluation set.
 - [`review-workflow.md`](review-workflow.md) — end-to-end friend workflow: local ingestion/archive, review UI, clip queue, DaVinci handoff.
 - [`replay-and-maps.md`](replay-and-maps.md) — 2D radar replay/map coverage, inherited 3D viewer status, geometry/visibility caveats.
 - [`architecture.md`](architecture.md) — brief map of the current codebase and runtime architecture.
