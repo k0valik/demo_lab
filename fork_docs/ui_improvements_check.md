@@ -6,6 +6,7 @@ This is an independent UI/UX review of the actual screenshots in:
 
 - `screenshots/2026-12-22_08-32-44/`: `overview.png`, `matches.png` (English, 1920×1080).
 - `screenshots/2026-12-22_07-21-40/`: `matches.png`, `highlights.png`, `maps.png`, `downloads.png` (Hungarian, 1920×1080).
+- `screenshots/2026-12-22_09-02-03/`: `highlights.png`, `highlights-match.png`, `highlights-stack.png` (English, 1920×1080; follow-up review below).
 
 Scope: visual hierarchy, information architecture, flow, density, clarity and interaction affordances visible in static images. Click behavior, keyboard access, responsive behavior and actual rendering at smaller sizes were **not** tested. Recommendations below are review findings, not implementation requirements or a decision to redesign retained inherited features.
 
@@ -13,13 +14,13 @@ Scope: visual hierarchy, information architecture, flow, density, clarity and in
 
 The app has a cohesive dark CS2 visual identity and a strong, focused Matches screen. The additional pages show real product ambition, but their composition is inconsistent:
 
-| Screen     | Assessment                         | Main problem                                                                  |
-| ---------- | ---------------------------------- | ----------------------------------------------------------------------------- |
-| Overview   | Useful but unfocused               | No clear primary story; too many competing focal points                       |
-| Matches    | Strong foundation                  | Navigation density and scoreboard/table legibility; no major restyling needed |
-| Highlights | Best content model, worst crowding | Four effective columns squeeze the clips and selected-clip detail             |
-| Maps       | Best atmosphere                    | Sparse, unbalanced grid and misleading one-match percentages                  |
-| Downloads  | Clear empty-state copy             | Primary action detached from the message; excessive empty space               |
+| Screen     | Assessment             | Main problem                                                                  |
+| ---------- | ---------------------- | ----------------------------------------------------------------------------- |
+| Overview   | Useful but unfocused   | No clear primary story; too many competing focal points                       |
+| Matches    | Strong foundation      | Navigation density and scoreboard/table legibility; no major restyling needed |
+| Highlights | Much improved layout   | Count consistency and stack/queue semantics                                   |
+| Maps       | Best atmosphere        | Sparse, unbalanced grid and misleading one-match percentages                  |
+| Downloads  | Clear empty-state copy | Primary action detached from the message; excessive empty space               |
 
 Suggested priority: **Highlights → Downloads → Maps → Overview → Matches polish**.
 
@@ -218,6 +219,81 @@ Long paragraphs in narrow, uneven columns read like documentation. Keep the card
 **Priority: P2. Confidence: medium.**
 
 For a Steam-login feature, explain what connecting enables, whether anything is uploaded, and where downloaded demos are stored. Keep this brief and factual; do not imply capabilities that have not been implemented.
+
+## Follow-up: Highlights screenshots at 09:02:03
+
+The three new Highlights screenshots show a substantial layout improvement. The four-column composition has been removed: filters now sit beside a wider, readable clip grid, with queue controls and match/stack context above it. The earlier HIG-1/HIG-2 layout concern appears **addressed at 1920×1080**, although smaller-width and interaction testing remain necessary.
+
+### Improvements confirmed visually
+
+- Clip cards are larger, less cramped and easier to scan.
+- The queue bar gives recording selection a clear home.
+- Match counts and map summaries provide useful orientation.
+- The selected-match state clearly scopes the visible results to Nuke.
+- The stack strip introduces team context without adding another full column.
+- Kill-type filters use space more efficiently in two columns.
+
+The remaining issues are primarily **state consistency, wording and workflow semantics**, not the overall visual design.
+
+### HIG-F1 — Reconcile parsed/analyzed counts
+
+**Priority: P1. Confidence: high.**
+
+The screenshots disagree about how many matches are available/analyzed:
+
+- Global view: player header says `1 match analyzed`, the All matches card says `2 parsed matches`, and the status says `1 of 6 matches parsed`.
+- Selected-match view: player header still says `1 match analyzed`, while the page reports 2 parsed matches and 23 highlights.
+- Stack view: player header says `3 matches analyzed`, while the page reports 4 parsed matches and 52 highlights.
+
+Use one source of truth and distinguish concepts if they are genuinely different (for example, archived/parsed versus analyzed in the current session). Do not use “parsed” and “analyzed” interchangeably in adjacent summary areas.
+
+### HIG-F2 — Fix singular/plural copy
+
+**Priority: P2. Confidence: high.**
+
+Visible examples include `1 matches`, `1 match` and inconsistent singular/plural forms in summary pills and status text. Add pluralization to both English and Hungarian rather than assembling these labels manually.
+
+### HIG-F3 — Clarify stack and recording-queue semantics
+
+**Priority: P1. Confidence: medium.**
+
+“Default player: You” sits above cards starring several different players. The stack strip shows selected teammates, but selecting a stack does not visibly filter the clips to those players. It is therefore unclear whether the queue records the default player, each clip's shown player, or selected stack members.
+
+Label the control by its actual role (for example, “Recording player” if that is its purpose). Explain how stack selection affects the queue, and consider a queue preview/count by recording player before recording starts. Do not imply that the stack is a clip filter if it is only context.
+
+### HIG-F4 — Distinguish totals from the selected match
+
+**Priority: P2. Confidence: medium.**
+
+In the selected-match view, the summary still reports totals across both matches while the grid shows only Nuke. This can be useful context, but labels such as `MATCHES`, `2 matches · 23 highlights` and `10 of 23 shown · Nuke` make the scope easy to misread.
+
+Explicitly label global totals versus current filtered results, and consider muting non-selected match summaries without removing the ability to switch matches.
+
+### HIG-F5 — Make card footers consistent
+
+**Priority: P2. Confidence: medium.**
+
+Some clip cards show `Match page →`, while otherwise similar cards do not. Make the footer action set consistent, or clearly explain why the action is unavailable. Inconsistent card footers make the grid feel less polished.
+
+### HIG-F6 — Explain ratings and derived labels
+
+**Priority: P1. Confidence: medium.**
+
+The larger cards expose the earlier concern more clearly: five stars can appear on a one-kill wallbang, while long generated descriptions are truncated. The evidence tags are useful, but the scoring meaning is still opaque.
+
+Explain what the stars measure and expose the full rationale on demand. Ensure labels such as “Fast reaction” describe the visible event, and do not let dense generated prose substitute for a concise explanation.
+
+### HIG-F7 — Reduce the vertical space above the clips
+
+**Priority: P3. Confidence: medium.**
+
+The header, summaries, stack strip and queue bar occupy a large portion of a 1080p viewport. The layout is cleaner, but fewer clips are visible at once. Consider collapsing or compacting contextual controls after selection so the grid remains the main workspace.
+
+### HIG-F8 — Clarify similar kill filters and stack helper text
+
+**Priority: P3. Confidence: medium.**
+
+`First-shot hit` and `First-shot kill` appear as separate filters with different counts; clarify the distinction so users do not treat them as duplicates. The stack helper still says `Pick one or edit the stack` when two players are already selected; make the instruction reflect the current state.
 
 ## Cross-cutting validation checklist
 
