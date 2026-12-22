@@ -49,7 +49,7 @@ contextBridge.exposeInMainWorld('api', {
   replay3dBuild: () => call('replay3d:build'),
   onReplay3dProgress: on('replay3d:progress'),
   onHltvProgress: on('hltv:progress'),
-  faceitPlayer: nickname => call('faceit:player', nickname),
+
   onAuto: on('auto:update'),
   onAutoDone: on('auto:done'),
   onAutoOpen: on('auto:open'),
@@ -102,8 +102,6 @@ contextBridge.exposeInMainWorld('api', {
   investmentStorePreview: () => call('investments:storePreview'),
   investmentStoreImport: selection => call('investments:storeImport', selection),
   investmentStoreReceipt: url => call('investments:storeReceipt', url),
-  investmentCsmoneyPreview: () => call('investments:csmoneyPreview'),
-  investmentCsmoneyImport: selection => call('investments:csmoneyImport', selection),
   investmentCaptureSite: key => call('investments:captureSite', key),
   onInvestmentImportProgress: on('investments:importProgress'),
   storageStatus: () => call('storage:status'),
@@ -149,8 +147,7 @@ contextBridge.exposeInMainWorld('api', {
   communitySignIn: () => call('community:signIn'),
   communitySignInStore: () => call('community:signInStore'),
   communitySignOut: () => call('community:signOut'),
-  faceitSignIn: () => call('faceit:signIn'),
-  faceitSignOut: () => call('faceit:signOut'),
+
   onDownloads: on('downloads:update'),
   hlaeCheck: () => call('hlae:check'),
   hlaeUpdate: () => call('hlae:update'),

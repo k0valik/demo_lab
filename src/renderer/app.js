@@ -5519,7 +5519,7 @@ document.addEventListener(
 );
 
 // Fixed typical-player references, not live global averages or rank-specific percentiles.
-// K/D, ADR and HS use CStrike's FACEIT player medians (Nov 2026):
+// K/D, ADR and HS use CStrike's published player medians (Nov 2026):
 // https://cstrike.gg/cs2-good-kd-ratio, /cs2-good-adr, /cs2-headshot-percentage.
 // Other centers are approximate app reference values. Bands are UI tolerances, not measured percentiles.
 const STAT_BENCHMARKS = {
@@ -5553,7 +5553,7 @@ function statTile(def, list, t, last10, showHistogram = true) {
   const better = rec == null || avg == null || Math.abs(rec - avg) < 10 ** -def.d ? null : rec > avg !== !!def.low;
   const benchmark = STAT_BENCHMARKS[def.id];
   const benchmarkTip = benchmark
-    ? `${benchmark.estimated ? 'Estimated average-player reference' : 'Typical FACEIT player (median)'}: ${fmt(benchmark.average)}${def.u || ''}. White within ±${fmt(benchmark.band)}${def.u || ''}; green is better, red is worse.${def.low ? ' Lower is better.' : ''}`
+    ? `${benchmark.estimated ? 'Estimated average-player reference' : 'Typical player (median)'}: ${fmt(benchmark.average)}${def.u || ''}. White within ±${fmt(benchmark.band)}${def.u || ''}; green is better, red is worse.${def.low ? ' Lower is better.' : ''}`
     : 'No average-player reference available.';
   return h(
     'div',
@@ -8983,7 +8983,7 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
             onclick: async ev => {
               const btn = ev.currentTarget;
               btn.disabled = true;
-              status.textContent = 'Downloading the latest HLAE from advancedfx (GitHub)…';
+              status.textContent = 'Downloading the pinned HLAE release from advancedfx (GitHub)…';
               try {
                 const r = await api.hlaeUpdate();
                 toast(`HLAE ${r.version} installed`, 'ok');
@@ -9806,8 +9806,8 @@ function hlaeUpdateCtl() {
     !u
       ? 'Not checked yet'
       : u.updateAvailable
-        ? `HLAE ${u.latest} is available (${new Date(u.published).toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })})`
-        : `Up to date (latest is ${u.latest})`
+        ? `Pinned HLAE ${u.latest} is available (${new Date(u.published).toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })})`
+        : `Installed (pinned release is HLAE ${u.latest})`
   );
   const checkBtn = h(
     'button',
@@ -9824,7 +9824,7 @@ function hlaeUpdateCtl() {
         renderSettings();
       }
     },
-    'Check for updates'
+    'Check installed version'
   );
   const updateBtn = u?.updateAvailable
     ? h(
@@ -9834,7 +9834,7 @@ function hlaeUpdateCtl() {
           onclick: async e => {
             const btn = e.currentTarget;
             btn.disabled = true;
-            status.textContent = `Downloading HLAE ${u.latest} (${(u.size / 1e6).toFixed(0)} MB)…`;
+            status.textContent = `Downloading pinned HLAE ${u.latest} (${(u.size / 1e6).toFixed(0)} MB)…`;
             try {
               const r = await api.hlaeUpdate();
               toast(`HLAE updated to ${r.version}`, 'ok');
@@ -9855,7 +9855,7 @@ function hlaeUpdateCtl() {
 
 api.onHlaeUpdate(u => {
   state.hlaeUpdate = u;
-  toast(`HLAE ${u.latest} is available — update it in Settings → Recording so recording keeps working after CS2 updates.`, 'ok');
+  toast(`Pinned HLAE ${u.latest} is available — install it in Settings → Recording.`, 'ok');
   if (state.view === 'settings') renderSettings();
 });
 
@@ -10654,8 +10654,7 @@ state.dl = {
   progress: null,
   error: null,
   notes: [],
-  community: 'unknown',
-  faceit: { state: 'signedOut', nickname: '' }
+  community: 'unknown'
 };
 
 async function loadDownloads() {
@@ -10680,7 +10679,7 @@ async function checkNow() {
   } catch (e) {
     state.dl.error = e.message;
     const r = await api.listDownloads().catch(() => null);
-    if (r) Object.assign(state.dl, { community: r.community, faceit: r.faceit });
+    if (r) Object.assign(state.dl, { community: r.community });
   }
   state.dl.checking = false;
   renderDownloads();
@@ -10692,14 +10691,6 @@ async function steamSignIn() {
     toast('Signed in to Steam Community', 'ok');
     checkNow();
   } else renderDownloads();
-}
-
-async function faceitSignIn() {
-  const account = await guard(() => api.faceitSignIn());
-  if (account) {
-    toast(`Signed in to FACEIT${account.nickname ? ` as ${account.nickname}` : ''}`, 'ok');
-    checkNow();
-  } else loadDownloads();
 }
 
 api.onDownloads(async e => {
@@ -10720,7 +10711,7 @@ api.onDownloads(async e => {
     toast(`Download failed: ${e.error}`, 'error');
     state.dl.progress = null;
   }
-  if (e.waiting) toast('FACEIT opened: click "Watch demo" there', '');
+
   if (e.found) toast(`${e.found} new match${e.found > 1 ? 'es' : ''} found`, 'ok');
   if (e.autoError) state.dl.error = e.autoError;
   const r = await api.listDownloads().catch(() => null);
@@ -10730,7 +10721,7 @@ api.onDownloads(async e => {
 });
 
 function updateDlCount() {
-  const n = state.dl.matches.filter(m => ['available', 'queued', 'downloading', 'waiting'].includes(m.status)).length;
+  const n = state.dl.matches.filter(m => ['available', 'queued', 'downloading'].includes(m.status)).length;
   $('#dlCount').textContent = n || '';
   $('.nav-group[data-group="matches"]')?.classList.toggle('has-new', n > 0);
 }
@@ -10744,8 +10735,7 @@ function renderDownloads() {
     queued: ['', 'Queued'],
     downloading: ['new', 'Downloading'],
     removed: ['', 'Deleted / moved'],
-    expired: ['', 'Expired'],
-    waiting: ['new', 'Waiting for you'] // FACEIT room open: you click "Watch demo" there
+    expired: ['', 'Expired']
   };
   const autoToggle = toggle('Auto-download new matches', state.settings.downloads.auto, async v => {
     await save({ downloads: { auto: v } });
@@ -10800,42 +10790,7 @@ function renderDownloads() {
         )
       : h('button', { class: 'btn primary', onclick: steamSignIn }, 'Sign in to Steam')
   );
-  const fc = d.faceit || {};
-  const faceitIn = fc.state === 'ok' || fc.state === 'unknown'; // 'unknown': account saved, session not checked yet
-  const faceitCard = h(
-    'div',
-    { class: 'info-box steam-box' },
-    h(
-      'div',
-      { style: { flex: 1 } },
-      h('b', {}, 'FACEIT '),
-      faceitIn
-        ? h('span', { class: 'pill ok' }, fc.nickname || 'Signed in')
-        : fc.state === 'signedOut' && fc.nickname
-          ? h('span', { class: 'pill bad' }, 'Signed out')
-          : null,
-      h(
-        'div',
-        {},
-        'Lists your FACEIT matches. FACEIT only hands out demos on its own page, so “Get demo” opens the match there: click ',
-        h('b', {}, 'Watch demo'),
-        ' (and solve the captcha if FACEIT shows one) and DemoLab takes the file from there.'
-      )
-    ),
-    faceitIn
-      ? h(
-          'button',
-          {
-            class: 'btn',
-            onclick: async () => {
-              await guard(() => api.faceitSignOut());
-              loadDownloads();
-            }
-          },
-          'Sign out'
-        )
-      : h('button', { class: 'btn primary', onclick: faceitSignIn }, 'Sign in to FACEIT')
-  );
+
   const info = h(
     'div',
     { class: 'info-box' },
@@ -10852,7 +10807,7 @@ function renderDownloads() {
     const [cls, label] = STATUS[m.status] || ['', m.status];
     const prog = d.progress?.id === m.id ? d.progress : null;
     let action = null;
-    if (m.status === 'available' || m.status === 'waiting')
+    if (m.status === 'available')
       action = h(
         'button',
         {
@@ -10862,7 +10817,7 @@ function renderDownloads() {
             loadDownloads();
           }
         },
-        m.source !== 'faceit' ? 'Download' : m.status === 'waiting' ? 'Show FACEIT' : 'Get demo'
+        'Download'
       );
     else if (m.status === 'removed')
       action = h(
@@ -10933,7 +10888,7 @@ function renderDownloads() {
       h(
         'div',
         { class: 'dl-layout' },
-        h('aside', { class: 'dl-side' }, steamCard, faceitCard, info),
+        h('aside', { class: 'dl-side' }, steamCard, info),
         h(
           'div',
           { class: 'dl-main' },

@@ -40,7 +40,7 @@ test('stat values compare with fixed player references independently of recent f
   assert.equal(valueClass(render(1.4, null, 'kd', false, 1)), 'tile-v up');
   assert.equal(valueClass(render(NaN, 1)), 'tile-v neutral');
   assert.equal(valueClass(render(1, 2, 'unknown')), 'tile-v neutral');
-  assert(render(1, null).some(node => node.attrs?.title?.includes('Typical FACEIT player (median)')));
+  assert(render(1, null).some(node => node.attrs?.title?.includes('Typical player (median)')));
   assert(render(300, null, 'reaction', true).some(node => node.attrs?.title?.includes('Estimated average-player reference')));
 });
 

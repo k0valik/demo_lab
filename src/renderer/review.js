@@ -818,10 +818,10 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
   });
 }
 
-// ---------- Benchmarks: Premier brackets, FACEIT levels and pros (Compare's right-hand side) ----------
+// ---------- Benchmarks: Premier brackets and pros (Compare's right-hand side) ----------
 // Premier brackets are measured from the players of that rating in your own demos when there are enough of them
-// (BENCH_MIN player-matches); otherwise, and for FACEIT levels, the reference estimates of src/data/benchmarks.json
-// are used and marked "est.". Pros come from the HLTV stats saved by "Update from HLTV".
+// (BENCH_MIN player-matches); otherwise the reference estimates of src/data/benchmarks.json are used and marked
+// "est.". Pros come from the HLTV stats saved by "Update from HLTV".
 const BENCH_MIN = 40;
 const isBench = v => typeof v === 'string' && v.startsWith('bench:');
 function benchData() {
@@ -873,10 +873,7 @@ function benchOf(value) {
       }
     );
   }
-  if (kind === 'faceit') {
-    const lv = ref?.faceit.find(x => x.id === id);
-    return lv && { kind, name: `FACEIT ${lv.label}`, stats: lv.stats, note: `Elo ${lv.elo}`, badge: () => faceitBadge(+lv.id) };
-  }
+
   if (kind === 'pro') {
     const players = hl?.players || [];
     const stats = {};
@@ -964,8 +961,7 @@ function benchItems() {
       'cs rating'
     );
   }
-  for (const lv of b.ref?.faceit || [])
-    row(`bench:faceit:${lv.id}`, `FACEIT ${lv.label}`, 'FACEIT', () => faceitBadge(+lv.id), `Elo ${lv.elo}`);
+
   const hl = b.hltv;
   row(
     'bench:pro',

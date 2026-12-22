@@ -8,6 +8,7 @@
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -199,35 +200,28 @@ class HlaeSession {
   }
 }
 
-// ---------- Updates ----------
-// HLAE has to match the installed CS2 build (every CS2 update can break it), so the app checks
-// advancedfx's GitHub releases and can install the newest one into its own folder.
+// ---------- Pinned release ----------
+// HLAE has to match the installed CS2 build. Keep this pin explicit and update it deliberately
+// when a newer release is needed; downloads are checked against the pinned size and SHA-256.
 const https = require('https');
 
-function getJson(url) {
+const PINNED_RELEASE = {
+  version: '2.193.2',
+  published: '2026-11-24T03:15:52Z',
+  url: 'https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip',
+  size: 9137061,
+  sha256: '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86'
+};
+
+function sha256File(file) {
   return new Promise((resolve, reject) => {
-    https
-      .get(url, { headers: { 'User-Agent': 'cs2-demolab', Accept: 'application/vnd.github+json' }, timeout: 20000 }, res => {
-        let body = '';
-        res.on('data', d => {
-          body += d;
-        });
-        res.on('end', () => {
-          if (res.statusCode !== 200) return reject(new Error(`GitHub answered HTTP ${res.statusCode}`));
-          try {
-            resolve(JSON.parse(body));
-          } catch (e) {
-            reject(e);
-          }
-        });
-      })
+    const hash = crypto.createHash('sha256');
+    fs.createReadStream(file)
       .on('error', reject)
-      .on('timeout', function () {
-        this.destroy(new Error('GitHub did not answer'));
-      });
+      .on('data', chunk => hash.update(chunk))
+      .on('end', () => resolve(hash.digest('hex')));
   });
 }
-
 // GitHub's download servers sometimes answer 5xx (e.g. 504) for a moment: retry a few times.
 async function downloadWithRetry(url, file, attempts = 3) {
   for (let i = 1; ; i++) {
@@ -270,10 +264,7 @@ const cmpVersion = (a, b) => {
 };
 
 async function latestRelease() {
-  const r = await getJson('https://api.github.com/repos/advancedfx/advancedfx/releases/latest');
-  const zip = r.assets.find(a => /^hlae_[\d_]+\.zip$/i.test(a.name));
-  if (!zip) throw new Error('The latest HLAE release has no zip download.');
-  return { version: r.tag_name.replace(/^v/, ''), published: r.published_at, url: zip.browser_download_url, size: zip.size };
+  return { ...PINNED_RELEASE };
 }
 
 // Downloads the release zip, extracts it next to the current install and swaps folders.
@@ -285,7 +276,15 @@ async function installRelease(release, dir, ffmpegPath) {
   fs.rmSync(fresh, { recursive: true, force: true });
   fs.rmSync(old, { recursive: true, force: true });
   await downloadWithRetry(release.url, zip);
-  if (fs.statSync(zip).size !== release.size) throw new Error('The HLAE download is incomplete, try again.');
+  if (fs.statSync(zip).size !== release.size) {
+    fs.rmSync(zip, { force: true });
+    throw new Error('The HLAE download is incomplete, try again.');
+  }
+  const digest = await sha256File(zip);
+  if (!release.sha256 || digest !== release.sha256) {
+    fs.rmSync(zip, { force: true });
+    throw new Error('The HLAE download is damaged (checksum mismatch).');
+  }
   execFileSync(
     'powershell',
     [
@@ -304,4 +303,15 @@ async function installRelease(release, dir, ffmpegPath) {
   return hlaeVersion(dir);
 }
 
-module.exports = { HlaeSession, isInstalled, missingFiles, hlaeVersion, FFMPEG_OPTS, latestRelease, installRelease, cmpVersion, cs2Pids };
+module.exports = {
+  HlaeSession,
+  isInstalled,
+  missingFiles,
+  hlaeVersion,
+  FFMPEG_OPTS,
+  latestRelease,
+  installRelease,
+  cmpVersion,
+  cs2Pids,
+  PINNED_RELEASE
+};

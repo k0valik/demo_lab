@@ -40,7 +40,7 @@ or drop a Dust II demo onto it. It reads textures and baked lighting from the lo
 and plays the match without starting CS2 or Electron.
 
 This fork starts from upstream **[V1.06](https://github.com/Ze-Chr0ME/demo_lab/releases/tag/v1.0.6)** as its baseline (historical notes below): it adds an **Investments** page that tracks what your skins cost and what they are worth now,
-with imports from the Steam Market, the CS2 store and CS.Money. It also adds **Flick**, **Fast reaction** and **Lucky** highlight tags,
+with imports from the Steam Market and the CS2 store. It also adds **Flick**, **Fast reaction** and **Lucky** highlight tags,
 grouped top menus with player search, and a smaller installer.
 V1.05 read demos recorded after the 2026-11-11 CS2 update and added match-list filters and storage-unit value history.
 The rewritten UI brings a consistent look across every page, a customizable Overview, a dedicated
@@ -49,22 +49,22 @@ The installer and updater use version `1.0.6`.
 
 ## ✨ Features
 
-| Feature                 | What you get                                                                                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                                     |
-| 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                                    |
-| 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                                          |
-| 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                                                |
-| 💀 **Death review**     | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard…                                                                   |
-| ⚖️ **Compare**          | You against any player from your demos, or against the median of your lobbies                                                                                         |
-| 📈 **Investments**      | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, CS2 store purchases and CS.Money purchases |
-| 💰 **Inventory**        | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history                                  |
-| 🎯 **Training**         | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results                                          |
-| 💨 **Utility**          | Your grenade lineups under Training, with a practice quiz and share codes including screenshots                                                                       |
-| ⭐ **Highlights**       | Highlights from every parsed match, with weapon, map, kill-type and star filters, Flick, Fast reaction and Lucky tags, and a recording queue                          |
-| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page                                                            |
-| 📥 **Downloads**        | Steam matches including Scrimmage and Rush, plus FACEIT demo downloads                                                                                                |
-| 🎨 **Themes**           | Neon team logos and map backdrops taken from your own CS2 install                                                                                                     |
+| Feature                 | What you get                                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                  |
+| 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                 |
+| 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                       |
+| 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                             |
+| 💀 **Death review**     | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard…                                                |
+| ⚖️ **Compare**          | You against any player from your demos, or against the median of your lobbies                                                                      |
+| 📈 **Investments**      | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, and CS2 store purchases |
+| 💰 **Inventory**        | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history               |
+| 🎯 **Training**         | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results                       |
+| 💨 **Utility**          | Your grenade lineups under Training, with a practice quiz and share codes including screenshots                                                    |
+| ⭐ **Highlights**       | Highlights from every parsed match, with weapon, map, kill-type and star filters, Flick, Fast reaction and Lucky tags, and a recording queue       |
+| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page                                         |
+| 📥 **Downloads**        | Steam matches including Scrimmage and Rush, from Steam Community and Valve                                                                         |
+| 🎨 **Themes**           | Neon team logos and map backdrops taken from your own CS2 install                                                                                  |
 
 ## 📸 Screenshots
 
@@ -91,7 +91,6 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 
   <tr>
     <td width="50%"><img src="docs/screenshots/investments.jpg" alt="Investments page with paid, worth now and profit"><p align="center"><b>Investments</b>: paid, worth now and profit</p></td>
-    <td width="50%"><img src="docs/screenshots/csmoney.jpg" alt="CS.Money purchase import review"><p align="center"><b>CS.Money import</b>: review purchases before adding them</p></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/themes.jpg" alt="Team themes"><p align="center"><b>Team themes</b>: logos as neon signs</p></td>
@@ -174,7 +173,7 @@ The page opens in a browser, and individual clip links can be shared in Discord.
   dashed line is the whole selection, the solid one your last 10 matches.
   The main number is green above a typical-player benchmark, white near it, and red below it
   (lower is better for deaths and timing). Hover the number for its benchmark and neutral band.
-  K/D, ADR and headshot references use published FACEIT player medians from
+  K/D, ADR and headshot references use published player medians from
   [CStrike](https://cstrike.gg/cs2-stats); other references are app estimates, not measured global averages.
   These fixed references do not depend on your last 10 matches or adjust to rank or mode.
 - **Below:** rating per match, recent matches, clutches (1v1…1v5), opening duels and rounds won per side,
@@ -345,15 +344,13 @@ cards over the extra room. **Theme → Display** sets the size by hand.
 
 <br>
 
-The **Downloads** tab collects your matches from Steam and FACEIT and saves new demos to CS2's `replays` folder:
+The **Downloads** tab collects your matches from Steam and saves new demos to CS2's `replays` folder:
 
 1. **Steam Community match history** (your private Personal Game Data pages). This is the **only** place that
    lists **Scrimmage** and **Rush** replays. Click **Sign in to Steam** once: Steam's own login page opens in
    a separate window, so the app never sees your password. **Sign out** clears it.
 2. **Valve's recent-match list**, through the Steam client already running on your PC, like CS2's Watch tab.
    Only while CS2 is closed; Steam shows you as playing CS2 for about 5 seconds during the check.
-3. **FACEIT**: sign in from Downloads to find your matches. If a demo needs the FACEIT room, DemoLab opens
-   it and asks you to click **Watch demo** there.
 
 - Checked every 30 minutes, or right away with **Check now**.
 - Demos you already have under another name are recognized (map, rounds and players), so they aren't downloaded twice.
@@ -399,8 +396,8 @@ Demos from game modes newer than the demo parser may not be readable.
 - HLAE's `mirv_streams` records frames straight from the engine at a fixed frame rate (60 fps by default) and
   encodes them with ffmpeg; `mirv_cmd` starts and stops each recording on the exact demo tick.
 - CS2 is **always closed** when recording ends. Never use an HLAE / `-insecure` CS2 session to join matches.
-- HLAE has to match the installed CS2 version. DemoLab checks for new HLAE releases at startup and every
-  6 hours; after a CS2 update, install the new one from **Settings → Recording**.
+- HLAE has to match the installed CS2 version. DemoLab uses a pinned, checksum-verified HLAE release;
+  if a newer release is needed after a CS2 update, update the pin in `src/lib/hlae.js` and install it from **Settings → Recording**.
 - HLAE is looked for in `%APPDATA%\cs2-demolab\hlae`, then in the project's `tools\hlae` (**Browse** picks another folder).
 
 </details>
@@ -421,8 +418,8 @@ An "unknown" enemy is behind a wall, not seen by anyone on the team or on the ra
 - **Wall hits**: hits through walls on unknown enemies.
 
 Thresholds come from 532 player-matches; about 1 in 70 normal players gets "unusual". Line of sight uses each
-map's collision mesh from [awpy-data](https://github.com/pnxenopoulos/awpy-data) (57 MB, downloaded once and
-checked against the release's sha256); without it the game's radar spotting is used, which lags behind quick
+map's collision mesh from [awpy-data](https://github.com/pnxenopoulos/awpy-data) (47 MB, downloaded once and
+checked against the pinned release's SHA-256); without it the game's radar spotting is used, which lags behind quick
 peeks. Smokes and doors aren't taken into account. The first time a match's Integrity tab opens, every tick is
 read (under a minute). Information-only cheats (radar hacks) usually don't show in a single match.
 
@@ -516,7 +513,6 @@ src/lib/hlae.js          Starting CS2 through HLAE, console port, HLAE updates
 src/lib/recorder.js      Playback + recording orchestration
 src/lib/ffmpeg.js        Mux, join, montage, thumbnails
 src/lib/matches.js       Match downloads (gcWorker.js: Valve's list, community.js: Steam Community)
-src/lib/faceit.js        FACEIT sign-in, match discovery and demo downloads
 src/lib/inventory.js     Inventory, pricing and Steam sales refreshes
 src/lib/gallery.js       Published highlights pages and clip uploads
 src/lib/steam.js         Finding Steam, CS2 and the logged-in account

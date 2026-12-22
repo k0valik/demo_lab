@@ -4,8 +4,7 @@ const { randomUUID } = require('crypto');
 
 const SITES = {
   csfloat: { label: 'CSFloat', start: 'https://csfloat.com/', hosts: ['csfloat.com'] },
-  skinport: { label: 'Skinport', start: 'https://skinport.com/', hosts: ['skinport.com'] },
-  csmoney: { label: 'CS.Money', start: 'https://cs.money/', hosts: ['cs.money'] }
+  skinport: { label: 'Skinport', start: 'https://skinport.com/', hosts: ['skinport.com'] }
 };
 const STEAM_HOSTS = ['steamcommunity.com', 'steampowered.com'];
 const MAX_BODY = 5 * 1024 * 1024;

@@ -49,7 +49,6 @@ const { ensureGeometry } = require('./lib/geometry');
 const { MatchDownloader, fetchGcMatches } = require('./lib/matches');
 const { decode } = require('./lib/proto');
 const { Community, signIn, signOut, watchCookies, loginCookieSummary, PARTITION } = require('./lib/community');
-const faceitLib = require('./lib/faceit');
 const hlae = require('./lib/hlae');
 const { matchesImage, imageBackup } = require('./lib/lineupImages');
 const { UtilityStore, steamScreenshots, shareCode, shortCode, readCodes, sameLineup, REMOTE_IMAGE } = require('./lib/utility');
@@ -58,9 +57,8 @@ const { ThemeArt } = require('./lib/themeArt');
 const { Updater } = require('./lib/updater');
 const { Gallery, quaxUpload, SHORT_URL: GALLERY_SHORT, isPageLink } = require('./lib/gallery');
 const { InventoryStore, localCurrency } = require('./lib/inventory');
-const { InvestmentStore, CSMONEY_WHERE } = require('./lib/investments');
+const { InvestmentStore } = require('./lib/investments');
 const { captureSite } = require('./lib/siteCapture');
-const { readCsmoneyCaptures, parseCsmoneyCaptures } = require('./lib/csmoneyHistory');
 const { SteamClient } = require('./lib/steamClient');
 const { DRILLS, WARMUP, anglePairs, angles, buildReps } = require('./lib/drills');
 const { Gsi, runTraining, runRecorder, newToken } = require('./lib/training');
@@ -81,8 +79,6 @@ const sizeProbeCache = new Map();
 let downloader;
 const community = new Community();
 let communityState = 'unknown'; // 'ok' | 'signedOut' | 'unknown' (not checked yet)
-let faceit; // Faceit: match rooms where you click "Watch demo", and catching those downloads
-let faceitState = 'unknown'; // same values as communityState
 let store; // DemoStore: parsed data, failures and custom names, keyed by demo content
 let utility; // UtilityStore: the Utility page's lineups
 let hltv; // Hltv: pro stats for the Compare page (hltv.json)
@@ -1849,27 +1845,7 @@ function registerIpc() {
     if (typeof url === 'string' && url.startsWith('https://help.steampowered.com/')) shell.openExternal(url);
     return true;
   });
-  handle('investments:csmoneyPreview', async () => {
-    if (marketImportRunning) throw new Error('An import is already running.');
-    marketImportRunning = true;
-    try {
-      const dir = path.join(app.getPath('userData'), 'site-captures');
-      const capture = await captureSite('csmoney', { dir, log });
-      const r = parseCsmoneyCaptures(await readCsmoneyCaptures(dir));
-      const preview = await investments.previewSite(r.receipts, { source: s().inventory.source });
-      log(
-        `CS.Money import: recorded=${capture.count}, offers=${r.offers}, receipts=${r.receipts.length}, new=${preview.receipts.length}, declined=${r.skipped.declined}, other=${r.skipped.other}, complete=${r.complete}`
-      );
-      return { ...preview, recorded: capture.count, offers: r.offers, skipped: r.skipped, complete: r.complete };
-    } finally {
-      marketImportRunning = false;
-    }
-  });
-  handle('investments:csmoneyImport', async selection => {
-    const counts = await investments.importStore(selection, { where: CSMONEY_WHERE });
-    log(`CS.Money import: added=${counts.added}, receipts=${counts.receipts}, skipped=${counts.skipped}`);
-    return counts;
-  });
+
   handle('investments:captureSite', async key => {
     const result = await captureSite(key, { dir: path.join(app.getPath('userData'), 'site-captures'), log });
     if (result.file) shell.showItemInFolder(result.file);
@@ -1932,13 +1908,7 @@ function registerIpc() {
   handle('replay3d:open', opts => replay3d.open(opts));
   handle('replay3d:build', () => replay3d.build(line => send('replay3d:progress', line)));
   handle('hltv:refresh', () => hltv.refresh({ log: (...a) => log(...a), onProgress: p => send('hltv:progress', p) }));
-  // FACEIT level and Elo: the signed-in account, else the nickname typed on the profile card.
-  handle('faceit:player', async nickname => {
-    if (typeof nickname === 'string') settings.update({ faceit: { lookup: nickname.trim().slice(0, 40) } });
-    const name = s().faceit.lookup || s().faceit.nickname;
-    if (!name) return { nickname: '', player: null };
-    return { nickname: name, player: await faceitLib.player(name) };
-  });
+
   handle('aim:batch', (action, steamid) => {
     if (action === 'start' && !aimBatch) runAimBatch(steamid).catch(e => log('aim batch failed', e.message));
     if (action === 'cancel' && aimBatch) aimBatch.cancelled = true;
@@ -2163,27 +2133,11 @@ function registerIpc() {
     return true;
   });
 
-  handle('downloads:list', () => ({ ...downloader.list(), community: communityState, faceit: faceitInfo() }));
+  handle('downloads:list', () => ({ ...downloader.list(), community: communityState }));
   handle('downloads:check', () => checkMatches(true));
   handle('downloads:get', id => {
-    const m = downloader.state.matches.find(x => x.id === id);
-    if (m?.source === 'faceit') openFaceitRoom(m);
-    else downloader.enqueue(id);
+    downloader.enqueue(id);
     return downloader.list();
-  });
-  handle('faceit:signIn', async () => {
-    const account = await faceitLib.signIn(log);
-    if (!account) return null;
-    settings.update({ faceit: { playerId: account.id, nickname: account.nickname } });
-    faceitState = 'ok';
-    return account;
-  });
-  handle('faceit:signOut', async () => {
-    await faceitLib.signOut();
-    settings.update({ faceit: { playerId: '', nickname: '' } });
-    faceitState = 'signedOut';
-    log('signed out of FACEIT (button)');
-    return true;
   });
   handle('community:signIn', async () => {
     const ok = await signIn(log);
@@ -3073,71 +3027,19 @@ async function checkMatches(manual) {
           throw e;
         }
       },
-      gc: cs2Open || recorder ? null : () => fetchGcMatches(env),
-      faceit: s().faceit.playerId
-        ? async () => {
-            try {
-              const known = id => downloader.state.matches.find(m => m.id === id);
-              const entries = await faceitLib.fetchMatches(s().faceit.playerId, known);
-              faceitState = 'ok';
-              return entries;
-            } catch (e) {
-              if (e.signedOut) faceitState = 'signedOut';
-              throw e;
-            }
-          }
-        : null
+      gc: cs2Open || recorder ? null : () => fetchGcMatches(env)
     }
   });
   if (cs2Open) r.notes.push('Valve match list skipped while CS2 is open.');
   log(
-    `check: ${r.matches.length} matches, ${r.newCount} new, community=${communityState}, faceit=${faceitState}${r.notes.length ? ', notes: ' + r.notes.join(' | ') : ''}`
+    `check: ${r.matches.length} matches, ${r.newCount} new, community=${communityState}${r.notes.length ? ', notes: ' + r.notes.join(' | ') : ''}`
   );
   existingCache.clear();
   if (!manual && r.newCount) send('downloads:update', { found: r.newCount });
-  // New FACEIT demos need your click on FACEIT's page: say so outside the app too.
-  const fresh = r.matches.filter(m => m.source === 'faceit' && m.status === 'available' && r.newIds.includes(m.id));
-  if (!manual && fresh.length && s().autoProcess.notify) notifyFaceit(fresh);
-  return { ...r, community: communityState, faceit: faceitInfo() };
+  return { ...r, community: communityState };
 }
-
-function faceitInfo() {
-  const f = s().faceit;
-  return { state: f.playerId ? faceitState : 'signedOut', nickname: f.nickname };
-}
-
-function openFaceitRoom(m) {
-  if (!m.url) throw new Error('FACEIT no longer has a demo for this match.');
-  downloader.externalStep(m.id, { waiting: true });
-  faceit.open(m);
-}
-
-function notifyFaceit(list) {
-  if (!Notification.isSupported()) {
-    if (win && !win.isDestroyed()) win.flashFrame(true);
-    return;
-  }
-  const m = list[0];
-  const title =
-    list.length > 1
-      ? `${list.length} new FACEIT matches`
-      : `New FACEIT match${m.mapLabel ? ` · ${m.mapLabel}` : ''}${m.score?.length === 2 ? ` ${m.score[0]}:${m.score[1]}` : ''}`;
-  const n = new Notification({
-    title,
-    body: 'Click, then press "Watch demo" on FACEIT: DemoLab reads it as soon as it arrives.',
-    icon: auto.icon || undefined
-  });
-  n.on('click', () => {
-    try {
-      openFaceitRoom(m);
-    } catch (e) {
-      log('FACEIT room:', e.message);
-    }
-  });
-  n.show();
-}
-
-// HLAE has to keep up with CS2 updates: look for a newer release at startup and every 6 hours.
+// HLAE has to keep up with CS2 updates: compare the installed copy with the pinned release at startup
+// and every 6 hours, and let the user install that verified release.
 let hlaeLatest = null;
 async function checkHlaeUpdate(manual) {
   hlaeLatest = await hlae.latestRelease();
@@ -3281,22 +3183,6 @@ app.whenReady().then(() => {
     },
     findExisting
   });
-  faceit = new faceitLib.Faceit({
-    dir: () => downloader.replaysDir(),
-    log,
-    onProgress: (id, received, total) => downloader.externalStep(id, { received, total }),
-    onDone: (id, file) => downloader.externalStep(id, { done: file }),
-    onError: (id, message) => downloader.externalStep(id, { failed: message }),
-    onClosed: id => downloader.externalStep(id, { closed: true })
-  });
-  if (s().faceit.playerId)
-    faceitLib
-      .me()
-      .then(a => {
-        faceitState = a ? 'ok' : 'signedOut';
-        log('startup - FACEIT:', faceitState);
-      })
-      .catch(() => {});
   watchCookies(log);
   loginCookieSummary()
     .then(c => log('startup - Steam login cookies:', c))

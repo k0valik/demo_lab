@@ -104,29 +104,7 @@ function ivStoreImport(retried = false) {
     });
 }
 
-// CS.Money import: opens cs.money in its own window (lib/siteCapture.js) and records the trade-history pages
-// the user scrolls through. On close, that recording and every earlier one are read for purchases (exact
-// price per item, in USD) and shown in the same review as the CS2 store. Nothing is added before "Import".
-function ivCsmoneyImport() {
-  const st = state.invest;
-  if (st.importing) return;
-  st.importing = 'Sign in to CS.Money, open your trade history and scroll to the bottom, then close the site window…';
-  renderInvestments();
-  let preview = null;
-  api
-    .investmentCsmoneyPreview()
-    .then(r => {
-      preview = r;
-    })
-    .catch(e => toast(e.message, 'error'))
-    .finally(() => {
-      st.importing = null;
-      renderInvestments();
-      if (preview) ivStoreReview(preview, IV_SOURCES.csmoney);
-    });
-}
-
-// What differs between the review of CS2 store receipts and of CS.Money purchases.
+// What differs between the review of CS2 store receipts and other imports.
 const IV_SOURCES = {
   store: {
     title: 'CS2 store purchases',
@@ -148,25 +126,6 @@ const IV_SOURCES = {
       c.added
         ? `Imported from the CS2 store: ${fmtNum(c.added)} item${c.added === 1 ? '' : 's'} in ${fmtNum(c.receipts)} purchase${c.receipts === 1 ? '' : 's'}`
         : 'CS2 store: nothing new to import'
-  },
-  csmoney: {
-    title: 'CS.Money purchases',
-    import: selection => api.investmentCsmoneyImport(selection),
-    empty: p =>
-      p.offers
-        ? `CS.Money: nothing new (${fmtNum(p.already)} purchase${p.already === 1 ? '' : 's'} already imported)`
-        : 'No CS.Money purchase was recorded. Open your trade history on cs.money and scroll it before closing the window.',
-    intro: p => [
-      `${fmtNum(p.receipts.length)} CS.Money purchase${p.receipts.length === 1 ? '' : 's'} not imported yet${p.already ? ` (${fmtNum(p.already)} already imported)` : ''}. `,
-      'Prices are what CS.Money charged per item, in US dollars. Tick what you want to follow.'
-    ],
-    partial: () =>
-      'The end of your trade history was not reached, so older purchases may be missing. Import again and scroll your history to the bottom to add them.',
-    left: p => [p.skipped?.declined && `${p.skipped.declined} declined`, p.skipped?.other && `${p.skipped.other} of an unknown kind`],
-    done: c =>
-      c.added
-        ? `Imported from CS.Money: ${fmtNum(c.added)} item${c.added === 1 ? '' : 's'} in ${fmtNum(c.receipts)} purchase${c.receipts === 1 ? '' : 's'}`
-        : 'CS.Money: nothing new to import'
   }
 };
 
@@ -187,8 +146,7 @@ const IV_NOTES = {
   name: 'not on the price list under this name',
   tracked: 'a line with this item and date is already in your list',
   uneven: 'the total does not divide into whole cents',
-  protected: 'still under Steam trade protection, so it can be reversed',
-  typed: 'you already added this item by hand as bought on CS.Money: tick it only if that line is another purchase'
+  protected: 'still under Steam trade protection, so it can be reversed'
 };
 
 function ivStoreReview(p, src = IV_SOURCES.store) {
@@ -202,7 +160,7 @@ function ivStoreReview(p, src = IV_SOURCES.store) {
   const rows = p.receipts.map(r => ({
     r,
     edit: r.needs.length > 0 || r.notes.includes('name'),
-    on: !r.needs.length && r.shop && !r.notes.includes('tracked') && !r.notes.includes('typed'),
+    on: !r.needs.length && r.shop && !r.notes.includes('tracked'),
     date: r.date || '',
     currency: r.currency || '',
     lines: (r.lines.length ? r.lines : [{ name: '', qty: 1, unit: null, icon: null }]).map(l => {
@@ -555,7 +513,6 @@ const IV_WHERE = ['Steam Market', 'CS2 Store', 'Skinport', 'CSFloat', 'Buff163',
 const IV_IMPORTS = [
   { value: 'market', label: 'Steam Market buys and sales' },
   { value: 'store', label: 'CS2 store purchases' },
-  { value: 'csmoney', label: 'CS.Money purchases' },
   ...[
     ['csfloat', 'CSFloat'],
     ['skinport', 'Skinport']
@@ -603,14 +560,7 @@ function renderInvestments() {
           cls: 'btn iv-import',
           right: true,
           noun: 'sources',
-          onpick: v =>
-            v.startsWith('cap:')
-              ? ivCapture(v.slice(4))
-              : v === 'store'
-                ? ivStoreImport()
-                : v === 'csmoney'
-                  ? ivCsmoneyImport()
-                  : ivImport()
+          onpick: v => (v.startsWith('cap:') ? ivCapture(v.slice(4)) : v === 'store' ? ivStoreImport() : ivImport())
         });
   if (!d) {
     return page(
