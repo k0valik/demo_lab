@@ -18,6 +18,7 @@ Pin exact versions for everything:
 - **GitHub Actions:** pin actions by full commit SHA; pin Node/tool versions explicitly in workflows.
 - **Docker images:** pin by digest if/when used.
 - **ffmpeg/other external binaries:** record exact version/checksum in release metadata where feasible; bundled ffmpeg should be reproducible.
+- **Build/release tooling:** exact-pin `electron-builder`, Node/pnpm and SHA-pin release/attestation actions; build release artifacts from the tagged repo checkout on GitHub Windows runners; use GitHub OIDC build provenance/attestations (ADR-0018).
 - **Map geometry assets:** record the awpy-data release/hash when downloaded; do not silently accept unverified archives.
 
 Automated update tools (Dependabot, ADR-0003) may open PRs, but they must update the exact pin and pass CI. No ranges are reintroduced by update automation. Dependabot's `cooldown.default-days: 7` matches the lockfile release-age policy.

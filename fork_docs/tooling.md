@@ -43,6 +43,7 @@ This repo was not fully bootstrapped upstream; these are the baseline tools adde
 - Matrix: `ubuntu-latest` and `windows-latest`; Node `22.12.0` exact; `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
 - Actions pinned by commit SHA: `actions/checkout@v7.0.1`, `pnpm/action-setup@v6.1.1`, `actions/setup-node@v7.2.0`.
 - Steps: `pnpm install --frozen-lockfile` then `pnpm run check`; separate `audit` job runs `pnpm audit --audit-level high`.
+- Planned release workflow (ADR-0018): on `v*` tags, build the NSIS installer on `windows-latest`, attest artifacts with GitHub OIDC build provenance, publish a GitHub Release on `k0valik/demo_lab` (not implemented yet).
 
 ## Git push / credentials
 

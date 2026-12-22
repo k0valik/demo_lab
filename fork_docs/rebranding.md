@@ -24,9 +24,10 @@ Goal: make this clearly `k0valik`'s fork and remove the ability for upstream rel
 ### Auto-update / release (mandatory)
 
 - `src/lib/updater.js`: comment, `REPO = 'Ze-Chr0ME/demo_lab'`, User-Agent `cs2-demolab`.
-- `scripts/release.js`: comment, `REPO` import from updater, release title.
+- `scripts/release.js`: comment, `REPO` import from updater, release title; retire/rework for CI/tag-driven releases (ADR-0018) instead of local working-tree publishes.
 - `src/main.js`: update IPC handlers, `will-quit` auto-install, `shell:github` URL.
 - Decide whether to keep self-update at all. Given few users, disabling it is simpler and avoids supply-chain/upstream coupling; if kept, verify release asset digest and point only at `k0valik/demo_lab`. Current preference: disable/remove.
+- Planned release path: Windows GitHub Actions workflow on `v*` tags builds the installer on GitHub runners and attests artifacts with GitHub OIDC build provenance; publish GitHub Release on `k0valik/demo_lab` (ADR-0018, [`packaging-release.md`](packaging-release.md)). Final display name/appId/artifact names must be settled before the first release.
 
 ### Runtime naming / paths
 

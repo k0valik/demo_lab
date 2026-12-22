@@ -87,7 +87,7 @@ Key implications:
 ## Build / release / tests
 
 - `scripts/dist.js` — electron-builder NSIS Windows installer; copies local `ffmpeg.exe` into `build/ffmpeg`.
-- `scripts/release.js` — builds and publishes a GitHub release via `gh` to updater `REPO`.
+- `scripts/release.js` — currently builds and publishes a GitHub release via `gh` to updater `REPO` (upstream); to be retired/reworked for CI tag-driven releases with GitHub OIDC verified-build attestations (ADR-0018).
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
