@@ -3,6 +3,7 @@ tools/
 dist/
 build/ffmpeg/
 replay/target/
+.ai-jail
 
 # Local CS2 demo corpus (user-provided; never commit real demos)
 /demos/
