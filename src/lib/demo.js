@@ -4,7 +4,8 @@
 //  - events: damage, shots, flashes, grenades, bomb, with positions. Used by the scoreboard and heatmap.
 // Raw facts are stored rather than finished stats, so new stats can be computed from the cache
 // without parsing the demo again. Bump DATA_VERSION only when the extracted facts themselves change.
-const parser = require('./parser');
+const parser = require('./parserAdapter');
+const { checkParseHealth } = require('./parseHealth');
 
 const DATA_VERSION = 3;
 const TEAM_LETTER = { 2: 'T', 3: 'CT' };
@@ -245,14 +246,15 @@ function extractDemo(file) {
 
   const core = {
     version: DATA_VERSION,
-    map: header.map_name,
-    server: header.server_name,
+    map: header.map,
+    server: header.server,
     tickrate: 64,
     players: Object.entries(players).map(([steamid, name]) => ({ steamid, name })),
     rounds,
     kills
   };
-  return { core, events: { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb, bulletDamage } };
+  const eventData = { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb, bulletDamage };
+  return { core, events: eventData, health: checkParseHealth({ header, rawEvents: live, core, events: eventData }) };
 }
 
 module.exports = { extractDemo, DATA_VERSION };

@@ -103,6 +103,29 @@ test('main-process notification, dialog and error strings are translated', () =>
   assert.equal(tr.tr('{n} highlight to clip', { n: 1 }), '1 highlight klippelhető');
   assert.equal(tr.tr('{n} of {total} deaths: {hint}', { n: 2, total: 5, hint: tr.tr('died alone') }), '2 / 5 halál: egyedül halt meg');
   assert.equal(tr.tr('Open it in DemoLab'), 'Nyisd meg a DemoLabban');
+  assert.equal(tr.tr('Diagnostics copied'), 'Diagnosztika másolva');
+  assert.equal(tr.tr('Demo parser warning'), 'Demó parser figyelmeztetés');
+  assert.equal(
+    tr.tr('A demo may not have been read correctly. Check the parser warning in the top bar.'),
+    'Lehet, hogy egy demót nem sikerült megfelelően beolvasni. Nézd meg a parser figyelmeztetést a felső sávban.'
+  );
+  for (const code of [
+    'missing_map',
+    'no_players',
+    'no_rounds',
+    'no_kills',
+    'missing_events',
+    'missing_event_fields',
+    'no_damage',
+    'no_shots',
+    'missing_event_shape',
+    'missing_kill_fields',
+    'missing_round_fields',
+    'missing_rosters',
+    'missing_player_fields'
+  ]) {
+    assert(entries[`parserHealth.${code}`], `parser health issue ${code} is localized`);
+  }
   for (const hint of [
     'died alone',
     'not traded',
@@ -131,7 +154,7 @@ test('static HTML labels and literal trKey calls exist in the catalog', () => {
   ]) {
     assert(entries[key], `keyed string ${key} exists`);
   }
-  for (const file of ['app.js', 'i18n.js']) {
+  for (const file of ['app.js', 'i18n.js', 'parserHealth.js']) {
     const source = fs.readFileSync(path.join(root, 'src', 'renderer', file), 'utf8');
     for (const match of source.matchAll(/trKey\(\s*['"]([^'"]+)['"]/g)) {
       assert(entries[match[1]], `${file} key ${match[1]} exists`);

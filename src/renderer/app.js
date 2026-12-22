@@ -174,6 +174,7 @@ function applyLanguage() {
   UI_LOCALE = lang === 'hu' ? 'hu-HU' : 'en-GB';
   rtf = new Intl.RelativeTimeFormat(lang === 'hu' ? 'hu' : 'en', { numeric: 'auto' });
   I18n.applyStatic(document);
+  if (globalThis.ParserHealth) ParserHealth.render();
   const btn = $('#langBtn');
   if (!btn) return;
   const next = lang === 'hu' ? 'en' : 'hu';

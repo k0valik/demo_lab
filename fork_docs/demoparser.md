@@ -10,6 +10,13 @@ Status: implemented pin + dual-OS CI build path (ADR-0006). Current state: `vend
 - Vetting: binary imports only standard Win32/CRT/bcrypt/advapi/ntdll APIs, exports only `napi_register_module_v1`, no network/process/registry APIs or suspicious URLs/commands; looks like a normal Rust N-API build. Still an unverified prebuilt binary — replace it.
 - The parser is a Rust crate + NAPI binding (`LaihoE/demoparser`), not a Go/JS parser. A ChatGPT suggestion to switch to `demoinfocs-golang` v6 was considered; it is **not** being adopted now.
 
+## First slice + compatibility watchdog (implemented)
+
+- `src/lib/parserAdapter.js` is the thin first slice of the seam: core extraction (`demo.js`) and worker header reads go through it. It normalizes the header (`map`, `server`, `patchVersion`, `gameDirectory`, `demoVersion`), exposes parser source/build (`vendor/demoparser2/BASE_COMMIT`), and forwards the raw `parseEvents`/`parseTicks`/`parsePlayerInfo` calls. Other lazy passes (`rounds.js`, `track.js`, `integrity.js`, `killMoves.js`, `playerMeta.js`, `drillStats.js`) still call `parser.js` directly and should migrate one at a time when touched; there is no big-bang rewrite.
+- `src/lib/parseHealth.js` checks extraction results for silent/partial breakage after a successful parse: missing core facts (players/rounds/kills/rosters), missing expected events (`round_start`, `round_freeze_end`, `round_end`, `player_death`, `player_hurt`, `weapon_fire`), missing/changed raw event fields, missing extracted event arrays, and empty normalized combat facts. Healthy demos pass; failures and warnings are keyed by extraction version + parser build in `demo-data/health.json`, so a parser bump invalidates old warnings just like failures.
+- Hard parse errors (including worker errors) and health warnings are combined in `parserHealthState` and surfaced in `src/renderer/parserHealth.js`: a persistent localized top-bar warning pill/popover listing affected demos, CS2 build fingerprint, parser build and issue details, a localized toast plus native notification when a new issue appears, and a “Copy diagnostics” report. Diagnostics are local-only; the app does not poll upstream demoparser or upload reports.
+- The first slice deliberately leaves `DATA_VERSION` unchanged (raw fact shapes are unchanged); health is separate metadata. A future schema change still follows the normal data-version bump.
+
 ## Decision: keep Rust NAPI initially, add an adapter seam
 
 - Keep the existing Rust NAPI parser (`@laihoe/demoparser2`/vendored `.node`) for the initial fork. Do not rewrite parsing in Go or build a standalone Rust executable now.
@@ -44,4 +51,4 @@ Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `https://github.com/L
 - Which upstream commit/version is needed for the current CS2 build at implementation time?
 - Rush support is dropped; the parser patch surface is gone.
 - The `.node` binary is built in Windows CI and its SHA-256 is pinned in `vendor/demoparser2/SHA256SUM`.
-- What exact normalized schema/adapter interface should `parser/` expose? Keep it thin and shaped around existing `demo.js` needs first.
+- First slice landed around core extraction (`demo.js`) and worker header reads; remaining question: which normalized shapes to expose for the lazy passes (`rounds`, `track`, `integrity`, `moves`, `meta`, `drill`) as each is migrated behind `parserAdapter.js`.

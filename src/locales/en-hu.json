@@ -11424,5 +11424,112 @@
       "en": "Only available on Windows. Steam Community match history still works here; automatic checking is off.",
       "hu": "Csak Windowson érhető el. A Steam Community meccstörténet itt is működik; az automatikus ellenőrzés ki van kapcsolva."
     }
+  },
+  "parserHealth": {
+    "_note": "Parser compatibility warnings: a demo parsed but looked incomplete, or the parser could not read it. CS2 updates can change event names/fields silently.",
+    "pill": {
+      "en": "Parser warning",
+      "hu": "Parser figyelmeztetés"
+    },
+    "pillTitle": {
+      "en": "A demo may not have been read correctly. Click for details.",
+      "hu": "Lehet, hogy egy demót nem sikerült megfelelően beolvasni. Kattints a részletekért."
+    },
+    "title": {
+      "en": "Demo parser warning",
+      "hu": "Demó parser figyelmeztetés"
+    },
+    "summary": {
+      "en": "Some demos may not have been read correctly. CS2 may have updated and DemoLab’s parser may need an update. Send these details to k0valik.",
+      "hu": "Lehet, hogy néhány demót nem sikerült megfelelően beolvasni. A CS2 frissülhetett, és a DemoLab parserének frissítésre lehet szüksége. Küldd el ezeket a részleteket k0valiknak."
+    },
+    "notify": {
+      "en": "A demo may not have been read correctly. CS2 may have updated — DemoLab’s parser may need an update.",
+      "hu": "Lehet, hogy egy demót nem sikerült megfelelően beolvasni. A CS2 frissülhetett – a DemoLab parserének frissítésre lehet szüksége."
+    },
+    "toast": {
+      "en": "A demo may not have been read correctly. Check the parser warning in the top bar.",
+      "hu": "Lehet, hogy egy demót nem sikerült megfelelően beolvasni. Nézd meg a parser figyelmeztetést a felső sávban."
+    },
+    "failure": {
+      "en": "Could not be read",
+      "hu": "Nem sikerült beolvasni"
+    },
+    "warning": {
+      "en": "Read with warnings",
+      "hu": "Figyelmeztetésekkel beolvasva"
+    },
+    "patch": {
+      "en": "CS2 build {version}",
+      "hu": "CS2 build {version}"
+    },
+    "parserLine": {
+      "en": "Parser: {source} · {build}",
+      "hu": "Parser: {source} · {build}"
+    },
+    "copy": {
+      "en": "Copy diagnostics",
+      "hu": "Diagnosztika másolása"
+    },
+    "copied": {
+      "en": "Diagnostics copied",
+      "hu": "Diagnosztika másolva"
+    },
+    "openMatches": {
+      "en": "Open Matches",
+      "hu": "Meccsek megnyitása"
+    },
+    "missing_map": {
+      "en": "Map name is missing",
+      "hu": "Hiányzik a map neve"
+    },
+    "no_players": {
+      "en": "No players were read",
+      "hu": "Nem sikerült játékost beolvasni"
+    },
+    "no_rounds": {
+      "en": "No rounds were read",
+      "hu": "Nem sikerült roundot beolvasni"
+    },
+    "no_kills": {
+      "en": "No kills were read",
+      "hu": "Nem sikerült killt beolvasni"
+    },
+    "missing_events": {
+      "en": "Missing expected events: {events}",
+      "hu": "Hiányzó várt események: {events}"
+    },
+    "missing_event_fields": {
+      "en": "Missing or changed fields in {event}: {fields}",
+      "hu": "Hiányzó vagy megváltozott mezők: {event} ({fields})"
+    },
+    "no_damage": {
+      "en": "Damage events could not be read",
+      "hu": "Nem sikerült beolvasni a sebzés eseményeket"
+    },
+    "no_shots": {
+      "en": "Shots could not be read",
+      "hu": "Nem sikerült beolvasni a lövéseket"
+    },
+    "missing_event_shape": {
+      "en": "Event data is missing: {fields}",
+      "hu": "Hiányzó eseményadatok: {fields}"
+    },
+    "missing_kill_fields": {
+      "en": "Kill data is missing: {fields}",
+      "hu": "Hiányzó kill adatok: {fields}"
+    },
+    "missing_round_fields": {
+      "en": "Round data is missing: {fields}",
+      "hu": "Hiányzó round adatok: {fields}"
+    },
+    "missing_rosters": {
+      "en": "Round rosters are missing",
+      "hu": "Hiányoznak a roundok játékoslistái"
+    },
+    "missing_player_fields": {
+      "en": "Player data is missing: {fields}",
+      "hu": "Hiányzó játékosadatok: {fields}"
+    }
   }
 }

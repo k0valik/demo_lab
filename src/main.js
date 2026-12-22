@@ -29,6 +29,8 @@ const { Library } = require('./lib/library');
 const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
 const { buildHighlights, weaponName } = require('./lib/highlights');
 const { DATA_VERSION } = require('./lib/demo');
+const { buildParserHealthState } = require('./lib/parseHealth');
+const { parserBuild } = require('./lib/parserAdapter');
 const { DemoStore } = require('./lib/store');
 const { buildMatchStats } = require('./lib/stats');
 const { buildWeapons } = require('./lib/weapons');
@@ -306,16 +308,6 @@ function readCache(file) {
   return store.readCore(store.idOf(file));
 }
 
-// Which demo parser build ships (see src/lib/parser.js), read without loading it: demos it rejected
-// are tried again once the build changes.
-function parserBuild() {
-  try {
-    return fs.readFileSync(path.join(__dirname, '..', 'vendor', 'demoparser2', 'BASE_COMMIT'), 'utf8').trim();
-  } catch {
-    return '';
-  }
-}
-
 function failMessage(f) {
   return /^rush/i.test(f.map || '')
     ? `This Rush match (${f.map}) could not be read (${f.error}), so its highlights can't be found.`
@@ -334,6 +326,45 @@ function parserThreads(lowEnd) {
 // Demos are parsed one at a time so a full rescan never runs several parsers at once.
 let parseQueue = Promise.resolve();
 const parsing = new Map(); // id -> pending job, so two callers share one parse
+function parserHealthState() {
+  return buildParserHealthState({
+    demos: scanDemos(),
+    getFailure: id => store.failure(id),
+    getHealth: id => store.health(id),
+    parser: { source: parserSource(), build: parserBuild() }
+  });
+}
+
+let parserHealthNotifyAt = 0;
+function notifyParserHealth() {
+  const now = Date.now();
+  if (now - parserHealthNotifyAt < 60000) return;
+  parserHealthNotifyAt = now;
+  if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true);
+  if (!win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
+  const n = new Notification({
+    title: trMain('Demo parser warning'),
+    body: trMain('A demo may not have been read correctly. CS2 may have updated — DemoLab’s parser may need an update.'),
+    icon: auto.icon || undefined,
+    silent: false
+  });
+  n.on('click', () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    send('parserHealth:open', {});
+  });
+  n.show();
+}
+
+function emitParserHealth(added = []) {
+  const state = parserHealthState();
+  send('parserHealth:update', { ...state, added });
+  if (added.length) notifyParserHealth();
+  return state;
+}
+
 function parseDemo(file) {
   const id = store.idOf(file);
   const cached = store.readCore(id);
@@ -349,15 +380,31 @@ function parseDemo(file) {
           w.once('message', msg => {
             w.terminate();
             if (!msg.ok) {
-              const f = { map: msg.map, error: msg.error };
+              const f = {
+                map: msg.map,
+                error: msg.error,
+                ...(msg.header ? { patchVersion: msg.header.patchVersion, gameDirectory: msg.header.gameDirectory } : {})
+              };
               store.setFailure(id, f);
               log('parse failed', path.basename(file), msg.map || '', msg.error);
+              emitParserHealth([`failure:${id}`]);
               return reject(new Error(failMessage(f)));
             }
             store.write(id, msg.data);
+            const health = msg.data.health;
+            if (health?.level === 'warn') {
+              log('parse health warning', path.basename(file), (health.issues || []).map(issue => issue.code).join(','));
+            }
+            emitParserHealth(health?.level === 'warn' ? [`warning:${id}`] : []);
             resolve(msg.data.core);
           });
-          w.once('error', reject);
+          w.once('error', err => {
+            const f = { map: null, error: String((err && err.message) || err) };
+            store.setFailure(id, f);
+            log('parse worker error', path.basename(file), f.error);
+            emitParserHealth([`failure:${id}`]);
+            reject(new Error(failMessage(f)));
+          });
         })
     )
     .finally(() => parsing.delete(id));
@@ -1730,8 +1777,8 @@ function registerIpc() {
     return r.canceled ? null : r.filePaths[0];
   });
 
-  handle('demos:list', () =>
-    scanDemos().map(d => {
+  handle('demos:list', () => {
+    const list = scanDemos().map(d => {
       const data = store.readCore(d.id);
       let summary = null;
       if (data) {
@@ -1746,8 +1793,11 @@ function registerIpc() {
       }
       const failure = store.failure(d.id);
       return { ...d, summary, failure: failure && { map: failure.map } };
-    })
-  );
+    });
+    emitParserHealth();
+    return list;
+  });
+  handle('parserHealth:get', () => parserHealthState());
 
   // Every highlight for a player across parsed demos, counting copied demos once.
   handle('highlights:all', steamid => {
@@ -2163,6 +2213,7 @@ function registerIpc() {
   handle('demo:rename', (file, name) => {
     const id = store.idOf(file);
     store.setName(id, name);
+    emitParserHealth();
     return store.name(id);
   });
 

@@ -5,6 +5,7 @@
 //   index.json        path|size|mtime -> demo id, so ids don't need re-hashing on every scan
 //   names.json        demo id -> custom name shown in the UI
 //   failures.json     demo id -> { version, map, error } for demos the parser rejected
+//   health.json       demo id -> { version, parser, level, issues, header } for demos that parsed with warnings
 //   derived.json      demo id|steamid -> per-player match summary (overview), rebuilt when its version changes
 //   <id>.json         core data: rounds, rosters, kills (highlights, lists, duplicate detection)
 //   <id>.events.json  damage, shots, flashes, grenades, bomb (scoreboard, heatmap)
@@ -71,6 +72,7 @@ class DemoStore {
     this.index = new JsonFile(path.join(this.dir, 'index.json'));
     this.names = new JsonFile(path.join(this.dir, 'names.json'));
     this.failures = new JsonFile(path.join(this.dir, 'failures.json'));
+    this.healthFile = new JsonFile(path.join(this.dir, 'health.json'));
     this.derivedFile = new JsonFile(path.join(this.dir, 'derived.json'));
     this.core = new Map(); // id -> core data (small, all demos stay in memory)
     this.events = new Map(); // id -> events data (bigger, only the last few)
@@ -82,6 +84,7 @@ class DemoStore {
     this.index.flush();
     this.names.flush();
     this.failures.flush();
+    this.healthFile.flush();
     this.derivedFile.flush();
   }
 
@@ -121,7 +124,7 @@ class DemoStore {
     return data;
   }
 
-  write(id, { core, events, rounds, moves, meta }) {
+  write(id, { core, events, rounds, moves, meta, health }) {
     fs.writeFileSync(path.join(this.dir, `${id}.events.json`), JSON.stringify(events));
     if (rounds) fs.writeFileSync(this.roundsFile(id), JSON.stringify(rounds));
     if (moves) fs.writeFileSync(this.movesFile(id), JSON.stringify(moves));
@@ -130,11 +133,14 @@ class DemoStore {
     this.core.set(id, core);
     this.events.delete(id);
     this.failures.set(id, undefined);
+    if (health) this.setHealth(id, health);
+    else this.healthFile.set(id, undefined);
   }
 
   forget(id) {
     this.core.delete(id);
     this.events.delete(id);
+    this.healthFile.set(id, undefined);
     fs.rmSync(path.join(this.dir, `${id}.json`), { force: true });
   }
 
@@ -146,6 +152,16 @@ class DemoStore {
   }
   setFailure(id, info) {
     this.failures.set(id, { version: this.version, parser: this.parser, ...info });
+  }
+
+  // A parse that succeeded but produced suspicious/incomplete facts. Ignored once the extraction code
+  // or the parser build changes, just like failures.
+  health(id) {
+    const h = this.healthFile.get(id);
+    return h && h.version === this.version && h.parser === this.parser ? h : null;
+  }
+  setHealth(id, health) {
+    this.healthFile.set(id, { version: this.version, parser: this.parser, ...health });
   }
 
   // Values computed from the stored facts, so they are never stale: the key includes both versions.

@@ -20,9 +20,11 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 ### Demo pipeline (core)
 
 - `parser.js` — loads vendored `vendor/demoparser2/demoparser2.win32-x64-msvc.node` if present, else npm `@laihoe/demoparser2`; `DEMOLAB_PARSER=npm` forces npm. `BASE_COMMIT` is `857808f`; built in Windows CI (`parser.yml`).
-- `demo.js` — one parser pass into `core` (map, players, rounds, kills) and `events` (damage, shots, flashes, grenades, bomb/defuse events, compact `bulletDamage` rows).
+- `parserAdapter.js` — thin first slice of the parser seam: normalized header/version fingerprint, parser identity, and forwarded core parser calls for `demo.js`/worker header reads; remaining lazy passes still call `parser.js` directly until migrated.
+- `parseHealth.js` — silent/partial parse-breakage checks and main-process health-state aggregation; warnings/failures feed the top-bar parser health UI.
+- `demo.js` — one parser pass into `core` (map, players, rounds, kills) and `events` (damage, shots, flashes, grenades, bomb/defuse events, compact `bulletDamage` rows), plus a `health` result.
 - `parseWorker.js` — worker entry: default parse plus `track`, `integrity`, `rounds`, `moves`, `meta`, `drill`, `ticks`, `flights` modes.
-- `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures. Raw facts and derived caches are separate; pass versions invalidate stale extras.
+- `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures/health. Raw facts and derived caches are separate; pass versions invalidate stale extras.
 - `stats.js`, `profile.js`, `weapons.js`, `economy.js`, `rounds.js`, `deaths.js`, `heat.js`, `utilityStats.js`, `highlights.js`, `killMoves.js`, `playerMeta.js`, `crosshair.js`, `aim.js`, `integrity.js`, `track.js`, `sight.js`, `geometry.js` — analysis and derived facts.
 - `geometry.js` — downloads awpy-data map meshes (SHA-256 checked when manifest provides it) for line-of-sight checks; static collision geometry only (no smokes/doors/penetration).
 - `replay3d.js` — launches/builds `replay/` Rust Dust II viewer (`dust-replay.exe`); upstream WIP, `models.rs` does not compile per commit message; inherited/frozen feature (ADR-0015).
@@ -60,7 +62,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads GitHub release installer from upstream `Ze-Chr0ME/demo_lab`, sha256 if provided, runs installer silently on quit/restart. **Must repoint or disable** (disable preferred).
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
-- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `highlights.js`, `insights.js`, `review.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
+- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `highlights.js`, `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
 
 ## Intended analysis/review pipeline
 

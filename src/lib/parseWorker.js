@@ -1,5 +1,6 @@
 const { parentPort, workerData } = require('worker_threads');
 const { extractDemo } = require('./demo');
+const parser = require('./parserAdapter');
 const { extractRounds } = require('./rounds');
 const { extractKillMoves } = require('./killMoves');
 const { extractTrack, packTrack, flightsHelper } = require('./track');
@@ -42,7 +43,7 @@ if (workerData.mode === 'ticks') {
   }
 } else if (workerData.mode === 'drill') {
   try {
-    const map = require('./parser').parseHeader(workerData.file).map_name;
+    const map = parser.parseHeader(workerData.file).map;
     const geometry = workerData.geometryDir ? loadGeometry(workerData.geometryDir, map) : null;
     parentPort.postMessage({ ok: true, data: analyzeSession(workerData.file, { me: workerData.me, geometry, parts: workerData.parts }) });
   } catch (err) {
@@ -83,9 +84,12 @@ if (workerData.mode === 'ticks') {
   } catch (err) {
     // The header usually still reads fine and tells us which map/mode broke the parser.
     let map = null;
+    let header = null;
     try {
-      map = require('./parser').parseHeader(workerData.file).map_name;
+      const h = parser.parseHeader(workerData.file);
+      map = h.map;
+      header = { map: h.map, patchVersion: h.patchVersion, gameDirectory: h.gameDirectory, demoVersion: h.demoVersion };
     } catch {}
-    parentPort.postMessage({ ok: false, error: String((err && err.message) || err), map });
+    parentPort.postMessage({ ok: false, error: String((err && err.message) || err), map, header });
   }
 }
