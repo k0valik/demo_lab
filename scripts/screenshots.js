@@ -43,16 +43,83 @@ const PAGE_DEFS = [
   { name: 'training', eval: "showView('training')", wait: 1800 },
   { name: 'downloads', eval: "showView('downloads')", wait: 1200 },
   { name: 'settings', eval: "showView('settings')", wait: 1000 },
-  { name: 'themes', eval: "showView('themes')", wait: 1500 }
+  { name: 'themes', eval: "showView('themes')", wait: 1500 },
+  {
+    name: 'match-deaths',
+    eval: "openDemo(state.demos[0], undefined, 'deaths')",
+    waitFor: "!state.analyzing && state.analysis && state.tab === 'deaths'",
+    timeout: 60000,
+    wait: 1200
+  },
+  {
+    name: 'match-aim',
+    eval: "openDemo(state.demos[0], undefined, 'aim')",
+    waitFor: "!state.analyzing && state.analysis && state.tab === 'aim' && state.aimRes?.id === state.demo?.id",
+    timeout: 60000,
+    wait: 1200
+  },
+  {
+    name: 'match-weapons',
+    eval: "openDemo(state.demos[0], undefined, 'weapons')",
+    waitFor: "!state.analyzing && state.analysis && state.tab === 'weapons' && state.stats?.id === state.demo?.id",
+    timeout: 60000,
+    wait: 1200
+  },
+  {
+    name: 'match-heatmap',
+    eval: "openDemo(state.demos[0], undefined, 'heatmap')",
+    waitFor: "!state.analyzing && state.analysis && state.tab === 'heatmap'",
+    timeout: 60000,
+    wait: 1600
+  },
+  {
+    name: 'match-replay',
+    eval: "openDemo(state.demos[0], undefined, 'radar')",
+    waitFor: "!state.analyzing && state.analysis && state.tab === 'radar' && state.radar.data?.id === state.demo?.id",
+    timeout: 60000,
+    wait: 2200
+  },
+  {
+    name: 'match-highlights',
+    eval: "openDemo(state.demos.find(d => d.summary?.highlights > 0) || state.demos[0], undefined, 'highlights')",
+    waitFor: "!state.analyzing && state.analysis && state.tab === 'highlights'",
+    timeout: 60000,
+    wait: 1200
+  },
+  {
+    name: 'overview-edit',
+    eval: "showView('overview'); setTimeout(() => customizeOverview(), 600)",
+    waitFor: '!!state.ovEdit',
+    timeout: 20000,
+    wait: 1200
+  },
+  { name: 'utility', eval: "showView('utility')", wait: 1800 },
+  { name: 'inventory', eval: "showView('inventory')", wait: 1800 },
+  { name: 'investments', eval: "showView('investments')", wait: 1800 }
 ];
-const DEFAULT_PAGE_NAMES = PAGE_DEFS.map(p => p.name);
+const DEFAULT_PAGE_NAMES = [
+  'overview',
+  'matches',
+  'highlights',
+  'aim',
+  'maps',
+  'compare',
+  'clips',
+  'training',
+  'downloads',
+  'settings',
+  'themes'
+];
 if (hasFlag('--help') || hasFlag('-h')) {
   console.log(`Usage: pnpm run screenshots -- [options]
   --no-build          use existing dist/linux-unpacked instead of rebuilding
-  --pages a,b,c       pages to capture (default: ${DEFAULT_PAGE_NAMES.join(', ')})
+  --pages a,b,c       pages to capture (default: ${DEFAULT_PAGE_NAMES.join(', ')}; extras: ${PAGE_DEFS.map(p => p.name)
+    .filter(n => !DEFAULT_PAGE_NAMES.includes(n))
+    .join(', ')})
   --demos <folder>    demo folder (default: project demos/ if present, else DEMOLAB_DEMO_DIR)
   --steamid <id>      SteamID64 to show as the active player (default: most frequent player in demos)
   --fresh             remove screenshots/.userdata before running
+  --size <WxH>        window content size (default: 1920x1080; try 2560x1440 or 1100x680)
   --timeout <ms>      app timeout (default 120000)`);
   process.exit(0);
 }
@@ -160,7 +227,12 @@ fs.writeFileSync(planFile, JSON.stringify(plan, null, 2));
 const runLog = path.join(runDir, 'run.log');
 const out = fs.openSync(runLog, 'w');
 const timeoutMs = +(argValue('--timeout') || 120000);
-console.log(`Starting built app headless → ${path.relative(root, runDir)}`);
+const size = argValue('--size') || '1920x1080';
+if (!/^\d+x\d+$/.test(size)) {
+  console.error(`Invalid --size: ${size}. Expected WIDTHxHEIGHT, e.g. 1920x1080.`);
+  process.exit(1);
+}
+console.log(`Starting built app headless (${size}) → ${path.relative(root, runDir)}`);
 const child = spawn(binary, ['--no-sandbox', '--ozone-platform=headless'], {
   cwd: root,
   env: {
@@ -169,6 +241,7 @@ const child = spawn(binary, ['--no-sandbox', '--ozone-platform=headless'], {
     DEMOLAB_HIDDEN: '1',
     DEMOLAB_SHOTS: planFile,
     DEMOLAB_DELAY: '2500',
+    DEMOLAB_SIZE: size,
     ELECTRON_ENABLE_LOGGING: '1'
   },
   stdio: ['ignore', out, out]
