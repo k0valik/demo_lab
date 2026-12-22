@@ -2,7 +2,7 @@
 
 Status: implemented for the Linux validation scope (2026-12-22). Windows remains the friend's recording/release target; Linux is the local validation and development target for demo parsing, analysis, review and the future demo-intelligence UI. Do not hardcode any user's home path.
 
-Validated locally: `pnpm check` (187 tests), the vendored Linux parser binary on a real demo (header, players, deaths), `pnpm run dist -- --dir` and `pnpm run dist` (AppImage), and Electron source/packaged/AppImage startup with `/demos/` parsed, Highlights rendered and Settings gated for Linux. The validation environment had no ffmpeg, so the test AppImage was built without bundled ffmpeg; install ffmpeg on PATH and rebuild to bundle it. Demo-folder scanning from CS2's `replays` folder works once CS2 is detected or `cs2Dir` is set; Steam storage units are the inventory feature and stay Windows-gated.
+Validated locally: `pnpm check` (189 tests), the vendored Linux parser binary on a real demo (header, players, deaths), `pnpm run dist -- --dir` and `pnpm run dist` (AppImage), and Electron source/packaged/AppImage startup with `/demos/` parsed, Highlights rendered and Settings gated for Linux. Vendored FFmpeg is pinned in `vendor/ffmpeg` (FFmpeg-Builds release `autobuild-2026-12-21-12-44`, commit `N-130505-g065ec55e1d`; Windows shared x64 + Linux static x64, SHA-256 verified) and extracted by `scripts/dist.js`; Linux binary version, probe/thumbnail and `pickEncoder('libx264')` were verified. Demo-folder scanning from CS2's `replays` folder works once CS2 is detected or `cs2Dir` is set; Steam storage units are the inventory feature and stay Windows-gated.
 
 ## Goal
 
@@ -96,6 +96,6 @@ capabilities = {
 1. [x] Linux Steam/CS2 path discovery (native/Flatpak/Snap candidates, `libraryfolders.vdf`, `DEMOLAB_STEAM_DIR`, custom `cs2Dir` normalization) + fixture tests.
 2. [x] Main-process capability flags/guards (`capabilities.js`; HLAE/recording/GC/3D/updater/storage units) and Linux-safe `ffmpeg.resolve`.
 3. [x] Renderer gating for recording/3D/updater/download info/settings; Linux status shows Parser; generic analysis/highlights UI remains usable; `fileUrl` fixed cross-platform.
-4. [x] Validated locally on Linux with `/demos/` (app parsed a demo, overview + Highlights + Settings rendered; parser smoke-tested directly); ffmpeg-dependent clip mux/montage not validated locally because ffmpeg is not installed.
-5. [x] Platform-aware `scripts/dist.js` + pinned `electron-builder@26.18.0`; Linux AppImage and unpacked `dir` builds started successfully.
+4. [x] Validated locally on Linux with `/demos/` (app parsed a demo, overview + Highlights + Settings rendered; parser smoke-tested directly; vendored FFmpeg probe/thumbnail/encoder verified).
+5. [x] Platform-aware `scripts/dist.js` + pinned `electron-builder@26.18.0`; Linux AppImage and unpacked `dir` builds started successfully with pinned FFmpeg bundled.
 6. [ ] Keep Windows runtime/recording validation deferred until after demo-intelligence work; static Windows paths preserved.

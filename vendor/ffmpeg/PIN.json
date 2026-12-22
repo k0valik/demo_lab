@@ -1,0 +1,33 @@
+{
+  "source": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-21-12-44",
+  "commit": "N-130505-g065ec55e1d",
+  "license": "GPLv3",
+  "assets": {
+    "win32": {
+      "archive": "ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared.zip",
+      "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared.zip",
+      "size": 92959975,
+      "sha256": "81085b0f9ab1bebfa9cb4431d81a3843213ceac813d132cb05ac94510ae26117",
+      "root": "ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared",
+      "files": [
+        "bin/ffmpeg.exe",
+        "bin/avcodec-63.dll",
+        "bin/avdevice-63.dll",
+        "bin/avfilter-12.dll",
+        "bin/avformat-63.dll",
+        "bin/avutil-61.dll",
+        "bin/swresample-7.dll",
+        "bin/swscale-10.dll",
+        "LICENSE.txt"
+      ]
+    },
+    "linux": {
+      "archive": "ffmpeg-N-130505-g065ec55e1d-linux64-gpl.tar.xz",
+      "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-linux64-gpl.tar.xz",
+      "size": 65144148,
+      "sha256": "097ae9eb4215e26109643a845649faa13fa54777fb9fae33431737f248ae1898",
+      "root": "ffmpeg-N-130505-g065ec55e1d-linux64-gpl",
+      "files": ["bin/ffmpeg", "LICENSE.txt"]
+    }
+  }
+}

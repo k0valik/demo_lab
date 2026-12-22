@@ -136,16 +136,18 @@ Then:
    takes a few minutes. (Or run `pnpm install` then `pnpm start`.)
 2. Install HLAE from **Settings → Recording**, as above.
 
-To build the Windows installer yourself: `pnpm run dist`. It copies the ffmpeg found on your PC into
-the installer and writes it to `dist\`. `electron-builder` is pinned in `devDependencies`.
+To build the Windows installer yourself: `pnpm run dist`. It verifies and extracts the pinned FFmpeg archive
+in `vendor/ffmpeg` (SHA-256 checked; see `vendor/ffmpeg/PIN.json`) and writes the installer to `dist\`.
+`electron-builder` is pinned in `devDependencies`.
 
 **Linux validation build:** `pnpm install`, then `pnpm start` (or `pnpm run dist` for an AppImage, or
 `pnpm run dist -- --dir` for `dist/linux-unpacked`). Linux auto-detects native, Flatpak and Snap Steam/CS2
 installations (or set `Settings → Counter-Strike 2 → CS2 folder`), scans the CS2 `replays` folder and extra
 demo folders, and supports parsing, analysis, 2D replay, Highlights, clip library/montage and Steam Community
 downloads. HLAE recording, Valve GC match list, 3D viewer, self-updates and Steam storage units are
-Windows-only and gated; ffmpeg is resolved from `PATH` or `Settings → Output` (or bundled by `pnpm run dist`
-when found).
+Windows-only and gated. `pnpm run dist` verifies and bundles the pinned FFmpeg archive from `vendor/ffmpeg`;
+for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
+from `PATH` / `Settings → Output`.
 
 </details>
 

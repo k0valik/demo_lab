@@ -67,7 +67,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 
 - [ ] Finalize package/build identity and rebranding (`appId`, `productName`, shortcut/artifact names, userData) before the first release.
 - [x] Add exact-pinned `electron-builder@26.18.0` devDependency and make `pnpm run dist` platform-aware (Windows NSIS config preserved; Linux AppImage/`--dir` target added).
-- [ ] Ensure ffmpeg is provided from an exact-pinned build + SHA-256 in Windows release CI; Linux build bundles a found ffmpeg or resolves PATH.
+- [x] Vendor exact-pinned, SHA-256-verified FFmpeg archives (`vendor/ffmpeg/`, FFmpeg-Builds release `autobuild-2026-12-21-12-44`, commit `N-130505-g065ec55e1d`) for Windows shared x64 and Linux static x64; `scripts/dist.js` verifies/extracts them and packages `resources/ffmpeg/`.
 - [ ] Decide inherited 3D replay packaging (`dust-replay.exe` extraResources; WIP/noncompiling) and whether to bundle pinned HLAE (runtime download now pinned to `2.193.2` + SHA-256; no `releases/latest`).
 - [ ] Add Windows GitHub Actions release workflow on `v*` tags: verify tag matches `package.json`, run `pnpm check` + audit, build NSIS installer on `windows-latest`, generate `SHA256SUMS`/SBOM/release notes, publish GitHub Release on `k0valik/demo_lab`.
 - [ ] Add GitHub OIDC artifact attestation/provenance for release artifacts (`id-token: write`, `attestations: write`, `contents: write` scoped to release job; actions pinned by SHA); verify with `gh attestation verify`; no long-lived secrets. Authenticode signing is optional/deferred.
@@ -91,7 +91,7 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [x] Gate Windows-only renderer actions using capability flags; Linux status shows Parser, Settings hides Recording/Updates/advanced HLAE controls, downloads explains Valve list is Windows-only; analysis/review/Highlights/2D replay UI remain usable.
 - [x] Validate the Electron app locally on Linux against gitignored `/demos/` (source, `dist/linux-unpacked`, and AppImage started headless; demo parsed; Overview/Highlights/Settings screenshots checked) and smoke-test the Linux parser binary on a demo; Windows runtime/recording validation stays deferred.
 - [x] Make `scripts/dist.js`/electron-builder platform-aware and add a Linux validation build target (`AppImage`/`--dir`); keep Windows NSIS/release CI/OIDC plan unchanged.
-- [ ] Install ffmpeg on the Linux validation host and verify bundled ffmpeg + mux/montage/thumbnail flows (`pnpm run dist` bundles ffmpeg from PATH when present).
+- [x] Vendored FFmpeg verified on Linux (extracted binary reports `N-130505-g065ec55e1d-20261221`; `probe`, `thumbnail`, `pickEncoder('libx264')` and packaged `resources/ffmpeg` validated).
 
 ## Later / keep in mind
 
