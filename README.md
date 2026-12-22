@@ -8,6 +8,8 @@
   <b>Stats, 2D replays, training, lineups and highlight clips from your CS2 demos.</b>
 </p>
 
+> **k0valik fork:** this is a detached fork of [`Ze-Chr0ME/demo_lab`](https://github.com/Ze-Chr0ME/demo_lab), maintained by **k0valik**. It does not track upstream releases and has no upstream support or compatibility; upstream docs/screenshots remain historical reference until rewritten.
+
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/Counter--Strike%202-demos-F5A623?logo=counterstrike&logoColor=white" alt="Counter-Strike 2">
@@ -16,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Ze-Chr0ME/demo_lab/releases/latest"><b>Download V1.06</b></a> ·
+  <a href="https://github.com/k0valik/demo_lab/releases"><b>Releases</b></a> ·
   <a href="#-features">Features</a> ·
   <a href="#-install">Install</a> ·
   <a href="#-making-clips">Making clips</a> ·
@@ -37,7 +39,7 @@ Analysis runs on your PC, with no subscription. Sharing clips, lineup pictures o
 or drop a Dust II demo onto it. It reads textures and baked lighting from the local CS2 installation
 and plays the match without starting CS2 or Electron.
 
-**[V1.06](https://github.com/Ze-Chr0ME/demo_lab/releases/tag/v1.0.6)** adds an **Investments** page that tracks what your skins cost and what they are worth now,
+This fork starts from upstream **[V1.06](https://github.com/Ze-Chr0ME/demo_lab/releases/tag/v1.0.6)** as its baseline (historical notes below): it adds an **Investments** page that tracks what your skins cost and what they are worth now,
 with imports from the Steam Market, the CS2 store and CS.Money. It also adds **Flick**, **Fast reaction** and **Lucky** highlight tags,
 grouped top menus with player search, and a smaller installer.
 V1.05 read demos recorded after the 2026-11-11 CS2 update and added match-list filters and storage-unit value history.
@@ -101,9 +103,8 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 
 ### Installer (recommended)
 
-1. Download **[CS2-DemoLab-Setup-1.0.6.exe](https://github.com/Ze-Chr0ME/demo_lab/releases/download/v1.0.6/CS2-DemoLab-Setup-1.0.6.exe)** (V1.06) and run it.
-   Future versions appear on the [latest release page](https://github.com/Ze-Chr0ME/demo_lab/releases/latest).
-   It installs for your Windows account only (no admin rights), with ffmpeg included.
+1. No k0valik fork release has been published yet. Fork installers will appear on the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases); upstream installers are not fork builds.
+   When available, the installer installs for your Windows account only (no admin rights), with ffmpeg included.
 2. Open the **player card → Settings → Recording** and click **Check for updates → Install HLAE**.
 3. Hover the status dots in the top bar to check **CS2**, **ffmpeg** and **Recorder** (HLAE).
    CS2 shows amber when installed but closed; ffmpeg and Recorder should be green.
@@ -472,7 +473,7 @@ To rebuild: install Rust, clone LaihoE/demoparser, apply the patch, make `src/cs
 
 <br>
 
-An installed DemoLab checks for a new [GitHub release](https://github.com/Ze-Chr0ME/demo_lab/releases) at
+An installed DemoLab checks for a new [GitHub release](https://github.com/k0valik/demo_lab/releases) at
 start and every 6 hours, downloads it in the background (checked against GitHub's sha256) and shows an
 **Update** button in the top bar that restarts into the new version. Otherwise it installs when you close
 DemoLab. Matches, settings, lineups and the install folder are kept. **Settings → Updates** has the release

@@ -8,7 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="CS2 highlights">
 <meta property="og:description" content="Watch my best CS2 plays and see my stats, made with CS2 DemoLab.">
-<meta property="og:image" content="https://ze-chr0me.github.io/demo_lab/share/og.jpg">
+<meta property="og:image" content="https://k0valik.github.io/demo_lab/share/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -20,7 +20,7 @@
   from the link: after the # is the gallery, deflate-raw + base64url JSON: clips, the app theme and a
   snapshot of the Overview. Videos and pictures are on qu.ax (older ones on files.catbox.moe), big videos
   with a smaller copy for Discord. qu.ax only shows its files on pages that send a Referer, hence the
-  strict-origin referrer (just https://ze-chr0me.github.io/, never the # part). Only qu.ax/catbox file names, a Steam
+  strict-origin referrer (just https://k0valik.github.io/, never the # part). Only qu.ax/catbox file names, a Steam
   ID, a Steam avatar hash, colours and numbers are taken from the link, never whole URLs, so a link can't
   make this page show or point to anything else.
   Looks like the app: the backdrop is a trimmed port of src/renderer/scene.js, the cards use the
@@ -396,9 +396,9 @@
   // The same file for Discord, which sends no Referer: qu.ax serves it to anyone from /dc/.
   const discordUrl = f => (f.startsWith('q/') ? `https://qu.ax/dc/${f.slice(2)}` : FILES + f);
   const MEDIA = ext => new RegExp(`^(?:[a-z0-9]{6}|q/[A-Za-z0-9]{3,16})\\.${ext}$`);
-  const GITHUB = 'https://github.com/Ze-Chr0ME/demo_lab';
+  const GITHUB = 'https://github.com/k0valik/demo_lab';
   // The app's radar pictures, for the map thumbnails (src/renderer/radar in the repository).
-  const RADAR = 'https://raw.githubusercontent.com/Ze-Chr0ME/demo_lab/main/src/renderer/radar/';
+  const RADAR = 'https://raw.githubusercontent.com/k0valik/demo_lab/main/src/renderer/radar/';
   // Same names and colours as the app (src/renderer/app.js MAPS).
   const MAPS = {
     de_dust2: ['Dust II', '#c9a36b'], de_mirage: ['Mirage', '#d9a35f'], de_inferno: ['Inferno', '#c8693f'], de_nuke: ['Nuke', '#6b9ac9'],

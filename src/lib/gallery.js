@@ -40,8 +40,8 @@ const QUAX_FILE = /^[A-Za-z0-9]{3,16}$/;
 const MAX_UPLOAD = 250e6; // qu.ax takes up to 256 MB: bigger web copies are encoded again to fit
 const DISCORD_MAX = 50e6; // bigger web copies get a Discord copy of about 45 MB (fitToSize may land 4% over)
 const MAX_ITEMS = 20; // keeps the link under Discord's 2000 characters, with the stats and theme
-const PAGE_URL = 'https://ze-chr0me.github.io/demo_lab/share/';
-const SHORT_URL = 'https://ze-chr0me.github.io/demo_lab/'; // docs/index.html sends #<id> on to the page
+const PAGE_URL = 'https://k0valik.github.io/demo_lab/share/';
+const SHORT_URL = 'https://k0valik.github.io/demo_lab/'; // docs/index.html sends #<id> on to the page
 const CODE_VERSION = 1;
 // Link shorteners without an account or key, tried in order: the page link (# part included) goes in,
 // a short link that redirects to it comes out. Only ones that send browsers straight on (da.gd shows

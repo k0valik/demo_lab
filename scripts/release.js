@@ -1,4 +1,4 @@
-// Publishes a DemoLab release on GitHub (Ze-Chr0ME/demo_lab), which installed copies pick up as an update.
+// Publishes a DemoLab release on GitHub (k0valik/demo_lab), which installed copies pick up as an update.
 //   1. raise "version" in package.json (e.g. 1.0.0 → 1.1.0), commit and push it
 //   2. pnpm run release                     (release notes generated from the commits since the last release)
 //      pnpm run release -- notes.md         (release notes from a file)
