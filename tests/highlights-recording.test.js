@@ -30,6 +30,7 @@ function setup() {
     scanDemos: () => [{ id: 'demo1', path: 'match.dem', name: 'match.dem', date: 1 }],
     store: { readCore: () => ({ map: 'de_mirage' }) },
     mySteamId: () => 'player1',
+    gameMode: () => '5v5',
     analysis: () => ({ playerFound: true, player: { steamid: 'player1' }, highlights: [full] }),
     needsMoves: () => false,
     fillRounds: () => {},

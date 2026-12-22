@@ -49,22 +49,22 @@ The installer and updater use version `1.0.6`.
 
 ## ✨ Features
 
-| Feature                 | What you get                                                                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                  |
-| 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                 |
-| 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                       |
-| 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                             |
-| 💀 **Death review**     | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard…                                                |
-| ⚖️ **Compare**          | You against any player from your demos, or against the median of your lobbies                                                                      |
-| 📈 **Investments**      | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, and CS2 store purchases |
-| 💰 **Inventory**        | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history               |
-| 🎯 **Training**         | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results                       |
-| 💨 **Utility**          | Your grenade lineups under Training, with a practice quiz and share codes including screenshots                                                    |
-| ⭐ **Highlights**       | Highlights from every parsed match, with weapon, map, kill-type and star filters, Flick, Fast reaction and Lucky tags, and a recording queue       |
-| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page                                         |
-| 📥 **Downloads**        | Steam matches including Scrimmage and Rush, from Steam Community and Valve                                                                         |
-| 🎨 **Themes**           | Neon team logos and map backdrops taken from your own CS2 install                                                                                  |
+| Feature                 | What you get                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                      |
+| 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                     |
+| 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                           |
+| 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                                 |
+| 💀 **Death review**     | Every death checked for what went wrong: died alone, not traded, grenades unused, caught off guard…                                                    |
+| ⚖️ **Compare**          | You against any player from your demos, or against the median of your lobbies                                                                          |
+| 📈 **Investments**      | What you paid for your skins against what they are worth now, after your selling fee. Imports Steam Market buys and sales, and CS2 store purchases     |
+| 💰 **Inventory**        | Steam Market or Skinport prices in your currency, floats, patterns, stickers, trade-protected items, storage units and value history                   |
+| 🎯 **Training**         | 100 built-in scenarios across 10 maps, custom bot scenarios, Aim Botz warm-up, a procedural training map and session results                           |
+| 💨 **Utility**          | Your grenade lineups under Training, with a practice quiz and share codes including screenshots                                                        |
+| ⭐ **Highlights**       | Highlight studio: every parsed match with map art and match metadata, match/player navigation, weapon/map/kill-type/star filters and a recording queue |
+| 🎬 **Clips & montages** | Record in the background, choose a target file size, make montages and publish a shareable highlights page                                             |
+| 📥 **Downloads**        | Steam matches including Scrimmage and Rush, from Steam Community and Valve                                                                             |
+| 🎨 **Themes**           | Neon team logos and map backdrops taken from your own CS2 install                                                                                      |
 
 ## 📸 Screenshots
 
@@ -154,7 +154,8 @@ from `PATH` / `Settings → Output`.
 `screenshots/<timestamp>/` folder (app data is cached in `screenshots/.userdata/`). Use
 `pnpm run screenshots -- --no-build` to reuse the current build, `--pages overview,highlights,settings`
 to pick pages, `--size 1920x1080` (or `2560x1440` / `1100x680`) to check a target window size, or
-`--fresh` to clear the cached app data. Optional pages include the match tabs
+`--fresh` to clear the cached app data. Optional pages include the highlight studio variants
+(`highlights-by-match`, `highlights-queued`, `highlights-match`), the match tabs
 (`match-deaths`, `match-aim`, `match-weapons`, `match-heatmap`, `match-replay`, `match-highlights`),
 `overview-edit`, `utility`, `inventory` and `investments`; run with `--help` for the full list.
 

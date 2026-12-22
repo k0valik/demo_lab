@@ -5820,10 +5820,21 @@ function renderOverview() {
     h('span', { class: 'spacer' }),
     h(
       'div',
-      { class: 'cmp-filters' },
-      modes.length > 1 ? filterMenu('mode', [['all', 'All modes'], ...modes.map(m => [m, m])]) : null,
-      maps.length > 1 ? filterMenu('map', [['all', 'All maps'], ...maps.map(m => [m, mapName(m)])]) : null,
-      filterMenu('period', PERIODS)
+      { class: 'ov-head-right' },
+      h(
+        'div',
+        { class: 'ov-quick-links', 'aria-label': 'Demo and highlight shortcuts' },
+        h('button', { class: 'btn ov-quick-hl', type: 'button', onclick: () => showView('highlights') }, 'Highlights'),
+        h('button', { class: 'btn', type: 'button', onclick: () => showView('matches') }, 'Matches'),
+        h('button', { class: 'btn', type: 'button', onclick: () => openLatestDeaths() }, 'Review deaths')
+      ),
+      h(
+        'div',
+        { class: 'cmp-filters' },
+        modes.length > 1 ? filterMenu('mode', [['all', 'All modes'], ...modes.map(m => [m, m])]) : null,
+        maps.length > 1 ? filterMenu('map', [['all', 'All maps'], ...maps.map(m => [m, mapName(m)])]) : null,
+        filterMenu('period', PERIODS)
+      )
     )
   );
   const editBar = editing ? OverviewEditor.bar() : null;
@@ -6168,6 +6179,14 @@ function openMatch(m) {
   const player = state.who;
   showView('matches');
   openDemo(d, player || undefined, 'scoreboard');
+}
+
+// Quick shortcut from the player overview into the latest reviewed match's Deaths tab.
+function openLatestDeaths() {
+  const m = (shownProfile()?.matches || []).find(x => x.review && x.review.n);
+  const d = m && (state.demos.find(x => x.id === m.id) || state.demos.find(x => x.path === m.path));
+  if (!d) return showView('matches');
+  openDemo(d, state.who || undefined, 'deaths');
 }
 
 // ---------- Player search (top bar) ----------

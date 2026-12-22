@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, fmtDate, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -20,6 +20,7 @@ state.hl = {
   hsOnly: false,
   notClipped: false,
   sort: 'score',
+  demo: null,
   limit: 60,
   queue: new Map()
 };
@@ -63,9 +64,9 @@ const HL_FLAG_KEYS = {
 const HL_FLAG_LABELS = Object.fromEntries(Object.entries(HL_FLAG_KEYS).map(([label, key]) => [key, label]));
 const killIconUrls = new Map();
 // A kill feed mark with its name as tooltip; the name itself when there's no icon (or no CS2 install).
-function hlMark(key, label) {
+function hlMark(key, label, fallbackText = true) {
   const art = HL_MARKS[key];
-  if (!art) return h('span', { class: 'hl-mark-text' }, label);
+  if (!art) return fallbackText ? h('span', { class: 'hl-mark-text' }, label) : null;
   if (art[0] === 'weapon') return h('span', { class: 'hl-mark', title: label }, weaponIcon(art[1]));
   if (art[0] === 'svg')
     return h(
@@ -88,7 +89,8 @@ function hlMark(key, label) {
       imgs.forEach(img => {
         img.src = u;
       });
-    else el.replaceWith(h('span', { class: 'hl-mark-text' }, label));
+    else if (fallbackText) el.replaceWith(h('span', { class: 'hl-mark-text' }, label));
+    else el.remove();
   });
   el.append(...imgs);
   return el;
@@ -107,7 +109,7 @@ const HL_CHIP_WORDS = {
   lucky: 'Lucky',
   collateral: 'Collateral'
 };
-const tagMark = t => hlMark(t.type === 'special' ? t.key : null, t.label);
+const tagMark = (t, fallbackText = true) => hlMark(t.type === 'special' ? t.key : null, t.label, fallbackText);
 // One kill as CS2's kill feed draws it: blind mark, gun, jump/no-scope/wallbang/smoke, headshot, then our own marks.
 const FEED_MID = ['jumpshot', 'noscope', 'wallbang', 'smoke'],
   FEED_OWN = ['flick', 'fastReaction', 'lucky'];
@@ -334,6 +336,107 @@ function weaponBuyButton(weapons, onclick) {
 }
 
 const hlQueueKey = item => JSON.stringify([item.demo.id, item.player.steamid, item.highlight.id]);
+const hlResultWord = res => (res === 'w' ? 'Win' : res === 'l' ? 'Loss' : res === 'd' ? 'Draw' : '');
+const hlItemResult = item => (item.score ? resultOf(item.score.mine, item.score.enemy) : null);
+
+// Bundled radar art is the dependable map visual; the CS2 emblem loads over it when available.
+function hlRadarImg(map) {
+  const img = h('img', { class: 'hl-radar-img', src: `radar/${map}.png`, alt: '', draggable: 'false' });
+  img.addEventListener('error', () => img.remove());
+  return img;
+}
+function hlMapArt(map) {
+  return h('span', { class: 'hl-map-art', 'aria-hidden': 'true', style: { '--c': mapColor(map) } }, hlRadarImg(map));
+}
+
+function hlMatchSummary(all) {
+  const matches = new Map();
+  for (const item of all) {
+    const entry = matches.get(item.demo.id) || {
+      id: item.demo.id,
+      demo: item.demo,
+      map: item.map,
+      score: item.score,
+      count: 0
+    };
+    entry.count++;
+    matches.set(item.demo.id, entry);
+  }
+  return [...matches.values()].sort((a, b) => new Date(b.demo.date) - new Date(a.demo.date));
+}
+
+function hlMatchStrip(all, matches, st, change) {
+  if (!matches.length) return null;
+  const selected = st.demo;
+  return h(
+    'section',
+    { class: 'hl-match-strip', 'aria-label': 'Matches with highlights' },
+    h(
+      'div',
+      { class: 'hl-match-strip-head' },
+      h(
+        'div',
+        { class: 'hl-match-strip-title' },
+        h('h3', {}, 'Matches'),
+        h('span', {}, `${matches.length} match${matches.length === 1 ? '' : 'es'} · ${all.length} highlight${all.length === 1 ? '' : 's'}`)
+      ),
+      selected ? h('button', { class: 'link-btn', type: 'button', onclick: () => change({ demo: null }) }, 'Show all matches') : null
+    ),
+    h(
+      'div',
+      { class: 'hl-match-list' },
+      h(
+        'button',
+        {
+          class: `hl-match-card hl-match-all ${!selected ? 'on' : ''}`,
+          type: 'button',
+          'aria-pressed': String(!selected),
+          onclick: () => change({ demo: null })
+        },
+        h('span', { class: 'hl-match-all-art', 'aria-hidden': 'true' }, icon(PICK_ICONS.star)),
+        h(
+          'span',
+          { class: 'hl-match-info' },
+          h('b', {}, 'All matches'),
+          h('span', { class: 'hl-match-meta' }, `${all.length} highlight${all.length === 1 ? '' : 's'}`),
+          h('small', {}, `${matches.length} match${matches.length === 1 ? '' : 'es'} with clips`)
+        ),
+        h('span', { class: 'hl-match-count' }, all.length)
+      ),
+      ...matches.map(m => {
+        const res = hlItemResult(m),
+          on = selected === m.id,
+          score = m.score ? `${m.score.mine}:${m.score.enemy}` : null;
+        return h(
+          'button',
+          {
+            class: `hl-match-card ${on ? 'on' : ''}`,
+            type: 'button',
+            'aria-pressed': String(on),
+            style: { '--c': mapColor(m.map) },
+            title: `${mapName(m.map)} · ${fmtShort(m.demo.date)}${score ? ` · ${score}` : ''}`,
+            onclick: () => change({ demo: on ? null : m.id })
+          },
+          h('span', { class: 'hl-match-art', 'aria-hidden': 'true' }, hlRadarImg(m.map)),
+          h(
+            'span',
+            { class: 'hl-match-info' },
+            h(
+              'span',
+              { class: 'hl-match-top' },
+              h('b', {}, mapName(m.map)),
+              res ? h('span', { class: `hl-result r-${res}`, title: hlResultWord(res) }, res === 'w' ? 'W' : res === 'l' ? 'L' : 'D') : null
+            ),
+            h('span', { class: 'hl-match-meta' }, `${fmtShort(m.demo.date)}${score ? ` · ${score}` : ''}`),
+            h('small', {}, `${m.count} highlight${m.count === 1 ? '' : 's'}${m.demo.rounds ? ` · ${m.demo.rounds} rounds` : ''}`)
+          ),
+          h('span', { class: 'hl-match-count' }, m.count)
+        );
+      })
+    )
+  );
+}
+
 function hlToggleQueue(item) {
   const queue = state.hl.queue,
     key = hlQueueKey(item);
@@ -367,9 +470,10 @@ function hlRecordQueue() {
 function hlQueueBar() {
   const queued = [...state.hl.queue.values()];
   const matches = new Set(queued.map(item => item.demo.id)).size;
+  const players = new Set(queued.map(item => item.player.steamid)).size;
   return h(
     'div',
-    { class: 'hl-queue' },
+    { class: `hl-queue ${queued.length ? 'has-items' : ''}` },
     h(
       'details',
       {
@@ -382,8 +486,16 @@ function hlQueueBar() {
       h(
         'summary',
         {},
-        `Clip queue · ${queued.length} clip${queued.length === 1 ? '' : 's'}`,
-        queued.length ? ` from ${matches} match${matches === 1 ? '' : 'es'}` : ''
+        h('span', { class: 'hl-queue-ico', 'aria-hidden': 'true' }, icon(PICK_ICONS.star)),
+        h('span', { class: 'hl-queue-title' }, 'Clip queue'),
+        h('span', { class: 'hl-queue-count' }, String(queued.length)),
+        queued.length
+          ? h(
+              'span',
+              { class: 'hl-queue-meta' },
+              `${matches} match${matches === 1 ? '' : 'es'} · ${players} player${players === 1 ? '' : 's'}`
+            )
+          : h('span', { class: 'hl-queue-hint' }, 'Select highlights below to build a recording queue')
       ),
       queued.length
         ? h(
@@ -393,12 +505,17 @@ function hlQueueBar() {
               h(
                 'div',
                 { class: 'hl-queue-row' },
-                mapEmblem(item.map, 'hl-map-emblem'),
+                mapThumb(item.map),
+                avatar(item.player.name, item.player.steamid, 'sm'),
                 h(
                   'span',
-                  {},
-                  `${mapName(item.map)} · R${item.highlight.round} · ${item.player.name}`,
-                  h('small', {}, item.demo.customName || item.demo.name)
+                  { class: 'hl-queue-row-text' },
+                  h('b', {}, `${mapName(item.map)} · R${item.highlight.round} · ${item.player.name}`),
+                  h(
+                    'small',
+                    {},
+                    `${fmtShort(item.demo.date)}${item.score ? ` · ${item.score.mine}:${item.score.enemy}` : ''}${item.demo.customName ? ` · ${item.demo.customName}` : ''}`
+                  )
                 ),
                 h(
                   'button',
@@ -416,7 +533,6 @@ function hlQueueBar() {
           )
         : null
     ),
-    !queued.length ? h('span', { class: 'hl-queue-hint' }, 'Click highlights to add clips') : null,
     h('span', { class: 'spacer' }),
     h(
       'button',
@@ -449,9 +565,9 @@ function hlCard(item) {
   const hl = item.highlight,
     kills = hl.kills || [],
     rating = hlRating(hl),
-    queued = state.hl.queue.has(hlQueueKey(item));
-  const words = hl.tags.filter(t => t.type !== 'special' || !HL_MARKS[t.key]),
-    marks = hl.tags.filter(t => t.type === 'special' && HL_MARKS[t.key]);
+    queued = state.hl.queue.has(hlQueueKey(item)),
+    score = item.score,
+    res = hlItemResult(item);
   return h(
     'article',
     { class: `dcard hl-card ${queued ? 'queued' : ''}` },
@@ -467,39 +583,86 @@ function hlCard(item) {
       },
       h(
         'div',
-        { class: 'hl-card-head' },
-        mapEmblem(item.map, 'hl-card-emblem'),
+        { class: 'hl-card-banner', style: { '--c': mapColor(item.map) } },
+        hlMapArt(item.map),
         h(
           'div',
-          { class: 'hl-card-when' },
-          h('div', { class: 'hl-card-map' }, h('b', {}, mapName(item.map)), sideTag(hl.side), h('span', {}, `Round ${hl.round}`)),
-          h('div', { class: 'hl-card-date' }, fmtDate(item.demo.date)),
-          item.demo.customName ? h('div', { class: 'hl-card-file' }, item.demo.customName) : null
-        ),
-        h('span', { class: 'hl-card-stars', title: `${rating} star${rating > 1 ? 's' : ''}` }, starRow(rating))
-      ),
-      h(
-        'div',
-        { class: 'hl-card-tags' },
-        ...words.map(t => h('b', { title: tagTitle(t, kills.length) }, tagLabel(t, kills.length))),
-        ...marks.map(tagMark)
-      ),
-      h(
-        'div',
-        { class: 'hl-feed' },
-        ...kills.map(k => {
-          const f = killFeedParts(k);
-          return h(
+          { class: 'hl-card-banner-main' },
+          h(
             'div',
-            { class: 'hl-feed-row' },
-            ...f.before,
-            h('span', { class: 'hl-feed-gun', title: k.weapon }, weaponIcon(k.code || 'knife')),
-            ...f.after,
-            h('span', { class: `hl-feed-victim side-${hl.side === 'T' ? 'CT' : 'T'}` }, k.victim)
-          );
-        })
+            { class: 'hl-card-banner-top' },
+            mapThumb(item.map),
+            h(
+              'div',
+              { class: 'hl-card-title' },
+              h(
+                'div',
+                { class: 'hl-card-map-row' },
+                h('b', { class: 'hl-card-mapname' }, mapName(item.map)),
+                item.demo.mode ? h('span', { class: 'hl-mode' }, item.demo.mode) : null,
+                sideTag(hl.side)
+              ),
+              h(
+                'div',
+                { class: 'hl-card-meta' },
+                h('span', {}, fmtShort(item.demo.date)),
+                score ? h('span', { class: 'hl-meta-sep', 'aria-hidden': 'true' }, '·') : null,
+                score ? h('span', { class: `hl-card-score score-${res}` }, `${score.mine}:${score.enemy}`) : null,
+                res ? h('span', { class: `hl-result r-${res}`, title: hlResultWord(res) }, hlResultWord(res)) : null,
+                item.demo.rounds ? h('span', { class: 'hl-meta-sep', 'aria-hidden': 'true' }, '·') : null,
+                item.demo.rounds ? h('span', {}, `${item.demo.rounds} rounds`) : null
+              )
+            ),
+            h('span', { class: 'hl-card-stars', title: `${rating} star${rating > 1 ? 's' : ''}` }, starRow(rating))
+          ),
+          h(
+            'div',
+            { class: 'hl-card-banner-bottom' },
+            h('span', { class: 'hl-round-badge' }, h('small', {}, 'ROUND'), h('b', {}, hl.round)),
+            h('span', { class: 'hl-card-player' }, avatar(item.player.name, item.player.steamid, 'sm'), item.player.name),
+            item.demo.customName ? h('span', { class: 'hl-card-file', title: item.demo.name }, item.demo.customName) : null
+          )
+        )
       ),
-      h('div', { class: 'hl-card-stats' }, `${kills.length} kill${kills.length === 1 ? '' : 's'} · ${fmtDur(hl.duration)}`)
+      h(
+        'div',
+        { class: 'hl-card-body' },
+        h(
+          'div',
+          { class: 'hl-card-tags' },
+          ...hl.tags.map(t => {
+            const hasMark = t.type === 'special' && !!HL_MARKS[t.key];
+            return h(
+              'span',
+              { class: `hl-tag ${hasMark ? 'hl-tag-mark' : 'hl-tag-word'}`, title: tagTitle(t, kills.length) },
+              hasMark ? tagMark(t, false) : null,
+              h('span', { class: 'hl-tag-label' }, tagLabel(t, kills.length))
+            );
+          })
+        ),
+        h(
+          'div',
+          { class: 'hl-feed' },
+          ...kills.map(k => {
+            const f = killFeedParts(k);
+            return h(
+              'div',
+              { class: 'hl-feed-row' },
+              ...f.before,
+              h('span', { class: 'hl-feed-gun', title: k.weapon }, weaponIcon(k.code || 'knife')),
+              ...f.after,
+              h('span', { class: `hl-feed-victim side-${hl.side === 'T' ? 'CT' : 'T'}` }, k.victim)
+            );
+          })
+        ),
+        h(
+          'div',
+          { class: 'hl-card-stats' },
+          h('span', {}, `${kills.length} kill${kills.length === 1 ? '' : 's'} · ${fmtDur(hl.duration)}`),
+          hl.weapons?.length ? h('span', { class: 'hl-card-weapons' }, hl.weapons.slice(0, 3).join(' · ')) : null,
+          hl.segmentCount > 1 ? h('span', {}, `${hl.segmentCount} cuts`) : null
+        )
+      )
     ),
     h(
       'div',
@@ -561,11 +724,14 @@ function renderHighlights(check = true) {
     }
     mapCounts.set(item.map, (mapCounts.get(item.map) || 0) + 1);
   }
+  const matches = hlMatchSummary(all);
+  if (st.demo && !matches.some(m => m.id === st.demo)) st.demo = null;
   const clipped = st.notClipped ? hlClipKeys() : null,
     q = st.q.trim().toLowerCase();
   let items = all.filter(item => {
     const hl = item.highlight,
       kills = hl.kills || [];
+    if (st.demo && item.demo.id !== st.demo) return false;
     if (st.bannedMaps.has(item.map) || (st.maps.size && !st.maps.has(item.map))) return false;
     if (st.side !== 'all' && st.side !== hl.side) return false;
     if (st.weapons.size && ![...hlCodes(hl)].some(c => st.weapons.has(c))) return false;
@@ -577,6 +743,7 @@ function renderHighlights(check = true) {
       [
         item.demo.name,
         item.demo.customName,
+        item.player.name,
         item.map,
         mapName(item.map),
         hl.title,
@@ -592,11 +759,12 @@ function renderHighlights(check = true) {
   const counts = [0, 0, 0, 0, 0, 0];
   for (const item of items) counts[hlRating(item.highlight)]++;
   if (st.stars) items = items.filter(item => hlRating(item.highlight) === st.stars);
-  items.sort((a, b) =>
-    st.sort === 'date'
-      ? new Date(b.demo.date) - new Date(a.demo.date) || b.highlight.score - a.highlight.score
-      : b.highlight.score - a.highlight.score || new Date(b.demo.date) - new Date(a.demo.date)
-  );
+  items.sort((a, b) => {
+    const byDate = new Date(b.demo.date) - new Date(a.demo.date);
+    if (st.sort === 'match') return byDate || b.highlight.score - a.highlight.score;
+    if (st.sort === 'date') return byDate || b.highlight.score - a.highlight.score;
+    return b.highlight.score - a.highlight.score || byDate;
+  });
 
   const group = (label, ...body) => h('section', { class: 'hl-group' }, h('h4', {}, label), ...body);
   const search = h('input', {
@@ -740,6 +908,19 @@ function renderHighlights(check = true) {
       },
       mark
     );
+  const clearFilters = () =>
+    change({
+      q: '',
+      weapons: new Set(),
+      stars: 0,
+      tags: new Set(),
+      maps: new Set(),
+      bannedMaps: new Set(),
+      side: 'all',
+      hsOnly: false,
+      notClipped: false,
+      demo: null
+    });
   const active =
     q ||
     st.weapons.size ||
@@ -749,10 +930,17 @@ function renderHighlights(check = true) {
     st.bannedMaps.size ||
     st.side !== 'all' ||
     st.hsOnly ||
-    st.notClipped;
+    st.notClipped ||
+    st.demo;
   const side = h(
     'aside',
     { class: 'hl-side' },
+    h(
+      'div',
+      { class: 'hl-side-head' },
+      h('span', { class: 'hl-side-title' }, 'Filter highlights'),
+      active ? h('button', { class: 'link-btn hl-clear', type: 'button', onclick: clearFilters }, 'Clear') : null
+    ),
     search,
     group('Rating', picker),
     group('Weapon', weaponsBtn),
@@ -771,57 +959,82 @@ function renderHighlights(check = true) {
         )
       )
     ),
-    maps.length ? group('Map', mapList) : null,
-    active
-      ? h(
-          'button',
-          {
-            class: 'link-btn hl-clear',
-            onclick: () =>
-              change({
-                q: '',
-                weapons: new Set(),
-                stars: 0,
-                tags: new Set(),
-                maps: new Set(),
-                bannedMaps: new Set(),
-                side: 'all',
-                hsOnly: false,
-                notClipped: false
-              })
-          },
-          'Clear filters'
-        )
-      : null
+    maps.length ? group('Map', mapList) : null
   );
 
-  const body =
-    st.loading && !st.items
-      ? h('div', { class: 'empty' }, spinner(28), h('h2', {}, 'Loading highlights…'))
-      : !all.length
-        ? h(
+  const shown = items.slice(0, st.limit);
+  let body;
+  if (st.loading && !st.items) body = h('div', { class: 'empty' }, spinner(28), h('h2', {}, 'Loading highlights…'));
+  else if (!all.length)
+    body = h(
+      'div',
+      { class: 'empty' },
+      h('h2', {}, st.parsed < st.total ? 'Matches are still being parsed' : 'No highlights yet'),
+      h(
+        'div',
+        {},
+        st.parsed < st.total
+          ? 'Refresh as parsing progresses to see new highlights.'
+          : 'Highlights from parsed matches appear here. Check your match folders and highlight rules in Settings.'
+      ),
+      st.parsed >= st.total
+        ? h('button', { class: 'btn', style: { marginTop: '18px' }, onclick: () => showView('settings') }, 'Open highlight settings')
+        : null
+    );
+  else if (!items.length)
+    body = h(
+      'div',
+      { class: 'empty' },
+      h('h2', {}, 'No highlights match'),
+      h('div', {}, 'Try clearing a filter or searching for another victim, weapon, map or match.'),
+      active ? h('button', { class: 'btn', style: { marginTop: '16px' }, onclick: clearFilters }, 'Clear filters') : null
+    );
+  else if (st.sort === 'match') {
+    const groups = new Map();
+    for (const item of shown) {
+      if (!groups.has(item.demo.id)) groups.set(item.demo.id, []);
+      groups.get(item.demo.id).push(item);
+    }
+    body = h(
+      'div',
+      { class: 'hl-match-groups' },
+      ...[...groups.values()].map(groupItems => {
+        const first = groupItems[0],
+          res = hlItemResult(first),
+          score = first.score ? `${first.score.mine}:${first.score.enemy}` : null;
+        return h(
+          'section',
+          { class: 'hl-match-group' },
+          h(
             'div',
-            { class: 'empty' },
-            h('h2', {}, st.parsed < st.total ? 'Matches are still being parsed' : 'No highlights yet'),
+            { class: 'hl-match-group-head' },
+            mapThumb(first.map),
             h(
               'div',
-              {},
-              st.parsed < st.total
-                ? 'Refresh as parsing progresses to see new highlights.'
-                : 'Highlights from parsed matches appear here. Check your match folders and highlight rules in Settings.'
+              { class: 'hl-match-group-title' },
+              h(
+                'div',
+                { class: 'hl-match-group-name' },
+                h('b', {}, mapName(first.map)),
+                first.demo.mode ? h('span', { class: 'hl-mode' }, first.demo.mode) : null,
+                res ? h('span', { class: `hl-result r-${res}`, title: hlResultWord(res) }, hlResultWord(res)) : null
+              ),
+              h(
+                'div',
+                { class: 'hl-match-group-meta' },
+                `${fmtShort(first.demo.date)}${score ? ` · ${score}` : ''}${first.demo.rounds ? ` · ${first.demo.rounds} rounds` : ''}${first.demo.customName ? ` · ${first.demo.customName}` : ''}`
+              )
             ),
-            st.parsed >= st.total
-              ? h('button', { class: 'btn', style: { marginTop: '18px' }, onclick: () => showView('settings') }, 'Open highlight settings')
-              : null
-          )
-        : !items.length
-          ? h(
-              'div',
-              { class: 'empty' },
-              h('h2', {}, 'No highlights match'),
-              h('div', {}, 'Try clearing a filter or searching for another victim, weapon or map.')
-            )
-          : h('div', { class: 'hl-grid' }, ...items.slice(0, st.limit).map(hlCard));
+            h('span', { class: 'hl-match-group-count' }, `${groupItems.length} highlight${groupItems.length === 1 ? '' : 's'}`),
+            h('button', { class: 'btn hl-match-open', type: 'button', onclick: () => openHighlight(first) }, 'Open match')
+          ),
+          h('div', { class: 'hl-grid' }, ...groupItems.map(hlCard))
+        );
+      })
+    );
+  } else body = h('div', { class: 'hl-grid' }, ...shown.map(hlCard));
+
+  const currentMatch = st.demo ? matches.find(m => m.id === st.demo) : null;
   view.replaceChildren(
     h(
       'div',
@@ -831,30 +1044,54 @@ function renderHighlights(check = true) {
         'div',
         { class: 'hl-main' },
         h(
-          'div',
-          { class: 'page-head' },
-          h('h2', {}, 'Highlights'),
-          playerMenu(),
-          h('span', { class: 'hl-summary', 'aria-live': 'polite' }, `${items.length} of ${all.length}`),
-          h('span', { class: 'spacer' }),
-          select(
-            st.sort,
-            [
-              ['score', 'Best rated', () => pickSvg(PICK_ICONS.sort)],
-              ['date', 'Newest match', () => pickSvg(PICK_ICONS.calendar)]
-            ],
-            sort => change({ sort }),
-            { seg: true, title: 'Sort highlights' }
+          'header',
+          { class: 'hl-studio-head' },
+          h(
+            'div',
+            { class: 'hl-studio-title' },
+            h('span', { class: 'hl-kicker' }, 'Highlight studio'),
+            h('h2', {}, 'Highlights'),
+            h('div', { class: 'hl-studio-sub' }, 'Review, sort and queue clips across every parsed match.')
           ),
           h(
-            'button',
-            { class: 'btn', disabled: st.loading, onclick: () => loadHighlights() },
-            st.loading
-              ? spinner(14)
-              : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
-            'Refresh'
+            'div',
+            { class: 'hl-studio-actions' },
+            h('div', { class: 'hl-player-pick' }, h('span', { class: 'hl-control-label' }, 'Player'), playerMenu()),
+            select(
+              st.sort,
+              [
+                ['score', 'Best rated', () => pickSvg(PICK_ICONS.sort)],
+                ['date', 'Newest match', () => pickSvg(PICK_ICONS.calendar)],
+                ['match', 'By match', () => pickSvg(PICK_ICONS.list)]
+              ],
+              sort => change({ sort }),
+              { seg: true, title: 'Sort highlights' }
+            ),
+            h(
+              'button',
+              { class: 'btn', disabled: st.loading, onclick: () => loadHighlights() },
+              st.loading
+                ? spinner(14)
+                : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
+              'Refresh'
+            )
           )
         ),
+        h(
+          'div',
+          { class: 'hl-summary-row' },
+          h('div', { class: 'hl-summary-stat' }, h('b', {}, all.length), h('span', {}, 'highlights')),
+          h('div', { class: 'hl-summary-stat' }, h('b', {}, matches.length), h('span', {}, 'matches')),
+          h('div', { class: 'hl-summary-stat' }, h('b', {}, mapCounts.size), h('span', {}, 'maps')),
+          h('div', { class: 'hl-summary-stat' }, h('b', {}, state.hl.queue.size), h('span', {}, 'queued')),
+          h('span', { class: 'spacer' }),
+          h(
+            'span',
+            { class: 'hl-summary', 'aria-live': 'polite' },
+            `${items.length} of ${all.length} shown${currentMatch ? ` · ${mapName(currentMatch.map)}` : ''}`
+          )
+        ),
+        hlMatchStrip(all, matches, st, change),
         st.parsed < st.total
           ? h(
               'div',
