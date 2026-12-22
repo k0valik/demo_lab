@@ -207,7 +207,7 @@ function deathsView() {
         class: 'btn',
         onclick: async () => {
           btn.disabled = true;
-          btn.textContent = 'Measuring… (about 10 s)';
+          btn.textContent = trText('Measuring… (about 10 s)');
           try {
             await api.aim(state.demo.path);
             state.dv.data = null;
@@ -216,7 +216,7 @@ function deathsView() {
           } catch (e) {
             toast(e.message, 'error');
             btn.disabled = false;
-            btn.textContent = 'Measure this match';
+            btn.textContent = trText('Measure this match');
           }
         }
       },
@@ -1631,7 +1631,7 @@ function lineupShareDialog(list) {
   );
   const visible = () => list.filter(x => (type === 'all' || x.type === type) && (side === 'all' || x.side === side));
   const paint = () => {
-    count.textContent = `${picked.size} of ${list.length} selected`;
+    count.textContent = trText(`${picked.size} of ${list.length} selected`);
     copy.disabled = !picked.size;
     rows.replaceChildren(
       ...visible().map(x =>
@@ -1784,7 +1784,7 @@ async function importDialog(prefill = '') {
     const go = h('button', { class: 'btn primary' });
     const label = () => {
       const n = pick.filter(Boolean).length;
-      go.textContent = n ? `Import ${n} lineup${n > 1 ? 's' : ''}` : 'Nothing to import';
+      go.textContent = trText(n ? `Import ${n} lineup${n > 1 ? 's' : ''}` : 'Nothing to import');
       go.disabled = !n;
     };
     go.onclick = async () => {

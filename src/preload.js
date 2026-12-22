@@ -30,6 +30,7 @@ const on = channel => cb => {
 
 contextBridge.exposeInMainWorld('api', {
   env: () => call('env:get'),
+  getI18n: () => call('i18n:get'),
   getSettings: () => call('settings:get'),
   setSettings: patch => call('settings:set', patch),
   setWindowIcon: png => call('window:icon', png),

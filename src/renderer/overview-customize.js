@@ -385,7 +385,7 @@ const OverviewEditor = (() => {
             if (axis !== 'y') node.style.setProperty(spanVar, span);
             if (height) node.style.setProperty(heightVar, `${height}px`);
             else node.style.removeProperty(heightVar);
-            badge.textContent = sizeName(axis, span, height);
+            badge.textContent = trText(sizeName(axis, span, height));
           };
           const end = () => {
             if (done) return;

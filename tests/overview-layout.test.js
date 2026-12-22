@@ -272,6 +272,8 @@ function editor(saved, fail = false, globals = {}) {
   const context = {
     OverviewLayout,
     h,
+    trText: text => text,
+    trKey: key => key,
     icon: () => 'icon',
     toggle: (label, on, onchange) => h('toggle', { label, on, onchange }),
     state: { settings: { overviewLayout: saved } },

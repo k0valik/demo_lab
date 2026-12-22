@@ -2,8 +2,8 @@
 'use strict';
 
 // ---------- Helpers ----------
-// Dates and numbers follow the English interface, not the Windows region (no "lundi", "janv." or "2 477").
-const UI_LOCALE = 'en-GB';
+// Dates and numbers follow the selected interface language (en-GB / hu-HU), not the OS region.
+let UI_LOCALE = 'en-GB';
 const $ = sel => document.querySelector(sel);
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -14,10 +14,13 @@ function h(tag, attrs = {}, ...children) {
       for (const [p, val] of Object.entries(v)) p.startsWith('--') ? el.style.setProperty(p, val) : (el.style[p] = val);
     else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'html') el.innerHTML = v;
+    else if (k === 'title' || k === 'placeholder' || k === 'aria-label' || k === 'alt')
+      el.setAttribute(k, typeof v === 'string' ? trText(v) : v === true ? '' : v);
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const c of children.flat(Infinity))
-    if (c !== null && c !== undefined && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    if (c !== null && c !== undefined && c !== false)
+      el.append(c.nodeType ? c : document.createTextNode(typeof c === 'string' ? trText(c) : String(c)));
   return el;
 }
 const icon = (d, extra = '') => {
@@ -42,7 +45,7 @@ const ICONS = {
 };
 
 function toast(msg, kind = '') {
-  const t = h('div', { class: `toast ${kind}` }, msg);
+  const t = h('div', { class: `toast ${kind}` }, trText(msg));
   $('#toasts').append(t);
   setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
 }
@@ -161,8 +164,40 @@ const state = {
   clipFilter: 'all',
   montageSel: [],
   recording: null,
-  view: 'overview'
+  view: 'overview',
+  i18n: null
 };
+
+// ---------- Language ----------
+function applyLanguage() {
+  const lang = I18n.language;
+  UI_LOCALE = lang === 'hu' ? 'hu-HU' : 'en-GB';
+  rtf = new Intl.RelativeTimeFormat(lang === 'hu' ? 'hu' : 'en', { numeric: 'auto' });
+  I18n.applyStatic(document);
+  const btn = $('#langBtn');
+  if (!btn) return;
+  const next = lang === 'hu' ? 'en' : 'hu';
+  btn.textContent = lang === 'hu' ? 'HU' : 'EN';
+  const currentName = trKey(lang === 'hu' ? 'language.hungarian' : 'language.english');
+  const nextName = trKey(next === 'hu' ? 'language.hungarian' : 'language.english');
+  btn.title = trKey('language.toggleTitle', { current: currentName, next: nextName });
+  btn.setAttribute('aria-label', btn.title);
+  btn.dataset.lang = lang;
+}
+async function saveLanguage(setting) {
+  const next = (await guard(() => api.setSettings({ language: setting }))) || state.settings;
+  state.settings = next;
+  const lang = I18n.resolveLanguage(state.i18n?.forcedLanguage || next.language, state.i18n?.systemLocale);
+  I18n.setLanguage(lang);
+  applyLanguage();
+  renderStatus();
+  renderMeCard();
+  if (state.view === 'settings') renderSettings();
+  else rerender();
+}
+$('#langBtn').addEventListener('click', async () => {
+  await saveLanguage(I18n.language === 'hu' ? 'en' : 'hu');
+});
 
 // ---------- Navigation ----------
 // Page navigation keeps the selected player.
@@ -669,7 +704,7 @@ $('#refreshDemos').addEventListener('click', () => loadDemos());
 $('#githubBtn').addEventListener('click', () => api.openGithub());
 
 async function loadDemos() {
-  $('#demoListSub').textContent = 'Scanning…';
+  $('#demoListSub').textContent = trText('Scanning…');
   state.demos = (await guard(() => api.listDemos())) || [];
   // Demos the parser already rejected stay rejected (until the app's parser changes): don't retry them.
   for (const d of state.demos) if (d.failure) d.failed = true;
@@ -878,7 +913,7 @@ function renderDemoFilters(opts) {
     n = demoFilterCount();
   btn.classList.toggle('on', f.open || n > 0);
   btn.setAttribute('aria-expanded', String(f.open));
-  btn.title = n ? `Filter matches (${n} active)` : 'Filter matches';
+  btn.title = trText(n ? `Filter matches (${n} active)` : 'Filter matches');
   $('#filterCount').textContent = n || '';
   // Rebuilt only when the choices change, so a menu stays open while background reading refreshes the list.
   const key = JSON.stringify([f.open, opts]);
@@ -1947,7 +1982,7 @@ api.onIntegrityProgress(({ id, progress, phase }) => {
   state.integProgress = progress;
   state.integPhase = phase;
   const el = document.getElementById('integ-progress');
-  if (el) el.textContent = integProgressText();
+  if (el) el.textContent = trText(integProgressText());
 });
 
 const INTEG_LEVEL = { normal: ['Normal', ''], unusual: ['Unusual', 'new'], very: ['Very unusual', 'bad'] };
@@ -3734,7 +3769,7 @@ function viewInCs2Button(label, cls, title, opts, doneMsg) {
     const file = state.demo.path,
       o = opts();
     btn.disabled = true;
-    text.textContent = 'Opening CS2…';
+    text.textContent = trText('Opening CS2…');
     toast('Opening the demo in CS2. The first time takes a minute or two (CS2 starts, then loads the demo).');
     try {
       await api.watchDemo(file, o);
@@ -3743,7 +3778,7 @@ function viewInCs2Button(label, cls, title, opts, doneMsg) {
       toast(e.message.replace(/^.*HLAE_MISSING:\s*/, ''), 'error');
     }
     btn.disabled = false;
-    text.textContent = label;
+    text.textContent = trText(label);
   };
   return btn;
 }
@@ -4794,7 +4829,7 @@ function drawRadar() {
   drawMapOverlay(data, rd, rr, t, players);
   if (els.r3dWhen) {
     const when = `Round ${rd.num} · ${clockLabel(data, rd, t)}`;
-    if (els.r3dWhen.textContent !== when) els.r3dWhen.textContent = when;
+    if (els.r3dWhen.textContent !== when) els.r3dWhen.textContent = trText(when);
   }
   const sig =
     players.map(p => `${p.s.alive ? p.s.hp : 0}${p.s.weapon}${blind.has(p.id) ? 'f' : ''}`).join() +
@@ -5287,7 +5322,7 @@ function steamAvatar(name, steamid, cls = '') {
   const el = avatar(name, steamid, cls);
   if (!/^7656\d{13}$/.test(steamid || '')) return el; // bots have no profile
   el.classList.add('steam-link');
-  el.title = `Open ${name}’s Steam profile`;
+  el.title = trText(`Open ${name}’s Steam profile`);
   el.onclick = e => {
     e.stopPropagation();
     api.openSteamProfile(steamid);
@@ -5437,7 +5472,7 @@ const histPop = h('div', {
   onmouseleave: () => hideHistPopSoon()
 });
 document.body.append(histPop);
-const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+let rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 function ago(ms) {
   const s = (ms - Date.now()) / 1000;
   for (const [u, n] of [
@@ -5449,7 +5484,7 @@ function ago(ms) {
     ['minute', 60]
   ])
     if (Math.abs(s) >= n) return rtf.format(Math.round(s / n), u);
-  return 'just now';
+  return trText('just now');
 }
 function showHistPop(chart, b, n, items, fmt) {
   clearTimeout(histPop.timer);
@@ -7458,7 +7493,7 @@ function utMapView(list, filterRow, bindSearch) {
     if (e.buttons || menu) return;
     const hits = lineupsAt(toCanvas(e));
     canvas.style.cursor = hits.length ? 'pointer' : '';
-    canvas.title = hits.length > 1 ? `${hits.length} lineups here: click to choose` : '';
+    canvas.title = hits.length > 1 ? trText(`${hits.length} lineups here: click to choose`) : '';
     setHover(hits[0]?.id || null);
   });
   canvas.addEventListener('pointerleave', () => {
@@ -8577,7 +8612,7 @@ function actionBar() {
       'button',
       { class: 'btn primary', disabled: !n || !!state.recording, onclick: () => confirmRecord(hls) },
       icon(ICONS.rec),
-      `Record ${n || ''} clip${n === 1 ? '' : 's'}`
+      n ? `Record ${n} clip${n === 1 ? '' : 's'}` : 'Record clips'
     )
   );
 }
@@ -8711,7 +8746,7 @@ function sizeDialog({ kind, title, clips = [], ids, goLabel, goIcon, onBack, onG
               const sig = `${value}|${items.map(o => o.label).join(',')}`;
               if (sig === drawn) return; // keeps an open menu alive while other rows re-plan
               drawn = sig;
-              shown.textContent = items.find(o => o.value === value)?.label || items[0].label;
+              shown.textContent = trText(items.find(o => o.value === value)?.label || items[0].label);
               const had = hit.contains(document.activeElement);
               const btn = cmpMenu({
                 value,
@@ -8841,10 +8876,10 @@ function sizeDialog({ kind, title, clips = [], ids, goLabel, goIcon, onBack, onG
                 [240, 144, 120, 60, 30].filter(v => v <= src.fps),
                 p.fps
               );
-              rate.placeholder = `Auto (${(p.videoKbps / 1000).toFixed(1)})`;
-              size.placeholder = `Global (~${fmtSize(p.bytes)})`;
-              sz.textContent = `~${fmtSize(p.bytes)} MB`;
-              quality.textContent = p.quality === 'low' ? 'low quality — pick a bigger size' : `${p.quality} quality`;
+              rate.placeholder = trText(`Auto (${(p.videoKbps / 1000).toFixed(1)})`);
+              size.placeholder = trText(`Global (~${fmtSize(p.bytes)})`);
+              sz.textContent = trText(`~${fmtSize(p.bytes)} MB`);
+              quality.textContent = trText(p.quality === 'low' ? 'low quality — pick a bigger size' : `${p.quality} quality`);
             }
           };
         })
@@ -9007,7 +9042,7 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
             onclick: async ev => {
               const btn = ev.currentTarget;
               btn.disabled = true;
-              status.textContent = 'Downloading the pinned HLAE release from advancedfx (GitHub)…';
+              status.textContent = trText('Downloading the pinned HLAE release from advancedfx (GitHub)…');
               try {
                 const r = await api.hlaeUpdate();
                 toast(`HLAE ${r.version} installed`, 'ok');
@@ -9015,7 +9050,7 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
                 closeModal();
                 startRecord(hls, mb, context, overrides);
               } catch (err) {
-                status.textContent = '✗ ' + err.message;
+                status.textContent = '✗ ' + trText(err.message);
                 btn.disabled = false;
               }
             }
@@ -9828,7 +9863,7 @@ function select(value, options, onchange, opts = {}) {
       }
     });
     if (opts.label) btn.prepend(prefix());
-    if (opts.title) btn.title = opts.title;
+    if (opts.title) btn.title = trText(opts.title);
     return btn;
   };
   return build(value);
@@ -9853,11 +9888,11 @@ function hlaeUpdateCtl() {
     {
       class: 'btn',
       onclick: async () => {
-        status.textContent = 'Checking…';
+        status.textContent = trText('Checking…');
         try {
           state.hlaeUpdate = await api.hlaeCheck();
         } catch (e) {
-          status.textContent = '✗ ' + e.message;
+          status.textContent = '✗ ' + trText(e.message);
           return;
         }
         renderSettings();
@@ -9873,7 +9908,7 @@ function hlaeUpdateCtl() {
           onclick: async e => {
             const btn = e.currentTarget;
             btn.disabled = true;
-            status.textContent = `Downloading pinned HLAE ${u.latest} (${(u.size / 1e6).toFixed(0)} MB)…`;
+            status.textContent = trText(`Downloading pinned HLAE ${u.latest} (${(u.size / 1e6).toFixed(0)} MB)…`);
             try {
               const r = await api.hlaeUpdate();
               toast(`HLAE updated to ${r.version}`, 'ok');
@@ -9881,7 +9916,7 @@ function hlaeUpdateCtl() {
               await refreshEnv();
               renderSettings();
             } catch (err) {
-              status.textContent = '✗ ' + err.message;
+              status.textContent = '✗ ' + trText(err.message);
               btn.disabled = false;
             }
           }
@@ -9927,7 +9962,9 @@ function renderUpdatePill() {
     ),
     h('span', {}, 'Update')
   );
-  pill.title = `DemoLab ${u.latest} is downloaded. Click to restart DemoLab and install it now, or it installs when you close DemoLab.`;
+  pill.title = trText(
+    `DemoLab ${u.latest} is downloaded. Click to restart DemoLab and install it now, or it installs when you close DemoLab.`
+  );
 }
 $('#updatePill').onclick = e => installUpdate(e.currentTarget);
 
@@ -9965,11 +10002,11 @@ function appUpdateCard() {
         class: 'btn',
         disabled: u.status === 'checking' || u.status === 'downloading',
         onclick: async () => {
-          status.textContent = 'Checking…';
+          status.textContent = trText('Checking…');
           try {
             state.update = await api.updateCheck();
           } catch (e) {
-            status.textContent = '✗ ' + e.message;
+            status.textContent = '✗ ' + trText(e.message);
             return;
           }
           renderSettings();
@@ -10308,8 +10345,29 @@ function renderSettings() {
     collateral: 'Collateral'
   };
 
+  const systemLang = I18n.resolveLanguage('', state.i18n?.systemLocale);
+  const languageCard = h(
+    'div',
+    { class: 'card' },
+    h('h3', {}, 'Language'),
+    row(
+      'Interface language',
+      select(
+        st.language || '',
+        [
+          ['', `${trKey('settings.languageSystem')} (${trKey(systemLang === 'hu' ? 'language.hungarian' : 'language.english')})`],
+          ['en', trKey('language.english')],
+          ['hu', trKey('language.hungarian')]
+        ],
+        v => saveLanguage(v),
+        { seg: false }
+      ),
+      'Follows your system language on first run: Hungarian systems start in Hungarian, others in English. The top bar EN/HU button is a quick override.'
+    )
+  );
   const cards = [
     ...(cap.updater !== false ? [appUpdateCard()] : []),
+    languageCard,
 
     h(
       'div',
@@ -10983,6 +11041,12 @@ function renderDownloads() {
   // insights.js (loaded after this file) adds cards and tabs used by the first render.
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   state.settings = await api.getSettings();
+  state.i18n = await api.getI18n().catch(() => null);
+  if (state.i18n) {
+    const lang = I18n.resolveLanguage(state.i18n.forcedLanguage || state.settings.language, state.i18n.systemLocale);
+    I18n.init(state.i18n.catalog, { language: lang, locale: state.i18n.systemLocale });
+  }
+  applyLanguage();
   applyTheme(themeById(state.settings.theme));
   applyScale();
   radarMaps = await api.radarMaps().catch(() => ({}));

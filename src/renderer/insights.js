@@ -494,7 +494,9 @@ api.onIntegrityProgress(({ id, progress, phase }) => {
   state.aimProgress = progress;
   const el = document.getElementById('aim-progress');
   if (el)
-    el.textContent = phase === 'geometry' ? 'Downloading the map geometry first (57 MB, only once)…' : `${Math.round(progress * 100)}%`;
+    el.textContent = trText(
+      phase === 'geometry' ? 'Downloading the map geometry first (57 MB, only once)…' : `${Math.round(progress * 100)}%`
+    );
 });
 
 function aimView() {
@@ -1109,9 +1111,11 @@ function quizSetup() {
   const info = h('div', { class: 'hint' });
   const update = () => {
     const n = pool().length;
-    info.textContent = n
-      ? `${n} lineup${n === 1 ? '' : 's'} to ask about. The ones you missed most and practiced least come first.`
-      : 'No lineup fits: "where" questions need a throw spot and a landing spot, "which" questions a picture.';
+    info.textContent = trText(
+      n
+        ? `${n} lineup${n === 1 ? '' : 's'} to ask about. The ones you missed most and practiced least come first.`
+        : 'No lineup fits: "where" questions need a throw spot and a landing spot, "which" questions a picture.'
+    );
     start.disabled = !n;
   };
   const start = h('button', { class: 'btn primary', onclick: () => quizStart(pool()) }, 'Start');
@@ -1630,7 +1634,7 @@ async function shareDialog(c) {
                 class: 'link-btn',
                 onclick: () => {
                   o.music = '';
-                  musicLabel.textContent = 'No music';
+                  musicLabel.textContent = trText('No music');
                 }
               },
               'None'

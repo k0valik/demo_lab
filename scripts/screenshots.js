@@ -140,6 +140,8 @@ if (hasFlag('--help') || hasFlag('-h')) {
     .join(', ')})
   --demos <folder>    demo folder (default: project demos/ if present, else DEMOLAB_DEMO_DIR)
   --steamid <id>      SteamID64 to show as the active player (default: most frequent player in demos)
+  --lang <en|hu|system> interface language (default: system; system locale is en-US unless --system-locale is set)
+  --system-locale <locale> simulate the OS locale for first-run language detection (e.g. hu-HU)
   --fresh             remove screenshots/.userdata before running
   --size <WxH>        window content size (default: 1920x1080; try 2560x1440 or 1100x680)
   --timeout <ms>      app timeout (default 120000)`);
@@ -227,8 +229,16 @@ fs.mkdirSync(userData, { recursive: true });
 
 const demosDir = path.resolve(argValue('--demos') || process.env.DEMOLAB_DEMO_DIR || path.join(root, 'demos'));
 const steamid = argValue('--steamid') || discoverSteamId(demosDir);
+const langArg = argValue('--lang');
+if (langArg && !['en', 'hu', 'system'].includes(langArg)) {
+  console.error(`Invalid --lang: ${langArg}. Expected en, hu or system.`);
+  process.exit(1);
+}
+const language = !langArg || langArg === 'system' ? '' : langArg;
+const systemLocale = argValue('--system-locale') || '';
 const settings = {
   steamId: steamid,
+  language,
   demoFolders: fs.existsSync(demosDir) ? [demosDir] : [],
   autoProcess: { enabled: false, measure: false, notify: false, lastScan: Date.now() },
   downloads: { auto: false },
@@ -264,6 +274,7 @@ const child = spawn(binary, ['--no-sandbox', '--ozone-platform=headless'], {
     DEMOLAB_SHOTS: planFile,
     DEMOLAB_DELAY: '2500',
     DEMOLAB_SIZE: size,
+    ...(systemLocale ? { DEMOLAB_SYSTEM_LOCALE: systemLocale } : {}),
     ELECTRON_ENABLE_LOGGING: '1'
   },
   stdio: ['ignore', out, out]
@@ -294,6 +305,8 @@ child.on('close', (code, signal) => {
     binary: path.relative(root, binary),
     demosDir: fs.existsSync(demosDir) ? demosDir : null,
     steamid,
+    language: language || 'system',
+    systemLocale: systemLocale || null,
     pages: results,
     exitCode: code,
     signal: signal || null,

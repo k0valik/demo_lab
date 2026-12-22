@@ -543,7 +543,7 @@ function scCard(s, hist) {
                 class: 'btn ghost sc-icon-btn danger',
                 title: 'Delete',
                 onclick: async () => {
-                  if (!confirm(`Delete "${s.name}"?`)) return;
+                  if (!confirm(trText(`Delete "${s.name}"?`))) return;
                   await trGuard(() => api.scenarioDelete(s.id));
                   loadScenarios(true);
                 }
@@ -1313,7 +1313,7 @@ function scenarioEditor() {
     );
   }
   function paintPanel() {
-    counts.textContent = `${d.me ? '✓ start' : 'no start yet'} · ${d.bots.length}/${SC_MAX_BOTS} bots`;
+    counts.textContent = trText(`${d.me ? '✓ start' : 'no start yet'} · ${d.bots.length}/${SC_MAX_BOTS} bots`);
     const s = sc.sel;
     const del = fn =>
       h(
@@ -1588,7 +1588,7 @@ function scenarioEditor() {
       {
         class: 'link-btn',
         onclick: () => {
-          if (!confirm('Leave without saving?')) return;
+          if (!confirm(trText('Leave without saving?'))) return;
           sc.edit = null;
           renderTraining();
         }
@@ -1683,7 +1683,7 @@ async function scenarioImportDialog(prefill = '') {
     });
     const label = () => {
       const n = pick.filter(Boolean).length;
-      go.textContent = `Import ${n} scenarios`;
+      go.textContent = trText(n ? `Import ${n} scenario${n === 1 ? '' : 's'}` : 'Nothing to import');
       go.disabled = !n;
     };
     label();
