@@ -1,28 +1,39 @@
-# ADR-0008: Web exposure / Docker-hosted HTTPS review (investigation)
+# ADR-0008: Web exposure / Docker-hosted HTTPS review (investigation, deferred)
 
-- **Status:** investigation only — no decision yet
+- **Status:** investigation only — deferred; no web work in initial scope
 - **Date:** 2026-12-22
+- **Updated:** 2026-12-22 — desktop workflow is primary; web deferred
 
 ## Context
 
-The user asked whether the app could be exposed as an HTTPS page hosted in Docker for review during Linux development. The current app is an Electron desktop app tightly coupled to local files, child processes, native modules, HLAE/CS2 and Electron sessions. It cannot simply be served as a web page.
+The app is an Electron desktop app tightly coupled to local files, child processes, native modules, HLAE/CS2 and Electron windows. It cannot simply be served as a web page.
+
+The intended friend workflow is Windows desktop + DaVinci Resolve; a web/LAN review page is not required to solve the discovery/recording bottleneck. Keep the core analysis headless-friendly, but do not spend time splitting the UI now.
 
 ## Options
 
-1. Stay desktop-only (Electron on Windows).
-2. Split a headless Node core (parse/store/review API) from a browser UI; run core in Docker on Linux for dev/LAN review, keep Windows recording separate.
-3. Remote desktop/streaming of Electron — heavy, not preferred.
-4. Full web app with server-side recording — unrealistic because HLAE/CS2 recording is Windows-local.
+1. **Stay desktop-only.** Primary path; friend uses the Windows Electron app. Linux dev runs tests/parser work. **(current choice)**
+2. **Headless Node core + browser review UI.** Split parse/store/review API from UI; run core in Docker on Linux for dev/LAN review; keep Windows recording separate. Revisit only if the group wants browser review/sharing.
+3. **Remote desktop/streaming of Electron** — heavy, not preferred.
+4. **Full web app with server-side recording** — unrealistic because HLAE/CS2 recording is Windows-local.
 
-## Tentative direction
+## Tentative direction (later, if pursued)
 
-Investigate option 2 after the fork is trimmed: keep `src/lib` demo pipeline headless-capable, add a small HTTP API/UI later if it actually helps. If exposed beyond localhost, require auth + HTTPS via reverse proxy and harden upload/parser handling. Pin Docker images by digest.
+Keep `src/lib` demo pipeline headless-capable (avoid Electron dependencies in parsing/analysis). If a browser review page is later wanted, spike option 2 after the fork is trimmed and the candidate/review model exists. If exposed beyond localhost, require auth + HTTPS via reverse proxy, harden upload/parser handling, and pin Docker images by digest.
+
+## Security notes if pursued
+
+- Demo files are untrusted input to the native parser: run parsing in a worker/container with resource limits.
+- Upload size limits, filename sanitization, no arbitrary file read/write via API.
+- Auth/session and HTTPS if exposed beyond localhost.
+- Linux container needs a Linux demoparser build; Windows parser binary is not reusable.
+- Do not carry over Steam/marketplace cookie partitions (those features are being removed).
 
 ## Consequences
 
-- No web work now; architecture should avoid making the core depend on Electron.
+- No web/Docker work now; architecture should avoid making the core depend on Electron.
 - Recording remains a Windows desktop concern.
-- Decision deferred to a follow-up ADR after a spike.
+- Decision deferred to a follow-up ADR after the highlight/review workflow lands.
 
 ## See also
 

@@ -1,60 +1,78 @@
-# Product direction — demo review + highlights for friendlies
+# Product direction — friendly demo review and highlight pipeline
 
-Status: accepted direction (ADR-0005). This will expand into several follow-up ADRs.
+Status: accepted direction (ADR-0005), expanded with the intended fork scope. See the linked design docs and ADRs for details.
 
 ## Goal
 
-A central app for our friend group to review our friendly CS2 demos and make highlights without fighting the upstream tool's unrelated features.
+A local Windows desktop tool for the friend group to review friendly CS2 demos and produce highlight clips for compilations/fragmovies, without fighting the upstream tool's unrelated features.
 
-The core job:
+The friend:
 
-1. Get our demos in (local folder first; Steam/Community downloads optional).
-2. Parse each demo once and keep useful facts.
-3. Let the friend review matches easily: match list, scoreboard/stats, rounds/timeline, kills/deaths, 2D replay and highlight candidates.
-4. Pick moments and generate clips reliably (HLAE/CS2 recording + ffmpeg on Windows).
-5. Keep a simple clip library / export path so he can actually use the highlights.
+1. Plays competitive matches with a 3–5 stack and records demos.
+2. Downloads the `.dem` files in CS2 after games (or copies them into a local folder).
+3. Gets 8–15 demos per session; manually taking notes and watching every round is the bottleneck.
+4. Reviews ranked, explained highlight candidates instead of sifting every round.
+5. Selects/queues moments, lets the app record clips via HLAE/CS2 + ffmpeg.
+6. Finishes the fragmovie/compilation in DaVinci Resolve (or another NLE).
 
-## Likely scope (initial)
+The app reduces the manual discovery/recording work; post-processing remains external.
 
-- Demo library / ingestion from local folders and CS2 replays folder.
-- Match review UI focused on friendly games (who played, result, notable moments).
-- Highlight detection + ranking + manual selection/queue.
-- Recording/clipping pipeline (existing HLAE/recorder/ffmpeg code is the base).
-- Simple clip library and export.
-- Optional: friend group / player comparison, aim/integrity/2D replay views if they help review.
+## Core workflow
+
+1. **Ingest locally:** watch/scan CS2's replays folder and configured folders; fingerprint and archive demos because Valve replays expire.
+2. **Parse once:** extract raw facts per demo, then lazily compute heavier analysis passes; keep raw facts separate from derived signals/candidates.
+3. **Surface moments:** detect individual epic moments (flick headshots, first-bullet kills, wallbangs, smoke kills, no-scopes, etc.) and sequences (fast multikills, clutches, retakes, trades) independently — not just multikill count.
+4. **Rank for the group:** roster by SteamID64, configurable scoring/weights, evidence/confidence shown; manual approval stays with the friend.
+5. **Record and hand off:** select/queue candidates, record clips with HLAE/CS2 + ffmpeg, keep a clip library and export a local manifest for DaVinci.
+
+See [`highlight-pipeline.md`](highlight-pipeline.md), [`review-workflow.md`](review-workflow.md) and [`replay-and-maps.md`](replay-and-maps.md).
+
+## Scope (initial)
+
+- Local demo library/ingestion and archive (manual CS2 download is fine).
+- Parse-once raw facts + recomputable derived signals/candidates (existing `store.js` file cache; no SQLite rewrite initially).
+- Roster/config by SteamID64; configurable highlight scoring and local feedback (good / not interesting / missed).
+- Individual moment candidates + sequence/clip suggestions; multiple candidates per round.
+- Review UI in the existing Electron app: match list, match review, candidate queue with evidence/timestamps, 2D radar replay, optional aim/integrity context.
+- Clip selection/queue, HLAE/CS2 + ffmpeg recording, clip library, local DaVinci handoff manifest.
+- Keep the existing Rust parser initially behind a normalized adapter; rebuild from a later pinned checkout later.
+- Keep 2D radar replay; extend maps via radar asset extraction rather than per-map replay code.
 
 ## Non-goals (initial)
 
 - Skins/trading/investments/inventory/storage units.
-- CS.Money / CSFloat / Skinport / FACEIT / marketplace scraping.
+- CS.Money / CSFloat / Skinport / FACEIT / marketplace scraping and Steam storage-unit login.
+- Automatic Steam GC/Community match discovery/downloading (local manual download is the workflow; removal to confirm).
 - Training drills, scenarios, lineup library, bot brains, GSI training server.
 - Public gallery hosting / share codes / catbox/qu.ax publishing.
 - HLTV pro stats / broad pro analytics.
-- 3D Rust replay unless it becomes central to review.
+- Standalone 3D Rust replay (Dust II-only WIP) unless it becomes central; current preference is remove/defer.
+- Built-in video editing/NLE features; final edit is in DaVinci.
 - Backwards compatibility with upstream data/settings/share codes.
+- Web/Docker-hosted UI now (investigation only, ADR-0008).
 
 ## Architecture implications
 
-- `src/main.js` and `src/renderer/app.js` are monoliths with a huge IPC surface; split around domain modules (demos/library, review, highlights, recording, settings).
-- Keep the parser/analysis core headless so it can later run under a Linux dev server/Docker for review (see [`web-exposure.md`](web-exposure.md)).
-- Recording remains Windows-specific (HLAE/CS2/ffmpeg); review/parsing can be cross-platform.
+- Keep the parse-once/raw-facts cache (`src/lib/demo.js`, `store.js`, `parseWorker.js`) and add candidate/derived layers on top; scoring changes must not re-parse demos (ADR-0010).
+- Evolve `highlights.js` from "one highlight per round" into moment/sequence candidates + optional round grouping; reuse `killMoves.js`, `aim.js`, `integrity.js`, `deaths.js` facts (ADR-0011).
+- Keep the parser behind an adapter seam; keep Rust NAPI initially, no Go rewrite or standalone executable unless justified (ADR-0006).
+- `src/main.js` and `src/renderer/app.js` are monoliths with a huge IPC surface; split around domain modules (demos/library, review, candidates, recording, settings).
+- Recording remains Windows-specific (HLAE/CS2/ffmpeg); review/parsing should stay headless-friendly for Linux dev/testing.
 - Data model can be reset freely; no schema versioning/migration burden.
+
+## Resolved from earlier planning
+
+- Friend uses Windows desktop and DaVinci Resolve; post-processing is external.
+- Local demos are the primary ingestion path; Steam download/login are likely removals.
+- 2D radar replay is the review replay; 3D viewer is deferred/removal candidate.
+- Existing Rust parser is kept initially; Go/demoinfocs and SQLite are not adopted now.
+- Multiple moments per round must be reviewable; manual approval remains.
 
 ## Open questions
 
-- Does the friend use this as a Windows desktop app only, or should he open a browser page against a local/LAN server?
-- Which ingestion sources are needed: local `.dem` folders only, or Steam match downloads too?
-- Does recording happen on the friend's PC, or does the developer pre-generate clips?
-- What is the minimal review screen? Match list → match summary → highlights → clip queue?
-- Do we keep any of the 2D replay / aim / integrity views, or start with a lean scoreboard + highlight list?
-- How are clips shared with the group? Local files/folder sync, or a small hosted page later?
-
-## Follow-up ADR backlog
-
-- Data model and storage layout for demo library + derived facts.
-- Ingestion (local folders vs Steam GC/Community).
-- Highlight scoring/selection UX and config.
-- Recording queue and clip export.
-- Review UI information architecture.
-- Headless core / web UI split (if pursued).
-- Packaging/release and exact-pinned HLAE/ffmpeg toolchain.
+- Final product/display name and rebranding details (ADR-0001).
+- Final removal confirmation for Steam download/login, inventory/investments, training, gallery/sharing, HLTV, 3D viewer (ADR-0004/0013).
+- Exact roster/scoring config schema, default weights/thresholds, and feedback UI.
+- Archive folder UX and whether clips are recorded only on the friend's PC or also pre-generated by the developer.
+- Local manifest format and whether DaVinci EDL/FCPXML export is worth adding.
+- Whether a later web/LAN review page is useful; not part of initial scope.

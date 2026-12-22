@@ -8,8 +8,8 @@ The current app is an Electron desktop app whose main process directly uses:
 
 - local filesystem and `%APPDATA%` paths
 - child processes: ffmpeg, HLAE/CS2, `cargo`, PowerShell, `tasklist/taskkill`
-- native modules: `koffi` FFI to `steam_api64.dll`, native demoparser `.node`
-- worker threads, Electron `BrowserWindow`/`session`/`safeStorage`, persistent cookie partitions
+- native modules: native demoparser `.node` (and `koffi` FFI to `steam_api64.dll` while Steam GC code remains; removal candidate)
+- worker threads, Electron `BrowserWindow`/`session`/`safeStorage`, persistent cookie partitions (Steam/marketplace partitions are removal candidates)
 - Windows-only recording/injection path (HLAE + CS2)
 
 A browser page cannot directly do those things. Exposing a web UI means splitting the system.
@@ -36,4 +36,4 @@ A browser page cannot directly do those things. Exposing a web UI means splittin
 
 ## Suggested next step
 
-After the fork is detached and trimmed, spike a headless parse/review service using the existing `src/lib` demo pipeline. Decide via a follow-up ADR whether the friend gets a browser UI or stays on the Electron app.
+Deferred (ADR-0008): the friend's workflow is Windows desktop + DaVinci Resolve, so stay desktop-first. Keep `src/lib` headless-friendly; only spike a headless parse/review service later if browser/LAN review becomes a real need.

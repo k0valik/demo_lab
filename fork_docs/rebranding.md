@@ -12,21 +12,21 @@ Goal: make this clearly `k0valik`'s fork and remove the ability for upstream rel
 
 ## Functional targets
 
-### Package / build identity (`package.json`, `package-lock.json`)
+### Package / build identity (`package.json`, `pnpm-lock.yaml`)
 
 - `name`: `cs2-demolab` → proposed `k0valik-demolab` (or final name)
 - `author`: `Ze-Chr0ME` → `k0valik`
 - `repository`: `github:Ze-Chr0ME/demo_lab` → `github:k0valik/demo_lab`
 - `build.appId`: `com.demolab.cs2` → proposed `com.k0valik.demolab`
 - `build.productName`, `nsis.shortcutName`, `nsis.artifactName`, `scripts/release.js` title: follow final display name
-- `package-lock.json` root name/version should follow.
+- `pnpm-lock.yaml` root name/version should follow.
 
 ### Auto-update / release (mandatory)
 
 - `src/lib/updater.js`: comment, `REPO = 'Ze-Chr0ME/demo_lab'`, User-Agent `cs2-demolab`.
 - `scripts/release.js`: comment, `REPO` import from updater, release title.
 - `src/main.js`: update IPC handlers, `will-quit` auto-install, `shell:github` URL.
-- Decide whether to keep self-update at all. Given few users, disabling it is simpler and avoids supply-chain/upstream coupling; if kept, verify release asset digest and point only at `k0valik/demo_lab`.
+- Decide whether to keep self-update at all. Given few users, disabling it is simpler and avoids supply-chain/upstream coupling; if kept, verify release asset digest and point only at `k0valik/demo_lab`. Current preference: disable/remove.
 
 ### Runtime naming / paths
 

@@ -40,6 +40,7 @@ The zip bundle flagged 40 raw known-vulnerability findings (17 high, 16 medium, 
 
 ## Scanner notes
 
-- Lockfiles are fully pinned (npm 103 packages, Cargo 396); install integrity passed.
-- Scanner says “no install-time execution”, but `package-lock.json` marks `koffi@3.3.3` and `protobufjs` 7.6.6/6.11.6 as `hasInstallScript`. `protobufjs` postinstall only prints a version-scheme warning; `koffi` runs `cnoke.cjs` to build/prebuild native code. Root `package.json` has no hooks; `Start DemoLab.bat` runs `npm install`.
+- Lockfiles are fully pinned (pnpm lockfile committed, Cargo 396); install integrity passed. The original repo-vet baseline used npm `package-lock.json` (103 packages); it has since been replaced by pnpm.
+- Scanner says “no install-time execution”, but the original lockfile marks `koffi@3.3.3` and `protobufjs` 7.6.6/6.11.6 as `hasInstallScript`. `protobufjs` postinstall only prints a version-scheme warning; `koffi` runs `cnoke.cjs` to build/prebuild native code. Root `package.json` has no hooks; `Start DemoLab.bat` now runs `pnpm install`.
+- Removing Steam storage login + Steam GC/Community download (ADR-0013) should drop `koffi`, `unbzip2-stream`, `steam-session`, `steam-user`, `globaloffensive` and the `adm-zip`/`protobufjs`/`steam-appticket` overrides; keep the overrides only while those packages remain.
 - `vendor/` was skipped by heuristic scans; the vendored parser is handled separately.

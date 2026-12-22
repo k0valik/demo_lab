@@ -7,15 +7,16 @@ This is a small, private-ish tool for a few friends. Optimize for speed of itera
 ## Rules
 
 - **No backwards compatibility.** Breaking old settings, cached demo data, clip libraries or share codes is fine.
-- **No schema versioning / migration code.** If stored data changes shape, delete/reset it and move on. Cache/version fields can be removed or ignored unless they directly prevent a bug.
+- **No schema versioning / migration code.** If stored data changes shape, delete/reset it and move on. Cache/version fields can be removed or ignored unless they directly prevent a bug. Version stamps for cache invalidation are fine; migration code is not.
+- **Recompute derived data from raw facts.** Keep raw demo facts separate from derived signals, candidate scores and clip segments. Changing thresholds/scoring/heuristics must not require re-parsing `.dem` files unless the raw facts changed (ADR-0010).
 - **No upstream lockstep.** We do not track upstream `Ze-Chr0ME/demo_lab` changes. Upstream is a one-time source; the fork evolves independently.
 - **No deprecation notices, feature flags, compatibility shims, or corporate process.** Delete dead code and unused dependencies immediately.
 - **Breaking changes are accepted.** If a change makes the app simpler or better for the friend group, do it.
 - **Few users.** No multi-user migration paths, no upgrade matrices, no release notes bureaucracy. A short ADR/TODO entry is enough.
 - **Docs can keep upstream naming/history** where it is not functionally misleading. Rebranding is about identity, links, updater and install paths, not a blind repo-wide find/replace.
 - **Tests** should protect current behavior and the core demo/highlight pipeline, not old formats. Add tests where they save time; delete tests for removed features.
-- **Keep the trust boundary clean.** No credential exfiltration, no hidden network calls, no auto-updates from upstream. Sensitive local features (Steam login, cookie partitions) should be explicit and removable.
-- **Current phase is planning.** Do not install dependencies, build, or run the app until the user says go.
+- **Keep the trust boundary clean.** No credential exfiltration, no hidden network calls, no auto-updates from upstream. Local-first ingestion; sensitive local features (Steam login, cookie partitions) should be explicit and removable. Steam storage/download/marketplace features are removal candidates.
+- **Tooling bootstrap is done; app code is still unbuilt/unrun.** Do not build the installer or run the app unless the user asks; planning/docs work can continue.
 
 ## Local gate
 
