@@ -43,6 +43,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0016-team-wide-highlight-generation.md`](adr/0016-team-wide-highlight-generation.md) — accepted direction: generate/review/record highlights for all tracked team players, not only logged-in user
 - [`adr/0017-static-first-validation.md`](adr/0017-static-first-validation.md) — accepted: static-first development/reference-driven validation; real-life Steam/app validation delayed
 - [`adr/0018-windows-build-release-oidc.md`](adr/0018-windows-build-release-oidc.md) — accepted direction: Windows build CI on tags, GitHub OIDC verified build/attestation, tagged releases on `k0valik/demo_lab`
+- [`adr/0019-localization-and-system-language.md`](adr/0019-localization-and-system-language.md) — accepted direction: EN/HU dual language, Settings + top-bar switch, system-language start (Hungarian OS → Hungarian), localize after UI stabilizes
 
 ## Status snapshot (2026-12-22)
 
