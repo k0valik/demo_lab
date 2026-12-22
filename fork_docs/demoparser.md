@@ -17,7 +17,9 @@ Status: proposed (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win3
 - One extraction request per pass should return all facts needed; do not spawn a parser process per query. Existing worker modes (`default`, `moves`, `integrity`, `track`, `rounds`, `meta`) stay the model.
 - Consider a standalone parser executable only if crash isolation, memory control, process boundary or performance needs justify it later; it is not a current requirement.
 
-## Rebuild plan
+## Static-first source study
+
+Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `LaihoE/demoparser` locally at an exact commit and work against its source/tests/patch behavior; record the commit and findings in [`references.md`](references.md). Keep local clones outside the tracked repo and do not vendor unverified changes. Verify parser property/event names against CS2/Half-Life wikis and known CS2 repos; label behavior not exercised on real demos as unverified.
 
 1. Pick a later `LaihoE/demoparser` commit that supports current CS2 demos (and Rush if still needed).
 2. Re-apply/replace `rush-fixes.patch` on that checkout; keep the patch in-tree with exact base commit recorded.
