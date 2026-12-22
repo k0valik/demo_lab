@@ -3,3 +3,12 @@ tools/
 dist/
 build/ffmpeg/
 replay/target/
+
+# Local CS2 demo corpus (user-provided; never commit real demos)
+/demos/
+*.dem
+*.dem.info
+
+# Local upstream/prior-art clones (keep out of git)
+/upstream/
+/prior-art/

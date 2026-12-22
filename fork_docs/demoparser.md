@@ -1,6 +1,6 @@
 # Demoparser rebuild, pinning and integration
 
-Status: proposed (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a prebuilt native addon loaded into Electron worker threads via `src/lib/parser.js`.
+Status: proposed (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win32-x64-msvc.node` is a prebuilt native addon loaded into Electron worker threads via `src/lib/parser.js`. Upstream repo: `https://github.com/LaihoE/demoparser`.
 
 ## Current setup
 
@@ -19,7 +19,7 @@ Status: proposed (ADR-0006). Current state: `vendor/demoparser2/demoparser2.win3
 
 ## Static-first source study
 
-Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `LaihoE/demoparser` locally at an exact commit and work against its source/tests/patch behavior; record the commit and findings in [`references.md`](references.md). Keep local clones outside the tracked repo and do not vendor unverified changes. Verify parser property/event names against CS2/Half-Life wikis and known CS2 repos; label behavior not exercised on real demos as unverified.
+Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `https://github.com/LaihoE/demoparser` locally at an exact commit (outside tracked repo or gitignored `/upstream/`) and work against its source/tests/patch behavior; record the commit and findings in [`references.md`](references.md). Keep local clones outside the tracked repo and do not vendor unverified changes. Verify parser property/event names against CS2/Half-Life wikis and known CS2 repos; label behavior not exercised on real demos as unverified. When runtime validation starts, parse user-provided demos from gitignored `/demos/` under Windows (Windows host or Windows Docker image) and inspect normalized output.
 
 1. Pick a later `LaihoE/demoparser` commit that supports current CS2 demos (and Rush if still needed).
 2. Re-apply/replace `rush-fixes.patch` on that checkout; keep the patch in-tree with exact base commit recorded.

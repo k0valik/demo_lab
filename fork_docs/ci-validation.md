@@ -28,11 +28,13 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 - Rust `cargo fmt --check`, `cargo clippy`, `cargo audit` only if we start touching `replay/`; the 3D viewer is inherited/frozen and not an active development target.
 - Installer build artifact/upload once packaging is stabilized.
 
-## Windows Docker container?
+## Windows Docker / Windows host validation
 
 - Linux cannot run Windows containers. A Windows Docker container requires a Windows host/runner with Windows containers enabled.
-- GitHub-hosted `windows-latest` runners can run Windows processes directly; Docker Windows containers are usually unnecessary unless we need a clean reproducible Windows build environment.
-- Start with `windows-latest`; revisit Windows containers only if builds need isolation/reproducibility beyond a clean runner.
+- GitHub-hosted `windows-latest` runners can run Windows processes directly; the friend/target app is Windows-oriented, and this machine has CS2 installed under Windows.
+- **Demo corpus validation path:** user provides real CS2 demos in gitignored `/demos/`; a Windows Docker image/container (or Windows host) can parse the corpus and inspect normalized `demo-data`/analysis output. This validates parser/analysis without committing real demos.
+- **Full real-life validation:** Electron app, Steam login/storage, HLAE/CS2 recording and DaVinci handoff need the Windows host with CS2/Steam installed; a minimal Windows container may not cover GPU/Steam/HLAE. Keep these separate from deterministic parse/analysis container checks.
+- Start with `windows-latest` CI; add the Windows Docker/demo-corpus harness when real demos are available and static-first work needs runtime confirmation (ADR-0017).
 
 ## Validation scope for the fork
 
@@ -41,9 +43,12 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 - Installer packaging once release/rebranding is ready.
 - Keep CI fast; this is a small friend tool, not a production matrix.
 - **Static-first phase (ADR-0017):** real Steam login/storage, real friendly-demo parsing/analysis, HLAE/CS2 recording and DaVinci handoff validation are deferred. Until then, rely on source study/references, unit tests/fixtures and CI; label runtime assumptions as unverified.
+- **Local demo corpus:** `/demos/` is gitignored (`*.dem`/`*.dem.info` also ignored); user supplies real demos for Windows/host or Windows-container parse/analysis inspection. Never commit real demos.
+- **Windows real-life validation:** depends on running under Windows with CS2 installed (this machine has it; friend's build is Windows-oriented). Parse/analysis inspection can use a Windows Docker image; full app/Steam/HLAE validation uses the Windows host.
 
 ## Open questions
 
 - Do we build the Windows installer in CI or locally on a Windows machine?
-- How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows, deferred per ADR-0017.)
+- How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows host, deferred per ADR-0017.)
+- What Windows Docker image/harness should parse `/demos/` and output inspectable normalized facts? (Needs Windows host/runner with Windows containers enabled.)
 - Do we keep Rust `replay/` and add `cargo check/build` to CI? It stays as an inherited feature; no Cargo CI by default unless we touch it.
