@@ -16,11 +16,11 @@ Keep local clones outside the tracked repo (or ignored). Do not copy code blindl
 
 ## Log
 
-| Date       | Source                                                       | Version / commit                                                | Used for                                                       | Findings / confidence                                                                           |
-| ---------- | ------------------------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 2026-12-22 | `Ze-Chr0ME/demo_lab` baseline                                | `0e860b4`                                                       | Current parser/analysis/cache/highlight/recording architecture | Verified from local source/tests; see `architecture.md`                                         |
-| 2026-12-22 | `LaihoE/demoparser` (`https://github.com/LaihoE/demoparser`) | `dd71c09b32fb7ada7597bd83390a2ec3d3cd3812` + `rush-fixes.patch` | Vendored parser source base; rebuild target                    | Verified from `vendor/demoparser2/BASE_COMMIT`/patch; upstream source study pending local clone |
-| 2026-12-22 | `src/renderer/radar/maps.json` + `scripts/extract-radars.js` | Baseline `0e860b4`                                              | 2D radar map coverage and extraction                           | 18 map entries verified locally; real-demo alignment validation pending                         |
+| Date       | Source                                                       | Version / commit                                                             | Used for                                                       | Findings / confidence                                                                                                                                                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-22 | `Ze-Chr0ME/demo_lab` baseline                                | `0e860b4`                                                                    | Current parser/analysis/cache/highlight/recording architecture | Verified from local source/tests; see `architecture.md`                                                                                                                                                                                                                                                                                                         |
+| 2026-12-22 | `LaihoE/demoparser` (`https://github.com/LaihoE/demoparser`) | `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` (14 commits after `dd71c09`; MIT) | Pinned parser source; CI NAPI rebuild                          | Local clone `upstream/demoparser`; latest fixes include fixed8 (already upstream), string-table/usercmd/entity/velocity fixes, `parseWeapons`, and a 4th `parseGrenades` ticks argument. Rush patch dropped (Rush unsupported); CI empties `csgoproto/build.rs` and `parser/build.rs` to avoid protoc/network, and Cargo prunes the unused `bitter` lock entry. |
+| 2026-12-22 | `src/renderer/radar/maps.json` + `scripts/extract-radars.js` | Baseline `0e860b4`                                                           | 2D radar map coverage and extraction                           | 18 map entries verified locally; real-demo alignment validation pending                                                                                                                                                                                                                                                                                         |
 
 Add rows as references/prior-art repos are reviewed.
 
@@ -47,11 +47,11 @@ Add rows as references/prior-art repos are reviewed.
 - Real Electron app behavior under Windows with CS2 installed.
 - Real Steam login / storage flow under Windows.
 - HLAE/CS2 + ffmpeg recording and clip output on Windows.
-- DaVinci handoff manifest workflow with real clips.
+- Clip library / optional metadata export workflow with real clips.
 
 ## Open questions
 
 - Which prior-art repos will be brought in, and what exact pieces (algorithms, data, UI patterns) are useful?
 - Which CS2/Half-Life wiki pages and upstream CS2 repos are authoritative for demo format/entity semantics?
-- Which upstream `LaihoE/demoparser` commit should be used for the local clone/rebuild?
+- ~~Which upstream `LaihoE/demoparser` commit should be used for the local clone/rebuild?~~ Pinned to `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17` (latest `main` as of 2026-12-22).
 - What Windows Docker base image/tooling should the demo-corpus validation harness use, and how will `/demos/` be mounted? (Windows host with CS2 installed remains needed for full app/Steam/HLAE validation.)

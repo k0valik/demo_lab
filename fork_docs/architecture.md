@@ -1,6 +1,6 @@
 # Architecture (current baseline + intended direction)
 
-Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlight detection, clip recording and surrounding "my CS2" features. The fork stays a centralized app (Steam login/inventory/comparison/etc. remain) but active development focuses on local demo review + highlight discovery/recording for a friend group, with DaVinci Resolve as the external editor.
+Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlight detection, clip recording and surrounding "my CS2" features. The fork stays a centralized app (Steam login/inventory/comparison/etc. remain) but active development focuses on local demo review + highlight discovery/recording for a friend group; recorded clips land in the local clip library with optional metadata export (no specific external editor required).
 
 ## Runtime shape (current)
 
@@ -10,16 +10,16 @@ Electron main process (src/main.js, ~2.4k lines)
   ├─ renderer (src/renderer/index.html + app.js + page modules) — contextIsolation, no nodeIntegration, strict CSP
   ├─ worker threads (src/lib/parseWorker.js, sight.js, integrity.js) — demo parsing/analysis off the UI thread
   ├─ local child processes — ffmpeg, HLAE/CS2, cargo (inherited 3D viewer), PowerShell (HLAE zip), tasklist/taskkill
-  └─ network — GitHub, Steam, FACEIT, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (CS.Money/FACEIT/upstream updater are removal targets)
+  └─ network — GitHub (k0valik/demo_lab updater/releases), Steam, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (CS.Money/FACEIT removed)
 ```
 
-Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USERDATA`): `settings.json`, `demo-data/`, `avatars/`, `inventory/`, `training/`, `geometry/`, `theme-art/`, `utility/`, `gallery.json`, `matches.json`, `updates/`, `hlae/`, `steam-client.json`, `demolab.log`. Electron persistent partitions hold Steam Community/FACEIT/marketplace/HLTV cookies. Clips default to `Videos\CS2 Clips`.
+Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USERDATA`): `settings.json`, `demo-data/`, `avatars/`, `inventory/`, `training/`, `geometry/`, `theme-art/`, `utility/`, `gallery.json`, `matches.json`, `updates/`, `hlae/`, `steam-client.json`, `demolab.log`. Electron persistent partitions hold Steam Community/marketplace/HLTV cookies. Clips default to `Videos\CS2 Clips`.
 
 ## Main modules (grouped)
 
 ### Demo pipeline (core)
 
-- `parser.js` — loads vendored `vendor/demoparser2/demoparser2.win32-x64-msvc.node` if present, else npm `@laihoe/demoparser2`; `DEMOLAB_PARSER=npm` forces npm. Stale comment says `45ca85a`; `BASE_COMMIT` is `dd71c09`.
+- `parser.js` — loads vendored `vendor/demoparser2/demoparser2.win32-x64-msvc.node` if present, else npm `@laihoe/demoparser2`; `DEMOLAB_PARSER=npm` forces npm. `BASE_COMMIT` is `857808f`; built in Windows CI (`parser.yml`).
 - `demo.js` — one parser pass into `core` (map, players, rounds, kills) and `events` (damage, shots, flashes, grenades, bomb).
 - `parseWorker.js` — worker entry: default parse plus `track`, `integrity`, `rounds`, `moves`, `meta`, `drill`, `ticks`, `flights` modes.
 - `store.js` — content-fingerprinted demo cache (`demo-data/<id>*.json|bin`), derived-value cache, names/failures. Raw facts and derived caches are separate; pass versions invalidate stale extras.
@@ -39,14 +39,14 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `main.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
 - `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folders/archive are the friend workflow path).
 - `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. **Retained**; remove only FACEIT/CS.Money capture paths.
-- `faceit.js` — FACEIT match history + persistent partition + browser download capture; **to remove**.
+
 - `steamClient.js` — optional Steam username/password/Guard login via `steam-session`; encrypted refresh token via Electron `safeStorage`; reads storage units via `steam-user` + `globaloffensive`; **retained** (real login/storage smoke test pending).
 - `steam.js` — locates Steam/CS2 via registry + VDF files; reads current Steam user.
 
 ### Inventory / investments / marketplaces (retained; remove CS.Money only)
 
-- `inventory.js`, `investments.js`, `itemNames.js`, `storeHistory.js`, `marketHistory.js`, `csmoneyHistory.js`, `siteCapture.js`, `avatars.js`.
-- Prices from prices.csgotrader.app / Skinport; Steam Market/inventory APIs; CS.Money capture via debugger-attached BrowserWindow. **Keep inventory/investments/marketplaces; remove only CS.Money.**
+- `inventory.js`, `investments.js`, `itemNames.js`, `storeHistory.js`, `marketHistory.js`, `siteCapture.js`, `avatars.js`.
+- Prices from prices.csgotrader.app / Skinport; Steam Market/inventory APIs; CSFloat/Skinport site capture. **Inventory/investments/marketplaces retained; CS.Money removed.**
 
 ### Training / utility / scenarios (retained inherited features; frozen)
 
