@@ -1593,7 +1593,7 @@ function renderDetail() {
           'View in CS2',
           'btn',
           'Opens this demo in CS2 (through HLAE) at the first round, in the eyes of the point-of-view player',
-          () => ({ name: a.player?.name }),
+          () => ({ name: a.player?.name, steamid: a.player?.steamid }),
           'The demo is playing in the CS2 window.'
         )
       )
@@ -2452,7 +2452,13 @@ function integrityMoments(p) {
           m.kind === 'snap'
             ? 'Opens the demo in CS2 in this player’s eyes 3 s before the snap and pauses right after it'
             : 'Opens the demo in CS2 in this player’s eyes 3 s before this moment',
-          () => ({ tick: m.kind === 'snap' ? m.tick + 2 : m.tick, lead: 3, pause: m.kind === 'snap', name: p.name }),
+          () => ({
+            tick: m.kind === 'snap' ? m.tick + 2 : m.tick,
+            lead: 3,
+            pause: m.kind === 'snap',
+            name: p.name,
+            steamid: p.steamid
+          }),
           m.kind === 'snap'
             ? 'Paused right after the snap in CS2. Use the demo controls (Shift+F2) to step back and forth.'
             : 'The demo is playing in the CS2 window.'
@@ -3700,7 +3706,7 @@ function radarView() {
       'View from here',
       'btn',
       'Opens this demo in CS2 (through HLAE) 2 s before this moment, in the eyes of the point-of-view player',
-      () => ({ tick: R.tick, lead: 2, name: state.analysis?.player?.name }),
+      () => ({ tick: R.tick, lead: 2, name: state.analysis?.player?.name, steamid: state.analysis?.player?.steamid }),
       'The demo is playing in the CS2 window.'
     )
   );
@@ -4159,7 +4165,7 @@ function nadeCard(n) {
     'Watch in CS2',
     'btn nc-btn',
     "Opens this demo in CS2 (through HLAE) in the thrower's eyes, 5 s before the throw, and pauses at the moment the grenade leaves the hand",
-    () => ({ tick: th.tick, name, lead: 5, pause: true }),
+    () => ({ tick: th.tick, name, steamid: n.thrower, lead: 5, pause: true }),
     'CS2 plays the throw and pauses when the grenade leaves the hand (type demo_resume in the console to continue).'
   );
   if (watchBtn) watchBtn.disabled = !th;

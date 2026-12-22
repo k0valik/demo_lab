@@ -29,6 +29,7 @@ const { Library } = require('./lib/library');
 const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
 const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
+const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
 const { buildParserHealthState } = require('./lib/parseHealth');
 const { parserBuild } = require('./lib/parserAdapter');
 const { DemoStore } = require('./lib/store');
@@ -702,6 +703,7 @@ async function viewerSession() {
     const { launched } = await session.start(() => false);
     viewer = { session, demo: null, map: null };
     if (launched) await new Promise(r => setTimeout(r, cfg.timing.startupWait * 1000));
+    await session.send(['mirv_script_load "mirv_script_spec_lock.js"']).catch(() => {});
   }
   return session;
 }
@@ -2471,12 +2473,24 @@ function registerIpc() {
       if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
       const ranked = rankForStack([raw], null);
       const h = toHighlightView(ranked[0], { tickrate: data.tickrate || 64 });
+      const identity = resolvePlayerIdentity(data, { steamid: raw.player.steamid }, h.round);
+      const player = {
+        steamid: raw.player.steamid,
+        name: identity?.name || raw.player.name,
+        accountId: identity?.accountId || null,
+        userId: identity?.userId ?? null,
+        slot: identity?.slot ?? null
+      };
+      log(
+        `record: POV target ${player.name || '?'} (${player.steamid || '?'})` +
+          (player.slot ? ` slot ${player.slot}` : ' no numeric slot - name fallback')
+      );
       jobs.push({
         demoPath: it.demoPath,
         demoId: store.idOf(it.demoPath),
         demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath)),
         map: data.map,
-        player: { steamid: raw.player.steamid, name: raw.player.name },
+        player,
         highlight: h,
         ...(it.video && typeof it.video === 'object' && !Array.isArray(it.video) ? { video: { ...it.video } } : {})
       });
@@ -2535,11 +2549,12 @@ function registerIpc() {
 
   // "View demo" / "Watch in CS2": opens the demo in CS2 through HLAE, as for recording, and jumps to
   // a moment in one player's eyes.
-  //   tick   where to go (default: the start of the first round); playback starts `lead` seconds before it
-  //   name   player to spectate (optional)
-  //   pause  pause on `tick` (e.g. the moment a grenade leaves the hand)
+  //   tick    where to go (default: the start of the first round); playback starts `lead` seconds before it
+  //   name    player to spectate (optional, resolved through the demo player manifest)
+  //   steamid SteamID64 of the player to spectate (preferred over name)
+  //   pause   pause on `tick` (e.g. the moment a grenade leaves the hand)
   // CS2 stays open afterwards; the next request reuses it.
-  handle('demo:watch', async (file, { tick = null, name = '', lead = 0, pause = false } = {}) => {
+  handle('demo:watch', async (file, { tick = null, name = '', steamid = '', lead = 0, pause = false } = {}) => {
     requireCapability('recording', 'Opening CS2 through HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is running. Wait until it has finished.');
     if (watching) throw new Error('CS2 is still opening the demo. Wait a moment.');
@@ -2560,14 +2575,26 @@ function registerIpc() {
         viewer.demo = file;
         viewer.map = null;
       }
-      if (tick == null) tick = (await parseDemo(file)).rounds[0]?.startTick ?? 1;
-      const who = String(name || '').replace(/[";]/g, '');
+      const data = await parseDemo(file);
+      if (tick == null) tick = data.rounds[0]?.startTick ?? 1;
+      const round = [...(data.rounds || [])].reverse().find(r => r.startTick <= tick)?.num ?? null;
+      const identity = resolvePlayerIdentity(data, { steamid, name }, round);
+      const slot = normalizeSlot(identity?.slot);
+      const who = safeConsoleName(identity?.name || name);
+      const spec = slot ? `spec_player ${slot}` : who ? `spec_player "${who}"` : null;
       const start = Math.max(1, Math.round(tick - lead * 64));
       await session.send([
         'demo_pause',
         'mirv_cmd clear',
         'demo_timescale 1',
-        ...(who ? [`mirv_cmd addAtTick ${start + 32} spec_player "${who}"`, `mirv_cmd addAtTick ${start + 36} spec_mode 2`] : []),
+        `mirv_cmd addAtTick ${start + 32} mirv_script_spec_lock 0`,
+        ...(spec
+          ? [
+              `mirv_cmd addAtTick ${start + 32} spec_mode 2`,
+              `mirv_cmd addAtTick ${start + 36} ${spec}`,
+              ...(slot ? [`mirv_cmd addAtTick ${start + 36} mirv_script_spec_lock ${slot}`] : [])
+            ]
+          : []),
         ...(pause ? [`mirv_cmd addAtTick ${Math.round(tick)} demo_pause`] : []),
         `demo_gototick ${start}`,
         'demo_resume'
@@ -2599,6 +2626,7 @@ function registerIpc() {
     const ang = Array.isArray(angle) && angle.every(Number.isFinite) ? angle : [0, 0];
     watching = (async () => {
       const session = await viewerSession();
+      await session.send(['mirv_script_spec_lock 0']).catch(() => {});
       if (viewer.map !== map) {
         // Casual again: the procedural training map leaves CS2 in Custom
         await session.send(['game_type 0', 'game_mode 0']);

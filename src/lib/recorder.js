@@ -5,6 +5,7 @@ const path = require('path');
 const ffmpeg = require('./ffmpeg');
 const { HlaeSession, FFMPEG_OPTS } = require('./hlae');
 const { clipKills } = require('./share');
+const { normalizeSlot, safeConsoleName } = require('./playerIdentity');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const secs = since => `${((Date.now() - since) / 1000).toFixed(1)} s`;
@@ -25,6 +26,34 @@ function safeName(s) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
+}
+
+// Resolve the player we want to spectate without relying on their display name when possible. The
+// numeric slot is the player-controller entity index (demo user_id + 1), which CS2's spec_player and
+// HLAE's mirv_script_spec_lock understand regardless of Unicode/emoji in the name.
+function playerTarget(player = {}) {
+  return {
+    name: safeConsoleName(player.name),
+    steamid: String(player.steamid || ''),
+    slot: normalizeSlot(player.slot)
+  };
+}
+
+// HLAE commands for one segment: set first-person mode before selecting the player, clear any lock
+// left over from the previous segment, select by numeric slot when available, then keep the camera
+// locked to that slot. The display name is only a last-resort fallback for old/partial data.
+function segmentSpecCommands(player, seg) {
+  const target = playerTarget(player);
+  if (!target.slot && !target.name) throw new Error('The highlighted player has no recording slot or usable name.');
+  const modeTick = seg.start - 64;
+  const specTick = seg.start - 60;
+  const commands = [
+    [modeTick, 'mirv_script_spec_lock 0'],
+    [modeTick, 'spec_mode 2'],
+    [specTick, target.slot ? `spec_player ${target.slot}` : `spec_player "${target.name}"`]
+  ];
+  if (target.slot) commands.push([specTick, `mirv_script_spec_lock ${target.slot}`]);
+  return commands.map(([tick, cmd]) => `mirv_cmd addAtTick ${tick} ${cmd}`);
 }
 
 // playdemo only accepts paths relative to game/csgo, so demos elsewhere get linked/copied in.
@@ -185,6 +214,7 @@ class Recorder {
         'cl_hud_telemetry_net_misdelivery_show 0',
         'cl_demo_predict 1',
         ...fill(this.s.commands.setup, {}),
+        'mirv_script_load "mirv_script_spec_lock.js"',
         `mirv_streams settings add ffmpeg ${preset} "${opts}"`,
         `mirv_streams settings edit ${preset} options "${opts}"`,
         'mirv_streams record screen enabled 1',
@@ -226,7 +256,7 @@ class Recorder {
           .sort((a, b) => a.seg.start - b.seg.start);
         for (const { job, seg, si } of segs) {
           const h = job.highlight;
-          const name = job.player.name.replace(/[";]/g, '');
+          const target = playerTarget(job.player);
           since = Date.now();
           this.emit({
             step:
@@ -234,6 +264,10 @@ class Recorder {
               (h.segments.length > 1 ? ` (part ${si + 1}/${h.segments.length})` : ''),
             progress: doneSegs / totalSegs
           });
+          this.log(
+            `POV target: ${target.name || target.steamid || '?'} (${target.steamid || '?'}, ` +
+              `${target.slot ? `slot ${target.slot}` : 'no slot, name fallback'})`
+          );
           const id = `${Date.now().toString(36)}${si}`;
           const dir = path.join(rawRoot, id);
           fs.mkdirSync(dir, { recursive: true });
@@ -243,8 +277,7 @@ class Recorder {
             'demo_pause',
             'mirv_cmd clear',
             `mirv_streams record name "${dir}"`,
-            `mirv_cmd addAtTick ${seg.start - 64} spec_player "${name}"`,
-            `mirv_cmd addAtTick ${seg.start - 60} spec_mode 2`,
+            ...segmentSpecCommands(job.player, seg),
             `mirv_cmd addAtTick ${seg.start - 32} demo_timescale 1`,
             `mirv_cmd addAtTick ${seg.start} mirv_streams record start`,
             `mirv_cmd addAtTick ${seg.end} mirv_streams record end`,
@@ -269,7 +302,7 @@ class Recorder {
     } finally {
       this.emit({ step: 'Closing CS2…' });
       const back = Object.entries(restore).map(([cvar, value]) => `${cvar} ${value}`);
-      await session.send(['demo_timescale 1', ...back]).catch(() => {});
+      await session.send(['demo_timescale 1', ...back, 'mirv_script_spec_lock 0']).catch(() => {});
       await session.quit().catch(() => {});
       fs.rmSync(tmpDir, { recursive: true, force: true });
       if (this.cancelled)
@@ -404,4 +437,4 @@ class Recorder {
   }
 }
 
-module.exports = { Recorder, Cancelled, demoRef, mp4Complete, wavComplete };
+module.exports = { Recorder, Cancelled, demoRef, mp4Complete, wavComplete, playerTarget, segmentSpecCommands };

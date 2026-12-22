@@ -6,8 +6,9 @@
 // without parsing the demo again. Bump DATA_VERSION only when the extracted facts themselves change.
 const parser = require('./parserAdapter');
 const { checkParseHealth } = require('./parseHealth');
+const { normalizeUserId } = require('./playerIdentity');
 
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
 const TEAM_LETTER = { 2: 'T', 3: 'CT' };
 const GRENADES = {
   smokegrenade_detonate: 'smoke',
@@ -80,26 +81,58 @@ function extractDemo(file) {
     });
   }
 
-  // Who is on which team and alive when each round goes live.
+  // Who is on which team and alive when each round goes live. user_id is the 0..63 userinfo slot;
+  // playerIdentity.js maps it to the 1-based controller slot that spec_player expects.
   if (rounds.length) {
     const ticks = parser.parseTicks(
       file,
-      ['team_num', 'is_alive'],
+      ['team_num', 'is_alive', 'user_id'],
       rounds.map(r => r.freezeEndTick)
     );
     const byTick = new Map();
     for (const row of ticks) {
       if (!sid(row.steamid) || !TEAM_LETTER[row.team_num]) continue;
       if (!byTick.has(row.tick)) byTick.set(row.tick, {});
-      byTick.get(row.tick)[row.steamid] = { team: TEAM_LETTER[row.team_num], alive: !!row.is_alive, name: row.name };
+      byTick.get(row.tick)[row.steamid] = {
+        team: TEAM_LETTER[row.team_num],
+        alive: !!row.is_alive,
+        name: row.name,
+        userId: normalizeUserId(row.user_id)
+      };
     }
     for (const r of rounds) r.roster = byTick.get(r.freezeEndTick) || {};
   }
 
-  const players = {};
-  for (const r of rounds) for (const [id, p] of Object.entries(r.roster)) players[id] = p.name;
-  for (const p of parser.parsePlayerInfo(file))
-    if (sid(p.steamid) && !players[p.steamid] && TEAM_LETTER[p.team_number]) players[p.steamid] = p.name;
+  // Player manifest raw facts: SteamID64 plus every observed display name and per-round user_id.
+  const playerMap = new Map();
+  const notePlayer = (steamid, name, userId = null) => {
+    const id = String(steamid || '');
+    if (!id) return null;
+    let player = playerMap.get(id);
+    if (!player) {
+      player = { steamid: id, name: '', aliases: new Set(), userId: null, userIds: new Set() };
+      playerMap.set(id, player);
+    }
+    if (typeof name === 'string' && name) player.aliases.add(name);
+    const uid = normalizeUserId(userId);
+    if (uid !== null) {
+      player.userId = uid;
+      player.userIds.add(uid);
+    }
+    return player;
+  };
+  for (const r of rounds) {
+    for (const [id, p] of Object.entries(r.roster)) {
+      const player = notePlayer(id, p.name, p.userId);
+      if (player && p.name) player.name = p.name;
+    }
+  }
+  for (const p of parser.parsePlayerInfo(file)) {
+    const id = sid(p.steamid);
+    if (!id || !TEAM_LETTER[p.team_number]) continue;
+    const player = notePlayer(id, p.name);
+    if (player && !player.name && p.name) player.name = p.name;
+  }
 
   const roundOf = tick => {
     for (let i = rounds.length - 1; i >= 0; i--)
@@ -249,7 +282,13 @@ function extractDemo(file) {
     map: header.map,
     server: header.server,
     tickrate: 64,
-    players: Object.entries(players).map(([steamid, name]) => ({ steamid, name })),
+    players: [...playerMap.values()].map(player => ({
+      steamid: player.steamid,
+      name: player.name || player.steamid,
+      aliases: [...player.aliases],
+      userId: player.userId,
+      userIds: [...player.userIds]
+    })),
     rounds,
     kills
   };
