@@ -71,15 +71,17 @@ Live status and router for the fork. Check items off as they land; keep it short
 
 ## Phase 6 — Windows build CI, tagged release and GitHub OIDC verified build (ADR-0018)
 
-- [ ] Finalize package/build identity and rebranding (`appId`, `productName`, shortcut/artifact names, userData) before the first release.
+- [ ] Finalize package/build identity and rebranding (`appId`, `productName`, shortcut/artifact names, userData) before the first release. Version reset to `1.0.0` in `package.json`; no tags/releases published yet (first release intentionally deferred).
 - [x] Add exact-pinned `electron-builder@26.18.0` devDependency and make `pnpm run dist` platform-aware (Windows NSIS config preserved; Linux AppImage/`--dir` target added).
-- [x] Vendor exact-pinned, SHA-256-verified FFmpeg archives (`vendor/ffmpeg/`, FFmpeg-Builds release `autobuild-2026-12-21-12-44`, commit `N-130505-g065ec55e1d`) for Windows shared x64 and Linux static x64; `scripts/dist.js` verifies/extracts them and packages `resources/ffmpeg/`.
-- [ ] Decide inherited 3D replay packaging (`dust-replay.exe` extraResources; WIP/noncompiling) and whether to bundle pinned HLAE (runtime download now pinned to `2.193.2` + SHA-256; no `releases/latest`).
-- [ ] Add Windows GitHub Actions release workflow on `v*` tags: verify tag matches `package.json`, run `pnpm check` + audit, build NSIS installer on `windows-latest`, generate `SHA256SUMS`/SBOM/release notes, publish GitHub Release on `k0valik/demo_lab`.
-- [ ] Add GitHub OIDC artifact attestation/provenance for release artifacts (`id-token: write`, `attestations: write`, `contents: write` scoped to release job; actions pinned by SHA); verify with `gh attestation verify`; no long-lived secrets. Authenticode signing is optional/deferred.
-- [ ] Rework/retire local `scripts/release.js` and updater release verification (updater stays pointed at `k0valik/demo_lab`); update README install/release instructions.
-- [ ] Decide companion artifacts (checksums required; SBOM/attestation/portable zip/other optional; `latest.yml` only if updater kept).
-- [ ] Once available, download/install/run the tagged release installer on Windows (real validation deferred per ADR-0017) and give the friend the GitHub Release link.
+- [x] Stop committing FFmpeg archives: pin FFmpeg-Builds `autobuild-2026-12-21-12-44` / `N-130505-g065ec55e1d` in `vendor/ffmpeg/PIN.json`, download + size/SHA-256 verify into a gitignored cache at build time (`scripts/ffmpeg-vendor.js`), extract and bundle only `resources/ffmpeg/` (no `vendor/**/*` archive packaging).
+- [x] Bundle pinned HLAE `v2.193.2` (`hlae_2_193_2.zip`, SHA-256) into the Windows installer (`build/hlae` → `resources/hlae/`), verify at build/install, prefer the bundled archive, keep ephemeral pinned fallback for source runs, and keep explicit install/update in Settings (no `releases/latest`).
+- [x] Add third-party licenses/notices (`THIRD-PARTY-NOTICES.md`, `vendor/hlae/LICENSE`, `vendor/demoparser2/LICENSE`, FFmpeg `LICENSE.txt` included in package).
+- [ ] Decide inherited 3D replay packaging (`dust-replay.exe` extraResources; WIP/noncompiling).
+- [x] Add Windows GitHub Actions release workflow (`.github/workflows/release.yml`) on `v*` tags + build-only `workflow_dispatch`: verify tag matches `package.json`, run `pnpm check` + audit, build NSIS installer on `windows-latest`, generate `SHA256SUMS`, publish GitHub Release on `k0valik/demo_lab`; all actions pinned by full SHA (latest available checked).
+- [x] Add GitHub OIDC artifact attestation/provenance (`actions/attest-build-provenance@v4.2.2`, scoped `id-token: write`/`attestations: write`/`contents: write`), stage `.intoto.jsonl` bundle, verify with `gh attestation verify`; no long-lived secrets. Authenticode signing remains optional/deferred.
+- [x] Rework `scripts/release.js` to tag/push `v<version>` and trigger the workflow; make updater SHA-256 verification mandatory (no missing-digest fallback); update README install/release instructions and English/Hungarian copy.
+- [x] Companion artifacts: `CS2-DemoLab-Setup-<version>.exe`, `SHA256SUMS`, attestation bundle (`.intoto.jsonl`); SBOM/portable zip still optional/deferred; no `latest.yml` (custom updater).
+- [ ] Once available, dry-run the workflow, then download/install/run the tagged release installer on Windows (real validation deferred per ADR-0017) and give the friend the GitHub Release link.
 
 ## Research / prior art (static-first, ADR-0017)
 

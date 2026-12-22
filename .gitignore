@@ -2,6 +2,9 @@ node_modules/
 tools/
 dist/
 build/ffmpeg/
+build/ffmpeg-cache/
+build/hlae/
+build/hlae-cache/
 /screenshots/
 replay/target/
 .ai-jail

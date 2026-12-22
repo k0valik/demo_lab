@@ -33,7 +33,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 ### Recording / clips (core for highlights)
 
-- `hlae.js` — locates/downloads HLAE, launches CS2 via HLAE `-insecure`, drives console over localhost TCP, kills CS2 on quit.
+- `hlae.js` — installs the bundled pinned HLAE archive (pinned download only as a source-run fallback), launches CS2 via HLAE `-insecure`, drives console over localhost TCP, kills CS2 on quit.
 - `recorder.js` — schedules `mirv_streams` recording on demo ticks, muxes segments; jobs carry `{ demoPath, demoDate, map, player, highlight }` with `highlight.segments` built from a candidate clip window, and finished clips store `candidateId` metadata.
 - `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; inherited gallery/share paths remain.
 - `library.js` — clip/montage library JSON in the output folder.
@@ -62,7 +62,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `gallery.js` + `docs/share/` — publishes highlights page (qu.ax/catbox, optional Steam identity/stats), short links via is.gd/TinyURL. **Retained inherited feature; not active iteration.**
 - `themeArt.js` — extracts map/team/weapon art from CS2 VPK.
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
-- `updater.js` — downloads GitHub release installer from upstream `Ze-Chr0ME/demo_lab`, sha256 if provided, runs installer silently on quit/restart. **Must repoint or disable** (disable preferred).
+- `updater.js` — downloads the GitHub release installer from `k0valik/demo_lab`, requires the GitHub asset `sha256:` digest, verifies it, and runs the installer silently on quit/restart.
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
 - Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
 
@@ -90,8 +90,8 @@ Key implications:
 
 ## Build / release / tests
 
-- `scripts/dist.js` — electron-builder NSIS Windows installer; copies local `ffmpeg.exe` into `build/ffmpeg`.
-- `scripts/release.js` — currently builds and publishes a GitHub release via `gh` to updater `REPO` (upstream); to be retired/reworked for CI tag-driven releases with GitHub OIDC verified-build attestations (ADR-0018).
+- `scripts/dist.js` — electron-builder NSIS Windows/Linux package; fetches and SHA-256-verifies pinned FFmpeg into `build/ffmpeg`, stages pinned HLAE into `build/hlae` on Windows.
+- `scripts/release.js` — creates and pushes tag `v<version>`; `.github/workflows/release.yml` builds the installer on `windows-latest`, attests it with GitHub OIDC, and publishes the GitHub Release on `k0valik/demo_lab` (first release not yet published).
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.

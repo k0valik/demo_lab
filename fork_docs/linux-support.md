@@ -2,7 +2,7 @@
 
 Status: implemented for the Linux validation scope (2026-12-22). Windows remains the friend's recording/release target; Linux is the local validation and development target for demo parsing, analysis, review and the future demo-intelligence UI. Do not hardcode any user's home path.
 
-Validated locally: `pnpm check` (189 tests), the vendored Linux parser binary on a real demo (header, players, deaths), `pnpm run dist -- --dir` and `pnpm run dist` (AppImage), and Electron source/packaged/AppImage startup with `/demos/` parsed, Highlights rendered and Settings gated for Linux. Vendored FFmpeg is pinned in `vendor/ffmpeg` (FFmpeg-Builds release `autobuild-2026-12-21-12-44`, commit `N-130505-g065ec55e1d`; Windows shared x64 + Linux static x64, SHA-256 verified) and extracted by `scripts/dist.js`; Linux binary version, probe/thumbnail and `pickEncoder('libx264')` were verified. Demo-folder scanning from CS2's `replays` folder works once CS2 is detected or `cs2Dir` is set; Steam storage units are the inventory feature and stay Windows-gated. `pnpm run screenshots` runs the built `dist/linux-unpacked` headless and writes timestamped screenshots/manifest/logs to gitignored `screenshots/<timestamp>/` (persistent app cache in `screenshots/.userdata/`); validated with all 11 default pages.
+Validated locally: `pnpm check`, the vendored Linux parser binary on a real demo (header, players, deaths), `pnpm run dist -- --dir` and `pnpm run dist` (AppImage), and Electron source/packaged/AppImage startup with `/demos/` parsed, Highlights rendered and Settings gated for Linux. FFmpeg is pinned in `vendor/ffmpeg/PIN.json` (FFmpeg-Builds release `autobuild-2026-12-21-12-44`, commit `N-130505-g065ec55e1d`; Windows shared x64 + Linux static x64, SHA-256 verified), downloaded into a gitignored build cache, and extracted by `scripts/dist.js` (archives are no longer committed); Linux binary version, probe/thumbnail and `pickEncoder('libx264')` were verified. Demo-folder scanning from CS2's `replays` folder works once CS2 is detected or `cs2Dir` is set; Steam storage units are the inventory feature and stay Windows-gated. `pnpm run screenshots` runs the built `dist/linux-unpacked` headless and writes timestamped screenshots/manifest/logs to gitignored `screenshots/<timestamp>/` (persistent app cache in `screenshots/.userdata/`); validated with all 11 default pages.
 
 ## Goal
 
@@ -85,7 +85,7 @@ capabilities = {
 
 - Keep `pnpm start` working from source on Linux (electron devDependency installs the Linux Electron binary locally).
 - Add platform-aware `scripts/dist.js`:
-  - Windows: existing NSIS target, `build/ffmpeg/ffmpeg.exe` extra resource, HLAE runtime behavior unchanged.
+  - Windows: existing NSIS target, `build/ffmpeg/ffmpeg.exe` extra resource, and pinned HLAE archive + license staged under `build/hlae` → `resources/hlae/` (installed from the bundle on request; pinned download fallback only for source runs).
   - Linux: `electron-builder` Linux target (initial choice: `AppImage` or unpacked `dir` for local validation; add `.deb` later if useful); bundle or locate Linux `ffmpeg`; do not include Windows HLAE/3D binaries in the Linux package.
   - Include both vendored parser binaries or filter per platform; `vendor/demoparser2/SHA256SUMS` remains the pin source.
 - Keep `electron-builder` exact-pinned before the first packaged build; Windows release CI/tag/OIDC plan remains ADR-0018. A separate Linux CI build can be added for validation artifacts without changing the Windows release target.

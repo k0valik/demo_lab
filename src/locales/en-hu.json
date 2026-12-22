@@ -572,8 +572,8 @@
       "hu": "Telepítve (a rögzített kiadás: HLAE {version})"
     },
     "downloading_pinned_hlae_var_var_mb": {
-      "en": "Downloading pinned HLAE {version} ({size} MB)…",
-      "hu": "Rögzített HLAE {version} letöltése ({size} MB)…"
+      "en": "Installing bundled HLAE {version}…",
+      "hu": "Csomagolt HLAE {version} telepítése…"
     },
     "hlae_updated_to_var": {
       "en": "HLAE updated to {version}",
@@ -4747,8 +4747,8 @@
       "hu": "Indítás…"
     },
     "downloading_the_pinned_hlae_release_from_advancedfx_": {
-      "en": "Downloading the pinned HLAE release from advancedfx (GitHub)…",
-      "hu": "A rögzített HLAE kiadás letöltése az advancedfx-től (GitHub)…"
+      "en": "Installing the bundled pinned HLAE release…",
+      "hu": "A csomagolt rögzített HLAE kiadás telepítése…"
     },
     "hlae_var_installed": {
       "en": "HLAE {version} installed",
@@ -10529,8 +10529,8 @@
       "hu": "Tároló egység olvasása: {done} / {total}…"
     },
     "downloading_pinned_hlae_var_var_mb": {
-      "en": "Downloading pinned HLAE {version} ({size} MB)…",
-      "hu": "Rögzített HLAE {version} letöltése ({size} MB)…"
+      "en": "Installing bundled HLAE {version}…",
+      "hu": "Csomagolt HLAE {version} telepítése…"
     },
     "demolab_var_is_downloaded_click_to_restart_demolab_a": {
       "en": "DemoLab {version} is downloaded. Click to restart DemoLab and install it now, or it installs when you close DemoLab.",

@@ -1,6 +1,6 @@
 // DemoLab updates itself from the GitHub releases of k0valik/demo_lab. The newest release's installer
-// (CS2-DemoLab-Setup-<version>.exe, built by `npm run dist` and published by `npm run release`) is
-// downloaded in the background, checked against the sha256 GitHub lists for it, and run silently: it
+// (CS2-DemoLab-Setup-<version>.exe, built and published by the tag-driven release workflow) is
+// downloaded in the background, checked against the mandatory sha256 GitHub lists for it, and run silently: it
 // replaces the installed app in place (same folder, shortcuts kept) and, after "Restart to update",
 // starts DemoLab again. Running from the source (not installed) only reports that a release exists.
 const fs = require('fs');
@@ -134,6 +134,12 @@ class Updater {
   }
 
   async _download(rel) {
+    if (!rel.sha256) {
+      const message = 'The update has no SHA-256 checksum on GitHub; refusing to install it.';
+      this.log('update download refused:', message);
+      this.set({ status: 'available', progress: 0, error: message });
+      throw new Error(message);
+    }
     fs.mkdirSync(this.dir, { recursive: true });
     const file = path.join(this.dir, rel.name);
     // Older installers and broken downloads go; an already complete copy of this one is reused.
@@ -162,7 +168,7 @@ class Updater {
         }
       }
       this.file = file;
-      this.log('update', rel.version, 'downloaded', rel.sha256 ? '(sha256 ok)' : '(GitHub listed no sha256, size checked)');
+      this.log('update', rel.version, 'downloaded (sha256 ok)');
       this.set({ status: 'ready', progress: 1 });
     } catch (e) {
       this.log('update download failed:', e.message);
@@ -174,8 +180,8 @@ class Updater {
 
   async verified(file, rel) {
     try {
-      if (fs.statSync(file).size !== rel.size) return false;
-      return !rel.sha256 || (await sha256File(file)) === rel.sha256;
+      if (!rel.sha256 || fs.statSync(file).size !== rel.size) return false;
+      return (await sha256File(file)) === rel.sha256;
     } catch {
       return false;
     }

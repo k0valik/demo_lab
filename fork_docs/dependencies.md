@@ -10,7 +10,8 @@ Status: see ADR-0003 (automation) and ADR-0009 (exact pinning).
 - Updates are managed by Dependabot (`.github/dependabot.yml`): weekly, `versioning-strategy: increase`, `cooldown.default-days: 7`, npm/Cargo/GitHub Actions.
 - Security overrides in `pnpm-workspace.yaml`: `adm-zip 0.6.1`, `steam-appticket 2.0.1`, `protobufjs 7.6.6`.
 - Rust: exact `=x.y.z` for direct crates in `Cargo.toml`; `Cargo.lock` committed; build with `--locked`.
-- HLAE: pin an exact release version **and archive SHA-256**; do not follow `releases/latest` or install arbitrary newer builds automatically.
+- HLAE: pin an exact release version **and archive SHA-256**; bundle the verified archive in the Windows installer (download only as a source-run fallback); do not follow `releases/latest` or install arbitrary newer builds automatically.
+- FFmpeg: pin the exact FFmpeg-Builds release URL, size and SHA-256 in `vendor/ffmpeg/PIN.json`; download into a build cache, verify, extract and bundle only the needed files; do not commit archives.
 - GitHub Actions: pin actions by full commit SHA when workflows are added; pin Node/tool versions explicitly.
 - Demoparser: pin exact upstream commit + patch; record binary/archive hash. See [`demoparser.md`](demoparser.md).
 - Docker images (if added): pin by digest.

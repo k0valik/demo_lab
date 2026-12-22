@@ -270,36 +270,74 @@ async function latestRelease() {
   return { ...PINNED_RELEASE };
 }
 
-// Downloads the release zip, extracts it next to the current install and swaps folders.
+function archiveName(release = PINNED_RELEASE) {
+  return path.basename(new URL(release.url).pathname);
+}
+
+// The Windows installer ships the verified HLAE archive as an extraResource; source runs can stage
+// it under build/hlae. Runtime downloads remain only as a repair fallback when no bundled copy exists.
+function bundledArchive(release = PINNED_RELEASE) {
+  const name = archiveName(release);
+  const candidates = [];
+  if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'hlae', name));
+  candidates.push(path.join(__dirname, '..', '..', 'build', 'hlae', name));
+  return candidates.find(file => fs.existsSync(file)) || null;
+}
+
+async function verifiedArchive(file, release) {
+  try {
+    if (fs.statSync(file).size !== release.size) return false;
+    return !!release.sha256 && (await sha256File(file)) === release.sha256;
+  } catch {
+    return false;
+  }
+}
+
+// Extracts the pinned release zip (bundled if present, otherwise downloaded and verified), next to
+// the current install, and swaps folders.
 async function installRelease(release, dir, ffmpegPath) {
   if (process.platform !== 'win32') throw new Error('HLAE is only supported on Windows.');
   const parent = path.dirname(dir);
-  const zip = path.join(parent, `hlae_${release.version}.zip`);
   const fresh = `${dir}.new`,
     old = `${dir}.old`;
   fs.rmSync(fresh, { recursive: true, force: true });
   fs.rmSync(old, { recursive: true, force: true });
-  await downloadWithRetry(release.url, zip);
-  if (fs.statSync(zip).size !== release.size) {
-    fs.rmSync(zip, { force: true });
-    throw new Error('The HLAE download is incomplete, try again.');
+
+  const bundled = bundledArchive(release);
+  let zip = bundled && (await verifiedArchive(bundled, release)) ? bundled : null;
+  let downloadedZip = null;
+  if (!zip) {
+    zip = path.join(parent, `hlae_${release.version}.zip`);
+    downloadedZip = zip;
+    await downloadWithRetry(release.url, zip);
+    if (!(await verifiedArchive(zip, release))) {
+      fs.rmSync(zip, { force: true });
+      throw new Error('The HLAE download is damaged (checksum mismatch).');
+    }
   }
-  const digest = await sha256File(zip);
-  if (!release.sha256 || digest !== release.sha256) {
-    fs.rmSync(zip, { force: true });
-    throw new Error('The HLAE download is damaged (checksum mismatch).');
+
+  try {
+    execFileSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${fresh.replace(/'/g, "''")}' -Force`
+      ],
+      { windowsHide: true }
+    );
+  } finally {
+    if (downloadedZip) fs.rmSync(downloadedZip, { force: true });
   }
-  execFileSync(
-    'powershell',
-    [
-      '-NoProfile',
-      '-Command',
-      `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${fresh.replace(/'/g, "''")}' -Force`
-    ],
-    { windowsHide: true }
-  );
-  fs.rmSync(zip, { force: true });
-  if (!isInstalled(fresh)) throw new Error('The HLAE download does not contain HLAE.exe.');
+  if (!isInstalled(fresh)) {
+    fs.rmSync(fresh, { recursive: true, force: true });
+    throw new Error('The HLAE archive does not contain HLAE.exe.');
+  }
+  const version = hlaeVersion(fresh);
+  if (version !== release.version) {
+    fs.rmSync(fresh, { recursive: true, force: true });
+    throw new Error(`The HLAE archive contains version ${version || 'unknown'}, expected ${release.version}.`);
+  }
   if (fs.existsSync(dir)) fs.renameSync(dir, old);
   fs.renameSync(fresh, dir);
   fs.rmSync(old, { recursive: true, force: true });
@@ -315,6 +353,9 @@ module.exports = {
   FFMPEG_OPTS,
   latestRelease,
   installRelease,
+  bundledArchive,
+  archiveName,
+  verifiedArchive,
   cmpVersion,
   cs2Pids,
   PINNED_RELEASE

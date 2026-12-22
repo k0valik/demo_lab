@@ -47,7 +47,7 @@ grouped top menus with player search, and a smaller installer.
 V1.05 read demos recorded after the 2026-11-11 CS2 update and added match-list filters and storage-unit value history.
 The rewritten UI brings a consistent look across every page, a customizable Overview, a dedicated
 Highlights browser, and Training with 100 built-in scenarios across 10 maps.
-The installer and updater use version `1.0.6`.
+This fork starts at version `1.0.0`.
 
 ## ✨ Features
 
@@ -105,8 +105,8 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 ### Installer (recommended)
 
 1. No k0valik fork release has been published yet. Fork installers will appear on the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases); upstream installers are not fork builds.
-   When available, the installer installs for your Windows account only (no admin rights), with ffmpeg included.
-2. Open the **player card → Settings → Recording** and click **Check for updates → Install HLAE**.
+   When available, the installer installs for your Windows account only (no admin rights), with the pinned ffmpeg and HLAE archive included.
+2. Open the **player card → Settings → Recording** and use **Check installed version → Install HLAE** to install the bundled HLAE.
 3. Hover the status dots in the top bar to check **CS2**, **ffmpeg** and **Recorder** (HLAE).
    CS2 shows amber when installed but closed; ffmpeg and Recorder should be green.
 
@@ -138,8 +138,8 @@ Then:
    takes a few minutes. (Or run `pnpm install` then `pnpm start`.)
 2. Install HLAE from **Settings → Recording**, as above.
 
-To build the Windows installer yourself: `pnpm run dist`. It verifies and extracts the pinned FFmpeg archive
-in `vendor/ffmpeg` (SHA-256 checked; see `vendor/ffmpeg/PIN.json`) and writes the installer to `dist\`.
+To build the Windows installer yourself: `pnpm run dist`. It downloads, SHA-256-verifies and extracts the
+pinned FFmpeg archive (`vendor/ffmpeg/PIN.json`), stages the pinned HLAE archive, and writes the installer to `dist\`.
 `electron-builder` is pinned in `devDependencies`.
 
 **Linux validation build:** `pnpm install`, then `pnpm start` (or `pnpm run dist` for an AppImage, or
@@ -147,8 +147,8 @@ in `vendor/ffmpeg` (SHA-256 checked; see `vendor/ffmpeg/PIN.json`) and writes th
 installations (or set `Settings → Counter-Strike 2 → CS2 folder`), scans the CS2 `replays` folder and extra
 demo folders, and supports parsing, analysis, 2D replay, Highlights, clip library/montage and Steam Community
 downloads. HLAE recording, Valve GC match list, 3D viewer, self-updates and Steam storage units are
-Windows-only and gated. `pnpm run dist` verifies and bundles the pinned FFmpeg archive from `vendor/ffmpeg`;
-for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
+Windows-only and gated. `pnpm run dist` downloads, verifies and bundles the pinned FFmpeg archive from its upstream
+pin; for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
 from `PATH` / `Settings → Output`.
 
 **Visual check (Linux):** `pnpm run screenshots` builds `dist/linux-unpacked`, starts it headless against
@@ -495,10 +495,10 @@ start and every 6 hours, downloads it in the background (checked against GitHub'
 DemoLab. Matches, settings, lineups and the install folder are kept. **Settings → Updates** has the release
 notes, "Check now" and the on/off switch. Run from the source, DemoLab only reports new releases (`git pull` to update).
 
-To publish a release: raise `version` in `package.json`, commit and push, then run `pnpm run release`
-(notes from the commits) or `pnpm run release -- notes.md`.
-It builds the installer and uploads it to a new `v<version>`
-release with the GitHub CLI (`gh`).
+To publish a release: raise `version` in `package.json`, commit and push `main`, then run `pnpm run release`.
+That creates and pushes the `v<version>` tag; the GitHub Actions **Release** workflow builds the installer on
+Windows, verifies the pinned binaries, attests the installer and publishes the GitHub Release. Use
+**Actions → Release → Run workflow** for a build-only dry run.
 
 </details>
 
@@ -539,7 +539,7 @@ src/lib/updater.js       DemoLab's own updates from GitHub releases
 src/renderer/            UI (radar/: bundled radar images and their world coordinates)
 scripts/extract-radars.js  Regenerates src/renderer/radar from a CS2 install
 scripts/dist.js          Builds the installer (pnpm run dist)
-scripts/release.js       Publishes it as a GitHub release (pnpm run release)
+scripts/release.js       Tags a release (pnpm run release → Release workflow)
 ```
 
 </details>

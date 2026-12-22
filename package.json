@@ -1,6 +1,6 @@
 {
   "name": "cs2-demolab",
-  "version": "1.0.6",
+  "version": "1.0.0",
   "private": true,
   "description": "CS2 demo analysis: stats, heatmaps, 2D replays, integrity checks, lineups and highlight clips",
   "author": "k0valik",
@@ -59,7 +59,8 @@
     },
     "files": [
       "src/**/*",
-      "vendor/**/*",
+      "vendor/demoparser2/**",
+      "THIRD-PARTY-NOTICES.md",
       "package.json"
     ],
     "win": {
@@ -80,6 +81,14 @@
             "ffmpeg.exe",
             "*.dll",
             "LICENSE.txt"
+          ]
+        },
+        {
+          "from": "build/hlae",
+          "to": "hlae",
+          "filter": [
+            "hlae_*.zip",
+            "LICENSE"
           ]
         },
         {

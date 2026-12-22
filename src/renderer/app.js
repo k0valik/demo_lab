@@ -9139,7 +9139,7 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
             onclick: async ev => {
               const btn = ev.currentTarget;
               btn.disabled = true;
-              status.textContent = trText('Downloading the pinned HLAE release from advancedfx (GitHub)…');
+              status.textContent = trText('Installing the bundled pinned HLAE release…');
               try {
                 const r = await api.hlaeUpdate();
                 toast(`HLAE ${r.version} installed`, 'ok');
@@ -10007,7 +10007,7 @@ function hlaeUpdateCtl() {
           onclick: async e => {
             const btn = e.currentTarget;
             btn.disabled = true;
-            status.textContent = trText(`Downloading pinned HLAE ${u.latest} (${(u.size / 1e6).toFixed(0)} MB)…`);
+            status.textContent = trText(`Installing bundled HLAE ${u.latest}…`);
             try {
               const r = await api.hlaeUpdate();
               toast(`HLAE updated to ${r.version}`, 'ok');

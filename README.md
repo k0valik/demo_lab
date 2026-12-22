@@ -103,8 +103,8 @@ A képek a jelenlegi asztali felületről készültek. A játékoskártya a jobb
 
 ### Telepítővel (ajánlott)
 
-1. A Windows-telepítő a [k0valik/demo_lab Releases](https://github.com/k0valik/demo_lab/releases) oldalon érhető el, amikor egy kiadás elkészül. Ha még nincs ott letölthető telepítő, használd a lentebbi, forrásból indító útmutatót. A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és tartalmazza az ffmpeg-et.
-2. Nyisd meg a jobb felső sarokban a **játékoskártyát → Beállítások → Felvétel**, és a **HLAE frissítések** részben telepítsd a HLAE-t.
+1. A Windows-telepítő a [k0valik/demo_lab Releases](https://github.com/k0valik/demo_lab/releases) oldalon érhető el, amikor egy kiadás elkészül. Ha még nincs ott letölthető telepítő, használd a lentebbi, forrásból indító útmutatót. A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és tartalmazza a rögzített ffmpeg-et, valamint a HLAE csomagot.
+2. Nyisd meg a jobb felső sarokban a **játékoskártyát → Beállítások → Felvétel**, és a **HLAE frissítések** részben telepítsd a csomagolt HLAE-t.
 3. A felső sáv állapotjelzőivel ellenőrizd, hogy a **CS2**, az **ffmpeg** és a **Recorder** (HLAE) rendben van-e. A CS2 sárga lehet, ha telepítve van, de éppen nem fut; az ffmpeg és a Recorder legyen zöld. Linuxos fejlesztői builden a Recorder helyett a **Parser** állapotjelző látható.
 
 > [!NOTE]
@@ -132,7 +132,7 @@ Ezután:
 1. Kattints duplán a **`Start DemoLab.bat`** fájlra. Az első indítás `pnpm install`-t futtat, és letölti az Electront, ami néhány percet vehet igénybe. (Vagy futtasd kézzel a `pnpm install`, majd a `pnpm start` parancsot.)
 2. A HLAE-t a **Beállítások → Felvétel** részben telepítsd, a fenti útmutató szerint.
 
-Saját Windows-telepítő készítéséhez: `pnpm run dist`. A program ellenőrzi és kicsomagolja a rögzített FFmpeg-archívumot a `vendor/ffmpeg` mappából (SHA-256 ellenőrzéssel; lásd `vendor/ffmpeg/PIN.json`), és a `dist\` mappába írja a telepítőt. Az `electron-builder` verziója szintén rögzítve van a `devDependencies` listában.
+Saját Windows-telepítő készítéséhez: `pnpm run dist`. A program letölti és SHA-256 ellenőrzéssel kicsomagolja a rögzített FFmpeg-archívumot (`vendor/ffmpeg/PIN.json`), Windows buildnél a rögzített HLAE archívumot is a csomagba teszi, majd a `dist\` mappába írja a telepítőt. Az `electron-builder` verziója szintén rögzítve van a `devDependencies` listában.
 
 **Linuxos ellenőrző build:** `pnpm install`, majd `pnpm start` (vagy `pnpm run dist` AppImage-hez, illetve `pnpm run dist -- --dir` a `dist/linux-unpacked` mappához). Linuxon a program felismeri a natív, Flatpak és Snap Steam/CS2-telepítéseket, vagy beállíthatod a **Beállítások → Counter-Strike 2 → CS2 mappa** mezőt. A demóbeolvasás, az elemzés, a 2D replay, a Highlights, a klipkönyvtár, a montázs és a Steam Communityből való letöltés használható. A HLAE-felvétel, a Valve meccslista, a 3D megjelenítő, az önfrissítés és a Steam storage unitok csak Windowson érhetők el.
 
@@ -178,7 +178,7 @@ A **Klipek** oldalon a **Highlights oldalam** funkcióval közzétehetsz kivála
 
 ### HLAE és a felvétel biztonsága
 
-A felvételhez a DemoLab letölti és elindítja a **HLAE**-t, amely beinjektálja magát a CS2-be, és közvetlenül a játék motorjából rögzíti a képet és a hangot. Ezért nem képernyőfelvételt készít, hanem a játékmotorból menti a képkockákat; a felvétel akkor is rendesen lefut, ha a CS2-ablak nincs előtérben.
+A felvételhez a DemoLab telepíti a csomagolt, ellenőrzött **HLAE**-t és elindítja, amely beinjektálja magát a CS2-be, és közvetlenül a játék motorjából rögzíti a képet és a hangot. Ezért nem képernyőfelvételt készít, hanem a játékmotorból menti a képkockákat; a felvétel akkor is rendesen lefut, ha a CS2-ablak nincs előtérben.
 
 > [!WARNING]
 > A felvétel alatt a CS2 **`-insecure`** kapcsolóval indul, így nem lehet VAC-védett szerverekre csatlakozni vele. **Soha ne menj online meccsre** ebből a munkamenetből, és ne használd online játékra a CS2-t, amíg a DemoLab felvételhez indította.
@@ -476,7 +476,7 @@ A `src/lib/parser.js` betölti a platformhoz illeszkedő mellékelt binárist, �
 
 A telepített DemoLab induláskor és 6 óránként új [GitHub-kiadást](https://github.com/k0valik/demo_lab/releases) keres, letölti a háttérben (a GitHub SHA-256 hash-ével ellenőrizve), és egy **Frissítés** gombot jelenít meg a felső sávban; erre kattintva újraindul a frissített verzióval. Egyébként a DemoLab bezárásakor települ. A meccsek, a beállítások, a lineupok és a telepítési mappa megmaradnak. A **Beállítások → Frissítések** részben megtalálod a kiadási megjegyzéseket, az „Ellenőrzés most” gombot és a be- és kikapcsolót. Forrásból futtatva a DemoLab csak jelzi az új kiadásokat (`git pull` a frissítéshez).
 
-Kiadás publikálásához emeld meg a `version` értékét a `package.json` fájlban, commitolj és pusholj, majd futtasd a `pnpm run release` parancsot (a megjegyzések a commitokból származnak), vagy a `pnpm run release -- notes.md` parancsot. A program felépíti a telepítőt, és a GitHub CLI-vel (`gh`) feltölti egy új `v<version>` kiadáshoz.
+Kiadás publikálásához emeld meg a `version` értékét a `package.json` fájlban, commitolj és pusholj a `main` ágra, majd futtasd a `pnpm run release` parancsot. Ez létrehozza és pusholja a `v<version>` taget; a GitHub Actions **Release** workflow Windowson felépíti a telepítőt, ellenőrzi a rögzített binárisokat, attestationnel látja el, és publikálja a GitHub kiadást. Előbb száraz futást is indíthatsz: **Actions → Release → Run workflow**.
 
 </details>
 
@@ -521,7 +521,7 @@ src/lib/updater.js                  DemoLab-frissítések a GitHub kiadásaiból
 src/renderer/                       Felület (radar/: beépített radarképek és koordináták)
 scripts/extract-radars.js           Radarképek újragenerálása CS2-telepítésből
 scripts/dist.js                     Telepítő készítése (pnpm run dist)
-scripts/release.js                  Kiadás publikálása (pnpm run release)
+scripts/release.js                  Kiadás tagelése (pnpm run release → Release workflow)
 scripts/screenshots.js              Képernyőképes ellenőrzés Linuxon
 ```
 

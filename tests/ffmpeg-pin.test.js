@@ -1,14 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PIN, verifyAsset } = require('../scripts/ffmpeg-vendor');
+const { PIN } = require('../scripts/ffmpeg-vendor');
+const { verifyFile } = require('../scripts/pinned-download');
 
-const vendor = path.join(__dirname, '..', 'vendor', 'ffmpeg');
-const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const root = path.join(__dirname, '..');
+const vendor = path.join(root, 'vendor', 'ffmpeg');
 
-test('vendored FFmpeg archives match the pinned release metadata and SHA-256', () => {
+test('FFmpeg pin metadata records the exact upstream release, URLs and checksums', () => {
   assert.equal(PIN.commit, 'N-130505-g065ec55e1d');
   assert.match(PIN.source, /^https:\/\/github\.com\/FFmpeg-Builds\/FFmpeg-Builds\/releases\/tag\/autobuild-/);
   const sums = Object.fromEntries(
@@ -25,10 +25,9 @@ test('vendored FFmpeg archives match the pinned release metadata and SHA-256', (
       a.url,
       new RegExp(`/releases/download/${PIN.source.split('/').pop()}/${a.archive.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
     );
-    assert.equal(fs.statSync(path.join(vendor, a.archive)).size, a.size);
-    assert.equal(sha256(path.join(vendor, a.archive)), a.sha256);
+    assert.match(a.sha256, /^[0-9a-f]{64}$/);
+    assert(a.size > 0);
     assert.equal(sums[a.archive], a.sha256);
-    assert.equal(verifyAsset(platform).sha256, a.sha256);
   }
   assert.equal(PIN.assets.win32.files.filter(f => f.endsWith('.dll')).length, 7);
   assert(PIN.assets.win32.files.includes('bin/ffmpeg.exe'));
@@ -41,4 +40,28 @@ test('FFmpeg build pin includes license and source details', () => {
   assert.match(license, /GNU GENERAL PUBLIC LICENSE/);
   assert.match(license, /Version 3/);
   assert(fs.readFileSync(path.join(vendor, 'README.md'), 'utf8').includes('ffmpeg.org/download.html'));
+  assert(fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8').includes('FFmpeg'));
+});
+
+test('FFmpeg archives are not committed or packaged into the app', () => {
+  assert(!fs.readdirSync(vendor).some(name => /\.(zip|tar\.xz)$/.test(name)), 'no FFmpeg archive in vendor/ffmpeg');
+  const pkg = require('../package.json');
+  assert(!JSON.stringify(pkg.build.files).includes('vendor/**'));
+  assert(!JSON.stringify(pkg.build).includes('vendor/ffmpeg'));
+  assert(JSON.stringify(pkg.build.win.extraResources).includes('build/ffmpeg'));
+});
+
+test('pinned download verification checks exact size and SHA-256', () => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'demolab-pin-'));
+  try {
+    const file = path.join(dir, 'asset.bin');
+    fs.writeFileSync(file, 'pinned bytes');
+    const sha256 = require('node:crypto').createHash('sha256').update('pinned bytes').digest('hex');
+    assert(verifyFile(file, { size: 12, sha256 }));
+    assert(!verifyFile(file, { size: 11, sha256 }));
+    assert(!verifyFile(file, { size: 12, sha256: '0'.repeat(64) }));
+    assert(!verifyFile(path.join(dir, 'missing'), { size: 12, sha256 }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

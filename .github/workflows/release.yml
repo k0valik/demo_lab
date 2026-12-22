@@ -1,0 +1,107 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and release (Windows)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+      - name: Validate version and tag
+        shell: bash
+        run: |
+          node -e "
+            const pkg = require('./package.json');
+            const refType = process.env.GITHUB_REF_TYPE;
+            const refName = process.env.GITHUB_REF_NAME;
+            if (process.env.GITHUB_REPOSITORY !== 'k0valik/demo_lab') {
+              console.log('Not k0valik/demo_lab (' + process.env.GITHUB_REPOSITORY + '); this run will only build.');
+            }
+            if (refType === 'tag' && refName !== 'v' + pkg.version) {
+              console.error('Tag ' + refName + ' does not match package.json v' + pkg.version);
+              process.exit(1);
+            }
+            console.log('Building CS2 DemoLab ' + pkg.version);
+          "
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check
+        run: pnpm run check
+      - name: Audit dependencies
+        run: pnpm audit --audit-level high
+      - name: Build Windows installer
+        run: pnpm run dist
+      - name: Create SHA256SUMS
+        shell: bash
+        run: |
+          file="$(ls dist/CS2-DemoLab-Setup-*.exe)"
+          hash="$(sha256sum "$file" | cut -d' ' -f1)"
+          printf '%s  %s\n' "$hash" "$(basename "$file")" > dist/SHA256SUMS
+          cat dist/SHA256SUMS
+      - name: Attest installer provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/CS2-DemoLab-Setup-*.exe
+      - name: Stage attestation bundle
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          cp "${{ steps.attest.outputs.bundle-path }}" "dist/CS2-DemoLab-Setup-${version}.intoto.jsonl"
+          ls -l dist/CS2-DemoLab-Setup-*.intoto.jsonl
+      - name: Verify attestation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="$(ls dist/CS2-DemoLab-Setup-*.exe)"
+          gh attestation verify "$file" --repo "${{ github.repository }}"
+      - name: Upload dry-run artifact
+        if: github.event_name == 'workflow_dispatch' || github.repository != 'k0valik/demo_lab'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CS2-DemoLab-dry-run
+          path: |
+            dist/CS2-DemoLab-Setup-*.exe
+            dist/CS2-DemoLab-Setup-*.intoto.jsonl
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'k0valik/demo_lab'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          gh release create "$tag" \
+            dist/CS2-DemoLab-Setup-*.exe \
+            dist/CS2-DemoLab-Setup-*.intoto.jsonl \
+            dist/SHA256SUMS \
+            --repo "${{ github.repository }}" \
+            --verify-tag \
+            --title "CS2 DemoLab ${tag#v}" \
+            --generate-notes

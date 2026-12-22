@@ -1,19 +1,27 @@
-// Verifies the pinned FFmpeg archives in vendor/ffmpeg and extracts the files needed by the app.
+// Ensures the pinned FFmpeg archive is cached locally, verifies its exact size and SHA-256, and
+// extracts the files needed by the app. Archives are not committed: CI and local builds download the
+// exact FFmpeg-Builds release recorded in vendor/ffmpeg/PIN.json.
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { verifyFile, downloadFile } = require('./pinned-download');
 
 const PIN = require('../vendor/ffmpeg/PIN.json');
-const vendorDir = path.join(__dirname, '..', 'vendor', 'ffmpeg');
+const cacheDir = process.env.DEMOLAB_FFMPEG_CACHE || path.join(__dirname, '..', 'build', 'ffmpeg-cache');
 
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-function verifyAsset(platform) {
+function archivePath(platform) {
   const asset = PIN.assets[platform];
   if (!asset) throw new Error(`No pinned FFmpeg build for ${platform}.`);
-  const file = path.join(vendorDir, asset.archive);
+  return path.join(cacheDir, asset.archive);
+}
+
+function verifyAsset(platform, file = archivePath(platform)) {
+  const asset = PIN.assets[platform];
+  if (!asset) throw new Error(`No pinned FFmpeg build for ${platform}.`);
   if (!fs.existsSync(file)) throw new Error(`Pinned FFmpeg archive is missing: ${path.relative(process.cwd(), file)}`);
   const size = fs.statSync(file).size;
   if (size !== asset.size) throw new Error(`FFmpeg archive size mismatch for ${asset.archive}: got ${size}, expected ${asset.size}`);
@@ -23,9 +31,23 @@ function verifyAsset(platform) {
   return { ...asset, file };
 }
 
+async function ensureAsset(platform, { log = () => {} } = {}) {
+  const asset = PIN.assets[platform];
+  if (!asset) throw new Error(`No pinned FFmpeg build for ${platform}.`);
+  const file = archivePath(platform);
+  if (!verifyFile(file, asset)) {
+    await downloadFile(asset.url, file, { log, label: asset.archive });
+    if (!verifyFile(file, asset)) {
+      fs.rmSync(file, { force: true });
+      throw new Error(`FFmpeg archive checksum mismatch for ${asset.archive} (expected ${asset.sha256}).`);
+    }
+  }
+  return { ...asset, file };
+}
+
 // Copies the pinned platform files into dest (flat: ffmpeg(.exe), DLLs on Windows, LICENSE.txt).
-function extractAsset(platform, dest) {
-  const asset = verifyAsset(platform);
+async function extractAsset(platform, dest, { log = () => {} } = {}) {
+  const asset = await ensureAsset(platform, { log });
   fs.mkdirSync(dest, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-ffmpeg-'));
   try {
@@ -65,4 +87,4 @@ function extractAsset(platform, dest) {
   };
 }
 
-module.exports = { PIN, verifyAsset, extractAsset };
+module.exports = { PIN, cacheDir, archivePath, verifyAsset, ensureAsset, extractAsset };

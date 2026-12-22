@@ -1,6 +1,6 @@
 # Packaging, tagged Windows releases and GitHub OIDC verified builds
 
-Status: design baseline for ADR-0018. Goal: when ready, the user can give the friend a tagged GitHub Release link to an installer (and any companion artifacts) built on GitHub's Windows runners from the repo checkout/commit/tag, with GitHub OIDC build provenance/attestation. This is planned; no release workflow exists yet.
+Status: implemented in `.github/workflows/release.yml` (tag-driven + build-only dry run); first release has not been published yet. Goal: when ready, the user can give the friend a tagged GitHub Release link to an installer (and companion artifacts) built on GitHub's Windows runners from the repo checkout/commit/tag, with GitHub OIDC build provenance/attestation.
 
 ## What "GitHub OIDC verified build" means here
 
@@ -9,60 +9,58 @@ Status: design baseline for ADR-0018. Goal: when ready, the user can give the fr
 - Anyone can verify an artifact with GitHub CLI, e.g. `gh attestation verify <artifact> --repo k0valik/demo_lab`.
 - This proves the artifact came from that repo/workflow/commit/tag built on GitHub's runner. It is **not** a Windows Authenticode signature and does not by itself remove SmartScreen warnings; Authenticode is optional/deferred.
 
-## Current packaging state (baseline)
+## Current packaging state
 
-- `package.json` `build` config uses electron-builder:
+- `package.json` version `1.0.0`; `build` config uses electron-builder:
   - `appId`: `com.demolab.cs2`, `productName`: `CS2 DemoLab` (final rebranding TBD).
-  - `asar: false`; `files`: `src/**/*`, `vendor/**/*`, `package.json`; `extraResources`: `build/ffmpeg/ffmpeg.exe` → `resources/ffmpeg/`, and `replay/target/release/dust-replay.exe` → `resources/replay/`.
+  - `asar: false`; `files`: `src/**/*`, `vendor/demoparser2/**`, `THIRD-PARTY-NOTICES.md`, `package.json`; `extraResources`: `build/ffmpeg/` → `resources/ffmpeg/` (Windows `ffmpeg.exe` + DLLs + `LICENSE.txt`, Linux `ffmpeg` + `LICENSE.txt`), `build/hlae/` → `resources/hlae/` (Windows pinned `hlae_2_193_2.zip` + `LICENSE`), plus inherited `replay/target/release/dust-replay.exe` → `resources/replay/` (still WIP/noncompiling).
   - `win.target`: `nsis` x64; `nsis`: per-user, changeable install dir, desktop shortcut, `artifactName: CS2-DemoLab-Setup-${version}.${ext}`.
-- `scripts/dist.js`: copies a locally found `ffmpeg.exe` into `build/ffmpeg`, then runs electron-builder `win: ['nsis']`, `publish: 'never'`. `electron-builder` is **not** currently in devDependencies (script suggests `pnpm add -D electron-builder@26`).
-- `scripts/release.js`: local build + `gh release create` using updater `REPO` (`k0valik/demo_lab`). Needs replacing for CI/tag-driven releases on `k0valik/demo_lab`.
-- `src/lib/updater.js`: points at `k0valik/demo_lab` releases; consumes GitHub release assets/digests. Updater stays enabled unless changed later.
-- Runtime prerequisites: Windows 10/11 x64, Steam, CS2, Visual C++ Redistributable x64. `ffmpeg.exe` is bundled (no `ffprobe.exe`); HLAE is pinned to `v2.193.2` + SHA-256 and downloaded at runtime; demoparser `.node` is rebuilt from pinned upstream in `.github/workflows/parser.yml` with `SHA256SUM`; the 3D Rust viewer is inherited/frozen and WIP/noncompiling upstream.
+- `scripts/dist.js`: downloads/size+SHA-256 verifies/extracts the pinned FFmpeg archive into `build/ffmpeg`, stages the pinned HLAE archive into `build/hlae` on Windows, then runs electron-builder `win: ['nsis']`/Linux target with `publish: 'never'`. Local caches live under gitignored `build/ffmpeg-cache/` and `build/hlae-cache/`; archives are not committed.
+- `scripts/release.js`: creates and pushes tag `v<version>` after checking clean/up-to-date `main`; the GitHub Actions Release workflow builds and publishes. No local build/upload.
+- `src/lib/updater.js`: points at `k0valik/demo_lab` releases; requires GitHub asset `sha256:` digest, verifies size + SHA-256 before install, and installs on quit/restart. Updater stays enabled.
+- Runtime prerequisites: Windows 10/11 x64, Steam, CS2, Visual C++ Redistributable x64. `ffmpeg.exe` + DLLs bundled (no `ffprobe.exe`); HLAE `v2.193.2` archive + license bundled in installer and installed into user data on request (pinned fallback download for source runs only); demoparser `.node` rebuilt from pinned upstream in `.github/workflows/parser.yml` and hash-verified by `pnpm check`; 3D Rust viewer inherited/frozen and WIP/noncompiling upstream.
 
-## Planned release workflow
+## Release workflow (implemented)
 
-Trigger: pushing a tag `v<version>` (for example `v1.2.0`); optionally a `workflow_dispatch` dry-run that builds without publishing. Release only from the fork `k0valik/demo_lab`.
+Workflow: `.github/workflows/release.yml`. Trigger: pushing a tag `v<version>` (e.g. `v1.0.0`); `workflow_dispatch` builds a dry-run artifact without publishing. Release only publishes from the fork `k0valik/demo_lab`.
 
 1. **Validate**
-   - Check out the tagged commit; verify tag matches `package.json` version and intended fork repo.
-   - Run `pnpm install --frozen-lockfile`, `pnpm run check`, and `pnpm audit --audit-level high`.
+   - Check out the tagged commit; verify tag matches `package.json` version and note non-fork repositories build only.
+   - Run `pnpm install --frozen-lockfile`, `pnpm run check` (includes demoparser/FFmpeg/HLAE pin tests), and `pnpm audit --audit-level high`.
 2. **Build on `windows-latest`**
-   - Use exact-pinned Node/pnpm and SHA-pinned actions.
-   - Provide exact-pinned `ffmpeg.exe` (download from a pinned official release + verify SHA-256, or a committed/locked artifact), copy it into `build/ffmpeg` like `scripts/dist.js`.
-   - Verify the demoparser `.node` hash matches the pinned source/build (ADR-0006).
-   - Build the NSIS installer with an exact-pinned `electron-builder` (same config/script as local `pnpm run dist`).
+   - Use exact-pinned Node `22.12.0`/pnpm and full-SHA-pinned latest actions (`actions/checkout@v7.0.1`, `pnpm/action-setup@v6.1.1`, `actions/setup-node@v7.2.0`, `actions/attest-build-provenance@v4.2.2`, `actions/upload-artifact@v7.0.2`).
+   - `pnpm run dist` downloads and SHA-256-verifies the pinned FFmpeg archive and stages the pinned HLAE archive, then builds the NSIS installer with pinned `electron-builder@26.18.0`.
+   - The demoparser `.node` hashes are verified against `vendor/demoparser2/SHA256SUMS` by `pnpm run check` (built from pinned upstream in `.github/workflows/parser.yml`).
    - Decide optional inherited 3D replay artifact: build it if viable, otherwise omit/adjust `extraResources` rather than failing the installer build or shipping a missing/broken file.
 3. **Attest with GitHub OIDC**
-   - Release job permissions: `contents: write` (publish release), `id-token: write` (OIDC token), `attestations: write` (store attestation); keep all other jobs `contents: read`.
-   - Use GitHub's artifact attestation action (e.g. `actions/attest-build-provenance`, pinned by full commit SHA) on the installer and companion artifacts so provenance binds them to repo/workflow/commit/tag built on the GitHub runner.
+   - Release job permissions: `contents: write` (publish release), `id-token: write` (OIDC token), `attestations: write` (store attestation); top-level stays `contents: read`.
+   - `actions/attest-build-provenance` (pinned by full commit SHA) attests the installer; the `.intoto.jsonl` bundle is staged as a companion artifact and verified with `gh attestation verify`.
    - No long-lived signing secrets needed. Authenticode code signing is optional/deferred; if later added (e.g. Azure Trusted Signing via OIDC or HSM/SignPath), verify signatures in CI and document signer identity.
 4. **Generate companion artifacts**
-   - `SHA256SUMS` for all release files.
-   - SBOM (CycloneDX/SPDX) where feasible.
-   - Release notes (generated or a `notes.md`).
-   - Optional: portable zip/other artifacts if useful; `latest.yml` only if updater stays enabled.
+   - `SHA256SUMS` for the installer.
+   - Attestation bundle (`CS2-DemoLab-Setup-<version>.intoto.jsonl`).
+   - Release notes generated by `gh release create --generate-notes`.
+   - SBOM and portable zip remain optional/deferred; no `latest.yml` (custom updater uses the release API asset digest, now required).
 5. **Publish GitHub Release**
-   - Create the GitHub Release for the tag on `k0valik/demo_lab`, upload installer + companion artifacts, mark latest as appropriate.
-   - Use a protected environment/tag policy; scope `contents: write`, `id-token: write`, `attestations: write` to the release job only.
-   - Release download link is then ready to send to the friend.
+   - On `v*` tag pushes from `k0valik/demo_lab`, `gh release create` uploads installer + `SHA256SUMS` + attestation bundle, title `CS2 DemoLab <version>`.
+   - Tag/environment protection still recommended before the first release; scope write permissions to the release job only.
 
 ## Artifact list (initial)
 
-| Artifact                                           | Required?            | Notes                                                                                                                          |
-| -------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `CS2-DemoLab-Setup-<version>.exe` (final name TBD) | Yes                  | NSIS x64 per-user installer; primary friend download                                                                           |
-| `SHA256SUMS` / checksums                           | Yes                  | For manual verification and release consumers                                                                                  |
-| GitHub artifact attestation/provenance             | Yes                  | OIDC keyless build provenance tying artifact to repo/commit/tag/workflow on GitHub runner; verify with `gh attestation verify` |
-| SBOM                                               | Planned/optional     | CycloneDX/SPDX; tool choice open                                                                                               |
-| Release notes                                      | Yes                  | From commits/notes                                                                                                             |
-| Portable zip                                       | Optional             | Only if useful; electron-builder target/config change                                                                          |
-| `latest.yml` / updater metadata                    | Only if updater kept | If updater disabled (preferred), omit                                                                                          |
-| 3D replay executable (`dust-replay.exe`)           | Inherited/frozen     | Currently WIP/noncompiling; decide omit/build before release                                                                   |
-| HLAE                                               | External/pinned      | Pinned `v2.193.2` + SHA-256 runtime download (or bundle decision pending)                                                      |
-| ffmpeg                                             | Bundled in installer | Exact-pinned build + checksum; no ffprobe bundled                                                                              |
-| Demoparser `.node`                                 | Bundled              | Built in Windows CI from pinned upstream commit; hash checked against `vendor/demoparser2/SHA256SUM`                           |
-| Source archives                                    | Automatic            | GitHub-generated source zip/tar.gz                                                                                             |
+| Artifact                                           | Required?            | Notes                                                                                                                                     |
+| -------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `CS2-DemoLab-Setup-<version>.exe` (final name TBD) | Yes                  | NSIS x64 per-user installer; primary friend download                                                                                      |
+| `SHA256SUMS`                                       | Yes                  | Installer checksum for manual verification                                                                                                |
+| `CS2-DemoLab-Setup-<version>.intoto.jsonl`         | Yes                  | Attestation bundle; GitHub OIDC keyless build provenance tying installer to repo/commit/tag/workflow; verify with `gh attestation verify` |
+| SBOM                                               | Planned/optional     | CycloneDX/SPDX; tool choice open                                                                                                          |
+| Release notes                                      | Yes                  | Generated by `gh release create --generate-notes`                                                                                         |
+| Portable zip                                       | Optional             | Only if useful; electron-builder target/config change                                                                                     |
+| `latest.yml` / updater metadata                    | No                   | Custom updater uses the GitHub release asset digest; no electron-updater metadata                                                         |
+| 3D replay executable (`dust-replay.exe`)           | Inherited/frozen     | Currently WIP/noncompiling; decide omit/build before release                                                                              |
+| HLAE                                               | Bundled in installer | Pinned `v2.193.2` archive + SHA-256 + license under `resources/hlae/`; installed on request from Settings (no `releases/latest`)          |
+| ffmpeg                                             | Bundled in installer | Fetched at build time from exact-pinned FFmpeg-Builds release + SHA-256; no ffprobe bundled                                               |
+| Demoparser `.node`                                 | Bundled              | Built from pinned upstream commit; hash checked against `vendor/demoparser2/SHA256SUMS`                                                   |
+| Source archives                                    | Automatic            | GitHub-generated source zip/tar.gz                                                                                                        |
 
 ## OIDC / signing notes
 
@@ -71,26 +69,25 @@ Trigger: pushing a tag `v<version>` (for example `v1.2.0`); optionally a `workfl
 - Never expose `id-token`/`attestations`/`contents: write` to pull-request or untrusted workflows; scope them to the tag/release job and protected environment.
 - Pin attestation/upload actions by full commit SHA; do not use floating action tags.
 
-## Release checklist (once implemented)
+## Release checklist
 
 - [ ] Finalize app name/package identity (`appId`, `productName`, shortcut/artifact names, userData path) before first public release.
-- [ ] Pin exact `electron-builder` devDependency; verify lockfile/release-age policy.
-- [ ] Pin ffmpeg binary/version/checksum for CI; decide how CI obtains it.
-- [ ] Rebuild/pin demoparser binary and record SHA-256; verify hash in build.
-- [ ] Decide HLAE pinning/bundling and 3D viewer packaging entry.
-- [ ] Keep updater pointed at `k0valik/demo_lab`; update/retire `scripts/release.js` and updater docs.
-- [ ] Add Windows build/release workflow on `v*` tags with GitHub OIDC attestation, checksums and GitHub Release publishing.
+- [x] Pin exact `electron-builder` devDependency (`26.18.0`); lockfile/release-age policy verified.
+- [x] Pin ffmpeg version/URL/checksum; CI downloads and verifies it at build time (not committed).
+- [x] Pin demoparser binary source commit and SHA-256; verified in `pnpm run check`.
+- [x] Bundle pinned HLAE archive + license in the installer; 3D viewer packaging decision remains open.
+- [x] Keep updater pointed at `k0valik/demo_lab`; require GitHub SHA-256 digest; rework `scripts/release.js`; update README docs/copy.
+- [x] Add Windows build/release workflow on `v*` tags with GitHub OIDC attestation, checksum, attestation bundle and GitHub Release publishing.
 - [ ] Protect tags/environment; least-privilege permissions; dry-run build without publishing.
-- [ ] Verify artifacts with `gh attestation verify`; optionally add Authenticode later if desired.
+- [ ] Run `gh attestation verify` on a built artifact; optionally add Authenticode later if desired.
 - [ ] Download/install/run the release installer on Windows (real validation deferred per ADR-0017).
-- [ ] Update README install/release instructions for the fork release link.
+- [ ] Publish the first release (`v1.0.0`) and give the friend the GitHub Release link; first release intentionally deferred for now.
 
 ## Open questions
 
 - Final product/display name and artifact naming; keep `CS2 DemoLab` or rebrand?
-- Keep/disable auto-updater? If kept, release must publish compatible metadata and target `k0valik/demo_lab` with verified hashes.
-- HLAE: bundle a pinned copy or verified first-run download? What exact release + SHA-256?
-- 3D replay: build and include, omit from installer, or leave packaging config until fixed?
-- Which extra artifacts are actually useful (portable zip, SBOM format, checksums)?
+- 3D replay: build and include, omit from installer, or leave packaging config until fixed? (Current config still lists `dust-replay.exe`; upstream WIP/noncompiling.)
+- Which optional artifacts are actually useful (portable zip, SBOM format)?
 - Do we need Windows Docker/host validation before tagging, and should release build also run parser/analysis smoke tests against `/demos/`?
 - Do we want Authenticode signing later for SmartScreen/publisher identity, or stay with GitHub OIDC verified builds only?
+- First release is intentionally deferred until the remaining small side fixes are done; no tag/release has been created.
