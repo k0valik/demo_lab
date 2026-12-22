@@ -32,6 +32,7 @@ Upstream `highlights.js` currently produces **at most one highlight per player p
 ## See also
 
 - [`../highlight-pipeline.md`](../highlight-pipeline.md)
+- [`../highlight-recommendation-design.md`](../highlight-recommendation-design.md)
 - [`0010-analysis-pipeline-and-data-model.md`](0010-analysis-pipeline-and-data-model.md)
 - [`0014-davinci-handoff-and-export.md`](0014-davinci-handoff-and-export.md)
 - [`0016-team-wide-highlight-generation.md`](0016-team-wide-highlight-generation.md)
