@@ -66,7 +66,8 @@ Live status and router for the fork. Check items off as they land; keep it short
 ## Phase 6 — Windows build CI, tagged release and GitHub OIDC verified build (ADR-0018)
 
 - [ ] Finalize package/build identity and rebranding (`appId`, `productName`, shortcut/artifact names, userData) before the first release.
-- [ ] Add exact-pinned `electron-builder` devDependency and make `pnpm run dist`/CI use the same config; ensure ffmpeg is provided from an exact-pinned build + SHA-256 in CI.
+- [x] Add exact-pinned `electron-builder@26.18.0` devDependency and make `pnpm run dist` platform-aware (Windows NSIS config preserved; Linux AppImage/`--dir` target added).
+- [ ] Ensure ffmpeg is provided from an exact-pinned build + SHA-256 in Windows release CI; Linux build bundles a found ffmpeg or resolves PATH.
 - [ ] Decide inherited 3D replay packaging (`dust-replay.exe` extraResources; WIP/noncompiling) and whether to bundle pinned HLAE (runtime download now pinned to `2.193.2` + SHA-256; no `releases/latest`).
 - [ ] Add Windows GitHub Actions release workflow on `v*` tags: verify tag matches `package.json`, run `pnpm check` + audit, build NSIS installer on `windows-latest`, generate `SHA256SUMS`/SBOM/release notes, publish GitHub Release on `k0valik/demo_lab`.
 - [ ] Add GitHub OIDC artifact attestation/provenance for release artifacts (`id-token: write`, `attestations: write`, `contents: write` scoped to release job; actions pinned by SHA); verify with `gh attestation verify`; no long-lived secrets. Authenticode signing is optional/deferred.
@@ -83,13 +84,14 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [ ] Real-life validation under Windows host with CS2 installed: Electron app, real Steam login/storage, HLAE/CS2 + ffmpeg recording, clip library/optional metadata export workflow.
 - [ ] Deferred runtime validation backlog: real Steam login/storage, real friendly demo corpus parsing/analysis, HLAE/CS2 + ffmpeg recording, clip library/optional metadata export workflow.
 
-## Phase 7 — Linux validation / dual-OS support (design done; execute after compaction)
+## Phase 7 — Linux validation / dual-OS support (implemented; Windows runtime validation deferred)
 
-- [ ] Implement Linux Steam/CS2 path discovery (native/Flatpak/Snap candidates + `libraryfolders.vdf` + custom `cs2Dir` normalization) with fixture tests; never hardcode a user path. See [`linux-support.md`](linux-support.md).
-- [ ] Add main-process capability flags and guards for Windows-only services (HLAE/recording, GC download source, Steam storage until validated, 3D viewer, training/scenario live actions) and Linux-safe `ffmpeg.resolve`.
-- [ ] Gate Windows-only renderer actions using capability flags; keep analysis/review/Compare/2D replay/inventory/gallery/HLTV usable on Linux.
-- [ ] Validate the Electron app locally on Linux against gitignored `/demos/` and fix Linux-only breakages; Windows runtime/recording validation stays deferred.
-- [ ] Make `scripts/dist.js`/electron-builder platform-aware and add a Linux validation build target (keep Windows release CI/OIDC plan unchanged).
+- [x] Implement Linux Steam/CS2 path discovery (native/Flatpak/Snap candidates + `libraryfolders.vdf` + `DEMOLAB_STEAM_DIR` + custom `cs2Dir` normalization) with fixture tests; never hardcode a user path. See [`linux-support.md`](linux-support.md).
+- [x] Add main-process capability flags and guards for Windows-only services (HLAE/recording, GC download source, Steam storage units until validated, 3D viewer, training/scenario live actions, updater) and Linux-safe `ffmpeg.resolve`.
+- [x] Gate Windows-only renderer actions using capability flags; Linux status shows Parser, Settings hides Recording/Updates/advanced HLAE controls, downloads explains Valve list is Windows-only; analysis/review/Highlights/2D replay UI remain usable.
+- [x] Validate the Electron app locally on Linux against gitignored `/demos/` (source, `dist/linux-unpacked`, and AppImage started headless; demo parsed; Overview/Highlights/Settings screenshots checked) and smoke-test the Linux parser binary on a demo; Windows runtime/recording validation stays deferred.
+- [x] Make `scripts/dist.js`/electron-builder platform-aware and add a Linux validation build target (`AppImage`/`--dir`); keep Windows NSIS/release CI/OIDC plan unchanged.
+- [ ] Install ffmpeg on the Linux validation host and verify bundled ffmpeg + mux/montage/thumbnail flows (`pnpm run dist` bundles ffmpeg from PATH when present).
 
 ## Later / keep in mind
 

@@ -1,6 +1,8 @@
 # Linux validation target / dual-OS design
 
-Status: design only (execution deferred until after compaction). Windows remains the friend's recording/release target; Linux is the local validation and development target for demo parsing, analysis, review and the future demo-intelligence UI. Do not hardcode any user's home path.
+Status: implemented for the Linux validation scope (2026-12-22). Windows remains the friend's recording/release target; Linux is the local validation and development target for demo parsing, analysis, review and the future demo-intelligence UI. Do not hardcode any user's home path.
+
+Validated locally: `pnpm check` (187 tests), the vendored Linux parser binary on a real demo (header, players, deaths), `pnpm run dist -- --dir` and `pnpm run dist` (AppImage), and Electron source/packaged/AppImage startup with `/demos/` parsed, Highlights rendered and Settings gated for Linux. The validation environment had no ffmpeg, so the test AppImage was built without bundled ffmpeg; install ffmpeg on PATH and rebuild to bundle it. Demo-folder scanning from CS2's `replays` folder works once CS2 is detected or `cs2Dir` is set; Steam storage units are the inventory feature and stay Windows-gated.
 
 ## Goal
 
@@ -8,20 +10,20 @@ Run the Electron app on Linux against real demos in gitignored `/demos/` so the 
 
 ## Platform capability matrix
 
-| Area                                                                                                 | Linux                    | Windows | Notes                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------- | ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Electron UI / renderer                                                                               | Yes                      | Yes     | Same app; Linux needs capability flags to hide/disable Windows-only actions.                                                                    |
-| Demo discovery / parsing                                                                             | Yes                      | Yes     | Both NAPI binaries built from the same pinned `LaihoE/demoparser` commit; Linux x64 gnu only initially.                                         |
-| Stats / heatmaps / 2D replay / Compare / HLTV / inventory / investments / gallery / sharing / themes | Yes (validate)           | Yes     | Pure JS/network/file paths; theme art needs a valid `csgoDir`.                                                                                  |
-| Geometry / line-of-sight / map meshes                                                                | Yes                      | Yes     | Existing awpy-data download + SHA-256 pin works cross-platform.                                                                                 |
-| FFmpeg mux/montage/thumbnails                                                                        | Yes if `ffmpeg` is found | Yes     | Resolve via PATH/`which` on Linux; recording still Windows-only.                                                                                |
-| Steam Community match history sign-in/download                                                       | Yes (validate)           | Yes     | Electron hidden BrowserWindow + persistent partition is cross-platform; keep.                                                                   |
-| Valve GC recent-match list                                                                           | No                       | Yes     | `gcWorker.js` + `koffi` loads `steam_api64.dll`; disable source on Linux with a clear note.                                                     |
-| Steam storage-unit login/scan                                                                        | Guarded until validated  | Yes     | `steam-user`/`globaloffensive` are JS, but `closeSteam`/CS2 guards are Windows-specific; expose capability and hide/disable on Linux initially. |
-| HLAE / CS2 recording / Watch in CS2 / Practice in CS2                                                | No                       | Yes     | HLAE.exe, `tasklist`/`taskkill`, PowerShell zip extraction, `cs2.exe`; keep code intact and return capability errors on Linux.                  |
-| Training / scenarios live in CS2                                                                     | No (keep lineups/quiz)   | Yes     | Scenario recording/launch needs HLAE/CS2; hide/disable live buttons, keep utility lineups/quiz and saved data.                                  |
-| 3D Dust II viewer (`replay/`)                                                                        | No initially             | Yes     | Inherited/frozen and upstream WIP; hide/disable on Linux unless a Linux binary is built later.                                                  |
-| Updater                                                                                              | Yes (GitHub releases)    | Yes     | `k0valik/demo_lab` release feed; Linux artifacts can be added later without changing the feed contract.                                         |
+| Area                                                                                                 | Linux                       | Windows | Notes                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------- | --------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Electron UI / renderer                                                                               | Yes                         | Yes     | Same app; Linux needs capability flags to hide/disable Windows-only actions.                                                                    |
+| Demo discovery / parsing                                                                             | Yes                         | Yes     | Both NAPI binaries built from the same pinned `LaihoE/demoparser` commit; Linux x64 gnu only initially.                                         |
+| Stats / heatmaps / 2D replay / Compare / HLTV / inventory / investments / gallery / sharing / themes | Yes (validate)              | Yes     | Pure JS/network/file paths; theme art needs a valid `csgoDir`.                                                                                  |
+| Geometry / line-of-sight / map meshes                                                                | Yes                         | Yes     | Existing awpy-data download + SHA-256 pin works cross-platform.                                                                                 |
+| FFmpeg mux/montage/thumbnails                                                                        | Yes if `ffmpeg` is found    | Yes     | Resolve via PATH/`which` on Linux; recording still Windows-only.                                                                                |
+| Steam Community match history sign-in/download                                                       | Yes (validate)              | Yes     | Electron hidden BrowserWindow + persistent partition is cross-platform; keep.                                                                   |
+| Valve GC recent-match list                                                                           | No                          | Yes     | `gcWorker.js` + `koffi` loads `steam_api64.dll`; disable source on Linux with a clear note.                                                     |
+| Steam storage-unit login/scan                                                                        | Guarded until validated     | Yes     | `steam-user`/`globaloffensive` are JS, but `closeSteam`/CS2 guards are Windows-specific; expose capability and hide/disable on Linux initially. |
+| HLAE / CS2 recording / Watch in CS2 / Practice in CS2                                                | No                          | Yes     | HLAE.exe, `tasklist`/`taskkill`, PowerShell zip extraction, `cs2.exe`; keep code intact and return capability errors on Linux.                  |
+| Training / scenarios live in CS2                                                                     | No (keep lineups/quiz)      | Yes     | Scenario recording/launch needs HLAE/CS2; hide/disable live buttons, keep utility lineups/quiz and saved data.                                  |
+| 3D Dust II viewer (`replay/`)                                                                        | No initially                | Yes     | Inherited/frozen and upstream WIP; hide/disable on Linux unless a Linux binary is built later.                                                  |
+| Updater                                                                                              | No (currently Windows-only) | Yes     | Linux packages are local validation builds for now; self-update stays Windows-only until Linux release artifacts exist.                         |
 
 ## Already landed: dual parser binaries
 
@@ -89,11 +91,11 @@ capabilities = {
 - Keep `electron-builder` exact-pinned before the first packaged build; Windows release CI/tag/OIDC plan remains ADR-0018. A separate Linux CI build can be added for validation artifacts without changing the Windows release target.
 - Do not add Linux HLAE/CS2 recording or Windows containers. Windows runtime validation remains deferred until after core demo-intelligence work.
 
-## Execution slices after compaction
+## Execution slices (landed)
 
-1. Implement Linux Steam/CS2 path discovery + custom `cs2Dir` normalization + fixture tests.
-2. Add main-process capability flags/guards (`hlae`, `matches.gc`, `steamClient`, `replay3d`, `ffmpeg.resolve`).
-3. Add renderer gating for Windows-only actions; keep analysis/review/UI fully usable.
-4. Validate locally on Linux with `/demos/` (parse, analysis, 2D replay, Compare, inventory/investments, gallery/HLTV where network allows); fix Linux-only breakages.
-5. Add platform-aware `scripts/dist.js`/electron-builder Linux target and run a local Linux package smoke test.
-6. Keep Windows runtime/recording validation deferred until after demo-intelligence work; do not regress Windows code paths.
+1. [x] Linux Steam/CS2 path discovery (native/Flatpak/Snap candidates, `libraryfolders.vdf`, `DEMOLAB_STEAM_DIR`, custom `cs2Dir` normalization) + fixture tests.
+2. [x] Main-process capability flags/guards (`capabilities.js`; HLAE/recording/GC/3D/updater/storage units) and Linux-safe `ffmpeg.resolve`.
+3. [x] Renderer gating for recording/3D/updater/download info/settings; Linux status shows Parser; generic analysis/highlights UI remains usable; `fileUrl` fixed cross-platform.
+4. [x] Validated locally on Linux with `/demos/` (app parsed a demo, overview + Highlights + Settings rendered; parser smoke-tested directly); ffmpeg-dependent clip mux/montage not validated locally because ffmpeg is not installed.
+5. [x] Platform-aware `scripts/dist.js` + pinned `electron-builder@26.18.0`; Linux AppImage and unpacked `dir` builds started successfully.
+6. [ ] Keep Windows runtime/recording validation deferred until after demo-intelligence work; static Windows paths preserved.
