@@ -32,6 +32,18 @@ The system succeeds when:
 7. **Taste is separate from structure.** The agent can curate and label structural/evidence quality from demo facts. The friend's taste confirms what is actually worth clipping.
 8. **No full tick database by default.** Reconstruct state at relevant event ticks instead of storing per-tick state for every match.
 
+## Roster and account identity
+
+- Identify demo participants by **SteamID64**; display names are labels only.
+- One person may own multiple accounts (for example `k0valik` / `k0wapowa`). Group accounts under a person for roster/coverage reporting, while keeping candidates and per-account stats tied to the actual account that appeared in the demo.
+- Keep the roster config local and out of git. The evaluation harness uses `eval/roster.json`:
+
+```json
+{
+  "people": [{ "name": "k0valik", "accounts": ["7656119...", "7656119..."] }]
+}
+```
+
 ## Pipeline
 
 ```text
@@ -188,6 +200,28 @@ Across 3–4 sessions, build a **25-moment development set** with minimal human 
 6. Keep one session out of tuning when possible, even as a small holdout.
 
 The agent owns candidate selection, evidence dossiers and structural labeling. Human taste confirmation is still required for subjective judgments (especially comedy and visual feel); without it the set is a machine-curated development set, not independent ground truth.
+
+### Persistent evaluation tooling
+
+Deterministic extraction is kept in versioned repo code rather than throwaway commands:
+
+- [`scripts/highlight-eval.js`](../scripts/highlight-eval.js) parses the local demo corpus, builds event-indexed snapshots and writes local evaluation artifacts.
+- [`src/lib/highlightCandidates.js`](../src/lib/highlightCandidates.js) reconstructs round state at kill ticks and builds candidate moments with sequence, pressure, impact, spectacle and clutch facets.
+- [`tests/highlight-candidates.test.js`](../tests/highlight-candidates.test.js) covers the pure candidate logic.
+
+Run with:
+
+```bash
+node scripts/highlight-eval.js --top 80
+```
+
+Outputs (project-local and gitignored under `eval/`, disposable and not committed):
+
+- `eval/candidates.json` — full candidate pool with members, facets, evidence and clip windows;
+- `eval/dossiers.md` — top-N Markdown dossiers for inspection;
+- `eval/roster.json` — local roster mapping by account.
+
+The dossier sort uses a transparent `triageValue` helper only to inspect promising candidates first. It is **not** the final ranker.
 
 ### What 25 moments can and cannot prove
 

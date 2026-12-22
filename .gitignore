@@ -14,3 +14,6 @@ replay/target/
 # Local upstream/prior-art clones (keep out of git)
 /upstream/
 /prior-art/
+
+# Local highlight evaluation artifacts
+/eval/
