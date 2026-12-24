@@ -1,6 +1,8 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **planned + slice 1–2 in implementation (2026-12-24).** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2 and 3A implemented (2026-12-24); 3B+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+
+Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge) and `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff) and `8f16b29` (preset model + request plumbing).
 
 ## Goals
 
@@ -195,7 +197,7 @@ The fork starts from `k0vaclanker/FragLight` at `0.28.0` and is trimmed/adapted:
 
 ## Implementation slices
 
-### Slice 1 — Engine fork sidecar foundation
+### Slice 1 — Engine fork sidecar foundation (implemented)
 
 Deliverables (in `k0vaclanker/FragLight`):
 - `sidecar` workspace member with JSON-lines protocol: `hello`, `record.start`, `record.cancel`, `shutdown`.
@@ -204,17 +206,17 @@ Deliverables (in `k0vaclanker/FragLight`):
 - Unit tests for config generation/targeting/auto-start/request mapping; fork README note on sidecar build.
 - Acceptance: `hello` works; `record.start` can be planned/validated without CS2; config tests prove auto-start + POV commands; no compile errors on Windows CI/local (we have no local Rust toolchain; rely on fork CI/review).
 
-### Slice 2 — DemoLab adapter + queue handoff
+### Slice 2 — DemoLab adapter + queue handoff (implemented)
 
 Deliverables (in this repo):
 - `recordingEngine.js` client + `buildRecordingRequest`, `recordingRun.js` orchestrator + post-finish (naming/fit/thumbnail/metadata), remove `recorder.js` HLAE path and switch `main.js` record queue/cancel.
 - Move `demoRef` to shared helper if still needed by Watch; update tests and add fake-sidecar protocol tests; update `THIRD-PARTY-NOTICES.md` (FragLight MIT attribution).
 - Acceptance: `pnpm test` covers request mapping/protocol/finalization; no duplicate HLAE recording path remains; existing queue IPC/events and library metadata shape preserved.
 
-### Slice 3 — Direction/effect options in the sidecar
+### Slice 3 — Direction/effect options in the sidecar (3A implemented, 3B pending)
 
 - Expose FragLight's existing options via preset schema: victim POV replay, HUD modes, slow-mo, kill flash/colour, headshot zoom, key/speed overlay, damage/xray/voice/transition, per-clip output overrides.
-- Add the recording director subpage/UX in Highlight studio (localized EN/HU, minimum 1100×680 check) with presets persistable in `camera-presets.json` per `clip-camera-presets.md`.
+- Add the recording director subpage/UX in Highlight studio (localized EN/HU, minimum 1100×680 check) with presets persistable in `camera-presets.json` per `clip-camera-presets.md` (3A added `src/lib/recordingPresets.js`, built-in/custom preset storage, localized keys and request/library metadata; UI + sidecar effect application remain 3B).
 - Sidecar resource packaging for patched `res/pov` hook where needed; pin/verify and log in references/packaging docs.
 - Tests for preset→request mapping and config generation; golden fixtures for generated HLAE cfg/ffmpeg plans.
 
@@ -235,4 +237,4 @@ Deliverables (in this repo):
 - Do we ship a custom HLAE hook build (`res/pov`, maybe later SourceMVM camera features) or stay on upstream pinned HLAE `v2.193.2` for slice 1–3? Default: stay upstream for POV-only/everything not needing `mirv_pov`; decide before game-HUD mode.
 - Exact fixed capture fps mapping: FragLight's blur/slow-mo recording multiplier vs DemoLab's fixed fps; parity slice disables multiplier until post effects are enabled.
 - How to treat `keepRaw` and raw-take metadata in library/DaVinci manifest.
-- `fix-demo.cjs`/HUD Node helper packaging: optional initially (warnings only), required when HUD/keys/fix-demo features are exposed.
+- `fix-demo.cjs`/HUD Node helper packaging: sidecar parity sets `fixDemo:false` so it never modifies original demos or requires Node; HUD/keys/fix-demo features need the helper packaged when exposed.

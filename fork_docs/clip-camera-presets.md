@@ -90,7 +90,7 @@ Start with parametric presets; treat recorded camera paths as a later phase.
 
 ## How it fits the current codebase
 
-Current recording is a single continuous POV take per clip:
+Current recording is delegated to the FragLight-fork sidecar (see [`recording-engine.md`](recording-engine.md)); the old `src/lib/recorder.js` path was removed in Slice 2. The historical notes below describe the pre-sidecar recorder and the constraints that still apply to the sidecar's HLAE schedule:
 
 - `src/lib/highlightAnalysis.js` → `toHighlightView()` bridges candidate → recording view (`segments`, `duration`, `kills`, `actionWindow`, `clipLimits`, `demoId`, `tickrate`).
 - `src/lib/clipTiming.js` computes configurable `beforeSec`/`afterSec` padding (1.5–5 s, default 2/2) from the raw action window and round limits, and warns about same-demo clips that need a backward seek.
@@ -166,7 +166,7 @@ These notes are collected from the pinned HLAE `v2.193.2` (`hlae_2_193_2.zip`, e
 
 ### Current camera/preset-adjacent modules
 
-- `src/lib/recorder.js` — `segmentSpecCommands`, `playerTarget`, `Recorder`, locks, recording segments, ffmpeg mux/concat.
+- `src/lib/recordingEngine.js` / `src/lib/recordingRun.js` — sidecar client, `RecordingRequest` mapping, finalization; `src/lib/recordingPresets.js` — declarative preset model/storage. The sidecar owns HLAE spec commands/locks/recording.
 - `src/lib/highlightAnalysis.js` — `toHighlightView` candidates → view, now exposes `actionWindow`, `clipLimits`, `demoId`, `tickrate` and recomputes segments with `clipTiming`.
 - `src/lib/clipTiming.js` — timing bounds, recomputation, same-demo recording-risk detection.
 - `src/lib/share.js` — ffmpeg export filters including slow-motion around a kill timestamp; reusable pattern for clip post effects.

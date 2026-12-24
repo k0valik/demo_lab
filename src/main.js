@@ -2446,7 +2446,7 @@ function registerIpc() {
     requireCapability('recording', 'Recording with HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is already running.');
     if (watching) throw new Error('CS2 is still opening a demo for watching. Try again in a moment.');
-    // The recording reuses a CS2 left open by "Watch in CS2" and closes it at the end.
+    // The sidecar closes any CS2 left open by Watch/Practice and launches a fresh HLAE session.
     viewer?.session.sock?.destroy();
     viewer = null;
     // Never let CS2 start while the Steam helper is pretending to be CS2.
