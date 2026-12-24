@@ -2471,6 +2471,14 @@ function registerIpc() {
     log(`record: clip timing ${clipTiming.beforeSec}s before / ${clipTiming.afterSec}s after`);
     const jobs = [];
     for (const it of items) {
+      const preset =
+        it.preset !== undefined && it.preset !== null
+          ? it.preset
+          : it.presetId !== undefined && it.presetId !== null
+            ? it.presetId
+            : it.highlight?.preset !== undefined && it.highlight?.preset !== null
+              ? it.highlight.preset
+              : it.highlight?.presetId;
       const data = await parseDemo(it.demoPath);
       const pool = await candidatePoolOf(it.demoPath, data);
       const raw = pool.find(c => c.id === it.candidateId);
@@ -2496,6 +2504,7 @@ function registerIpc() {
         map: data.map,
         player,
         highlight: h,
+        ...(preset !== undefined && preset !== null ? { preset } : {}),
         ...(it.video && typeof it.video === 'object' && !Array.isArray(it.video) ? { video: { ...it.video } } : {})
       });
     }
@@ -2506,7 +2515,12 @@ function registerIpc() {
       settings: { ...s(), outputDir: outputDir(), hlae: { ...s().hlae, path: hlaeDir() }, targetMB: +opts.mb || 0 },
       env,
       emit: u => send('record:update', u),
-      paths: { ffmpegPath: ffmpegFound, hlaeDir: hlaeDir(), resourcesPath: process.resourcesPath }
+      paths: {
+        ffmpegPath: ffmpegFound,
+        hlaeDir: hlaeDir(),
+        resourcesPath: process.resourcesPath,
+        presetDir: app.getPath('userData')
+      }
     });
     const r = recorder;
     send('record:update', { state: 'running', total: jobs.length, step: 'Starting…', progress: 0 });

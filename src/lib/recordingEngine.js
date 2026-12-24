@@ -6,6 +6,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { StringDecoder } = require('string_decoder');
 const { normalizeSlot, safeConsoleName, accountIdOf } = require('./playerIdentity');
+const { resolveJobPreset } = require('./recordingPresets');
 
 const ENGINE_NAME = 'fraglight-engine';
 
@@ -133,6 +134,8 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
     const highlight = job.highlight || {};
     const segments = Array.isArray(highlight.segments) ? highlight.segments : [];
     if (!segments.length) throw new Error(`Highlight job ${jobIndex + 1} has no recording segment.`);
+    const customPresets = Array.isArray(ctx.customPresets) ? ctx.customPresets : [];
+    const resolvedPreset = resolveJobPreset(job, { customPresets });
     const player = job.player || {};
     const slot = normalizeSlot(player.slot);
     const name = safeConsoleName(player.name);
@@ -162,7 +165,7 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
         endTick,
         killTicks,
         kills: segKills.map(killMetadata),
-        preset: { id: 'pov-only', effects: {} }
+        preset: { id: resolvedPreset.id, effects: { ...resolvedPreset.effects } }
       };
     });
     return {

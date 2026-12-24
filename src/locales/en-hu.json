@@ -12150,5 +12150,52 @@
       "en": "Some clips from the same match overlap or are closer than the recorder’s 3 s lead-in. Recording may target the wrong player — shorten the timing or record them separately.",
       "hu": "Ugyanabból a meccsből származó klipek átfedik egymást, vagy közelebb vannak, mint a felvevő 3 s-os előfutása. A felvétel rossz játékost vehet célba — csökkentsd az időzítést, vagy vedd fel őket külön."
     }
+  },
+  "recordingPresets": {
+    "pov_only_name": {
+      "en": "POV only",
+      "hu": "Csak POV",
+      "note": "Default recording look: the highlighted player's POV with no extra effects (keeps POV per glossary)"
+    },
+    "pov_only_desc": {
+      "en": "The current recording: the highlighted player's POV with no extra look.",
+      "hu": "A jelenlegi felvétel: a kiemelt játékos POV-ja extra effektek nélkül."
+    },
+    "victim_pov_name": {
+      "en": "Victim POV replay",
+      "hu": "Áldozat POV replay",
+      "note": "Cut to each victim's POV replay after the kill"
+    },
+    "victim_pov_desc": {
+      "en": "Cuts to each victim's POV replay after the kill with the REC viewfinder mark.",
+      "hu": "A kill után minden áldozat POV-jából mutat visszajátszást a REC keresőjelöléssel."
+    },
+    "frag_pop_name": {
+      "en": "Slow-mo kill flash",
+      "hu": "Slow-mo kill flash",
+      "note": "Slow motion around kills with kill flash and headshot zoom"
+    },
+    "frag_pop_desc": {
+      "en": "Slow motion around kills with a pink kill flash and a headshot punch-in zoom.",
+      "hu": "Slow-mo a killek körül rózsaszín kill flash-sel és headshot zoommal."
+    },
+    "clean_killfeed_name": {
+      "en": "Clean killfeed",
+      "hu": "Tiszta killfeed",
+      "note": "HUD mode showing only the killfeed"
+    },
+    "clean_killfeed_desc": {
+      "en": "Hides the rest of the HUD, leaving only the killfeed for a cleaner edit.",
+      "hu": "Elrejti a HUD többi részét, csak a killfeed marad a tisztább vágáshoz."
+    },
+    "match_hud_name": {
+      "en": "Match HUD + keys",
+      "hu": "Match HUD + keys",
+      "note": "Match-style player HUD with damage numbers and key/speed overlay"
+    },
+    "match_hud_desc": {
+      "en": "Match-style player HUD with damage numbers and the pressed-keys/speed overlay.",
+      "hu": "Meccs stílusú játékos HUD sebzésszámokkal és billentyű-/sebességkijelzővel."
+    }
   }
 }

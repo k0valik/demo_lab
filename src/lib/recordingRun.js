@@ -6,6 +6,7 @@ const path = require('path');
 const ffmpegDefault = require('./ffmpeg');
 const { clipKills } = require('./share');
 const { RecordingEngineClient, buildRecordingRequest, resolveEnginePathInfo } = require('./recordingEngine');
+const { resolveJobPreset, readCustomPresets } = require('./recordingPresets');
 
 class Cancelled extends Error {
   constructor(message = 'Cancelled') {
@@ -35,10 +36,11 @@ function movePath(src, dest) {
   }
 }
 
-async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffmpeg = ffmpegDefault }) {
+async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffmpeg = ffmpegDefault, preset = null }) {
   const out = settings.outputDir;
   if (!out) throw new Error('Output folder is not set.');
   if (!Array.isArray(partFiles) || !partFiles.length) throw new Error('No rendered clip parts were provided.');
+  const resolvedPreset = preset || resolveJobPreset(job);
   fs.mkdirSync(out, { recursive: true });
   const h = job.highlight || {};
   const date = new Date(job.demoDate).toISOString().slice(0, 10);
@@ -121,6 +123,9 @@ async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffm
     demoId: job.demoId,
     steamid: job.player?.steamid || '',
     candidateId: h.id ?? h.candidateId ?? null,
+    presetId: resolvedPreset.id,
+    presetVersion: resolvedPreset.version,
+    presetEffects: { ...resolvedPreset.effects },
     matchDate: job.demoDate,
     duration: info.duration ?? h.duration,
     createdAt: Date.now(),
@@ -203,7 +208,7 @@ class RecordingRun {
     }
   }
 
-  _mapDoneClips(request, jobs, params) {
+  _mapDoneClips(request, jobs, params, resolvedPresets = []) {
     const results = Array.isArray(params?.clips) ? params.clips : [];
     let flatIndex = 0;
     return request.jobs.map((requestJob, jobIndex) => {
@@ -224,7 +229,11 @@ class RecordingRun {
           throw new Error(`Recording engine reported a missing file for ${requestJob.id}/${clip.id}: ${found.file}`);
         return { ...found, clip };
       });
-      return { job: jobs[jobIndex], parts };
+      return {
+        job: jobs[jobIndex],
+        parts,
+        preset: resolvedPresets[jobIndex] || resolveJobPreset(jobs[jobIndex])
+      };
     });
   }
 
@@ -248,6 +257,12 @@ class RecordingRun {
       const hlaeExe = this.paths.hlaeExe || (hlaeDir ? path.join(hlaeDir, 'HLAE.exe') : '');
       const cs2Dir = this.paths.cs2Dir || this.env.cs2Dir;
       const csgoDir = this.paths.csgoDir || this.env.csgoDir;
+      const customPresets = Array.isArray(this.paths.customPresets)
+        ? this.paths.customPresets
+        : this.paths.presetDir
+          ? readCustomPresets({ dir: this.paths.presetDir })
+          : [];
+      const resolvedPresets = jobs.map(job => resolveJobPreset(job, { customPresets }));
       const request = buildRecordingRequest({
         jobs,
         settings: {
@@ -263,7 +278,8 @@ class RecordingRun {
           csgoDir,
           ffmpegPath,
           node: this.paths.node,
-          options: this.paths.options
+          options: this.paths.options,
+          customPresets
         }
       });
 
@@ -361,16 +377,17 @@ class RecordingRun {
         const text = typeof warning === 'string' ? warning : warning?.message || JSON.stringify(warning);
         this.emit({ log: `Warning: ${text}` });
       }
-      const mapped = this._mapDoneClips(request, jobs, params);
+      const mapped = this._mapDoneClips(request, jobs, params, resolvedPresets);
       const clips = [];
       for (let i = 0; i < mapped.length; i++) {
         if (this.cancelled) throw new Cancelled('Cancelled');
-        const { job, parts } = mapped[i];
+        const { job, parts, preset } = mapped[i];
         this.emit({ step: `Processing clip ${i + 1}/${mapped.length}…`, progress: 0.99 });
         clips.push(
           await finalizeJob({
             job,
             partFiles: parts.map(part => part.file),
+            preset,
             settings: this.settings,
             emit: update => this.emit(update),
             ffmpeg: this.ffmpeg

@@ -1,0 +1,277 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {
+  PRESET_VERSION,
+  DEFAULT_PRESET_ID,
+  PRESET_FILENAME,
+  BUILTIN_PRESETS,
+  EFFECT_FIELDS,
+  HUD_MODES,
+  FLASH_COLORS,
+  VOICE_MODES,
+  normalizeEffects,
+  normalizePreset,
+  resolvePreset,
+  presetRefOf,
+  resolveJobPreset,
+  getBuiltinPreset,
+  listBuiltinPresets,
+  presetFilePath,
+  readCustomPresets,
+  writeCustomPresets,
+  listPresets,
+  saveCustomPreset,
+  deleteCustomPreset
+} = require('../src/lib/recordingPresets');
+const { loadCatalog, flattenCatalog } = require('../src/lib/i18n');
+
+const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+
+test('built-in presets cover the default POV-only look and named FragLight looks', () => {
+  assert.equal(PRESET_VERSION, 1);
+  assert.equal(DEFAULT_PRESET_ID, 'pov-only');
+  assert.equal(PRESET_FILENAME, 'camera-presets.json');
+  const ids = BUILTIN_PRESETS.map(preset => preset.id);
+  assert.deepEqual(ids, ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud']);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const preset of BUILTIN_PRESETS) {
+    assert.equal(preset.version, PRESET_VERSION);
+    assert.match(preset.nameKey, /^recordingPresets\./);
+    assert.match(preset.descriptionKey, /^recordingPresets\./);
+    assert.equal(typeof preset.effects, 'object');
+    for (const key of Object.keys(preset.effects)) assert(key in EFFECT_FIELDS, `${preset.id}.${key} is whitelisted`);
+  }
+  assert.deepEqual(getBuiltinPreset('pov-only'), {
+    id: 'pov-only',
+    version: 1,
+    nameKey: 'recordingPresets.pov_only_name',
+    descriptionKey: 'recordingPresets.pov_only_desc',
+    effects: {}
+  });
+  assert.deepEqual(getBuiltinPreset('victim-pov').effects, { camVictim: true, replayMark: true });
+  assert.deepEqual(getBuiltinPreset('frag-pop').effects, {
+    slowmo: true,
+    killFlash: true,
+    flashColor: 'pink',
+    hsZoom: true
+  });
+  assert.deepEqual(getBuiltinPreset('clean-killfeed').effects, { hud: 'killfeed' });
+  assert.deepEqual(getBuiltinPreset('match-hud').effects, { damage: true, hud: 'match', keys: true });
+  assert.equal(getBuiltinPreset('missing'), null);
+  assert.deepEqual(HUD_MODES, ['full', 'killfeed', 'match', 'game']);
+  assert.deepEqual(FLASH_COLORS, ['pink', 'white', 'gold']);
+  assert.deepEqual(VOICE_MODES, ['none', 'all', 'team', 'enemy']);
+});
+
+test('every built-in preset name and description key exists in the bilingual catalog', () => {
+  const entries = flattenCatalog(loadCatalog());
+  for (const preset of BUILTIN_PRESETS) {
+    for (const key of [preset.nameKey, preset.descriptionKey]) {
+      assert(entries[key], `${preset.id} localization key ${key} exists`);
+      assert(entries[key].en.trim().length > 0, `${key} has English`);
+      assert(entries[key].hu.trim().length > 0, `${key} has Hungarian`);
+    }
+  }
+});
+
+test('normalizeEffects strips unknown/invalid fields and clamps bounded values', () => {
+  assert.deepEqual(normalizeEffects(null), {});
+  assert.deepEqual(normalizeEffects([]), {});
+  assert.deepEqual(
+    normalizeEffects({
+      slowmo: true,
+      damage: 'yes',
+      xray: 1,
+      hud: ' KILLFEED ',
+      keys: false,
+      flashColor: 'GOLD',
+      voice: 'team',
+      fov: '75',
+      killFlash: null,
+      hsZoom: undefined,
+      consoleCommands: ['quit'],
+      host_NewGame: true
+    }),
+    { slowmo: true, hud: 'killfeed', keys: false, flashColor: 'gold', voice: 'team', fov: 75 }
+  );
+  assert.deepEqual(normalizeEffects({ hud: 'invalid', flashColor: 'blue', voice: 'nobody' }), {});
+  assert.deepEqual(normalizeEffects({ fov: 1 }), { fov: 60 });
+  assert.deepEqual(normalizeEffects({ fov: 999 }), { fov: 120 });
+  assert.deepEqual(normalizeEffects({ fov: 91.6 }), { fov: 92 });
+  assert.deepEqual(normalizeEffects({ fov: 'not a number' }), {});
+  assert.deepEqual(normalizeEffects({ fov: Infinity }), {});
+});
+
+test('normalizePreset and resolvePreset are deterministic, serializable and clone-safe', () => {
+  const a = normalizePreset({
+    id: ' My Look! ',
+    version: 3,
+    name: ' My Look ',
+    description: 'Custom',
+    effects: { killFlash: true, flashColor: 'white', unknown: 'x' }
+  });
+  const b = normalizePreset({
+    effects: { unknown: 'x', flashColor: 'WHITE', killFlash: true },
+    description: 'Custom',
+    name: ' My Look ',
+    version: 3,
+    id: 'my look'
+  });
+  assert.deepEqual(a, b);
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  assert.deepEqual(a, {
+    id: 'my-look',
+    version: 3,
+    name: 'My Look',
+    description: 'Custom',
+    effects: { killFlash: true, flashColor: 'white' }
+  });
+
+  assert.deepEqual(resolvePreset(), getBuiltinPreset('pov-only'));
+  assert.deepEqual(resolvePreset('victim-pov'), getBuiltinPreset('victim-pov'));
+  assert.deepEqual(resolvePreset(' VICTIM-POV '), getBuiltinPreset('victim-pov'));
+  assert.deepEqual(resolvePreset('not-a-real-preset'), getBuiltinPreset('pov-only'));
+  assert.deepEqual(resolvePreset({ id: 'frag-pop' }), getBuiltinPreset('frag-pop'));
+  assert.deepEqual(resolvePreset({ id: 'unknown-without-effects' }), getBuiltinPreset('pov-only'));
+  assert.deepEqual(
+    resolvePreset({ id: 'custom-look', effects: { slowmo: true, hud: 'bogus' } }),
+    normalizePreset({ id: 'custom-look', effects: { slowmo: true } })
+  );
+  // Mutating a resolved preset must not leak into built-in definitions.
+  const resolved = resolvePreset('frag-pop');
+  resolved.effects.slowmo = false;
+  resolved.effects.injected = true;
+  assert.equal(getBuiltinPreset('frag-pop').effects.slowmo, true);
+  assert.equal('injected' in getBuiltinPreset('frag-pop').effects, false);
+  assert.deepEqual(
+    listBuiltinPresets().map(preset => preset.id),
+    BUILTIN_PRESETS.map(preset => preset.id)
+  );
+});
+
+test('preset references resolve from job or highlight views with a default fallback', () => {
+  assert.equal(presetRefOf({ preset: 'victim-pov' }), 'victim-pov');
+  assert.equal(presetRefOf({ presetId: 'frag-pop' }), 'frag-pop');
+  assert.deepEqual(presetRefOf({ preset: { id: 'x', effects: {} } }), { id: 'x', effects: {} });
+  assert.equal(presetRefOf({ preset: '', presetId: ' clean-killfeed ' }), ' clean-killfeed ');
+  assert.equal(presetRefOf({}), undefined);
+
+  assert.deepEqual(resolveJobPreset({}), getBuiltinPreset('pov-only'));
+  assert.deepEqual(resolveJobPreset({ preset: 'frag-pop' }), getBuiltinPreset('frag-pop'));
+  assert.deepEqual(resolveJobPreset({ highlight: { presetId: 'clean-killfeed' } }), getBuiltinPreset('clean-killfeed'));
+  const custom = { id: 'my-custom', effects: { slowmo: true, hsZoom: true } };
+  assert.deepEqual(resolveJobPreset({ preset: custom }), normalizePreset(custom));
+  assert.deepEqual(
+    resolveJobPreset({ preset: 'my-custom' }, { customPresets: [normalizePreset(custom)] }).effects,
+    { slowmo: true, hsZoom: true }
+  );
+});
+
+test('custom preset storage saves, lists and deletes validated presets in camera-presets.json', () => {
+  const dir = tempDir('demolab-presets-');
+  try {
+    assert.equal(presetFilePath({ dir }), path.join(dir, 'camera-presets.json'));
+    assert.equal(presetFilePath({ file: '/tmp/custom.json' }), '/tmp/custom.json');
+    assert.equal(presetFilePath({}), null);
+    assert.deepEqual(readCustomPresets({ dir }), []);
+    assert.deepEqual(
+      listPresets({ dir }).map(preset => preset.id),
+      BUILTIN_PRESETS.map(preset => preset.id)
+    );
+
+    const saved = saveCustomPreset(
+      { id: 'My Custom', name: 'My Custom', effects: { slowmo: true, flashColor: 'gold', bogus: 1, fov: 999 } },
+      { dir }
+    );
+    assert.deepEqual(saved, {
+      id: 'my-custom',
+      version: 1,
+      name: 'My Custom',
+      effects: { slowmo: true, flashColor: 'gold', fov: 120 }
+    });
+    const file = path.join(dir, PRESET_FILENAME);
+    assert(fs.existsSync(file));
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(raw, { version: 1, presets: [saved] });
+
+    saveCustomPreset({ id: 'alpha', name: 'Alpha', effects: { hud: 'game' } }, { file });
+    assert.deepEqual(
+      listPresets({ dir }).map(preset => preset.id),
+      [...BUILTIN_PRESETS.map(preset => preset.id), 'alpha', 'my-custom']
+    );
+    assert.deepEqual(readCustomPresets({ dir }), [
+      { id: 'alpha', version: 1, name: 'Alpha', effects: { hud: 'game' } },
+      saved
+    ]);
+
+    // Saving the same id replaces the stored custom preset.
+    const updated = saveCustomPreset({ id: 'my-custom', name: 'New name', effects: { xray: true } }, { dir });
+    assert.equal(updated.name, 'New name');
+    assert.deepEqual(readCustomPresets({ dir }).find(preset => preset.id === 'my-custom').effects, { xray: true });
+
+    assert.equal(deleteCustomPreset('alpha', { dir }), true);
+    assert.equal(deleteCustomPreset('alpha', { dir }), false);
+    assert.equal(deleteCustomPreset('pov-only', { dir }), false);
+    assert.deepEqual(
+      readCustomPresets({ dir }).map(preset => preset.id),
+      ['my-custom']
+    );
+
+    assert.throws(
+      () => saveCustomPreset({ id: 'pov-only', effects: {} }, { dir }),
+      error => error.code === 'builtin_preset_id'
+    );
+    assert.throws(
+      () => saveCustomPreset({ id: 'x', effects: {} }, {}),
+      error => error.code === 'preset_storage_path'
+    );
+    // Custom id strings resolve when the caller supplies the stored custom list.
+    assert.deepEqual(resolvePreset('my-custom', { customPresets: readCustomPresets({ dir }) }), updated);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('custom preset storage ignores corrupt files and filters invalid/built-in entries', () => {
+  const dir = tempDir('demolab-presets-corrupt-');
+  try {
+    const file = path.join(dir, PRESET_FILENAME);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, '{not json');
+    assert.deepEqual(readCustomPresets({ dir }), []);
+    assert.deepEqual(
+      listPresets({ dir }).map(preset => preset.id),
+      BUILTIN_PRESETS.map(preset => preset.id)
+    );
+
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        presets: [
+          null,
+          'nope',
+          { id: 'pov-only', effects: { slowmo: true } },
+          { id: 'dup', effects: { hud: 'killfeed' } },
+          { id: 'dup', effects: { hud: 'game', unknown: true } },
+          { id: 'clean', name: ' Clean ', effects: { hud: 'full', flashColor: 'nope' } }
+        ]
+      })
+    );
+    assert.deepEqual(readCustomPresets({ dir }), [
+      { id: 'clean', version: 1, name: 'Clean', effects: { hud: 'full' } },
+      { id: 'dup', version: 1, effects: { hud: 'game' } }
+    ]);
+    // A write through the normal helper repairs the file to validated presets.
+    const repaired = writeCustomPresets(
+      [{ id: 'only', effects: { slowmo: true } }, { id: 'pov-only', effects: {} }],
+      { dir }
+    );
+    assert.deepEqual(repaired, [{ id: 'only', version: 1, effects: { slowmo: true } }]);
+    assert.deepEqual(readCustomPresets({ dir }), repaired);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -175,6 +175,54 @@ test('buildRecordingRequest honors explicit keepRaw and omits optional node', ()
   assert.deepEqual(request.options.setupCommands, []);
   assert.equal('node' in request, false);
   assert.equal(request.jobs[0].clips[0].id, 'clip-1');
+  assert.deepEqual(request.jobs[0].clips[0].preset, { id: 'pov-only', effects: {} });
+});
+
+test('buildRecordingRequest passes resolved per-clip presets and defaults to pov-only', () => {
+  const fromJob = baseJob({
+    preset: 'victim-pov',
+    highlight: {
+      ...baseJob().highlight,
+      segments: [
+        { start: 1000, end: 1300 },
+        { start: 1400, end: 1700 }
+      ]
+    }
+  });
+  const fromHighlight = baseJob({
+    highlight: { ...baseJob().highlight, presetId: 'frag-pop' }
+  });
+  const resolvedCustom = baseJob({
+    preset: { id: 'custom-look', effects: { slowmo: true, flashColor: 'GOLD', hud: 'nope', bogus: 1 } }
+  });
+  const unknown = baseJob({ preset: 'missing-preset' });
+  const customPresets = [{ id: 'stored-look', effects: { keys: true } }];
+  const fromStoredId = baseJob({ highlight: { ...baseJob().highlight, preset: 'stored-look' } });
+
+  const request = buildRecordingRequest({
+    jobs: [fromJob, fromHighlight, resolvedCustom, unknown, fromStoredId],
+    settings: baseSettings(),
+    ctx: { ...baseCtx(), customPresets }
+  });
+
+  assert.deepEqual(
+    request.jobs[0].clips.map(clip => clip.preset),
+    [
+      { id: 'victim-pov', effects: { camVictim: true, replayMark: true } },
+      { id: 'victim-pov', effects: { camVictim: true, replayMark: true } }
+    ],
+    'all segments inherit the job preset'
+  );
+  assert.deepEqual(request.jobs[1].clips[0].preset, {
+    id: 'frag-pop',
+    effects: { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true }
+  });
+  assert.deepEqual(request.jobs[2].clips[0].preset, {
+    id: 'custom-look',
+    effects: { slowmo: true, flashColor: 'gold' }
+  });
+  assert.deepEqual(request.jobs[3].clips[0].preset, { id: 'pov-only', effects: {} });
+  assert.deepEqual(request.jobs[4].clips[0].preset, { id: 'stored-look', effects: { keys: true } });
 });
 
 test('buildRecordingRequest rejects missing segments and invalid timing', () => {

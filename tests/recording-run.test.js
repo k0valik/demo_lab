@@ -144,6 +144,8 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
     assert.equal(request.jobs[1].player.slot, 0);
     assert.equal(request.jobs[0].clips.length, 2);
     assert.equal(request.jobs[1].clips.length, 1);
+    assert.deepEqual(request.jobs[0].clips[0].preset, { id: 'pov-only', effects: {} });
+    assert.deepEqual(request.jobs[1].clips[0].preset, { id: 'pov-only', effects: {} });
 
     assert.equal(clips.length, 2);
     for (const clip of clips) {
@@ -153,6 +155,9 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
       assert.equal(clip.width, 1280);
       assert.equal(clip.height, 720);
       assert.equal(clip.fps, 30);
+      assert.equal(clip.presetId, 'pov-only');
+      assert.equal(clip.presetVersion, 1);
+      assert.deepEqual(clip.presetEffects, {});
     }
     assert.equal(fs.readFileSync(clips[0].file, 'utf8'), 'part:job-1:clip-1-1+part:job-1:clip-1-2');
     assert.equal(fs.readFileSync(clips[1].file, 'utf8'), 'part:job-2:clip-2');
@@ -182,6 +187,79 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
     assert(emits.some(u => u.log && /^All done in/.test(u.log)));
 
     assert.equal(fs.existsSync(setup.workRoot) && fs.readdirSync(setup.workRoot).length > 0, false);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording passes presets to the sidecar request and keeps them in clip metadata', async () => {
+  const setup = setupEnv('happy');
+  try {
+    const jobs = [
+      makeJob({ preset: 'frag-pop' }),
+      makeJob({
+        demoId: 'demo-2',
+        highlight: {
+          ...makeJob().highlight,
+          id: 'cand-2',
+          candidateId: 'cand-2',
+          preset: { id: 'my-look', effects: { slowmo: true, flashColor: 'gold', unknown: true } }
+        }
+      })
+    ];
+    const controller = runRecording({
+      jobs,
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.deepEqual(
+      request.jobs[0].clips.map(clip => clip.preset),
+      [
+        { id: 'frag-pop', effects: { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true } },
+        { id: 'frag-pop', effects: { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true } }
+      ]
+    );
+    assert.deepEqual(request.jobs[1].clips[0].preset, {
+      id: 'my-look',
+      effects: { slowmo: true, flashColor: 'gold' }
+    });
+    assert.equal(clips[0].presetId, 'frag-pop');
+    assert.equal(clips[0].presetVersion, 1);
+    assert.deepEqual(clips[0].presetEffects, { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true });
+    assert.equal(clips[1].presetId, 'my-look');
+    assert.deepEqual(clips[1].presetEffects, { slowmo: true, flashColor: 'gold' });
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording resolves custom preset ids from the injected preset directory', async () => {
+  const setup = setupEnv('happy');
+  try {
+    const presetDir = path.join(setup.root, 'userdata');
+    const { saveCustomPreset } = require('../src/lib/recordingPresets');
+    saveCustomPreset({ id: 'saved-look', name: 'Saved', effects: { hud: 'match', keys: true } }, { dir: presetDir });
+    const controller = runRecording({
+      jobs: [makeJob({ preset: 'saved-look' })],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: { ...setup.paths, presetDir },
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.deepEqual(request.jobs[0].clips[0].preset, {
+      id: 'saved-look',
+      effects: { hud: 'match', keys: true }
+    });
+    assert.equal(clips[0].presetId, 'saved-look');
+    assert.deepEqual(clips[0].presetEffects, { hud: 'match', keys: true });
   } finally {
     setup.cleanup();
   }
@@ -386,6 +464,10 @@ test('main record:start uses the sidecar orchestrator and demoRef helper', () =>
   assert.match(start, /runRecording\(/);
   assert.doesNotMatch(start, /new Recorder/);
   assert.doesNotMatch(start, /r\.s\./);
+  assert.match(start, /it\.preset/);
+  assert.match(start, /it\.presetId/);
+  assert.match(start, /it\.highlight\?\.preset/);
+  assert.match(start, /presetDir: app\.getPath\('userData'\)/);
   const cancel = main.slice(main.indexOf("handle('record:cancel'"), main.indexOf("handle('demo:watch'"));
   assert.match(cancel, /recorder\?\.cancel\(\)/);
   assert.equal(fs.existsSync(path.join(__dirname, '../src/lib/recorder.js')), false);

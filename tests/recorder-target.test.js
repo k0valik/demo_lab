@@ -8,7 +8,7 @@ const { buildRecordingRequest } = require('../src/lib/recordingEngine');
 const SPECIAL_NAME = 'KÁZSÉ♿♿';
 const STEAMID = '76561197991925227';
 
-function requestFor(player, slot = null) {
+function requestFor(player, slot = null, extra = {}) {
   return buildRecordingRequest({
     jobs: [
       {
@@ -23,7 +23,8 @@ function requestFor(player, slot = null) {
           title: '3K',
           segments: [{ start: 1000, end: 1200 }],
           kills: [{ tick: 1100, victim: 'Victim', weapon: 'ak47', headshot: true }]
-        }
+        },
+        ...extra
       }
     ],
     settings: {
@@ -49,7 +50,21 @@ test('recording targets the numeric player slot instead of the display name', ()
   assert.equal(player.steamid, STEAMID);
   assert.equal(player.accountId, 31659499);
   assert.equal(player.name, SPECIAL_NAME, 'the sidecar receives the sanitized fallback name, never console command text');
-  assert.equal(request.jobs[0].clips[0].preset.id, 'pov-only');
+  assert.deepEqual(request.jobs[0].clips[0].preset, { id: 'pov-only', effects: {} });
+});
+
+test('recording presets pass through the request without altering targeting', () => {
+  const request = requestFor({ name: SPECIAL_NAME, slot: 3 }, null, { preset: 'victim-pov' });
+  assert.deepEqual(request.jobs[0].player, {
+    steamid: STEAMID,
+    name: SPECIAL_NAME,
+    slot: 3,
+    accountId: 31659499
+  });
+  assert.deepEqual(request.jobs[0].clips[0].preset, {
+    id: 'victim-pov',
+    effects: { camVictim: true, replayMark: true }
+  });
 });
 
 test('slot may arrive as a numeric string and is validated to 1..64', () => {
