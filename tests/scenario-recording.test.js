@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+const { createCs2Ownership } = require('../src/lib/cs2Ownership');
 const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 
 async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = false, error = false, quitError = false } = {}) {
@@ -22,17 +23,28 @@ async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = 
       if (quitError) throw new Error('quit failed');
     }
   };
+  const viewer = { session, demo: null, map: null };
+  const sessions = {
+    viewer,
+    session: async () => session,
+    stop: async options => {
+      viewer.session = null;
+      await session.quit(options);
+      return true;
+    },
+    isActive: () => !!viewer.session
+  };
   const ctx = vm.createContext({
     training: null,
     recorder: null,
     watching: false,
-    viewer: { session },
+    cs2Ownership: createCs2Ownership(),
+    sessions,
     env: { csgoDir: 'csgo' },
     hlae: { missingFiles: () => [] },
     hlaeDir: () => 'hlae',
     gsiServer: () => ({ start: async () => {}, install: () => false }),
     trainingDir: () => 'binds.json',
-    viewerSession: async () => session,
     log: () => {},
     send: (_name, status) => {
       updates.push(status);
@@ -54,7 +66,10 @@ async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = 
     }
   });
   vm.runInContext(main.slice(main.indexOf('async function startRecorder('), main.indexOf("// Moves the session's demo")), ctx);
-  vm.runInContext(main.slice(main.indexOf('function finishNow('), main.indexOf('function syncFinishKey(')), ctx);
+  vm.runInContext(
+    main.slice(main.indexOf('async function finishNow('), main.indexOf('function syncFinishKey(')),
+    ctx
+  );
   await ctx.startRecorder('de_mirage');
   const status = await finished;
   assert.equal(
@@ -63,7 +78,7 @@ async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = 
     'send the result once when finishing, without replaying it after CS2 closes'
   );
   assert.equal(ctx.training, null);
-  assert.equal(ctx.viewer, null, 'release the closed viewer session');
+  assert.equal(ctx.sessions.viewer.session, null, 'release the closed viewer session');
   return { events, status };
 }
 

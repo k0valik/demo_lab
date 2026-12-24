@@ -73,6 +73,16 @@ const { MatchDownloader, fetchGcMatches } = require('./lib/matches');
 const { decode } = require('./lib/proto');
 const { Community, signIn, signOut, watchCookies, loginCookieSummary, PARTITION } = require('./lib/community');
 const hlae = require('./lib/hlae');
+const {
+  HlaeSession,
+  Cs2SessionManager,
+  loadMap,
+  prepareWatchCommands,
+  preparePracticeLoadCommands,
+  preparePracticeServerCommands,
+  preparePracticeGotoCommands
+} = require('./lib/hlaeSession');
+const { createCs2Ownership } = require('./lib/cs2Ownership');
 const { matchesImage, imageBackup } = require('./lib/lineupImages');
 const { UtilityStore, steamScreenshots, shareCode, shortCode, readCodes, sameLineup, REMOTE_IMAGE } = require('./lib/utility');
 const { AvatarStore } = require('./lib/avatars');
@@ -113,9 +123,27 @@ function trMain(text, vars) {
   return mainI18n.tr(text, vars);
 }
 let recorder = null;
-let viewer = null; // HLAE session left open by "Watch in CS2": { session, demo }
-let watching = null; // the "Watch in CS2" request being opened
+let watching = null; // the "Watch in CS2" / "Practice in CS2" request being opened
 let ffmpegFound = null;
+// Single-owner CS2 lifecycle guard and the shared Watch/Practice/training/scenario session manager.
+const cs2Ownership = createCs2Ownership();
+const sessions = new Cs2SessionManager({
+  createSession: () =>
+    new HlaeSession({
+      dir: hlaeDir(),
+      cs2Dir: env.cs2Dir,
+      port: s().hlae.port,
+      width: s().hlae.width,
+      height: s().hlae.height,
+      ffmpegPath: ffmpegFound || 'ffmpeg',
+      log: m => log('watch:', m)
+    }),
+  startupWaitMs: () => s().timing.startupWait * 1000,
+  log: m => log('watch:', m)
+});
+function isCs2Running() {
+  return cs2Ownership.isBusy() || sessions.isActive() || hlae.cs2Pids().length > 0;
+}
 let assetsBridge = null;
 let encoderReady = Promise.resolve();
 const sizeProbeCache = new Map();
@@ -699,58 +727,7 @@ function killFactsOf(id, core) {
   return v;
 }
 
-// The CS2 that "View in CS2" and "Practice in CS2" drive through HLAE: reused while it stays open.
-async function viewerSession() {
-  const cfg = s();
-  let session = viewer?.session;
-  if (!session?.sock) {
-    session = new hlae.HlaeSession({
-      dir: hlaeDir(),
-      cs2Dir: env.cs2Dir,
-      port: cfg.hlae.port,
-      width: cfg.hlae.width,
-      height: cfg.hlae.height,
-      ffmpegPath: ffmpegFound || 'ffmpeg',
-      log: m => log('watch:', m)
-    });
-    const { launched } = await session.start(() => false);
-    viewer = { session, demo: null, map: null };
-    if (launched) await new Promise(r => setTimeout(r, cfg.timing.startupWait * 1000));
-    await session.send(['mirv_script_load "mirv_script_spec_lock.js"']).catch(() => {});
-  }
-  return session;
-}
-
-// Opens a map in the HLAE CS2 and waits until the player is in it: getpos answers with a setpos line.
-async function loadMap(session, map, cmd = `map ${map}`, cancelled = () => false) {
-  await session.send([cmd]);
-  for (const until = Date.now() + 150000; Date.now() < until;) {
-    await new Promise(r => setTimeout(r, 3000));
-    if (cancelled()) return false;
-    session.mark();
-    await session.send(['sv_cheats 1', 'getpos']);
-    if (await session.waitFor(/setpos(?:_exact)?\s+-?\d/, 2500, () => false)) return true;
-  }
-  throw new Error(`CS2 did not finish loading ${map} within 2.5 minutes.`);
-}
-
-// A private practice server: no bots, infinite grenades, grenade trajectory preview, buy anywhere.
-const PRACTICE = [
-  'sv_cheats 1',
-  'bot_kick',
-  'mp_warmup_end',
-  'mp_freezetime 0',
-  'mp_roundtime_defuse 60',
-  'mp_buy_anywhere 1',
-  'mp_buytime 9999',
-  'mp_maxmoney 60000',
-  'mp_startmoney 60000',
-  'sv_infinite_ammo 1',
-  'ammo_grenade_limit_total 5',
-  'sv_grenade_trajectory_prac_pipreview 1',
-  'mp_restartgame 1'
-];
-const GIVE = { smoke: 'weapon_smokegrenade', flash: 'weapon_flashbang', he: 'weapon_hegrenade', molotov: 'weapon_molotov' };
+// Watch/Practice command builders and the session manager live in lib/hlaeSession.js.
 
 async function demoData(file) {
   let core = await parseDemo(file);
@@ -1196,7 +1173,7 @@ async function autoProcess(file) {
   const id = store.idOf(file);
   auto.running = { file, name: path.basename(file), step: 'reading' };
   send('auto:update', autoStatus());
-  const gentle = hlae.cs2Pids().length > 0;
+  const gentle = isCs2Running();
   const os = require('os');
   let before = null;
   try {
@@ -1506,6 +1483,7 @@ async function startTraining(req) {
   if (training) throw new Error('A training session is already running.');
   if (recorder) throw new Error('A recording is running. Wait until it has finished.');
   if (watching) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+  if (!cs2Ownership.canClaim('training')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
   if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
   const missing = hlae.missingFiles(hlaeDir());
   if (missing.length)
@@ -1598,6 +1576,7 @@ async function startTraining(req) {
     log('training: could not install the game state config', e.message);
   }
   const run = { plan, cancelled: false, status: { drill, map, phase: 'starting', gsiNew } };
+  cs2Ownership.claim('training');
   training = run;
   const status = st => {
     run.status = { ...run.status, ...st, drill, map };
@@ -1606,7 +1585,7 @@ async function startTraining(req) {
   status({});
   (async () => {
     try {
-      const session = await viewerSession();
+      const session = await sessions.session();
       const res = await runTraining(plan, {
         session,
         gsi: g,
@@ -1617,8 +1596,8 @@ async function startTraining(req) {
         loadMap: (m, cmd) => loadMap(session, m, cmd, () => run.cancelled)
       });
       // the practice server setup (lineups) has to be applied again after this
-      viewer.map = null;
-      viewer.demo = null;
+      sessions.viewer.map = null;
+      sessions.viewer.demo = null;
       if (!res) return status({ phase: 'cancelled' });
       status({ phase: 'analyzing', message: 'Reading the training demo…' });
       status({ phase: 'done', result: await finishTraining(plan, res) });
@@ -1627,6 +1606,7 @@ async function startTraining(req) {
       status({ phase: 'error', error: e.message });
     } finally {
       training = null;
+      cs2Ownership.release('training');
       send('training:update', run.status);
     }
   })();
@@ -1639,6 +1619,7 @@ async function startRecorder(map) {
   if (training) throw new Error('A training session is already running.');
   if (recorder) throw new Error('A recording is running. Wait until it has finished.');
   if (watching) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+  if (!cs2Ownership.canClaim('scenarioRecord')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
   if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
   if (!/^[a-z0-9_]+$/i.test(map || '')) throw new Error('Pick a map.');
   const missing = hlae.missingFiles(hlaeDir());
@@ -1666,6 +1647,7 @@ async function startRecorder(map) {
     rec: { bots: [], me: null },
     status: { drill, map, phase: 'starting', gsiNew }
   };
+  cs2Ownership.claim('scenarioRecord');
   training = run;
   run.update = st => {
     run.status = { ...run.status, ...st, drill, map, list: run.rec.bots.map(b => ({ crouch: b.crouch, weapon: b.weapon })) };
@@ -1676,7 +1658,7 @@ async function startRecorder(map) {
   (async () => {
     let session;
     try {
-      session = await viewerSession();
+      session = await sessions.session();
       const res = await runRecorder(run.plan, {
         session,
         gsi: g,
@@ -1697,8 +1679,8 @@ async function startRecorder(map) {
           save: b => (b ? fs.writeFileSync(bindsFile, JSON.stringify(b)) : fs.rm(bindsFile, { force: true }, () => {}))
         }
       });
-      viewer.map = null;
-      viewer.demo = null;
+      sessions.viewer.map = null;
+      sessions.viewer.demo = null;
       if (!res || run.discard) return run.update({ phase: 'cancelled' });
       if (!res.bots.length) return run.update({ phase: 'recorded', scenario: null });
       const draft = {
@@ -1728,13 +1710,13 @@ async function startRecorder(map) {
       // runRecorder restores the binds first; save the scenario before closing its CS2 session.
       if (session) {
         try {
-          await session.quit({ timeoutMs: 1000 });
+          await sessions.stop({ timeoutMs: 1000 });
         } catch (e) {
           log('recorder: closing CS2 failed', e.message);
         }
-        if (viewer?.session === session) viewer = null;
       }
       training = null;
+      cs2Ownership.release('scenarioRecord');
       // The terminal update was already sent above. Replaying it would reopen the editor.
     }
   })();
@@ -1838,7 +1820,7 @@ function handle(name, fn) {
 // Finish / Stop button, a scenario recording like "Finish and edit", the lineup practice closes its CS2.
 // A Windows hotkey, held only while one of them runs (F3 stays free for everything else meanwhile).
 const FINISH_KEY = 'F3';
-function finishNow() {
+async function finishNow() {
   if (training?.rec) {
     training.discard = false;
     training.cancelled = true;
@@ -1846,15 +1828,17 @@ function finishNow() {
   } else if (training) {
     training.cancelled = true;
     log('F3: training finished');
-  } else if (viewer?.map && viewer.session?.sock && !watching) {
-    const { session } = viewer;
-    viewer = null;
+  } else if (sessions.viewer.map && sessions.isActive() && !watching) {
     log('F3: practice closed');
-    session.quit().catch(e => log('F3: closing CS2 failed', e.message));
+    try {
+      await sessions.stop();
+    } catch (e) {
+      log('F3: closing CS2 failed', e.message);
+    }
   }
 }
 function syncFinishKey() {
-  const want = !!training || !!(viewer?.map && viewer.session?.sock);
+  const want = !!training || !!(sessions.viewer.map && sessions.isActive());
   const has = globalShortcut.isRegistered(FINISH_KEY);
   if (want && !has && !globalShortcut.register(FINISH_KEY, finishNow)) log(`F3: could not take ${FINISH_KEY} (another app holds it)`);
   else if (!want && has) globalShortcut.unregister(FINISH_KEY);
@@ -1878,7 +1862,7 @@ function registerIpc() {
         encoder: ffmpeg.encoder,
         outputDir: outputDir(),
         mySteamId: mySteamId(),
-        cs2Running: hlae.cs2Pids().length > 0,
+        cs2Running: isCs2Running(),
         hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
         assets: assetsBridge?.getCachedStatus() || null,
         capabilities: currentCapabilities()
@@ -2066,7 +2050,7 @@ function registerIpc() {
       storageAccount: steamClient.status()
     })
   );
-  handle('storage:status', () => ({ ...steamClient.status(), cs2Running: hlae.cs2Pids().length > 0 }));
+  handle('storage:status', () => ({ ...steamClient.status(), cs2Running: isCs2Running() }));
   handle('storage:login', credentials => {
     requireCapability('steamStorage', 'Reading Steam storage units is only supported on Windows.');
     return steamClient.login(credentials);
@@ -2461,104 +2445,120 @@ function registerIpc() {
   handle('record:start', async (items, steamid, opts = {}) => {
     requireCapability('recording', 'Recording with HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is already running.');
+    if (training || cs2Ownership.is('training') || cs2Ownership.is('scenarioRecord'))
+      throw new Error('A training session is already running.');
     if (watching) throw new Error('CS2 is still opening a demo for watching. Try again in a moment.');
-    // The sidecar closes any CS2 left open by Watch/Practice and launches a fresh HLAE session.
-    viewer?.session.sock?.destroy();
-    viewer = null;
-    // Never let CS2 start while the Steam helper is pretending to be CS2.
-    while (downloader.checking) await new Promise(r => setTimeout(r, 500));
-    if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
-    if (!ffmpegFound) throw new Error('ffmpeg not found. Set its path in Settings.');
-    const missing = hlae.missingFiles(hlaeDir());
-    if (missing.length) {
-      let listing = '';
+    if (!cs2Ownership.canClaim('recording'))
+      throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+    cs2Ownership.claim('recording');
+    let keepOwner = false;
+    try {
+      // Await the Watch/Practice HLAE session stop before the sidecar launches its own; the sidecar
+      // still sends closeRunningCs2 as a backstop.
       try {
-        listing = fs.readdirSync(hlaeDir()).length + ' entries';
+        await sessions.stop({ timeoutMs: 1500 });
       } catch (e) {
-        listing = e.code;
+        log('record: stop viewer session failed', e.message);
       }
-      log('HLAE check failed in', hlaeDir(), '- missing/unreadable:', missing.join(', '), '- folder:', listing);
-      throw new Error(
-        `HLAE_MISSING: HLAE is not installed or incomplete in ${hlaeDir()} (missing or unreadable: ${missing.join(', ')}). If it was installed before, an antivirus may have removed or locked it. Click "Install HLAE" to download it, or choose another folder in Settings → Recording.`
-      );
-    }
-
-    const clipTiming = ClipTiming.normalize(opts.clipTiming ?? s().clipTiming);
-    log(`record: clip timing ${clipTiming.beforeSec}s before / ${clipTiming.afterSec}s after`);
-    const customPresets = readCustomPresets({ dir: app.getPath('userData') });
-    const cachedGeometryDir = path.join(app.getPath('userData'), 'geometry');
-    const jobs = [];
-    for (const it of items) {
-      const preset =
-        it.preset !== undefined && it.preset !== null
-          ? it.preset
-          : it.presetId !== undefined && it.presetId !== null
-            ? it.presetId
-            : it.highlight?.preset !== undefined && it.highlight?.preset !== null
-              ? it.highlight.preset
-              : it.highlight?.presetId;
-      const data = await parseDemo(it.demoPath);
-      const pool = await candidatePoolOf(it.demoPath, data);
-      const raw = pool.find(c => c.id === it.candidateId);
-      if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
-      const demoId = store.idOf(it.demoPath);
-      const events = store.readEvents(demoId);
-      const { job, player } = buildRecordingJob({
-        item: it,
-        data,
-        events,
-        raw,
-        clipTiming,
-        preset,
-        demoId,
-        demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath)),
-        customPresets,
-        geometryDir: cachedGeometryDir
-      });
-      log(
-        `record: POV target ${player.name || '?'} (${player.steamid || '?'})` +
-          (player.slot ? ` slot ${player.slot}` : ' no numeric slot - name fallback')
-      );
-      jobs.push(job);
-    }
-    if (!jobs.length) throw new Error('Nothing to record.');
-
-    recorder = runRecording({
-      jobs,
-      settings: { ...s(), outputDir: outputDir(), hlae: { ...s().hlae, path: hlaeDir() }, targetMB: +opts.mb || 0 },
-      env,
-      emit: u => send('record:update', u),
-      paths: {
-        ffmpegPath: ffmpegFound,
-        hlaeDir: hlaeDir(),
-        resourcesPath: process.resourcesPath,
-        presetDir: app.getPath('userData'),
-        customPresets
-      }
-    });
-    const r = recorder;
-    send('record:update', { state: 'running', total: jobs.length, step: 'Starting…', progress: 0 });
-    r.done
-      .then(clips => {
-        const lib = library();
-        clips.forEach(c => lib.add(c));
-        send('record:update', {
-          state: 'done',
-          clips: clips.length,
-          progress: 1,
-          step: `Done – ${clips.length} clip${clips.length === 1 ? '' : 's'} saved`
-        });
-      })
-      .catch(err => {
-        send(
-          'record:update',
-          err instanceof Cancelled ? { state: 'cancelled', step: 'Cancelled' } : { state: 'error', error: err.message, step: 'Failed' }
+      // Never let CS2 start while the Steam helper is pretending to be CS2.
+      while (downloader.checking) await new Promise(r => setTimeout(r, 500));
+      if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
+      if (!ffmpegFound) throw new Error('ffmpeg not found. Set its path in Settings.');
+      const missing = hlae.missingFiles(hlaeDir());
+      if (missing.length) {
+        let listing = '';
+        try {
+          listing = fs.readdirSync(hlaeDir()).length + ' entries';
+        } catch (e) {
+          listing = e.code;
+        }
+        log('HLAE check failed in', hlaeDir(), '- missing/unreadable:', missing.join(', '), '- folder:', listing);
+        throw new Error(
+          `HLAE_MISSING: HLAE is not installed or incomplete in ${hlaeDir()} (missing or unreadable: ${missing.join(', ')}). If it was installed before, an antivirus may have removed or locked it. Click "Install HLAE" to download it, or choose another folder in Settings → Recording.`
         );
-      })
-      .finally(() => {
-        recorder = null;
+      }
+
+      const clipTiming = ClipTiming.normalize(opts.clipTiming ?? s().clipTiming);
+      log(`record: clip timing ${clipTiming.beforeSec}s before / ${clipTiming.afterSec}s after`);
+      const customPresets = readCustomPresets({ dir: app.getPath('userData') });
+      const cachedGeometryDir = path.join(app.getPath('userData'), 'geometry');
+      const jobs = [];
+      for (const it of items) {
+        const preset =
+          it.preset !== undefined && it.preset !== null
+            ? it.preset
+            : it.presetId !== undefined && it.presetId !== null
+              ? it.presetId
+              : it.highlight?.preset !== undefined && it.highlight?.preset !== null
+                ? it.highlight.preset
+                : it.highlight?.presetId;
+        const data = await parseDemo(it.demoPath);
+        const pool = await candidatePoolOf(it.demoPath, data);
+        const raw = pool.find(c => c.id === it.candidateId);
+        if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
+        const demoId = store.idOf(it.demoPath);
+        const events = store.readEvents(demoId);
+        const { job, player } = buildRecordingJob({
+          item: it,
+          data,
+          events,
+          raw,
+          clipTiming,
+          preset,
+          demoId,
+          demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath)),
+          customPresets,
+          geometryDir: cachedGeometryDir
+        });
+        log(
+          `record: POV target ${player.name || '?'} (${player.steamid || '?'})` +
+            (player.slot ? ` slot ${player.slot}` : ' no numeric slot - name fallback')
+        );
+        jobs.push(job);
+      }
+      if (!jobs.length) throw new Error('Nothing to record.');
+
+      recorder = runRecording({
+        jobs,
+        settings: { ...s(), outputDir: outputDir(), hlae: { ...s().hlae, path: hlaeDir() }, targetMB: +opts.mb || 0 },
+        env,
+        emit: u => send('record:update', u),
+        paths: {
+          ffmpegPath: ffmpegFound,
+          hlaeDir: hlaeDir(),
+          resourcesPath: process.resourcesPath,
+          presetDir: app.getPath('userData'),
+          customPresets
+        }
       });
-    return { started: true, count: jobs.length };
+      const r = recorder;
+      send('record:update', { state: 'running', total: jobs.length, step: 'Starting…', progress: 0 });
+      r.done
+        .then(clips => {
+          const lib = library();
+          clips.forEach(c => lib.add(c));
+          send('record:update', {
+            state: 'done',
+            clips: clips.length,
+            progress: 1,
+            step: `Done – ${clips.length} clip${clips.length === 1 ? '' : 's'} saved`
+          });
+        })
+        .catch(err => {
+          send(
+            'record:update',
+            err instanceof Cancelled ? { state: 'cancelled', step: 'Cancelled' } : { state: 'error', error: err.message, step: 'Failed' }
+          );
+        })
+        .finally(() => {
+          recorder = null;
+          cs2Ownership.release('recording');
+        });
+      keepOwner = true;
+      return { started: true, count: jobs.length };
+    } finally {
+      if (!keepOwner) cs2Ownership.release('recording');
+    }
   });
 
   handle('record:cancel', () => {
@@ -2583,52 +2583,40 @@ function registerIpc() {
     requireCapability('recording', 'Opening CS2 through HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is running. Wait until it has finished.');
     if (watching) throw new Error('CS2 is still opening the demo. Wait a moment.');
+    if (training || cs2Ownership.is('training') || cs2Ownership.is('scenarioRecord') || cs2Ownership.is('practice'))
+      throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+    if (!cs2Ownership.canClaim('watch')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
     if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
     const missing = hlae.missingFiles(hlaeDir());
     if (missing.length)
       throw new Error(
         `HLAE_MISSING: Viewing demos in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from the Highlights & clips tab or Settings → Recording.`
       );
-    watching = (async () => {
-      const session = await viewerSession();
-      if (viewer.demo !== file) {
-        session.mark();
-        await session.send([`playdemo "${demoRef(env.csgoDir, file, path.join(env.csgoDir, 'demolab_watch'))}"`]);
-        if (!(await session.waitFor(/Demo is version|Signon traffic "DEMO"/, 180000, () => false)))
-          throw new Error('CS2 did not load the demo within 3 minutes.');
-        await new Promise(r => setTimeout(r, 3000));
-        viewer.demo = file;
-        viewer.map = null;
-      }
-      const data = await parseDemo(file);
-      if (tick == null) tick = data.rounds[0]?.startTick ?? 1;
-      const round = [...(data.rounds || [])].reverse().find(r => r.startTick <= tick)?.num ?? null;
-      const identity = resolvePlayerIdentity(data, { steamid, name }, round);
-      const slot = normalizeSlot(identity?.slot);
-      const who = safeConsoleName(identity?.name || name);
-      const spec = slot ? `spec_player ${slot}` : who ? `spec_player "${who}"` : null;
-      const start = Math.max(1, Math.round(tick - lead * 64));
-      await session.send([
-        'demo_pause',
-        'mirv_cmd clear',
-        'demo_timescale 1',
-        `mirv_cmd addAtTick ${start + 32} mirv_script_spec_lock 0`,
-        ...(spec
-          ? [
-              `mirv_cmd addAtTick ${start + 32} spec_mode 2`,
-              `mirv_cmd addAtTick ${start + 36} ${spec}`,
-              ...(slot ? [`mirv_cmd addAtTick ${start + 36} mirv_script_spec_lock ${slot}`] : [])
-            ]
-          : []),
-        ...(pause ? [`mirv_cmd addAtTick ${Math.round(tick)} demo_pause`] : []),
-        `demo_gototick ${start}`,
-        'demo_resume'
-      ]);
-    })();
+    cs2Ownership.claim('watch');
     try {
+      watching = (async () => {
+        const session = await sessions.session();
+        if (sessions.viewer.demo !== file) {
+          session.mark();
+          await session.send([`playdemo "${demoRef(env.csgoDir, file, path.join(env.csgoDir, 'demolab_watch'))}"`]);
+          if (!(await session.waitFor(/Demo is version|Signon traffic "DEMO"/, 180000, () => false)))
+            throw new Error('CS2 did not load the demo within 3 minutes.');
+          await new Promise(r => setTimeout(r, 3000));
+          sessions.viewer.demo = file;
+          sessions.viewer.map = null;
+        }
+        const data = await parseDemo(file);
+        if (tick == null) tick = data.rounds[0]?.startTick ?? 1;
+        const round = [...(data.rounds || [])].reverse().find(r => r.startTick <= tick)?.num ?? null;
+        const identity = resolvePlayerIdentity(data, { steamid, name }, round);
+        const slot = normalizeSlot(identity?.slot);
+        const who = safeConsoleName(identity?.name || name);
+        await session.send(prepareWatchCommands({ tick, lead, slot, who, pause }));
+      })();
       await watching;
     } finally {
       watching = null;
+      cs2Ownership.release('watch');
     }
     return true;
   });
@@ -2640,6 +2628,7 @@ function registerIpc() {
     requireCapability('recording', 'Opening CS2 through HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is running. Wait until it has finished.');
     if (watching || training) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+    if (!cs2Ownership.canClaim('practice')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
     if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
     if (!/^[a-z0-9_]+$/i.test(map || '') || !Array.isArray(from) || from.length < 3 || from.some(v => !Number.isFinite(v)))
       throw new Error('This lineup has no exact throw spot (paste the getpos_exact line in Edit).');
@@ -2648,31 +2637,26 @@ function registerIpc() {
       throw new Error(
         `HLAE_MISSING: Practicing in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording.`
       );
-    const ang = Array.isArray(angle) && angle.every(Number.isFinite) ? angle : [0, 0];
-    watching = (async () => {
-      const session = await viewerSession();
-      await session.send(['mirv_script_spec_lock 0']).catch(() => {});
-      if (viewer.map !== map) {
-        // Casual again: the procedural training map leaves CS2 in Custom
-        await session.send(['game_type 0', 'game_mode 0']);
-        await loadMap(session, map);
-        await session.send([...PRACTICE, `jointeam ${side === 'CT' ? 3 : 2} 1`]);
-        await new Promise(r => setTimeout(r, 2500));
-        viewer.map = map;
-        viewer.demo = null;
-      }
-      const give = type === 'molotov' && side === 'CT' ? 'weapon_incgrenade' : GIVE[type];
-      await session.send([
-        ...(give ? [`give ${give}`, `use ${give}`] : []),
-        `setpos_exact ${from.map(v => v.toFixed(2)).join(' ')}`,
-        'noclip 0',
-        `setang_exact ${ang[0]} ${ang[1]} 0`
-      ]);
-    })();
+    cs2Ownership.claim('practice');
     try {
+      watching = (async () => {
+        const session = await sessions.session();
+        await session.send(['mirv_script_spec_lock 0']).catch(() => {});
+        if (sessions.viewer.map !== map) {
+          // Casual again: the procedural training map leaves CS2 in Custom
+          await session.send(preparePracticeLoadCommands());
+          await loadMap(session, map);
+          await session.send(preparePracticeServerCommands(side));
+          await new Promise(r => setTimeout(r, 2500));
+          sessions.viewer.map = map;
+          sessions.viewer.demo = null;
+        }
+        await session.send(preparePracticeGotoCommands({ from, angle, type, side }));
+      })();
       await watching;
     } finally {
       watching = null;
+      cs2Ownership.release('practice');
     }
     return true;
   });
@@ -3363,7 +3347,7 @@ function registerIpc() {
 //    helper identifies itself to Steam as CS2, and two CS2 sessions would fight over the GC.
 async function checkMatches(manual) {
   if (!env.cs2Dir) throw new Error('CS2 installation not found. Set it in Settings.');
-  const cs2Open = hlae.cs2Pids().length > 0;
+  const cs2Open = isCs2Running();
   const r = await downloader.check({
     autoDownload: s().downloads.auto,
     sources: {
@@ -3481,7 +3465,7 @@ app.whenReady().then(() => {
       return safeStorage.encryptString(value);
     },
     decrypt: value => safeStorage.decryptString(value),
-    isGameRunning: () => hlae.cs2Pids().length > 0,
+    isGameRunning: () => isCs2Running(),
     onGuard: value => send('storage:guard', value),
     onProgress: value => send('storage:progress', value)
   });
@@ -3521,8 +3505,14 @@ app.whenReady().then(() => {
       ffmpegFound = ffmpeg.resolve(s().ffmpegPath, { userData: app.getPath('userData') });
       encoderReady = ffmpeg.pickEncoder(s().encoder);
     },
-    getRecordingActive: () => !!recorder,
-    getCs2Running: () => hlae.cs2Pids().length > 0 || !!watching || !!training,
+    getRecordingActive: () => !!recorder || cs2Ownership.is('recording'),
+    getCs2Running: () => isCs2Running(),
+    claimUpdate: () => {
+      if (!cs2Ownership.canClaim('assetUpdate') || hlae.cs2Pids().length > 0)
+        throw new Error('Close CS2 before updating recording assets.');
+      cs2Ownership.claim('assetUpdate');
+      return () => cs2Ownership.release('assetUpdate');
+    },
     log: (...parts) => log(...parts),
     emit: (channel, payload) => send(channel, payload)
   });
@@ -3556,8 +3546,13 @@ app.whenReady().then(() => {
   }, 1500);
 });
 
-app.on('window-all-closed', () => {
+app.on('window-all-closed', async () => {
   recorder?.cancel();
+  try {
+    await sessions.stop({ timeoutMs: 1500 });
+  } catch (e) {
+    log('quit: closing CS2 failed', e.message);
+  }
   store?.flush();
   app.quit();
 });
