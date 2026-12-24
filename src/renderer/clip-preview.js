@@ -22,6 +22,9 @@ const ClipPreviewUI = (() => {
     no_pov_track: 'clipPreview.warn_no_pov_track',
     clip_window_approximate: 'clipPreview.warn_clip_window_approximate',
     synthetic_map: 'clipPreview.warn_synthetic_map',
+    local_map_loaded: 'clipPreview.warn_local_map_loaded',
+    local_map_missing: 'clipPreview.warn_local_map_missing',
+    local_map_invalid: 'clipPreview.warn_local_map_invalid',
     preview_approximation: 'clipPreview.warn_preview_approximation',
     geometry_cached: 'clipPreview.warn_geometry_cached'
   });
@@ -526,9 +529,15 @@ const ClipPreviewUI = (() => {
         highlight: source.highlight,
         player: source.player,
         recordingMetadata: source.recordingMetadata,
-        preset
+        preset,
+        mapStatus: source.mapSource || null
       });
-      const frames = ClipPreviewRender.renderFrames(plan, { width: 720, height: 405 });
+      const mapProvider = source.mapBlockout ? { resolve: () => source.mapBlockout } : null;
+      const frames = ClipPreviewRender.renderFrames(plan, {
+        width: 720,
+        height: 405,
+        ...(mapProvider ? { mapProvider } : {})
+      });
       if (!frames.length) throw new Error('No preview frames were generated.');
       active = {
         root,

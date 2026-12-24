@@ -13057,6 +13057,18 @@
       "en": "Synthetic 3D blockout map (no CS2 map mesh loaded).",
       "hu": "Szintetikus 3D blockout térkép (nincs CS2 térkép mesh betöltve)."
     },
+    "warn_local_map_loaded": {
+      "en": "Local cached CS2 map mesh loaded from map.bin ({map}: {vertices} vertices, {triangles} rendered triangles).",
+      "hu": "Helyi gyorsítótárazott CS2 térkép mesh betöltve a map.bin fájlból ({map}: {vertices} csúcs, {triangles} megjelenített háromszög)."
+    },
+    "warn_local_map_missing": {
+      "en": "No cached map.bin found for {map} under maps3d — using the synthetic blockout map.",
+      "hu": "Nem található gyorsítótárazott map.bin a(z) {map} térképhez a maps3d mappában — a szintetikus blockout térkép lesz használva."
+    },
+    "warn_local_map_invalid": {
+      "en": "Cached map.bin is invalid ({reason}) — using the synthetic blockout map.",
+      "hu": "A gyorsítótárazott map.bin érvénytelen ({reason}) — a szintetikus blockout térkép lesz használva."
+    },
     "warn_preview_approximation": {
       "en": "Preview-only camera math mirrors the sidecar preset fields but is approximate and not the authoritative recording plan.",
       "hu": "A csak előnézetes kameramatek a sidecar preset mezőit követi, de hozzávetőleges, és nem a hivatalos felvételi terv."

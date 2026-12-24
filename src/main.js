@@ -35,6 +35,7 @@ const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
 const { readCustomPresets, resolvePreset } = require('./lib/recordingPresets');
 const { buildReplayPayload } = require('./lib/replayData');
+const ClipPreviewMap = require('./lib/clipPreviewMap');
 const { demoRef } = require('./lib/demoRef');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
@@ -2650,7 +2651,28 @@ function registerIpc() {
       geometryDir: path.join(app.getPath('userData'), 'geometry')
     });
     const replay = await replayPayload(demoPath);
-    return { replay, highlight, player, recordingMetadata, preset: resolvedPreset, demoPath };
+    const mapLoad = ClipPreviewMap.loadLocalMapBlockout({
+      mapName: replay.map || data.map || '',
+      mapsRoot: path.join(app.getPath('userData'), 'maps3d')
+    });
+    const mapSource = {
+      status: mapLoad.status,
+      mapName: mapLoad.mapName ?? null,
+      code: mapLoad.code ?? null,
+      message: mapLoad.message || '',
+      format: mapLoad.format ?? null,
+      stats: mapLoad.stats || null
+    };
+    return {
+      replay,
+      highlight,
+      player,
+      recordingMetadata,
+      preset: resolvedPreset,
+      demoPath,
+      mapSource,
+      mapBlockout: mapLoad.ok ? mapLoad.blockout : null
+    };
   });
 
   // "View demo" / "Watch in CS2": opens the demo in CS2 through HLAE, as for recording, and jumps to

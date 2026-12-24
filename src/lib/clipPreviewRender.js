@@ -13,6 +13,14 @@ const ClipPreviewRender = (() => {
     decoy: '#7aa7ff'
   });
   const MIN_NEAR = 4;
+  const MAX_MESH_TRIANGLES = 1200;
+  const MESH_LIGHT = (() => {
+    const v = [0.35, -0.45, 0.82];
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / len, v[1] / len, v[2] / len];
+  })();
+  const DEFAULT_TRIANGLE_RGB = [69, 97, 127];
+  const triangleCache = new WeakMap();
 
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
   const round = (v, digits = 1) => {
@@ -39,6 +47,85 @@ const ClipPreviewRender = (() => {
   function normalize(v) {
     const len = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / len, v[1] / len, v[2] / len];
+  }
+
+  function colorToRgb(color) {
+    if (Array.isArray(color) && color.length >= 3) {
+      const rgb = color.slice(0, 3).map(Number);
+      if (rgb.every(Number.isFinite)) return rgb.map(v => clamp(v, 0, 255));
+      return null;
+    }
+    if (typeof color !== 'string') return null;
+    const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
+    if (!match) return null;
+    const n = parseInt(match[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function rgbToHex(rgb) {
+    const byte = value =>
+      clamp(Math.round(Number(value) || 0), 0, 255).toString(16).padStart(2, '0');
+    return `#${byte(rgb[0])}${byte(rgb[1])}${byte(rgb[2])}`;
+  }
+
+  function validPoint(point) {
+    return (
+      Array.isArray(point) &&
+      point.length >= 3 &&
+      Number.isFinite(Number(point[0])) &&
+      Number.isFinite(Number(point[1])) &&
+      Number.isFinite(Number(point[2]))
+    );
+  }
+
+  function normalizeTriangle(tri) {
+    let rawPoints = null;
+    let rawColor = null;
+    let rawNormal = null;
+    if (Array.isArray(tri)) {
+      rawPoints = tri;
+    } else if (tri && typeof tri === 'object') {
+      rawPoints = tri.points || tri.vertices || tri.v || null;
+      rawColor = tri.color ?? null;
+      rawNormal = tri.normal ?? null;
+    }
+    if (!Array.isArray(rawPoints) || rawPoints.length !== 3 || !rawPoints.every(validPoint)) return null;
+    const points = rawPoints.map(p => [Number(p[0]), Number(p[1]), Number(p[2])]);
+    let normal = null;
+    if (Array.isArray(rawNormal) && rawNormal.length >= 3) {
+      const n = rawNormal.slice(0, 3).map(Number);
+      if (n.every(Number.isFinite)) normal = normalize(n);
+    }
+    return { points, color: colorToRgb(rawColor), normal };
+  }
+
+  // Accepts plain `[[x,y,z],...]` triangles (older/custom providers) and richer
+  // `{ points, color, normal }` entries from the local map.bin provider. The renderer caps the
+  // triangle list deterministically so a huge mesh can never blow up SVG frame generation.
+  function triangleList(blockout) {
+    const raw = Array.isArray(blockout?.triangles) ? blockout.triangles : null;
+    if (!raw || !raw.length) return [];
+    const cached = triangleCache.get(raw);
+    if (cached) return cached;
+    const count = Math.min(raw.length, MAX_MESH_TRIANGLES);
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const index = count === raw.length ? i : Math.floor((i * raw.length) / count);
+      const tri = normalizeTriangle(raw[index]);
+      if (tri) out.push(tri);
+    }
+    triangleCache.set(raw, out);
+    return out;
+  }
+
+  function shadeTriangle(tri) {
+    const rgb = tri.color || DEFAULT_TRIANGLE_RGB;
+    let intensity = 0.78;
+    if (tri.normal) {
+      const ndl = Math.abs(dot(tri.normal, MESH_LIGHT));
+      intensity = 0.55 + 0.45 * clamp(ndl, 0, 1);
+    }
+    return rgbToHex([rgb[0] * intensity, rgb[1] * intensity, rgb[2] * intensity]);
   }
 
   function makeProjector(camera, width, height) {
@@ -79,7 +166,29 @@ const ClipPreviewRender = (() => {
       if (!pa || !pb) return null;
       return [pa, pb];
     };
-    return { pos, forward, right, up, focal, project, projectSegment, toCam };
+    const projectPolygon = points => {
+      const camPoints = points.map(toCam);
+      const clipped = [];
+      for (let i = 0; i < camPoints.length; i++) {
+        const cur = camPoints[i];
+        const next = camPoints[(i + 1) % camPoints.length];
+        const curIn = cur.z >= MIN_NEAR;
+        const nextIn = next.z >= MIN_NEAR;
+        if (curIn) clipped.push(cur);
+        if (curIn !== nextIn) {
+          const t = (MIN_NEAR - cur.z) / (next.z - cur.z);
+          clipped.push({
+            x: cur.x + (next.x - cur.x) * t,
+            y: cur.y + (next.y - cur.y) * t,
+            z: MIN_NEAR
+          });
+        }
+      }
+      if (clipped.length < 3) return null;
+      const projected = clipped.map(projectCam).filter(Boolean);
+      return projected.length >= 3 ? projected : null;
+    };
+    return { pos, forward, right, up, focal, project, projectSegment, projectPolygon, toCam };
   }
 
   function worldStats(plan) {
@@ -182,6 +291,8 @@ const ClipPreviewRender = (() => {
     const proj = makeProjector(camera, width, height);
     const scale = width / DEFAULT_WIDTH;
     const parts = [];
+    const meshTriangles = triangleList(blockout);
+    const hasMesh = meshTriangles.length > 0;
 
     parts.push(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Clip preview blockout">`
@@ -192,59 +303,72 @@ const ClipPreviewRender = (() => {
     );
     parts.push(`<rect width="${width}" height="${height}" fill="url(#sky)"/>`);
 
-    // Perspective ground plane grid.
-    const gridPath = [];
-    const step = 128;
+    // Perspective ground plane grid (synthetic blockout only; a local map mesh draws real geometry).
     const gridZ = stats.floorZ;
-    for (let x = stats.x0; x <= stats.x1; x += step) {
-      const seg = proj.projectSegment([x, stats.y0, gridZ], [x, stats.y1, gridZ]);
-      if (seg) gridPath.push(`M${round(seg[0].x)} ${round(seg[0].y)}L${round(seg[1].x)} ${round(seg[1].y)}`);
-    }
-    for (let y = stats.y0; y <= stats.y1; y += step) {
-      const seg = proj.projectSegment([stats.x0, y, gridZ], [stats.x1, y, gridZ]);
-      if (seg) gridPath.push(`M${round(seg[0].x)} ${round(seg[0].y)}L${round(seg[1].x)} ${round(seg[1].y)}`);
-    }
-    parts.push(`<rect width="${width}" height="${height}" fill="url(#floor)" opacity="0.18"/>`);
-    if (gridPath.length) {
-      parts.push(
-        `<path d="${gridPath.join('')}" fill="none" stroke="#7fa8d8" stroke-opacity="0.22" stroke-width="${Math.max(1, round(scale))}"/>`
-      );
+    if (!hasMesh) {
+      const gridPath = [];
+      const step = 128;
+      for (let x = stats.x0; x <= stats.x1; x += step) {
+        const seg = proj.projectSegment([x, stats.y0, gridZ], [x, stats.y1, gridZ]);
+        if (seg) gridPath.push(`M${round(seg[0].x)} ${round(seg[0].y)}L${round(seg[1].x)} ${round(seg[1].y)}`);
+      }
+      for (let y = stats.y0; y <= stats.y1; y += step) {
+        const seg = proj.projectSegment([stats.x0, y, gridZ], [stats.x1, y, gridZ]);
+        if (seg) gridPath.push(`M${round(seg[0].x)} ${round(seg[0].y)}L${round(seg[1].x)} ${round(seg[1].y)}`);
+      }
+      parts.push(`<rect width="${width}" height="${height}" fill="url(#floor)" opacity="0.18"/>`);
+      if (gridPath.length) {
+        parts.push(
+          `<path d="${gridPath.join('')}" fill="none" stroke="#7fa8d8" stroke-opacity="0.22" stroke-width="${Math.max(1, round(scale))}"/>`
+        );
+      }
     }
 
-    // Build 3D renderables sorted back-to-front (painter's algorithm): synthetic walls + players.
+    // Build 3D renderables sorted back-to-front (painter's algorithm): map triangles/walls + players.
     const renderables = [];
     const wallHeight = Number.isFinite(Number(blockout.wallHeight)) ? Number(blockout.wallHeight) : 260;
-    const walls =
-      Array.isArray(blockout.walls) && blockout.walls.length
-        ? blockout.walls
-        : [
-            [
-              [stats.x0, stats.y0],
-              [stats.x1, stats.y0]
-            ],
-            [
-              [stats.x1, stats.y0],
-              [stats.x1, stats.y1]
-            ],
-            [
-              [stats.x1, stats.y1],
-              [stats.x0, stats.y1]
-            ],
-            [
-              [stats.x0, stats.y1],
-              [stats.x0, stats.y0]
-            ]
-          ];
-    // Optional future mesh triangles: array of [[x,y,z],[x,y,z],[x,y,z]] world-space triangles.
-    const meshTriangles = Array.isArray(blockout.triangles) ? blockout.triangles : [];
+    let walls;
+    if (Array.isArray(blockout.walls)) walls = blockout.walls;
+    else if (hasMesh) walls = [];
+    else
+      walls = [
+        [
+          [stats.x0, stats.y0],
+          [stats.x1, stats.y0]
+        ],
+        [
+          [stats.x1, stats.y0],
+          [stats.x1, stats.y1]
+        ],
+        [
+          [stats.x1, stats.y1],
+          [stats.x0, stats.y1]
+        ],
+        [
+          [stats.x0, stats.y1],
+          [stats.x0, stats.y0]
+        ]
+      ];
+    // Local/custom mesh triangles: colored, near-clipped, depth-sorted and bounded by triangleList.
     for (const tri of meshTriangles) {
-      if (!Array.isArray(tri) || tri.length !== 3) continue;
-      const pp = tri.map(proj.project);
-      if (pp.some(p => !p)) continue;
-      const depth = tri.reduce((sum, p) => sum + proj.toCam(p).z, 0) / 3;
+      const pp = proj.projectPolygon(tri.points);
+      if (!pp) continue;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const p of pp) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      if (maxX < 0 || minX > width || maxY < 0 || minY > height) continue;
+      const depth = pp.reduce((sum, p) => sum + p.z, 0) / pp.length;
+      const fill = shadeTriangle(tri);
       renderables.push({
         depth,
-        svg: `<polygon points="${pp.map(p => `${round(p.x)},${round(p.y)}`).join(' ')}" fill="#45617f" fill-opacity="0.5" stroke="#8db5e0" stroke-opacity="0.25" stroke-width="${Math.max(1, round(scale))}"/>`
+        svg: `<polygon points="${pp.map(p => `${round(p.x)},${round(p.y)}`).join(' ')}" fill="${fill}" fill-opacity="0.9" stroke="${fill}" stroke-opacity="0.45" stroke-width="${round(Math.max(0.5, 0.7 * scale), 2)}"/>`
       });
     }
     for (const [a, b] of walls) {
@@ -400,12 +524,13 @@ const ClipPreviewRender = (() => {
     const durationSec = Number(plan.clip?.durationSec) || 0;
     const warnCount = Array.isArray(plan.warnings) ? plan.warnings.length : 0;
     const barH = 34 * scale;
+    const hudBadge = `${hasMesh ? 'LOCAL MESH · ' : ''}APPROX BLOCKOUT${warnCount ? ` · ${warnCount}⚠` : ''}`;
     parts.push(
       `<g class="hud"><rect x="0" y="0" width="${width}" height="${round(barH)}" fill="#050b12" fill-opacity="0.68"/>` +
         `<text x="${round(12 * scale)}" y="${round(15 * scale)}" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(11 * scale)}" font-weight="700" fill="#e6eef8">${esc(plan.map || 'unknown')} · ${esc(camMode)}${esc(requested)} · ${esc(phase)}</text>` +
         `<text x="${round(12 * scale)}" y="${round(28 * scale)}" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(9.5 * scale)}" fill="#9db4cd">${esc(presetName)} · ${timeSec.toFixed(2)}s / ${durationSec.toFixed(2)}s · frame ${(frame?.index ?? 0) + 1}/${frame?.frameCount ?? plan.frameCount ?? 0}</text>` +
         `<rect x="${round(width - 132 * scale)}" y="${round(7 * scale)}" width="${round(122 * scale)}" height="${round(19 * scale)}" rx="${round(5 * scale)}" fill="${warnCount ? '#7a3a1c' : '#1a3248'}" fill-opacity="0.9"/>` +
-        `<text x="${round(width - 71 * scale)}" y="${round(20 * scale)}" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(9 * scale)}" font-weight="700" fill="${warnCount ? '#ffd3a8' : '#b9d7f2'}">APPROX BLOCKOUT${warnCount ? ` · ${warnCount}⚠` : ''}</text></g>`
+        `<text x="${round(width - 71 * scale)}" y="${round(20 * scale)}" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(9 * scale)}" font-weight="700" fill="${warnCount ? '#ffd3a8' : '#b9d7f2'}">${esc(hudBadge)}</text></g>`
     );
     parts.push('</svg>');
     return parts.join('');
@@ -427,6 +552,7 @@ const ClipPreviewRender = (() => {
   return {
     DEFAULT_WIDTH,
     DEFAULT_HEIGHT,
+    MAX_MESH_TRIANGLES,
     TEAM_COLORS,
     NADE_COLORS,
     worldStats,

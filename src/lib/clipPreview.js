@@ -785,6 +785,7 @@ const ClipPreview = (() => {
     recordingMetadata = null,
     preset = null,
     clipTiming = null,
+    mapStatus = null,
     options = {}
   } = {}) {
     void clipTiming;
@@ -793,7 +794,55 @@ const ClipPreview = (() => {
     const tickrate = positiveTickrate(highlight?.tickrate ?? replay?.tickrate ?? 64);
     const map = typeof replay?.map === 'string' && replay.map ? replay.map : '';
     if (!map) warnings.push(warning('map_missing', null, 'map name is missing; using the synthetic blockout map'));
-    notices.push(warning('synthetic_map', null, 'Preview uses a synthetic 3D blockout map (no CS2 map mesh loaded).'));
+    const resolvedMapStatus =
+      mapStatus && typeof mapStatus === 'object'
+        ? mapStatus
+        : options?.mapStatus && typeof options.mapStatus === 'object'
+          ? options.mapStatus
+          : null;
+    const mapStatusKind =
+      resolvedMapStatus && typeof resolvedMapStatus.status === 'string'
+        ? resolvedMapStatus.status
+        : resolvedMapStatus
+          ? 'unknown'
+          : null;
+    if (mapStatusKind === 'loaded') {
+      const mapStats = resolvedMapStatus.stats && typeof resolvedMapStatus.stats === 'object' ? resolvedMapStatus.stats : {};
+      notices.push(
+        warning(
+          'local_map_loaded',
+          {
+            map: resolvedMapStatus.mapName || map || 'unknown',
+            vertices: Number.isFinite(Number(mapStats.vertices)) ? Number(mapStats.vertices) : 0,
+            triangles: Number.isFinite(Number(mapStats.renderedTriangles))
+              ? Number(mapStats.renderedTriangles)
+              : Number.isFinite(Number(mapStats.triangles))
+                ? Number(mapStats.triangles)
+                : 0
+          },
+          'Local cached CS2 map mesh loaded from map.bin.'
+        )
+      );
+    } else {
+      notices.push(warning('synthetic_map', null, 'Preview uses a synthetic 3D blockout map (no CS2 map mesh loaded).'));
+      if (mapStatusKind === 'missing') {
+        notices.push(
+          warning(
+            'local_map_missing',
+            { map: resolvedMapStatus.mapName || map || 'unknown' },
+            'No cached map.bin was found for this map; using the synthetic blockout map.'
+          )
+        );
+      } else if (mapStatusKind) {
+        warnings.push(
+          warning(
+            'local_map_invalid',
+            { reason: resolvedMapStatus.code || mapStatusKind },
+            'The cached map.bin could not be used; using the synthetic blockout map.'
+          )
+        );
+      }
+    }
     notices.push(
       warning(
         'preview_approximation',
