@@ -26,6 +26,7 @@ function createAssetBridge({
   refreshFfmpeg = () => {},
   getRecordingActive = () => false,
   getCs2Running = () => false,
+  claimUpdate = null,
   log = () => {},
   emit = () => {},
   assetOps = {}
@@ -68,6 +69,12 @@ function createAssetBridge({
     if (getCs2Running()) throw new Error('Close CS2 before updating recording assets.');
   }
 
+  function claimUpdateOwner() {
+    if (typeof claimUpdate !== 'function') return () => {};
+    const release = claimUpdate();
+    return typeof release === 'function' ? release : () => {};
+  }
+
   function forwardAssetEvent(message) {
     const payload = assetEventPayload(message);
     if (!payload) return;
@@ -102,6 +109,7 @@ function createAssetBridge({
   async function update(input = {}) {
     const asset = normalizeAsset(input?.asset);
     assertUpdateAllowed();
+    const release = claimUpdateOwner();
     const request = { ...input, asset };
     try {
       const result = await ops.update(
@@ -118,6 +126,8 @@ function createAssetBridge({
     } catch (error) {
       emit('assets:update', { type: 'error', asset, message: error.message });
       throw error;
+    } finally {
+      release();
     }
   }
 
@@ -196,36 +206,41 @@ function createAssetBridge({
   // Legacy HLAE update: sidecar assets.update when available, else bundled pinned HLAE archive.
   async function hlaeUpdate() {
     assertUpdateAllowed();
+    const release = claimUpdateOwner();
     try {
-      const result = await ops.update(
-        assetParams({ asset: 'hlae' }),
-        engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
-      );
-      const { status: finalStatus, version: rawVersion } = extractVersion(result);
-      refreshFfmpeg();
-      let refreshed = null;
-      if (finalStatus && finalStatus.hlae && finalStatus.ffmpeg) {
-        cachedStatus = finalStatus;
-        refreshed = finalStatus;
-      } else {
-        refreshed = await refreshStatusCache();
+      try {
+        const result = await ops.update(
+          assetParams({ asset: 'hlae' }),
+          engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
+        );
+        const { status: finalStatus, version: rawVersion } = extractVersion(result);
+        refreshFfmpeg();
+        let refreshed = null;
+        if (finalStatus && finalStatus.hlae && finalStatus.ffmpeg) {
+          cachedStatus = finalStatus;
+          refreshed = finalStatus;
+        } else {
+          refreshed = await refreshStatusCache();
+        }
+        const version = rawVersion || refreshed?.hlae?.version || null;
+        emit('assets:update', { type: 'result', asset: 'hlae', result, status: refreshed });
+        log('HLAE updated to', version || 'unknown');
+        return {
+          version: version || 'unknown',
+          source: 'sidecar',
+          ...(Array.isArray(result?.updated) ? { updated: result.updated } : {}),
+          ...(Array.isArray(result?.skipped) ? { skipped: result.skipped } : {})
+        };
+      } catch (error) {
+        if (!isAssetFallbackError(error)) {
+          emit('assets:update', { type: 'error', asset: 'hlae', message: error.message });
+          throw error;
+        }
+        log('HLAE update fallback to bundled pin:', error.message);
+        return hlaeUpdateFallback();
       }
-      const version = rawVersion || refreshed?.hlae?.version || null;
-      emit('assets:update', { type: 'result', asset: 'hlae', result, status: refreshed });
-      log('HLAE updated to', version || 'unknown');
-      return {
-        version: version || 'unknown',
-        source: 'sidecar',
-        ...(Array.isArray(result?.updated) ? { updated: result.updated } : {}),
-        ...(Array.isArray(result?.skipped) ? { skipped: result.skipped } : {})
-      };
-    } catch (error) {
-      if (!isAssetFallbackError(error)) {
-        emit('assets:update', { type: 'error', asset: 'hlae', message: error.message });
-        throw error;
-      }
-      log('HLAE update fallback to bundled pin:', error.message);
-      return hlaeUpdateFallback();
+    } finally {
+      release();
     }
   }
 

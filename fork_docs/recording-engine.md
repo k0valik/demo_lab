@@ -1,6 +1,6 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging + optional recording helper (Node/parser/hud.cjs) packaging implemented (2026-12-24); pinned fork `12526347` includes Slice 4C + the sidecar asset manager; 4D Windows/HLAE runtime validation and Watch/Practice/training lifecycle migration pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging + optional recording helper (Node/parser/hud.cjs) packaging implemented (2026-12-24); pinned fork `12526347` includes Slice 4C + the sidecar asset manager; 4D Windows/HLAE runtime validation pending. Slice 5 follow-up Phase A (single-owner CS2 lifecycle guard + shared `hlaeSession.js` session seam) implemented; Phase B sidecar `session.*` protocol migration is deferred until Windows validation.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
 Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings), `db9b2f3`/`461323c`/`108215a`/`48d8fb7` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`, Slice 4C forward-only pass planner) and `b6aedf4`/`1252634` (Slice 5 explicit asset management protocol/updater + merge of Slice 4C). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata) and Slice 5 packaging/CI + explicit asset status/update UI/IPC pinned to fork commit `12526347d4fc9c71725a3a9d3912dfcd71b94a3e` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
 
@@ -46,7 +46,7 @@ HLAE.exe → CS2.exe + ffmpeg  (recording + post effects/assembly)
 | HLAE/CS2 launch + lifecycle during recording, demo-path prep for `playdemo` | Sidecar |
 | `mirv_cmd`/`mirv_streams`/camera-path config generation, POV targeting/locking | Sidecar |
 | Camera/effect implementation, recording, ffmpeg effects/assembly | Sidecar |
-| Watch/Practice/scenario/training HLAE sessions | DemoLab `hlae.js` for now; migrate to sidecar later if needed |
+| Watch/Practice/scenario/training HLAE sessions | DemoLab `src/lib/hlaeSession.js` (`HlaeSession` + `Cs2SessionManager`) behind the single-owner guard `src/lib/cs2Ownership.js`; sidecar `session.*` protocol deferred (Phase B) |
 
 ## Sidecar protocol v1
 
@@ -288,7 +288,7 @@ The fork starts from `k0vaclanker/FragLight` at `0.28.0` and is trimmed/adapted:
   - finalizes sidecar part files using existing `ffmpeg.js` (`probe`, `encodeClip`/target-MB fit, `thumbnail`) and existing naming/metadata logic currently in `Recorder.finish` (title/tags/score/round/side/weapons/kills/demoId/steamid/candidateId/date/duration/createdAt/width/height/fps), concatenating multi-segment parts if present, and cleaning up `workDir` (unless `keepRaw`);
   - exposes `cancel()` that forwards to sidecar.
 - `src/main.js` `record:start` switches to the new orchestrator and stops using `Recorder`; `record:cancel` forwards cancel. Remove `src/lib/recorder.js`'s HLAE recording path (keep only `demoRef` where still needed for Watch or move it to a shared helper). Update `tests/recorder-target.test.js`/`tests/highlights-recording.test.js` accordingly: target/spec parity now asserted in sidecar tests + request schema tests.
-- `src/lib/hlae.js` stays for installation/version/pinned archive and Watch/Practice/training sessions until a later slice migrates those to the sidecar too.
+- `src/lib/hlae.js` stays for installation/version/pinned archive; Watch/Practice/scenario/training sessions live in `src/lib/hlaeSession.js` behind the single-owner `src/lib/cs2Ownership.js` guard until Phase B migrates them to the sidecar.
 - Packaging: add sidecar binary to `electron-builder` extraResources for Windows (`recording-engine/fraglight-engine.exe` plus required resources) once the fork build/CI produces it; document exact pinned commit/hash and licence notices (`THIRD-PARTY-NOTICES.md`). No sidecar download at runtime.
 
 ## Parity checklist (must not regress when switching the queue to the sidecar)
@@ -300,7 +300,7 @@ The fork starts from `k0vaclanker/FragLight` at `0.28.0` and is trimmed/adapted:
 - [ ] Clip files land in `outputDir` with existing human-readable naming/deduplication; library entries keep all metadata and kill timestamps.
 - [ ] Target-MB / fixed height / fps / bitrate fitting via existing `ffmpeg.encodeClip`; thumbnails generated via `ffmpeg.thumbnail`.
 - [ ] `keepRaw`, `settings.hlae.width/height/fps`, `settings.commands.setup` respected.
-- [ ] Watch/Practice/scenario/training keep working via existing `hlae.js` during the transition.
+- [ ] Watch/Practice/scenario/training keep working via the shared `hlaeSession.js` seam during the transition.
 - [ ] No hidden network/self-updates in sidecar; pinned HLAE/FFmpeg only.
 
 ## Implementation slices
@@ -337,7 +337,17 @@ Deliverables (in this repo):
 ### Slice 5 — Sidecar packaging/CI, explicit asset status/update UI/IPC + pov hook (implemented) and remaining HLAE lifecycle migration (follow-up)
 
 - [x] Final packaging/CI for the sidecar binary: pinned fork revision/toolchain in `vendor/fraglight/PIN.json`, local/CI staging script with SHA-256 manifest, electron-builder `extraResources` (`resources/recording-engine/fraglight-engine.exe`), release workflow build step and dedicated sidecar CI workflow; licence notices updated. No runtime download.
-- [ ] Migrate Watch/Practice/scenario/training sessions to the sidecar (or shared engine module) so only one process owns HLAE/CS2; retire `hlae.js` session driver except install/version helpers. This is a separate follow-up, not part of the packaging slice.
+- [ ] Migrate Watch/Practice/scenario/training sessions to the sidecar (or shared engine module) so only one process owns HLAE/CS2; retire `hlae.js` session driver except install/version helpers. This is a separate follow-up, not part of the packaging slice. **Phase A (implemented):** single-owner guard `cs2Ownership.js` + shared `hlaeSession.js` driver/manager (`HlaeSession`, `Cs2SessionManager`), `hlae.js` reduced to install/version helpers, awaited viewer stop before recording, asset-update ownership guard. **Phase B (deferred):** sidecar `session.*` protocol migration (not implemented; waits for Windows/HLAE validation).
+
+## Single-owner session seam (Slice 5 follow-up Phase A implemented)
+
+DemoLab's remaining non-recording HLAE sessions are now separated from HLAE install/version helpers and share one owner guard, without introducing the sidecar session protocol yet:
+
+- `src/lib/hlae.js` is reduced to install/version/`cs2Pids`/`FFMPEG_OPTS` and pinned-release helpers (`hlaeFiles`, `hlaeVersion`, `missingFiles`, `isInstalled`, `latestRelease`, `installRelease`, `bundledArchive`, `archiveName`, `verifiedArchive`, `cmpVersion`, `PINNED_RELEASE`). It no longer contains `HlaeSession`, net/socket console code or session imports; `hlae:check`/`hlae:update` asset fallback keeps using these helpers.
+- `src/lib/hlaeSession.js` owns the former `HlaeSession` driver unchanged (Windows-only guard + missing-files check, `-customLoader -noGui -autoStart ...` launch args, `ffmpeg.ini`, port reuse, connect/retry with timeout, `buf`/`seen`/`mark`/`since`/`waitFor`/`query`, `quit` with `taskkill` fallback for only the original PIDs). It is injectable (`platform`, `spawn`, `execFileSync`, `net`, `sleep`, `now`, `pids`, `missingFiles`, `startTimeoutMs`, `startPollMs`) so Linux tests can exercise launch/reuse/query/disconnect/quit. Pure `buildLaunchArgs`/`buildHlaeCmdLine`, `loadMap`, watch/practice command builders (`prepareWatchCommands`, `preparePracticeLoadCommands`, `preparePracticeServerCommands`, `preparePracticeGotoCommands`, `PRACTICE`, `GIVE`) live here too. `Cs2SessionManager` (`ViewerSession`) owns `{ session, demo, map }` with lazy `session()` (startup wait + spec-lock script), awaited `stop({ timeoutMs })`, `invalidate()`, `isActive()`, `isBusy()`.
+- `src/lib/cs2Ownership.js` is a pure single-owner state machine with modes `idle | watch | practice | training | scenarioRecord | recording | assetUpdate` and explicit `claim`/`release`/`assert` transitions; no two owners can overlap. Main wires it as: `record:start` rejects active training/scenario recording, claims `recording`, awaits `sessions.stop({ timeoutMs: 1500 })` (best-effort log) before the sidecar starts (keeping `closeRunningCs2: true` as the sidecar backstop), and releases in finally; `demo:watch` rejects training/recording/watching/practice and claims `watch`; `practice:goto` rejects training/recording/watching and claims `practice`; training and scenario recording reject any other owner and are mutually exclusive (`training` / `scenarioRecord`); explicit asset updates claim `assetUpdate` through the asset bridge plus the `hlae.cs2Pids()` secondary safety; `env:get`, storage status, `isGameRunning` and the asset bridge's `getCs2Running` all derive from `isCs2Running()` (owner state + active viewer session + `hlae.cs2Pids()`). F3/practice close, `finishNow`, scenario close and `window-all-closed` use the manager's awaited `stop`.
+- Training/scenario flows still use the existing `training.js` session interface (`send`/`buf`/`seen`/`since`/`sock`/`quit` unchanged); `demoRef` remains for Watch in Phase A. Tests: `tests/hlae-session.test.js` and `tests/cs2-ownership.test.js`; `tests/hlae-shutdown.test.js` targets the new module; `tests/hlae-pin.test.js` asserts `hlae.js` no longer contains the session/net driver.
+- **Deferred Phase B:** the sidecar `session.*` protocol is not implemented and not part of protocol v1. Watch/Practice/training/scenario still use the DemoLab HLAE console session through `hlaeSession.js`; migrating them to the sidecar process (or an explicit shared engine session module) waits for Windows/HLAE runtime validation.
 
 ## Sidecar packaging and CI (Slice 5 implemented)
 
