@@ -67,7 +67,7 @@ Test all built-in camera modes on a kill clip with known space around the body, 
 
 - [ ] Cancel during HLAE playback, during a camera insert, during slow-mo capture, and between multi-pass clips: sidecar emits one terminal `record.cancelled` (or cancelled error) and no extra terminal event; CS2/HLAE/ffmpeg processes exit; temp camera/config/part files and run work dir clean up as expected.
 - [ ] Close app/`shutdown` while recording: active run stops, terminal event/log is emitted if stdout is alive, stdin close exits sidecar, and no orphan HLAE/CS2/ffmpeg processes remain.
-- [ ] Ownership guard: start recording while Watch/Practice/training is active and vice versa; verify single-owner conflict messages and no sidecar migration behavior expected (Watch/Practice/training/scenario remain on `hlaeSession.js`).
+- [ ] Recording ownership sanity: if a Watch/Practice viewer session is left open, starting a highlight recording should stop it via the existing ownership guard; Watch/Practice/training/scenario behavior itself is out of scope and does not need deeper validation.
 
 ## 7. Explicit asset management
 

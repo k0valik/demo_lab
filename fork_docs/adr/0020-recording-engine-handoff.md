@@ -12,7 +12,7 @@ Maintaining a second, parallel recorder in DemoLab would duplicate HLAE/CS2 orch
 
 ## Decision
 
-1. **One recording engine.** All highlight recording/direction is delegated to a native sidecar built from the `k0vaclanker/FragLight` fork. DemoLab does not keep a second HLAE recording implementation. `src/lib/recorder.js`'s HLAE recording path is removed in favour of the sidecar adapter; `hlae.js` remains only for HLAE installation/version/pinned-archive helpers and non-recording HLAE sessions (Watch/Practice/scenario/training) until those migrate too.
+1. **One recording engine.** All highlight recording/direction is delegated to a native sidecar built from the `k0vaclanker/FragLight` fork. DemoLab does not keep a second HLAE recording implementation. `src/lib/recorder.js`'s HLAE recording path is removed in favour of the sidecar adapter; `hlae.js` remains only for HLAE installation/version/pinned-archive helpers; non-recording HLAE sessions (Watch/Practice/scenario/training) stay on DemoLab's existing `hlaeSession.js` implementation as-is (no sidecar `session.*` migration).
 2. **DemoLab owns the workflow; the sidecar owns the recording engine.**
    - DemoLab/Electron owns: review/candidate detection, job construction, clip timing/preflight, queue UI, settings, localization, CS2/HLAE/FFmpeg path discovery, pinned downloads, library metadata, output naming, target-MB encoding, thumbnails and sharing/export.
    - The sidecar owns: HLAE/CS2 process lifecycle during a render, demo-path preparation for `playdemo`, `mirv_cmd`/`mirv_streams`/camera-path config generation, POV targeting/locking, recording execution, camera/effect implementation and ffmpeg post-processing/effects, cancellation and progress reporting.
@@ -33,3 +33,8 @@ Maintaining a second, parallel recorder in DemoLab would duplicate HLAE/CS2 orch
 - [`recording-engine.md`](../recording-engine.md) — contracts, parity checklist and implementation slices.
 - [`clip-camera-presets.md`](../clip-camera-presets.md) — camera-preset UX/design notes.
 - [`references.md`](../references.md) — FragLight/SourceMVM prior-art provenance and licences.
+
+
+## Addendum (2026-12-24): non-recording sessions stay in DemoLab; Phase B dropped
+
+The former Phase B plan to migrate Watch/Practice/training/scenario HLAE lifecycle to the sidecar `session.*` protocol is **dropped/out of scope**. Those low-use inherited flows keep their existing DemoLab `hlaeSession.js` implementation unchanged and are not a validation target. The Phase A single-owner guard (`cs2Ownership.js`) remains only to prevent CS2 ownership conflicts while highlight recording runs. Active development focus is demo parsing/intelligence, highlight creation/review/queueing, recording through the sidecar, preparing highlight clips for post-processing/editing, and coherent UI/UX.
