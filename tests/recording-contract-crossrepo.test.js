@@ -1,0 +1,79 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  EFFECT_KEYS,
+  EFFECT_FIELDS,
+  HUD_MODES,
+  FLASH_COLORS,
+  VOICE_MODES,
+  CAMERA_FIELDS,
+  CAMERA_MODES,
+  CAMERA_ANCHORS,
+  CAMERA_TARGETS,
+  EASINGS
+} = require('../src/lib/recordingPresets');
+const { compareContract, EXPECTED_METHODS } = require('../scripts/check-fraglight-contract');
+const PIN = require('../vendor/fraglight/PIN.json');
+
+function rustArray(name, values) {
+  return `pub const ${name}: [&str; ${values.length}] = [${values.map(value => JSON.stringify(value)).join(', ')}];`;
+}
+
+function syntheticSidecar() {
+  const presetSource = [
+    rustArray('HUD_MODES', HUD_MODES),
+    rustArray('FLASH_COLORS', FLASH_COLORS),
+    rustArray('VOICE_MODES', VOICE_MODES),
+    `fn as_fov(v: u64) -> Option<u32> { (${EFFECT_FIELDS.fov.min}..=${EFFECT_FIELDS.fov.max}).contains(&v).then_some(v as u32) }`,
+    ...EFFECT_KEYS.map(key => `if let Some(v) = bag.get("${key}") { let _ = v; }`)
+  ].join('\n');
+  const cameraLines = [
+    rustArray('CAMERA_MODES', CAMERA_MODES),
+    rustArray('CAMERA_ANCHORS', CAMERA_ANCHORS),
+    rustArray('CAMERA_TARGETS', CAMERA_TARGETS),
+    rustArray('CAMERA_EASINGS', EASINGS)
+  ];
+  for (const [key, spec] of Object.entries(CAMERA_FIELDS)) {
+    if (spec.type === 'number') {
+      cameraLines.push(`clamped_number(bag.get("${key}"), ${spec.min}, ${spec.max}, ${spec.min});`);
+    }
+  }
+  const protocolSource = [
+    `pub const PROTOCOL_VERSION: u32 = ${PIN.protocol};`,
+    'pub const ENGINE_NAME: &str = "fraglight-sidecar";',
+    `pub const ENGINE_VERSION: &str = "${PIN.version}";`,
+    rustArray('FEATURES', PIN.features)
+  ].join('\n');
+  const mainSource = EXPECTED_METHODS.map(method => `"${method}" => {}`).join('\n');
+  const readme = `Sidecar protocol ${PIN.protocol}\n${EXPECTED_METHODS.join('\n')}\n`;
+  return { presetSource, cameraSource: cameraLines.join('\n'), protocolSource, mainSource, readme };
+}
+
+test('cross-repo contract parser accepts matching sidecar source and reports drift', () => {
+  const source = syntheticSidecar();
+  const ok = compareContract({ pin: PIN, ...source });
+  assert.deepEqual(ok.differences, []);
+  assert.equal(ok.sideProtocol.protocol, PIN.protocol);
+  assert.deepEqual(ok.sideProtocol.features, PIN.features);
+
+  const badCamera = compareContract({
+    pin: PIN,
+    ...source,
+    cameraSource: source.cameraSource.replace('"orbit", ', '')
+  });
+  assert(badCamera.differences.some(item => item.startsWith('camera modes:')));
+
+  const badFeatures = compareContract({
+    pin: PIN,
+    ...source,
+    protocolSource: source.protocolSource.replace('"assets"', '"other"')
+  });
+  assert(badFeatures.differences.some(item => item.startsWith('features:')));
+
+  const missingDispatch = compareContract({
+    pin: PIN,
+    ...source,
+    mainSource: source.mainSource.replace('"shutdown"', '"exit"')
+  });
+  assert(missingDispatch.differences.includes('main.rs dispatch missing shutdown'));
+});

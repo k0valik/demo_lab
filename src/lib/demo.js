@@ -8,7 +8,7 @@ const parser = require('./parserAdapter');
 const { checkParseHealth } = require('./parseHealth');
 const { normalizeUserId } = require('./playerIdentity');
 
-const DATA_VERSION = 4;
+const DATA_VERSION = 5;
 const TEAM_LETTER = { 2: 'T', 3: 'CT' };
 const GRENADES = {
   smokegrenade_detonate: 'smoke',
@@ -45,6 +45,7 @@ function extractDemo(file) {
       'bomb_dropped',
       'bomb_pickup',
       'bullet_damage',
+      'fire_bullets',
       ...Object.keys(GRENADES),
       ...Object.keys(EXPIRES)
     ],
@@ -255,7 +256,8 @@ function extractDemo(file) {
   // Valve's bullet_damage event carries per-shot facts (inflicted by the client, so only raw
   // evidence for now): attack/render tick, shoot angles, inaccuracy components, recoil index,
   // penetrated surfaces, scope/air state and distance. Compact rows, kept separate from kills so
-  // shot-to-damage correlation can be recomputed at analysis time.
+  // shot-to-damage correlation can be recomputed at analysis time. Tested CS2 GOTV demos do not
+  // carry this CS:GO-era event (see fire_bullets below); keep extracting it when present.
   const r2 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
   const bulletDamage = live
     .filter(e => e.event_name === 'bullet_damage')
@@ -277,6 +279,31 @@ function extractDemo(file) {
     }))
     .filter(b => b.round !== null && b.attacker && b.victim);
 
+  // CS2 server `fire_bullets` event: per-shot firing facts actually present in tested GOTV demos
+  // (2444/2731/3073 rows on the three ESL demos vs zero `bullet_damage`). Only emitted fields are
+  // stored; no victim/penetration/distance/inaccuracy components are invented.
+  const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const fireBullets = live
+    .filter(e => e.event_name === 'fire_bullets')
+    .map(e => ({
+      tick: e.tick,
+      round: roundOf(e.tick),
+      attacker: sid(e.user_steamid),
+      weaponId: num(e.weapon_id),
+      itemDefIndex: num(e.item_def_index),
+      mode: num(e.mode),
+      attackType: num(e.attack_type),
+      numBulletsRemaining: num(e.num_bullets_remaining),
+      shootAng: [r2(e.angles_x), r2(e.angles_y), r2(e.angles_z)],
+      origin: [r1(e.origin_x), r1(e.origin_y), r1(e.origin_z)],
+      inaccuracy: r2(e.inaccuracy),
+      spread: r2(e.spread),
+      recoil: r2(e.recoil_index),
+      inAir: typeof e.player_inair === 'boolean' ? e.player_inair : null,
+      scoped: typeof e.player_scoped === 'boolean' ? e.player_scoped : null
+    }))
+    .filter(b => b.round !== null && b.attacker);
+
   const core = {
     version: DATA_VERSION,
     map: header.map,
@@ -292,7 +319,7 @@ function extractDemo(file) {
     rounds,
     kills
   };
-  const eventData = { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb, bulletDamage };
+  const eventData = { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb, bulletDamage, fireBullets };
   return { core, events: eventData, health: checkParseHealth({ header, rawEvents: live, core, events: eventData }) };
 }
 

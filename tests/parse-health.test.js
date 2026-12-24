@@ -21,7 +21,8 @@ function healthy() {
       { event_name: 'round_end', tick: 900, winner: 'CT' },
       { event_name: 'player_death', tick: 500, user_steamid: '2', attacker_steamid: '1', weapon: 'ak47' },
       { event_name: 'player_hurt', tick: 450, user_steamid: '2', dmg_health: 100 },
-      { event_name: 'weapon_fire', tick: 440, user_steamid: '1', weapon: 'weapon_ak47' }
+      { event_name: 'weapon_fire', tick: 440, user_steamid: '1', weapon: 'weapon_ak47' },
+      { event_name: 'fire_bullets', tick: 440, user_steamid: '1', weapon_id: 1 }
     ],
     core: {
       players: [{ steamid: '1', name: 'A' }],
@@ -45,7 +46,8 @@ function healthy() {
       blinds: [],
       grenades: [],
       bomb: [],
-      bulletDamage: []
+      bulletDamage: [],
+      fireBullets: [{}]
     }
   };
 }
@@ -77,7 +79,8 @@ test('flags missing core facts and extracted event arrays', () => {
     'throws',
     'blinds',
     'grenades',
-    'bomb'
+    'bomb',
+    'fireBullets'
   ]);
 });
 
@@ -111,13 +114,23 @@ test('flags missing events and silently renamed event fields', () => {
   );
 });
 
-test('flags extracted damage and shots when raw combat events exist', () => {
+test('flags extracted damage, shots and fire_bullets when raw combat events exist', () => {
   const fixture = healthy();
-  const events = { ...fixture.events, damage: [], shots: [] };
+  const events = { ...fixture.events, damage: [], shots: [], fireBullets: [] };
   const result = checkParseHealth({ header: fixture.header, rawEvents: fixture.rawEvents, core: fixture.core, events });
   const codes = result.issues.map(issue => issue.code);
   assert(codes.includes('no_damage'));
   assert(codes.includes('no_shots'));
+  assert(codes.includes('no_fire_bullets'));
+});
+
+test('expected CS2 GOTV event gaps (player_blind, bullet_damage) are not health issues', () => {
+  const fixture = healthy();
+  const rawEvents = fixture.rawEvents.filter(event => event.event_name !== 'player_blind' && event.event_name !== 'bullet_damage');
+  const events = { ...fixture.events, blinds: [], bulletDamage: [] };
+  const result = checkParseHealth({ header: fixture.header, rawEvents, core: fixture.core, events });
+  assert.equal(result.level, 'ok');
+  assert.deepEqual(result.issues, []);
 });
 
 test('builds a deduplicated main-process health state from failures and warnings', () => {
@@ -158,7 +171,7 @@ test('DemoStore persists health warnings per parser build and clears them on rew
   try {
     const store = new DemoStore(dir, 3, 'build-a');
     const core = { version: 3, map: 'de_test', players: [], rounds: [], kills: [] };
-    const events = { version: 3, damage: [], shots: [], throws: [], blinds: [], grenades: [], bomb: [], bulletDamage: [] };
+    const events = { version: 3, damage: [], shots: [], throws: [], blinds: [], grenades: [], bomb: [], bulletDamage: [], fireBullets: [] };
     store.write('demo-1', {
       core,
       events,

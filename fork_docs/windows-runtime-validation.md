@@ -1,0 +1,90 @@
+# Windows / HLAE runtime validation checklist (4D)
+
+Status: **drafted 2026-12-24, pending, not executed.** No Windows, CS2, HLAE, GPU capture or interactive desktop was available. Everything below is a manual Windows 10/11 pass for the deferred real runtime; static/unit/CI coverage and the local Linux real-demo harness (`scripts/validate-recording-demo.js`) are separate.
+
+Scope: packed/unpacked app, Highlight studio → recording sidecar queue, POV + per-clip effect/camera presets, asset management, helper packaging, cancellation/recovery. Watch/Practice/training/scenario stay on DemoLab's existing `hlaeSession.js` implementation — the former Phase B sidecar `session.*` migration is dropped/out of scope and is not validated here.
+
+## Evidence to keep for every run
+
+- App build + running commit/tag, `app.getPath('userData')`, `outputDir`, demo filename/SHA-256 (do not upload real demos), map, round/clip IDs and chosen preset JSON/IDs.
+- `record:start` request JSON from logs (redact SteamID/account paths if sharing), sidecar `hello` result/version, sidecar stderr/stdout protocol lines (`record.progress`/`record.log`/`record.warning`/terminal event), and timestamps.
+- HLAE/CS2 executable + reported versions, launch arguments (`-insecure`), CS2 patch/build, GPU/driver, encoder selected by FFmpeg, and `ffmpeg -version`.
+- Resulting clip paths/sizes/durations, probe output, thumbnails, library metadata (`presetId`, `presetVersion`, `presetEffects`, `presetCamera`, `cameraPlan`), plus screenshots of the recording queue/director and Settings asset status. Note every warning/ERROR and whether it fell back to POV/full HUD.
+
+## 1. Launch and packaging
+
+- [ ] Run the **unpacked** Linux/Windows source or `--dir` build on Windows with real Steam/CS2 paths; verify Settings capability flags, parser health, and no unexpected network calls.
+- [ ] Install and run the **packed** Windows NSIS build from a GitHub Release; verify `resources/recording-engine/` (`fraglight-engine.exe`, `LICENSE`, `manifest.json`, `pov/AfxHookSource2.dll` + `LICENSE-HLAE.txt`/README/patch), `resources/recording-helper/` (Node `22.12.0`, `scripts/hud.cjs`, parser shim/binary, licenses, manifest), bundled HLAE archive and FFmpeg are present and verified.
+- [ ] Confirm the sidecar executable resolves from the packaged resources with `hello` reporting protocol `1`, engine `fraglight-sidecar`, version matching `vendor/fraglight/PIN.json`, and features `record`, `autoStart`, `pov-target`, `assets`.
+- [ ] Confirm no runtime asset downloads happen just by launching or opening Highlights; network is only touched by explicit Check/Update actions.
+
+## 2. HLAE / CS2 launch and POV lock
+
+- [ ] Confirm HLAE `v2.193.2` checks complete (bundled archive/managed install) and that HLAE accepts `-insecure`, `-game csgo` / `cs2.exe` arguments and the demo path with spaces/Unicode; no demo is copied/modified (`fixDemo:false`, demo stays in place).
+- [ ] Start a queue recording and verify HLAE launches, demo plays, `spec_mode` is set, `mirv_script_spec_lock.js` loads, `spec_player <numeric slot>` targets the intended player (including special-character names), and the lock is re-issued/held for POV clips.
+- [ ] Test a second queued clip/player: spec lock moves to the new controller slot and does not leak the previous slot; next clip re-issues the lock after seek.
+- [ ] Watch for CS2/HLAE version mismatch or injection errors; log the exact collision/launch failure (this is the main post-CS2-update break risk).
+
+## 3. Queue recording and presets/effects
+
+Run at least one multi-clip queue on a real demo with a known kill; verify each item separately and in combination where practical.
+
+- [ ] Queue flow: Highlight studio candidates → queue → Recording director preset selection/default/apply-to-all → Record queue → clip library entries, thumbnails, durations, filenames/fit/target MB behavior, kill metadata/timestamps, and clip sharing/export metadata still match candidates.
+- [ ] `slowmo`: 3x capture + post slow-motion around kill ticks is smooth and aligned (no frozen/dropped segment, audio remains in sync).
+- [ ] `damage`: hit overlay appears with real damage numbers from `events.damage` on the highlighted attacker; check a clip where cached events were unavailable (warn + empty overlay, run still succeeds).
+- [ ] `xray`: X-ray only during intended clip/post behavior and restores afterward.
+- [ ] HUD `full` and `killfeed`: deathnotices/HUD visibility per preset; no leftover HUD suppression in the next clip.
+- [ ] HUD `match` + `keys`: helper is found/packaged at runtime; HUD/key overlay frames match real 64-tick demo timing (note hardcoded 1:55 round timer assumptions), helper warnings/fallback are visible, and POV-only clips still work without the helper.
+- [ ] HUD `game`: patched `res/pov` hook loads; game HUD renders as in-game; verify missing/mismatched hook (delete one file in a test copy / tamper manifest) warns and degrades to `full` HUD.
+- [ ] `camVictim` victim replay: victim slot/POV replay is recorded for real victims; test missing/unknown victim fallback warning.
+- [ ] Optional `replayVoice`/`reveal` audio: victim replay audio/voice masking works if the feature is enabled; otherwise document skipped/optional with reason.
+- [ ] `flashColor`/kill flash, `hsZoom`, `editFx`, and `fov` override: visible, bounded, restored after the effect, and do not leak into following clips.
+- [ ] `voice`/`voiceTail`: team/enemy masks and post-round reaction tail behave; last-round/missing next-round metadata warns and skips the tail instead of inventing timing.
+
+## 4. Camera presets and pass planning (Slice 4D)
+
+Test all built-in camera modes on a kill clip with known space around the body, then custom presets, at 1920×1080/60 fps (and one non-default aspect/resolution if practical).
+
+- [ ] `death-orbit` (`orbit`, victim-death): camera pulls out/orbits victim body, `mirv_campath` XML loads, orbit direction/degrees, distance/height, `fovStart`→`fovEnd`, easing and start delay match the preset; campath XML paths with spaces/Unicode work.
+- [ ] `death-pan` (`pan`): yaw offset/pan degrees/easing/FOV ramp match; no clipping through nearby walls beyond current no-collision limitation (record where geometry collision would matter).
+- [ ] `kill-zoom` (`zoom`): anchor last-kill, FOV/zoom ramp ends cleanly, POV/spectator restores after insert.
+- [ ] `static-angle` (`static`): fixed framing around victim death, no unwanted movement, FOV/easing correct.
+- [ ] `killer-chase` (`chase`): killer track/keyframes follow the killer, speed/easing/distance/height bounded, no jump at anchor; POV spec lock is released/reasserted correctly around the cut.
+- [ ] Timing/lifecycle: insert cut happens at the planned tick, HUD/viewmodel/spec-lock suppression during cinematic and restoration after; core `mirv_fov` restore works; `rec_mult` gives enough frames for slow-mo inserts; next clip/round starts clean.
+- [ ] Forward-only pass planner: adjacent/overlapping clips trigger pass reloads (`part_NN` ordering matches flat request order), clips are rendered from forward `playdemo`/seek paths, and no stale state carries between passes.
+- [ ] Round-end / respawn / last-round clamping: camera windows clamp before next round live/round end; last-round respawn/tail fails soft to POV with a warning (never invents next round), including `target-death` lookups from clip/core kills.
+- [ ] Cached geometry: with a compatible `<userData>/geometry/<map>.mesh`, run still works and `cameraPlan.geometryUsed` reflects readability (no mesh collision/occlusion filtering expected yet); without the mesh, no download is attempted and POV fallback/warnings are clear.
+- [ ] Request/library metadata records `presetCamera`, `cameraPlan` (mode/anchor/window/fov/takeMode/fallback/planHash/warnings) and tolerates missing camera metadata.
+
+## 5. Raw takes and failure preservation
+
+- [ ] `keepRaw: false`: successful run finalizes clips into output/library and cleans the run `workDir` (no leftover parts/temp).
+- [ ] `keepRaw: true`: `workDir/raw/take_NN` are preserved on success and moved to `outputDir/_raw/<runId>`; verify placement/cleanup.
+- [ ] Simulate partial missing sidecar output (remove/corrupt one `part_NN` or return a missing clip `file`): valid clips still finalize/report, failed clips are reported distinctly in `record.warning`/run status, and the entire `workDir` (parts/raw) is preserved for inspection/retry; `discard()`/explicit cleanup works.
+- [ ] Simulate finalization/ffmpeg failure: work dir/raw is preserved, no false success, retry/sharing/library state remains consistent.
+
+## 6. Cancel and shutdown cleanup
+
+- [ ] Cancel during HLAE playback, during a camera insert, during slow-mo capture, and between multi-pass clips: sidecar emits one terminal `record.cancelled` (or cancelled error) and no extra terminal event; CS2/HLAE/ffmpeg processes exit; temp camera/config/part files and run work dir clean up as expected.
+- [ ] Close app/`shutdown` while recording: active run stops, terminal event/log is emitted if stdout is alive, stdin close exits sidecar, and no orphan HLAE/CS2/ffmpeg processes remain.
+- [ ] Ownership guard: start recording while Watch/Practice/training is active and vice versa; verify single-owner conflict messages and no sidecar migration behavior expected (Watch/Practice/training/scenario remain on `hlaeSession.js`).
+
+## 7. Explicit asset management
+
+- [ ] Settings → Recording/Output shows HLAE and FFmpeg status (installed/version/path/source/usable), managed-folder hints, POV hook availability, and localized EN/HU labels/errors.
+- [ ] `assets.check` for HLAE probes the official upstream release and returns current/verified digest; for FFmpeg compares against the pinned manifest without network; per-asset errors show without failing the other asset.
+- [ ] After a simulated CS2/HLAE break, run explicit HLAE update: progress/log events display, verification succeeds, managed `<userData>/hlae` replaces baseline, path re-resolution picks it up, and recording still launches after CS2 restart.
+- [ ] Explicit FFmpeg update/download: progress/log, pinned version metadata (`clipforge_version.txt`), managed `<userData>/ffmpeg/bin/ffmpeg.exe`, license retained, no writes outside managed roots when custom `hlaeDir`/`ffmpegPath` overrides are set.
+- [ ] Partial/failed update (`asset=all` with one failure or injected network/checksum failure): UI surfaces partial failure distinctly (`failed:[{asset,error}]`), does not claim full success, preserves working baseline, and `busy` guard refuses update during active recording/CS2.
+- [ ] POV hash mismatch: tamper `resources/recording-engine/pov/AfxHookSource2.dll` or staged manifest; verify update/status detects mismatch/fails verification and recording warns/falls back instead of silently using the bad hook.
+
+## 8. Helper staging/packaging
+
+- [ ] Staged helper manifest matches pinned Node `22.12.0`, FragLight `scripts/hud.cjs` SHA-256, parser shim/binary and licenses; `resolveRecordingHelperInfo` finds packaged/`DEMOLAB_RECORDING_HELPER_DIR`/settings paths.
+- [ ] Missing/invalid helper: `record:start` logs fallback, `hud:"match"`/`keys` warn and degrade, POV-only and `fixDemo:false` remain unaffected.
+- [ ] Run `hud.cjs` against a real demo on the Windows host and compare sampled HUD/key frames with in-game playback; record any 64-tick/round-timer drift.
+
+## 9. Final sign-off notes
+
+- [ ] Record pass/fail per section, unresolved warnings, fallback behavior observed, and any follow-up bug IDs/commits in `fork_docs/TODO.md`.
+- [ ] Re-run `pnpm check`, `node scripts/validate-recording-demo.js` (with local demo paths), and `node scripts/check-fraglight-contract.js --dir <pinned FragLight checkout>` on the host used.

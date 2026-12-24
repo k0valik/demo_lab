@@ -11,6 +11,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`highlight-pipeline.md`](highlight-pipeline.md) — raw facts → derived signals → moment/sequence candidates → clip segments, team-wide roster generation, scoring/feedback design.
 - [`highlight-recommendation-design.md`](highlight-recommendation-design.md) — agreed design for moments, event-indexed state, evidence/confidence, ranking, soft coverage and the 25-moment evaluation set.
 - [`clip-camera-presets.md`](clip-camera-presets.md) — per-clip camera/death-cam/slow-motion presets: Slice 4A/4B/4C implementation notes, Slice 4D Windows/HLAE validation checklist and the HLAE/mirv-script constraints learned during POV targeting (`post-zoom` deferred).
+- [`windows-runtime-validation.md`](windows-runtime-validation.md) — pending manual Windows/CS2/HLAE validation checklist for packed/unpacked launch, recording queue, POV/spec lock, effects/camera presets (4D), keepRaw/failure preservation, cancel/shutdown, explicit asset updates and helper staging.
 - [`review-workflow.md`](review-workflow.md) — end-to-end friend workflow: local ingestion/archive, review UI, clip queue, DaVinci handoff.
 - [`replay-and-maps.md`](replay-and-maps.md) — 2D radar replay/map coverage, inherited 3D viewer status, geometry/visibility caveats.
 - [`architecture.md`](architecture.md) — brief map of the current codebase and runtime architecture.
