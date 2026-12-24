@@ -160,6 +160,11 @@ function createAssetBridge({
         engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
       );
       const result = normalizeStatusSources(rawResult);
+      if (Array.isArray(result?.failed) && result.failed.length) {
+        for (const item of result.failed) {
+          log('asset update partial failure:', item?.asset || asset, item?.error || 'unknown error');
+        }
+      }
       refreshFfmpeg();
       const refreshed = await status().catch(error => {
         log('asset status refresh failed:', error.message);

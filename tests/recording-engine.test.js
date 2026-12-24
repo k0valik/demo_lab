@@ -85,7 +85,7 @@ test('buildRecordingRequest maps options, paths, players, segments and kill meta
       round: 4,
       title: 'Clutch',
       duration: 2,
-      tickrate: 128,
+      tickrate: 64,
       segments: [{ start: 200, end: 400 }],
       kills: [{ tick: 300, victim: 'Victim 3', weapon: 'AWP', headshot: false }]
     }
@@ -153,7 +153,7 @@ test('buildRecordingRequest maps options, paths, players, segments and kill meta
   for (const clip of jobA.clips) assert.deepEqual(clip.preset, { id: 'pov-only', effects: {} });
 
   assert.equal(jobB.id, 'job-2');
-  assert.equal(jobB.tickrate, 128);
+  assert.equal(jobB.tickrate, 64);
   assert.deepEqual(jobB.player, {
     steamid: '76561198000000000',
     name: 'Second Player',

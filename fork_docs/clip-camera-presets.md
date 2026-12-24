@@ -1,6 +1,6 @@
 # Clip camera presets and post-kill cinematics
 
-Status: **Slice 4A/4B/4C implemented (2026-12-24); 4D Windows/HLAE validation pending. `post-zoom` is removed/deferred from the DemoLab whitelist/editor and is pending sidecar align on the next FragLight pin bump.** The earlier effect-only per-clip presets (Slice 3: victim POV replay, HUD, slow-mo, kill flash, headshot zoom, voice/tail, FOV) are implemented through the FragLight-fork sidecar (`recordingPresets.js` + Recording director). This document records the friend request, the proposed camera design, and the HLAE/mirv-script constraints learned while fixing clip POV targeting. Static-first per ADR-0017: Windows CS2/HLAE behavior below must be validated before relying on it.
+Status: **Slice 4A/4B/4C implemented (2026-12-24); 4D Windows/HLAE validation pending. `post-zoom` is removed/deferred from both the DemoLab whitelist/editor and the pinned sidecar contract (`727a0b1`); implementation is deferred.** The earlier effect-only per-clip presets (Slice 3: victim POV replay, HUD, slow-mo, kill flash, headshot zoom, voice/tail, FOV) are implemented through the FragLight-fork sidecar (`recordingPresets.js` + Recording director). This document records the friend request, the proposed camera design, and the HLAE/mirv-script constraints learned while fixing clip POV targeting. Static-first per ADR-0017: Windows CS2/HLAE behavior below must be validated before relying on it.
 
 ## Refined Slice 4 plan (2026-12-24)
 
@@ -74,7 +74,7 @@ Useful axes:
   - `victim-pov` / `killer-pov` — a second player's POV at the same event;
   - `death` / `chase` — CS2 third-person/death-follow style camera;
   - `free` / `orbit` / `pan` — camera path around/from a world position, generated from demo track/snapshot data;
-  - `post-zoom` — deferred/not implemented; removed from the DemoLab whitelist/editor and expected to be dropped sidecar-side on the next FragLight pin bump.
+  - `post-zoom` — deferred/not implemented; removed from both the DemoLab whitelist/editor and the pinned sidecar contract (`727a0b1`).
 - **Effects:** slow motion (post-ffmpeg first; in-engine timescale later only if needed), zoom/FOV ramp, fade/dip transitions, optional audio fade.
 - **Preset scopes:**
   - **Parametric/built-in:** reusable anywhere because offsets are relative to an event and resolved from demo facts;

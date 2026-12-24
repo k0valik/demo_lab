@@ -268,13 +268,15 @@ const RecordingAssets = (() => {
       return h('div', { class: 'ctl' }, h('span', { class: 'pill' }, tr('recordingAssets.pov_unknown')));
     }
     const available = !!pov.available;
+    const warning = pov.warning ? String(pov.warning) : '';
     return h(
       'div',
       { class: 'ctl' },
       h('span', { class: `pill ${available ? 'ok' : 'bad'}` }, tr(available ? 'recordingAssets.pov_available' : 'recordingAssets.pov_missing')),
       pov.path
         ? h('span', { class: 'mono', style: { flex: '1 1 100%', minWidth: '0', overflowWrap: 'anywhere' } }, String(pov.path))
-        : null
+        : null,
+      warning ? h('div', { class: 'hint' }, tr('recordingAssets.pov_warning', { warning })) : null
     );
   }
 
@@ -370,7 +372,18 @@ const RecordingAssets = (() => {
         result?.ffmpeg?.version ||
         '';
       const skipped = Array.isArray(result?.skipped) && result.skipped.includes(asset);
-      if (asset === 'hlae') {
+      const failed = Array.isArray(result?.failed)
+        ? result.failed.filter(item => item && typeof item === 'object')
+        : [];
+      if (failed.length) {
+        // Sidecar partial "all" updates return ok:true with per-asset failures; show the failure
+        // instead of a success toast so updated assets are not mistaken for a full success.
+        state.assetUpdateErrorAsset = failed[0].asset || asset;
+        state.assetUpdateError = failed
+          .map(item => `${item.asset || asset}: ${item.error || 'update failed'}`)
+          .join('; ');
+        toast(tr('recordingAssets.update_failed_var', { error: state.assetUpdateError }), 'error');
+      } else if (asset === 'hlae') {
         toast(
           skipped
             ? tr('recordingAssets.hlae_up_to_date')

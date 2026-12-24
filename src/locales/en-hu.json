@@ -12934,6 +12934,10 @@
       "en": "Missing",
       "hu": "Hiányzik"
     },
+    "pov_warning": {
+      "en": "Game HUD hook warning: {warning}",
+      "hu": "Játék HUD hook figyelmeztetés: {warning}"
+    },
     "hlae_updated_to_var": {
       "en": "HLAE updated to {version}",
       "hu": "HLAE frissítve: {version}"

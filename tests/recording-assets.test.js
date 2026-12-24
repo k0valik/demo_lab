@@ -975,6 +975,79 @@ test('recording asset UI reports already up to date and custom source paths from
   assert.equal(state.assetCheck.ffmpeg.updateAvailable, false);
 });
 
+test('recording asset UI surfaces pov hook warning and partial update failures', async () => {
+  const mounted = mountRecordingAssetsUi({
+    api: {
+      async assetsStatus() {
+        return {
+          assetsDir: '/managed',
+          ffmpeg: { path: '/managed/ffmpeg/bin/ffmpeg.exe', installed: true, version: 'N-1', source: 'managed', usable: true },
+          pov: { available: false, path: '/pov/AfxHookSource2.dll', warning: 'pov hook checksum mismatch' }
+        };
+      },
+      async assetsUpdate() {
+        return {
+          assetsDir: '/managed',
+          hlae: { dir: '/managed/hlae', path: '/managed/hlae/HLAE.exe', installed: true, version: 'v2.193.2', source: 'managed', usable: true },
+          ffmpeg: { path: '/managed/ffmpeg/bin/ffmpeg.exe', installed: true, version: 'N-1', source: 'managed', usable: true },
+          updated: ['hlae'],
+          skipped: [],
+          failed: [{ asset: 'ffmpeg', error: 'checksum mismatch' }]
+        };
+      }
+    },
+    state: {
+      assetCheck: { ffmpeg: { current: 'N-1', latest: 'N-2', updateAvailable: true } },
+      assets: { pov: { available: true, path: '/pov/AfxHookSource2.dll', warning: 'runtime checksum mismatch' } }
+    }
+  });
+  const { ui, state, toasts, text, button } = mounted;
+  assert.match(text(ui.povHookCtl()), /Játék HUD hook figyelmeztetés: runtime checksum mismatch/);
+  const updateBtn = button(ui.ffmpegAssetCtl(), 'Frissítés: N-2');
+  assert.ok(updateBtn);
+  await updateBtn.attrs.onclick();
+  assert.equal(toasts.at(-1).kind, 'error');
+  assert.match(toasts.at(-1).msg, /ffmpeg: checksum mismatch/);
+  assert.equal(state.assetUpdateErrorAsset, 'ffmpeg');
+  assert.match(state.assetUpdateError, /checksum mismatch/);
+  assert.match(text(ui.ffmpegAssetCtl()), /Frissítés sikertelen: ffmpeg: checksum mismatch/);
+});
+
+test('asset bridge preserves and logs partial "all" asset update failures from the sidecar', async () => {
+  const logs = [];
+  const emitted = [];
+  const bridge = createAssetBridge({
+    getUserData: () => '/userdata',
+    getResourcesPath: () => '/resources',
+    getPlatform: () => 'linux',
+    repoRoot: '/repo',
+    getHlaeDir: () => '/userdata/hlae',
+    getFfmpegFound: () => '/userdata/ffmpeg/bin/ffmpeg',
+    log: (...args) => logs.push(args.join(' ')),
+    emit: (channel, payload) => emitted.push({ channel, payload }),
+    assetOps: {
+      async status() {
+        return { assetsDir: '/userdata', hlae: {}, ffmpeg: {}, pov: {} };
+      },
+      async update() {
+        return {
+          assetsDir: '/userdata',
+          hlae: { path: '/userdata/hlae/HLAE.exe', installed: true, version: 'v2.193.2', source: 'managed', usable: true },
+          ffmpeg: { path: '/userdata/ffmpeg/bin/ffmpeg', installed: false, version: null, source: 'unknown', usable: false },
+          updated: ['hlae'],
+          skipped: [],
+          failed: [{ asset: 'ffmpeg', error: 'checksum mismatch' }]
+        };
+      }
+    }
+  });
+  const result = await bridge.update({ asset: 'all' });
+  assert.deepEqual(result.updated, ['hlae']);
+  assert.deepEqual(result.failed, [{ asset: 'ffmpeg', error: 'checksum mismatch' }]);
+  assert(logs.some(line => /asset update partial failure: ffmpeg checksum mismatch/.test(line)));
+  assert(emitted.some(e => e.channel === 'assets:update' && e.payload.type === 'result' && Array.isArray(e.payload.result.failed)));
+});
+
 test('all recording-assets locale keys used by the UI exist with EN/HU text and matching placeholders', () => {
   const moduleSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-assets.js'), 'utf8');
   const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');

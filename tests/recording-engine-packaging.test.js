@@ -93,7 +93,7 @@ test('FragLight pin records exact fork revision, sidecar crate/binary, targets a
   assert.equal(PIN.repository, 'k0vaclanker/FragLight');
   assert.equal(PIN.source, 'https://github.com/k0vaclanker/FragLight');
   assert.match(PIN.commit, /^[0-9a-f]{40}$/);
-  assert.equal(PIN.commit, '12526347d4fc9c71725a3a9d3912dfcd71b94a3e');
+  assert.equal(PIN.commit, '727a0b100573780d9ab0f7b55e9649309d468195');
   assert.equal(PIN.version, '0.28.0');
   assert.equal(PIN.crate, 'fraglight-engine');
   assert.equal(PIN.workspaceMember, 'sidecar');

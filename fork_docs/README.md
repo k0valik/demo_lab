@@ -30,8 +30,8 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 ## Audit reports
 
 - [`reviews/2026-12-24-local-ci-validation-feasibility.md`](reviews/2026-12-24-local-ci-validation-feasibility.md) — what was validated locally with the three real ESL Pro League demos (cache/inferno/dust2) and what CI can/cannot cover without Windows/CS2/HLAE.
-- [`reviews/2026-12-24-fork-audit.md`](reviews/2026-12-24-fork-audit.md) — FragLight fork (`b2541b2..1252634`) handoff audit: verified claims, divergences/risks, test gaps.
-- [`reviews/2026-12-24-feature-audit.md`](reviews/2026-12-24-feature-audit.md) — DemoLab feature branch (`12ae248..7c29652`) handoff audit: verified claims, divergences/risks, test gaps.
+- [`reviews/2026-12-24-fork-audit.md`](reviews/2026-12-24-fork-audit.md) — FragLight fork (`b2541b2..1252634`) handoff audit: verified claims, divergences/risks, test gaps (findings addressed in `ca9544f..727a0b1`).
+- [`reviews/2026-12-24-feature-audit.md`](reviews/2026-12-24-feature-audit.md) — DemoLab feature branch (`12ae248..7c29652`) handoff audit: verified claims, divergences/risks, test gaps (findings addressed in `63690c6`/`9264b70` + `727a0b1` pin reconciliation).
 
 ## ADRs
 
