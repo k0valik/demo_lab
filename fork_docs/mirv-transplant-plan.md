@@ -418,6 +418,20 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
 
 ### Slice 5 — Expose existing FragLight GUI look options (recommended first; no new HLAE dependency)
 
+- **Status (implemented 2026-12-24; Windows/HLAE runtime validation deferred):** FragLight
+  `ff313ee2a5d8bd6001d293951bf3a5ceb4420367` adds `effects.v2` (protocol stays `1`) and per-clip
+  `potato`/`motionBlur`/`viewmodelFov` parser/request/core support (`sidecar/src/{preset,request,protocol}.rs`,
+  `core/src/rec/render.rs`); DemoLab integration commit `c659476` bumps `PRESET_VERSION` to `3`,
+  adds the whitelist/catalog/editor/summaries/EN-HU copy and built-ins `cinematic-pop`/`potato-pop`,
+  and fails early with localized `EFFECTS_V2_UNSUPPORTED` when active Slice 5 fields target a
+  sidecar lacking `effects.v2`. `node scripts/test.js`: 443 tests (441 pass, 2 environment-skipped);
+  `node scripts/check-fraglight-contract.js` matches sibling `FragLight @ ff313ee2` (18 effects,
+  15 camera fields, protocol `1`, features `record, autoStart, pov-target, assets, effects.v2`).
+  DemoLab CI run `51683800881` and Recording engine sidecar workflow run `51683800969` succeeded
+  for DemoLab `c659476` (workspace header `ff313ee` builds the Windows sidecar/helper and smoke-checks
+  `assets` + `effects.v2`; FragLight CI `51677518545` is green for `ff313ee`). The §5 Windows/HLAE
+  checklist (mixed potato cvar restore, blur capture FPS/disk/perf, viewmodelFov restore) remains
+  unchecked/deferred; no Windows runtime validation is claimed.
 - **Scope:** add `potato`, `motionBlur` (off/smooth/cinematic), `viewmodelFov` per-clip preset
   fields end-to-end (sidecar `PresetEffects`/`ClipFx`/core cfg/post, DemoLab whitelist/editor/
   summaries/catalog/locales/metadata, capability feature tag `effects.v2`, preset version 3,
@@ -426,12 +440,13 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
 - **Value:** high — immediately expands editing looks with bounded safe knobs and zero custom
   binary/runtime risk. **Effort:** low–medium. **Risk:** low–medium (capture FPS/disk/performance
   for blur; cvar restore for per-clip potato; needs 4D runtime validation).
-- **Acceptance criteria:** sidecar parser/mapping/unit tests green; core cfg/ffmpeg tests verify
-  per-clip lines and POV-only byte parity; request tests keep old shape when fields absent; DemoLab
-  preset/catalog/director/run/fake-sidecar/contract tests + EN/HU localization pass at 1100×680;
-  `scripts/check-fraglight-contract.js` matches bumped pin; Windows/HLAE manual checklist covers
-  mixed clip settings and restore. Pin bumped exact commit/features; docs updated (`references`/TODO/
-  `recording-engine.md` if contract changes).
+- **Acceptance criteria (static/CI met 2026-12-24; 4D manual checklist still open):** sidecar
+  parser/mapping/unit tests green; core cfg/ffmpeg tests verify per-clip lines and POV-only byte
+  parity; request tests keep old shape when fields absent; DemoLab preset/catalog/director/run/
+  fake-sidecar/contract tests + EN/HU localization pass at 1100×680; `scripts/check-fraglight-contract.js`
+  matches bumped pin; Windows/HLAE manual checklist covers mixed clip settings and restore. Pin
+  bumped exact commit/features; docs updated (`references`/TODO/`recording-engine.md` if contract
+  changes).
 - **Files likely touched:** FragLight `sidecar/src/{preset,request,protocol}.rs` + tests;
   `core/src/rec/render.rs` (+ maybe new small module) tests; DemoLab
   `src/lib/recordingPresets.js`, `src/lib/presetCatalog.js` (fields exposed via catalog),

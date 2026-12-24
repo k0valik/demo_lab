@@ -1,8 +1,8 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging + optional recording helper (Node/parser/hud.cjs) packaging implemented (2026-12-24); pinned fork `376b16c` includes Slice 4C, the strict-curated explicit-target sidecar asset manager, the 2026-12-24 audit fixes (H1/M1–M5/L1–L11) and Linux-testable pure sidecar/hud tests; 4D Windows/HLAE runtime validation pending (checklist: [`windows-runtime-validation.md`](windows-runtime-validation.md)). Slice 5 follow-up Phase A (single-owner CS2 lifecycle guard + shared `hlaeSession.js` session seam) implemented; Watch/Practice/training/scenario stay on DemoLab's `hlaeSession.js` as-is and the former Phase B sidecar `session.*` migration is dropped/out of scope.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging + optional recording helper (Node/parser/hud.cjs) packaging implemented (2026-12-24); pinned fork `ff313ee` includes Slice 4C, the strict-curated explicit-target sidecar asset manager, the 2026-12-24 audit fixes (H1/M1–M5/L1–L11), Linux-testable pure sidecar/hud tests and Slice 5 look effects (`effects.v2`: `potato`/`motionBlur`/`viewmodelFov`); 4D Windows/HLAE runtime validation pending (checklist: [`windows-runtime-validation.md`](windows-runtime-validation.md)). Slice 5 follow-up Phase A (single-owner CS2 lifecycle guard + shared `hlaeSession.js` session seam) implemented; Watch/Practice/training/scenario stay on DemoLab's `hlaeSession.js` as-is and the former Phase B sidecar `session.*` migration is dropped/out of scope.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
-Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings), `db9b2f3`/`461323c`/`108215a`/`48d8fb7` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`, Slice 4C forward-only pass planner) and `b6aedf4`/`1252634` (Slice 5 explicit asset management protocol/updater + merge of Slice 4C), plus `ca9544f`..`727a0b1` (audit fixes: camera `gameTimeOffset`/fail-soft/coverage, asset busy/partial-failure handling, voice masks, `keepRaw`, POV hash check, tickrate/progress/shutdown/stdio hardening, `post-zoom` removal) and `89134c2` (Linux CI helper/hud tests + core-independent pure sidecar lib) and `376b16c` (explicit vetted target contract for `assets.check`/`assets.update`: local-only target comparison, official allowlist/size/SHA/layout validation, no upstream-latest lookup, `assets/PINS.json` reduced to engine metadata). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata) and Slice 5 packaging/CI + explicit asset status/update UI/IPC pinned to fork commit `376b16c476c010e2a1f5ff265f19bcb16c54da0a` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
+Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings), `db9b2f3`/`461323c`/`108215a`/`48d8fb7` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`, Slice 4C forward-only pass planner) and `b6aedf4`/`1252634` (Slice 5 explicit asset management protocol/updater + merge of Slice 4C), plus `ca9544f`..`727a0b1` (audit fixes: camera `gameTimeOffset`/fail-soft/coverage, asset busy/partial-failure handling, voice masks, `keepRaw`, POV hash check, tickrate/progress/shutdown/stdio hardening, `post-zoom` removal) and `89134c2` (Linux CI helper/hud tests + core-independent pure sidecar lib) and `376b16c` (explicit vetted target contract for `assets.check`/`assets.update`: local-only target comparison, official allowlist/size/SHA/layout validation, no upstream-latest lookup, `assets/PINS.json` reduced to engine metadata) and `ff313ee` (Slice 5 per-clip `potato`/`motionBlur`/`viewmodelFov` effects + `effects.v2` feature). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata), `c659476` (Slice 5 look effects integration: preset version 3, `effects.v2` gating, editor/summaries/locales, tests) and Slice 5 packaging/CI + explicit asset status/update UI/IPC pinned to fork commit `ff313ee2a5d8bd6001d293951bf3a5ceb4420367` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
 
 ## Goals
 
@@ -56,10 +56,10 @@ Transport: newline-delimited JSON objects (UTF-8), one object per line, over the
 
 ```json
 {"id":1,"method":"hello","params":{}}
-{"id":1,"ok":true,"result":{"protocol":1,"engine":"fraglight-sidecar","version":"0.28.0","features":["record","autoStart","pov-target","assets"]}}
+{"id":1,"ok":true,"result":{"protocol":1,"engine":"fraglight-sidecar","version":"0.28.0","features":["record","autoStart","pov-target","assets","effects.v2"]}}
 ```
 
-`capabilities`/`hello` also reports optional feature flags so DemoLab can version the UI (`record`, `autoStart`, `pov-target`, `assets`, later `presets.camera`, `effects.*`).
+`capabilities`/`hello` also reports optional feature flags so DemoLab can version the UI (`record`, `autoStart`, `pov-target`, `assets`, `effects.v2`; later `camera.*`/etc.). Protocol stays `1`; `effects.v2` gates `potato`/`motionBlur`/`viewmodelFov`. DemoLab checks features after `hello` and fails early (localized main/renderer error `EFFECTS_V2_UNSUPPORTED`) when an active Slice 5 field targets a sidecar lacking `effects.v2`; requests using only old/default/off effects stay compatible.
 
 ### Explicit recording assets (Slice 5, model A)
 
@@ -174,8 +174,8 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 - Each DemoLab job (`{demoPath, demoId, demoDate, map, player, highlight, video?}`) maps to a request job; each `highlight.segments[]` maps to one clip (current views emit one segment). If a job has multiple segments, sidecar renders them as separate clips under the same job/clip grouping and DemoLab concatenates the finished parts in post-processing (no duplicate HLAE path).
 - `player.slot` = numeric 1-based controller slot resolved by `playerIdentity.js`; if missing, send `slot: 0` + sanitized/display `name` and the sidecar falls back to `spec_player "<sanitized name>"` without spec lock, matching current fallback behavior.
 - `startTick`/`endTick` = clip timing window from `toHighlightView` (`clipTiming.js`); `killTicks` = member kill ticks inside the clip (plus `kills[]` metadata for sidecar-aware effects/metadata). `tickrate` must be omitted or `64`; the pinned sidecar rejects other tickrates as `invalid_request` (all bundled HUD/camera/core timing assumes 64-tick demos).
-- `preset.id` defaults to `"pov-only"` with empty effects for parity. When the resolved preset has a sanitized `camera` bag (Slice 4A) the clip carries `preset.camera`; POV-only/effects-only requests keep the exact `{ id, effects }` shape with no `camera` or `cameraAnchors` keys. `post-zoom` is removed from the DemoLab camera whitelist/editor/docs and deferred (not implemented); a preset with that mode normalizes to POV-only/no camera. The pinned sidecar (`376b16c`) also does not accept it (unknown mode => POV-only).
-- **Raw takes / `keepRaw` semantics (pinned sidecar `376b16c`):** the sidecar maps `options.keepRaw` to `job.keepRaw`; core preserves raw takes deterministically under `workDir/raw/take_NN` (independent of the old free-space `.clipforge_last` cache heuristic), and a fresh `keepRaw` run clears `workDir/raw`. On a successful run DemoLab moves `workDir/raw` into `outputDir/_raw/<runId>` when `keepRaw` is enabled, then removes the run directory; on partial/finalization failure the whole `workDir` (parts/raw) is left in place for inspection/retry unless `discard()` is called.
+- `preset.id` defaults to `"pov-only"` with empty effects for parity; normalized presets are schema `version: 3` and `clip.preset.effects` carries `potato`/`motionBlur`/`viewmodelFov` when requested. When the resolved preset has a sanitized `camera` bag (Slice 4A) the clip carries `preset.camera`; POV-only/effects-only requests keep the exact `{ id, effects }` shape with no `camera` or `cameraAnchors` keys. `post-zoom` is removed from the DemoLab camera whitelist/editor/docs and deferred (not implemented); a preset with that mode normalizes to POV-only/no camera. The pinned sidecar (`ff313ee`) also does not accept it (unknown mode => POV-only).
+- **Raw takes / `keepRaw` semantics (pinned sidecar `ff313ee`):** the sidecar maps `options.keepRaw` to `job.keepRaw`; core preserves raw takes deterministically under `workDir/raw/take_NN` (independent of the old free-space `.clipforge_last` cache heuristic), and a fresh `keepRaw` run clears `workDir/raw`. On a successful run DemoLab moves `workDir/raw` into `outputDir/_raw/<runId>` when `keepRaw` is enabled, then removes the run directory; on partial/finalization failure the whole `workDir` (parts/raw) is left in place for inspection/retry unless `discard()` is called.
 - `workDir` is a fresh run directory (e.g. under app temp or `outputDir/.fraglight-work`); sidecar writes `parts/part_<index>.mp4` and optional raw takes there. DemoLab finalizes files into `outputDir`. On partial missing output or finalization failure the work directory is preserved (not deleted); on full success it is cleaned unless `keepRaw` is set, and on full cancel/error it keeps the prior cleanup behavior.
 - `options.setupCommands` comes from the existing `settings.commands.setup` string split on `;` (trimmed, non-empty).
 
@@ -235,7 +235,7 @@ Exact `clip.cameraAnchors` request schema expected by the sidecar:
 
 ## Recording director ↔ sidecar compatibility (Slice 3B audit)
 
-The full chain works end-to-end: Recording director UI selection -> Highlight studio queue item (`presetId`) -> `main.js` `record:start` (job `preset`) -> `recordingPresets.js` `resolveJobPreset` (built-in or `<userData>/camera-presets.json` custom) -> per-clip `preset: { id, effects }` -> sidecar `preset.rs` whitelist -> `Clip.fx` / `clip.cine` / `clip.tail` / `clip.voice`. Queue selections survive re-render/order by `queueKey`; missing/invalid custom presets resolve to `pov-only`; custom preset storage uses the same `app.getPath('userData')` directory for catalog IPC and recording (`paths.presetDir`). `tests/recording-sidecar-contract.test.js` locks the DemoLab `EFFECT_FIELDS` keys/types/enums/ranges and camera whitelist against the pinned sidecar `376b16c` contract (`post-zoom` removed/deferred on both sides), and `tests/recording-director.test.js` keeps the renderer fallback whitelist in sync. `tests/recording-camera-anchors.test.js` covers anchor extraction/request metadata including the target-death identity/role matrix and core-kill death lookup. The sidecar camera parser/planner (4B), pass planner (4C) and audit fixes are implemented in the pinned fork commit `376b16c`; tickrate is limited to `64`/omitted (other values return `invalid_request`), `record.progress` includes `step`/`clipIndex`, and `shutdown` during a run emits a terminal `record.cancelled`. 4D Windows/HLAE runtime validation remains pending.
+The full chain works end-to-end: Recording director UI selection -> Highlight studio queue item (`presetId`) -> `main.js` `record:start` (job `preset`) -> `recordingPresets.js` `resolveJobPreset` (built-in or `<userData>/camera-presets.json` custom) -> per-clip `preset: { id, effects }` -> sidecar `preset.rs` whitelist -> `Clip.fx` / `clip.cine` / `clip.tail` / `clip.voice`. Queue selections survive re-render/order by `queueKey`; missing/invalid custom presets resolve to `pov-only`; custom preset storage uses the same `app.getPath('userData')` directory for catalog IPC and recording (`paths.presetDir`). `tests/recording-sidecar-contract.test.js` locks the DemoLab `EFFECT_FIELDS` keys/types/enums/ranges (including `potato`/`motionBlur`/`viewmodelFov`) and camera whitelist against the pinned sidecar `ff313ee` contract (`post-zoom` removed/deferred on both sides), and `tests/recording-director.test.js` keeps the renderer fallback whitelist in sync. `tests/recording-camera-anchors.test.js` covers anchor extraction/request metadata including the target-death identity/role matrix and core-kill death lookup. The sidecar camera parser/planner (4B), pass planner (4C), audit fixes and Slice 5 look effects are implemented in the pinned fork commit `ff313ee`; tickrate is limited to `64`/omitted (other values return `invalid_request`), `record.progress` includes `step`/`clipIndex`, and `shutdown` during a run emits a terminal `record.cancelled`. Preset schema `PRESET_VERSION` is `3`; old stored v1/v2 presets normalize to v3 with missing Slice 5 fields absent/defaulted and no migration layer. 4D Windows/HLAE runtime validation remains pending.
 
 | Effect / preset | Sidecar mapping | DemoLab request support / remaining prerequisite |
 | --- | --- | --- |
@@ -255,8 +255,42 @@ The full chain works end-to-end: Recording director UI selection -> Highlight st
 | `editFx` | `clip.fx.editFx` + `clip.shotTicks` | Ready: real shot ticks from `events.shots`; shot-shake part warns if no shot metadata exists. |
 | `voice`: `none` / `all` / `team` / `enemy` | `clip.voice` mask; `team`/`enemy` use `job.roster[]` | Ready with roster metadata; `team`/`enemy` warn and fall back to `none` if roster/team is missing. |
 | `fov` (integer 60..120) | `clip.fx.fov` | Ready (clamped/rounded by DemoLab and revalidated by the sidecar). |
+| `potato` (boolean) | `clip.fx.potato`; core `POTATO_CMDS` at clip start + `POTATO_GRADE` before HUD; mixed jobs restore normal cvars (`mat_fullbright 0`, `mat_disable_normal_mapping 0`, `r_texture_stream_mip_bias 0`, `sc_force_lod_level 0`) | Ready statically (Slice 5, `effects.v2`); DemoLab sends explicit boolean, default off; Windows runtime cvar/grade restore validation pending. |
+| `motionBlur` (`off` / `smooth` / `cinematic`) | `off` -> `clip.fx.blur=false`; `smooth` -> `blur=true, blurSamples=3, blurShort=false`; `cinematic` -> `blur=true, blurSamples=12, blurShort=true`; core records at max required `rec_mult` (capped 960 FPS) and applies per-clip `tmix` | Ready statically (Slice 5, `effects.v2`); DemoLab normalizes enum; capture FPS/disk/VRAM/performance and mixed blur runtime validation pending. |
+| `viewmodelFov` (number rounded/clamped 54..68, default 68) | `clip.fx.viewmodelFov`; core emits per-clip `viewmodel_fov` override and restores job baseline (`68`) for clips without override | Ready statically (Slice 5, `effects.v2`); DemoLab clamps/rounds to integer; mixed-clip restore runtime validation pending. |
 
 Sidecar warnings/events surface: `record.warning` events and terminal `record.done` `warnings[]` are forwarded by `recordingRun.js` as `{ log: "Warning: ..." }` entries, deduplicated by warning text so a warning sent both live and in `done` is logged once. Sidecar warning text stays English/raw (no extra UI relocalization). `record.progress` uses the documented `{ runId, step, progress, clipIndex }` shape; DemoLab forwards `step`/`progress`/`clipIndex` and tolerates a missing `step` (the currently pinned sidecar emits only `{ runId, progress }` until the next FragLight pin bump adds `step`/`clipIndex`; fake fixtures and UI tests use the documented shape). `record.log`/terminal events keep their existing handling. `pov-only` (empty effects) remains identical to the Slice 1 parity request.
+
+## Slice 5 look effects (`effects.v2`, implemented 2026-12-24)
+
+- **Pins/features:** FragLight `ff313ee2a5d8bd6001d293951bf3a5ceb4420367` (protocol `1`, features
+  `record`, `autoStart`, `pov-target`, `assets`, `effects.v2`; version `0.28.0` unchanged) is the
+  pinned sidecar; `vendor/recording-helper/PIN.json` stays on the same commit with unchanged
+  `scripts/hud.cjs` hash. Pinned HLAE `v2.193.2` and assets are unchanged; no new hook/resource/network.
+- **Preset/request contract:** DemoLab `PRESET_VERSION = 3`; `EFFECT_FIELDS` appends
+  `potato` `{type:'boolean'}`, `motionBlur` `{type:'enum', values:['off','smooth','cinematic']}`,
+  `viewmodelFov` `{type:'number', min:54, max:68, integer:true}` in sidecar order. Sanitization
+  strips unknown/wrong-type values, lowercases enums, rounds/clamps `viewmodelFov`; absent fields
+  stay absent (sidecar/core defaults: `potato:false`, `blur:false`, `blurSamples:3`,
+  `blurShort:false`, `vmFov:68`), keeping old presets/requests `pov-only` byte-shape/behavior.
+  Built-ins `cinematic-pop` (`slowmo`, `killFlash`, `motionBlur:'cinematic'`, `viewmodelFov:60`) and
+  `potato-pop` (`potato:true`) are read-only/code-defined with EN/HU name/description; `pov-only`
+  remains default.
+- **Capability gating:** `recordingEngine.js` exposes `effectsNeedV2`/`requestNeedsEffectsV2`/
+  `assertEffectsV2Supported`; `recordingRun.js` calls the check after `hello` and before
+  `record.start`. Active Slice 5 fields (`potato:true`, `motionBlur:'smooth'|'cinematic'`, finite
+  `viewmodelFov`) against a sidecar without `effects.v2` throw coded `EFFECTS_V2_UNSUPPORTED` with a
+  clear message (main localizes it via `trMain`/`recordingEngine.effects_v2_unsupported`), without
+  sending `record.start`; old/default/off presets still run. Fake sidecar advertises `effects.v2`
+  unless `FAKE_ENGINE_NO_EFFECTS_V2=1`.
+- **UI/metadata/tests:** Recording director renders generic boolean/enum/number controls with new
+  localized labels/values/hints (motion-blur capture-cost/default-off hint; viewmodelFov 54–68
+  default-68 hint; potato tooltip); summaries include the new fields; `preset.effects` flows into
+  request `clip.preset.effects` and `finalizeJob` persists `presetVersion:3`/`presetEffects` plus
+  existing camera metadata. No new DemoLab metadata extraction is required (static cfg/ffmpeg only).
+  Validation: `node --check` on changed JS, `node scripts/test.js` 443 tests (441 pass, 2 skipped),
+  `node scripts/check-fraglight-contract.js` matches `ff313ee` (18 effects, 15 camera fields,
+  protocol 1, features incl. `effects.v2`).
 
 ## Sidecar engine requirements (fork)
 
@@ -358,8 +392,8 @@ DemoLab's remaining non-recording HLAE sessions are now separated from HLAE inst
 - **Local/CI validation additions (2026-12-24):** `scripts/validate-recording-demo.js` + `src/lib/realDemoValidation.js` + `tests/recording-real-demo.test.js` provide a repeatable opt-in real-demo harness (header/map, `extractDemo`, `parseHealth`, snapshots, kill moves, candidate ranking, POV + `death-orbit` jobs/requests, `gameTimeOffset`/sample shape/roles; skipped when no demo path is supplied; 3/3 local ESL demos passed in ~25 s). `tests/ffmpeg-synthetic-media.test.js` executes `resolve`/`probe`/`concat`/`thumbnail`/`encodeClip`/`fitToSize`/`mux`/`montage` against synthetic lavfi clips and skips cleanly without a system ffmpeg (verified with system ffmpeg 8.0.1 locally). `scripts/check-fraglight-contract.js` compares DemoLab preset/camera whitelists and PIN features/protocol basics against a sibling/`FRAGLIGHT_DIR` checkout when present (skips otherwise). Real-demo event finding: tested CS2 GOTV demos omit `player_blind` and legacy `bullet_damage`; extraction now stores real `fire_bullets` data (`events.fireBullets`, DATA_VERSION 5) with health/test coverage. 4D manual Windows/HLAE validation is drafted in [`windows-runtime-validation.md`](windows-runtime-validation.md) and remains pending/not executed.
 
 - **Pin (`vendor/fraglight/PIN.json`):** repository `k0vaclanker/FragLight`, exact commit
-  `376b16c476c010e2a1f5ff265f19bcb16c54da0a`, version `0.28.0`, crate/binary `fraglight-engine`
-  (workspace member `sidecar`, protocol `1`, features `record`/`autoStart`/`pov-target`/`assets`), MIT,
+  `ff313ee2a5d8bd6001d293951bf3a5ceb4420367`, version `0.28.0`, crate/binary `fraglight-engine`
+  (workspace member `sidecar`, protocol `1`, features `record`/`autoStart`/`pov-target`/`assets`/`effects.v2`), MIT,
   Rust toolchain `1.100.1`, build command `cargo build --release -p fraglight-engine`, Windows x64
   target `target/release/fraglight-engine.exe` and optional Linux target
   `target/release/fraglight-engine`. `vendor/fraglight/LICENSE` stays in the repo and is copied
@@ -384,7 +418,7 @@ DemoLab's remaining non-recording HLAE sessions are now separated from HLAE inst
   SHA-256 against FragLight `assets/PINS.json` (`3f4bbbef...`), records per-file size/SHA-256 plus
   the hook digest and `pinnedSha256` in `manifest.json`, and verifies presence/checksums in
   `--verify`. Both workflows run an explicit staged pov presence check after `--verify`; the
-  sidecar workflow smoke test also asserts `hello.features` includes `assets`. DemoLab's old
+  sidecar workflow smoke test also asserts `hello.features` includes `assets` and `effects.v2`. DemoLab's old
   bundled HLAE/FFmpeg vendor/build logic (`vendor/ffmpeg`, `vendor/hlae`, `scripts/ffmpeg-vendor.js`,
   `scripts/hlae-vendor.js`, download/install code in `src/lib/hlae.js`) was removed; the installer
   no longer bundles HLAE/FFmpeg and packages `vendor/recording-assets/**` (vetted manifest +
@@ -410,13 +444,13 @@ DemoLab's remaining non-recording HLAE sessions are now separated from HLAE inst
     `scripts/hud.cjs` assumes 64-tick demos and a 1:55 round timer (`TICKRATE=64`, `ROUND_SECS=115`,
     `BOMB_SECS=40`), so 128-tick demos or custom round times are not accurately modelled yet; real
     Windows/CS2 validation of `hud: match`/`keys` remains deferred.
-  - The FragLight pin (`vendor/fraglight/PIN.json`) now points at `376b16c476c010e2a1f5ff265f19bcb16c54da0a`
-    (sidecar explicit vetted-target `assets` protocol/manager + Slice 4C + patched `res/pov` hook
-    pinned in `assets/PINS.json`; no upstream-latest lookup).
+  - The FragLight pin (`vendor/fraglight/PIN.json`) now points at `ff313ee2a5d8bd6001d293951bf3a5ceb4420367`
+    (sidecar explicit vetted-target `assets` protocol/manager + Slice 4C + Slice 5 look effects
+    `effects.v2` + patched `res/pov` hook pinned in `assets/PINS.json`; no upstream-latest lookup).
     Future fork bumps follow the same PIN bump + re-stage/re-verify flow.
   - HLAE/CS2 injection with `-insecure` is the expected recording setup and not a blocker; never
     join VAC-protected servers with the injected session.
-  - Slice 4C forward-only pass planner is included in the pinned fork commit `376b16c`; Slice 4D
+  - Slice 4C forward-only pass planner and Slice 5 look effects are included in the pinned fork commit `ff313ee`; Slice 4D
     Windows/HLAE runtime validation remains pending. The built binary SHA-256 is recorded per build
     in the staging manifest (there is no committed binary hash; reproducibility relies on pinned
     commit/toolchain/lockfile and runner provenance).
@@ -440,7 +474,7 @@ DemoLab's remaining non-recording HLAE sessions are now separated from HLAE inst
     (`fd33b67503e5712a8bb8d9029179093417f91ed92503ea29ab0437c7d82ea6c7`) and
     `demoparser2.linux-x64-gnu.node` (`3cdf19a5f7cfc2aefce497763f0ff8fa6eb19dbfb4be4822b1c1c35909f1ce40`).
   - `vendor/recording-helper/PIN.json` pins the FragLight repository/commit
-    (`376b16c476c010e2a1f5ff265f19bcb16c54da0a`) plus the exact `scripts/hud.cjs` SHA-256
+    (`ff313ee2a5d8bd6001d293951bf3a5ceb4420367`) plus the exact `scripts/hud.cjs` SHA-256
     `6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff`. A FragLight pin bump requires an
     explicit helper pin/hash update; the workflow fails if the checkout commit or `hud.cjs` hash
     does not match.
@@ -495,7 +529,7 @@ DemoLab's remaining non-recording HLAE sessions are now separated from HLAE inst
   `v2.193.2` + `advancedfx#1174` + `clipforge-parts.patch`) under
   `resources/recording-engine/pov/` for `hud: "game"`; runtime validation remains deferred.
 - Exact fixed capture fps mapping: FragLight's blur/slow-mo recording multiplier vs DemoLab's fixed fps; parity slice disables multiplier until post effects are enabled.
-- `keepRaw`/raw-take semantics are explicit at pin `376b16c`: sidecar maps `options.keepRaw` to `job.keepRaw`, preserves raw takes under `workDir/raw/take_NN`, and DemoLab moves them to `outputDir/_raw/<runId>` on success or preserves `workDir` on partial/finalization failures.
+- `keepRaw`/raw-take semantics are explicit at pin `ff313ee`: sidecar maps `options.keepRaw` to `job.keepRaw`, preserves raw takes under `workDir/raw/take_NN`, and DemoLab moves them to `outputDir/_raw/<runId>` on success or preserves `workDir` on partial/finalization failures.
 - `fix-demo.cjs`/HUD Node helper packaging: resolved for HUD/keys with the optional recording
   helper above; sidecar parity keeps `fixDemo:false` so it never modifies original demos or requires
   Node. Windows/CS2 runtime validation of `hud: match`/`keys`, and the bundled `hud.cjs` 64-tick /

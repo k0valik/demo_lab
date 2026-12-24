@@ -95,7 +95,7 @@ The single curated manifest + managed runtime-download model is implemented end-
   `vendor/ffmpeg/SHA256SUMS`, `vendor/hlae/README.md` and `src/lib/hlae.js` download/install/PIN code
   are gone; licenses moved to `vendor/recording-assets/LICENSE-FFMPEG.txt` and
   `LICENSE-HLAE.txt` with `vendor/recording-assets/README.md`.
-- **FragLight sidecar (pinned `376b16c476c010e2a1f5ff265f19bcb16c54da0a`):** `assets.check` takes
+- **FragLight sidecar (pinned `ff313ee2a5d8bd6001d293951bf3a5ceb4420367`):** `assets.check` takes
   `target` (single asset) or `targets` (`hlae`/`ffmpeg`, both required for `all`) carrying
   `version`/`url`/`size`/`sha256`/layout fields; it compares installed vs target **locally** (no
   GitHub/upstream latest lookup, no network) and returns `latest` (= target version),
@@ -107,7 +107,9 @@ The single curated manifest + managed runtime-download model is implemented end-
   swaps managed dirs and keeps the busy/worker/abort/partial-failed/log/progress semantics.
   FragLight `assets/PINS.json` now carries only engine-owned metadata (`schema: 2`, `pov.sha256`,
   `layout.hlae.requiredFiles`, `layout.ffmpeg.{requiredFiles,executables}`); `sidecar/README.md`
-  documents the explicit target contract.
+  documents the explicit target contract. The current `ff313ee` pin additionally adds Slice 5
+  per-clip look effects (`potato`, `motionBlur`, `viewmodelFov`) gated by `hello.features`
+  `effects.v2` (protocol stays 1, no new HLAE/asset/network surface; helper `hud.cjs` hash unchanged).
 - **DemoLab asset flow/UI:** `src/lib/recordingAssetBridge.js` resolves manifest `target`/`targets`
   main-side for `assets.check`/`assets.update` and legacy `hlae:check`/`hlae:update` now delegate to
   the pinned sidecar only (no bundled archive fallback/download); renderer input stays `{asset,
@@ -140,9 +142,10 @@ The single curated manifest + managed runtime-download model is implemented end-
   `--json`, `--hlae-json <file>`, `--ffmpeg-json <file>`, `--help`; robust rate-limit/HTTP error
   handling; exit 1 when a query/validation fails, 2 on CLI usage errors. Pure helpers exported for
   fixtures; tests in `tests/check-recording-assets.test.js`.
-- **Tests / validation:** `node scripts/test.js` (425 tests, 424 pass + 1 environment-skipped),
-  `node scripts/check-fraglight-contract.js` (matches pinned `376b16c4`, protocol 1, features
-  `record, autoStart, pov-target, assets`), `node scripts/check-recording-assets.js --fixtures`
+- **Tests / validation:** `node scripts/test.js` (443 tests: 441 pass + 2 environment-skipped),
+  `node scripts/check-fraglight-contract.js` (matches pinned `ff313ee2`, protocol 1, 18 effects,
+  15 camera fields, features `record, autoStart, pov-target, assets, effects.v2`),
+  `node scripts/check-recording-assets.js --fixtures`
   behavior covered by tests, and FragLight Ubuntu pure-library CI + Windows CI. New/updated tests:
   `tests/recording-asset-pins.test.js`, `tests/check-recording-assets.test.js`,
   `tests/ffmpeg-pin.test.js`, `tests/hlae-pin.test.js`, `tests/recording-assets.test.js`,
