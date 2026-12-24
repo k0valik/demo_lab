@@ -193,6 +193,12 @@ function highlightTags(candidate) {
   return tags;
 }
 
+function steamidMetadata(value) {
+  if (value === null || value === undefined) return undefined;
+  const raw = String(value).trim();
+  return /^\d{17}$/.test(raw) ? raw : undefined;
+}
+
 // Presentation adapter: candidate in, the highlight card/recording view the existing UI and recorder
 // understand. This is only a view/recording bridge, not a second detection or ranking path.
 function toHighlightView(candidate, { tickrate = 64, clipTiming = null } = {}) {
@@ -206,14 +212,23 @@ function toHighlightView(candidate, { tickrate = 64, clipTiming = null } = {}) {
   const end = Number.isFinite(win.endTick) ? win.endTick : action.endTick || start;
   const startSec = Number.isFinite(win.startSec) ? win.startSec : start / tickrate;
   const endSec = Number.isFinite(win.endSec) ? win.endSec : end / tickrate;
-  const kills = (candidate.members || []).map(k => ({
-    tick: k.tick,
-    victim: k.victimName || k.victim,
-    weapon: k.weaponName || k.weapon,
-    code: isKnife(k.weapon) ? 'knife' : k.weapon,
-    headshot: !!k.headshot,
-    flags: killFlags(k)
-  }));
+  const kills = (candidate.members || []).map(k => {
+    const kill = {
+      tick: k.tick,
+      victim: k.victimName || k.victim,
+      weapon: k.weaponName || k.weapon,
+      code: isKnife(k.weapon) ? 'knife' : k.weapon,
+      headshot: !!k.headshot,
+      flags: killFlags(k)
+    };
+    // Keep raw kill identity for recording metadata (victim slots/replay targets) without changing
+    // candidate detection or the display-name field above.
+    const victimSteamid = steamidMetadata(k.victimSteamid ?? k.victim);
+    const attackerSteamid = steamidMetadata(k.attackerSteamid ?? k.attacker);
+    if (victimSteamid) kill.victimSteamid = victimSteamid;
+    if (attackerSteamid) kill.attackerSteamid = attackerSteamid;
+    return kill;
+  });
   const tags = highlightTags(candidate);
   const score = Number.isFinite(candidate.score)
     ? candidate.score

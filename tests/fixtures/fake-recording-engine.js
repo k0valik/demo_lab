@@ -92,6 +92,13 @@ function startEvents(request, id) {
       send({ event: 'record.done', params: { runId, clips, warnings: [] } });
       return;
     }
+    if (scenario === 'done-warning') {
+      send({
+        event: 'record.done',
+        params: { runId, clips: partsFor(request), warnings: ['tail skipped', { message: 'hud fallback' }] }
+      });
+      return;
+    }
     send({ event: 'record.done', params: { runId, clips: partsFor(request), warnings: [] } });
   };
   setTimeout(events, 5);

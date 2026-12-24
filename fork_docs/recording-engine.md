@@ -1,8 +1,8 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2 and 3A implemented (2026-12-24); 3B+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A and 3B implemented (2026-12-24); slice 4+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
-Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge) and `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff) and `8f16b29` (preset model + request plumbing).
+Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue) and `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC) and the `feature/request-metadata` request-metadata enrichment (victim slots, roster, hits, shot ticks, round tail metadata).
 
 ## Goals
 
@@ -120,6 +120,9 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
       "map": "de_mirage",
       "tickrate": 64,
       "player": { "steamid": "7656119...", "name": "Player", "slot": 3, "accountId": 123 },
+      "roster": [ // optional, for per-clip voice team/enemy masks
+        { "steamid": "7656...", "accountId": 123, "slot": 3, "team": 2 }
+      ],
       "clips": [
         {
           "id": "clip-1",
@@ -129,8 +132,14 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
           "endTick": 2000,
           "killTicks": [1200],
           "kills": [
-            { "tick": 1200, "victim": "Victim", "victimSteamid": "7656...", "weapon": "ak47", "headshot": true }
+            { "tick": 1200, "victim": "Victim", "victimSteamid": "7656...", "victimSlot": 7, "weapon": "ak47", "headshot": true }
           ],
+          "hits": [ { "tick": 1190, "dmg": 42, "head": false } ], // optional, damage numbers
+          "shotTicks": [1180, 1190], // optional, editFx shot shake (absolute ticks)
+          "endsRound": true, // optional round-tail metadata, see below
+          "respawn": 2500,
+          "nextStart": 3460,
+          "tailSecs": 4, // optional; DemoLab omits it and uses the sidecar default
           "preset": { "id": "pov-only", "effects": {} }
         }
       ]
@@ -147,6 +156,43 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 - `preset.id` defaults to `"pov-only"` with empty effects for parity.
 - `workDir` is a fresh run directory (e.g. under app temp or `outputDir/.fraglight-work`); sidecar writes `parts/part_<index>.mp4` and optional raw takes there. DemoLab finalizes files into `outputDir`.
 - `options.setupCommands` comes from the existing `settings.commands.setup` string split on `;` (trimmed, non-empty).
+
+### Optional request metadata derived from demo facts (`src/lib/recordingMetadata.js`)
+
+`main.js` `record:start` calls the pure `buildRecordingJob` helper (`src/lib/recordingJob.js`) with the cached `core` (`parseDemo`) and cached `events` (`store.readEvents(store.idOf(demoPath))`; no demo is re-parsed). It attaches `job.recordingMetadata`; `buildRecordingRequest` maps/sanitizes it and tolerates missing or malformed metadata. When no metadata is supplied the request keeps the original default `pov-only` shape (only required fields), and the sidecar ignores optional fields that are absent.
+
+- **Kill identity:** `toHighlightView` now also carries `victimSteamid`/`attackerSteamid` on each kill (display-name `victim`, `weapon`, `headshot`, `flags` stay unchanged). `recordingMetadata.js` resolves each victim's 1-based slot with `resolvePlayerIdentity(core, { steamid: victimSteamid, name: victim }, highlight.round)`; `kills[].victimSlot` is sent only when valid `1..64`, while `victimSteamid` and the display-name fallback remain. This makes `camVictim` use real victim slots instead of fragile sanitized display names.
+- **Roster / voice:** `job.roster[]` comes from the highlight round's `core.rounds[].roster`: `{ steamid, accountId (numeric), slot (resolved for that round), team }` for entries with a valid slot/team. DemoLab `T`/`CT` map to CS2 `team_num` values `2`/`3`. This supplies `voice: "team"|"enemy"` masks; `none`/`all` need no roster.
+- **Damage numbers:** `clip.hits[]` is derived from `events.damage` where `attacker` is the highlighted player, the victim is not the attacker, and the tick is inside `[startTick, endTick]`. Rows with the same tick+victim are merged, `dmg` is clamped to `1..100`, and `head` is `hitgroup === 'head'`. If cached events are unavailable it is omitted and the sidecar warns for `damage`.
+- **Shot shake:** `clip.shotTicks[]` is derived from `events.shots` tuples `[tick, round, steamid, ...]` filtered to the highlighted player and clip window, sorted and unique, as absolute demo ticks (the sidecar filters to the clip window again).
+- **Round tail (`voiceTail`) metadata:** `endsRound` is true when the clip end reaches the round end (`endTick >= round.endTick`); `respawn` is the next round's `round_start` tick (`round.nextStartTick` / next round `startTick`), matching FragLight's `respawn` semantics; `nextStart` is the next round's `freezeEndTick` (the sidecar clamps the tail to stop before the next round goes live). `respawn` is sent only when a next-round start tick exists (`round.nextStartTick` or the next round's `startTick`), and `nextStart` only when the next round's `freezeEndTick` is present; on the last round or missing round/next-round facts they are omitted, never invented, so the sidecar warns and skips the reaction tail. DemoLab does not send `tailSecs` (sidecar default 4 s, clamped 1–12).
+- **Account/team numeric types:** the sidecar expects numeric JSON integers for `player.accountId`/`roster[].accountId` and `roster[].team`; DemoLab converts its decimal identity strings to integers and omits invalid values. (A string `accountId` would fail sidecar deserialization.)
+- **Node helper:** DemoLab does not ship or configure the FragLight `node.path`/`parserDir` helper (no extra downloads/deps), so `node` is omitted. Clips requesting `hud: "match"` or `keys` warn and fall back/disable keys in the sidecar; `hud: "game"` needs the patched `res/pov` hook next to the sidecar and otherwise warns/falls back to `full`.
+
+## Recording director ↔ sidecar compatibility (Slice 3B audit)
+
+The full chain works end-to-end: Recording director UI selection -> Highlight studio queue item (`presetId`) -> `main.js` `record:start` (job `preset`) -> `recordingPresets.js` `resolveJobPreset` (built-in or `<userData>/camera-presets.json` custom) -> per-clip `preset: { id, effects }` -> sidecar `preset.rs` whitelist -> `Clip.fx` / `clip.cine` / `clip.tail` / `clip.voice`. Queue selections survive re-render/order by `queueKey`; missing/invalid custom presets resolve to `pov-only`; custom preset storage uses the same `app.getPath('userData')` directory for catalog IPC and recording (`paths.presetDir`). `tests/recording-sidecar-contract.test.js` locks the DemoLab `EFFECT_FIELDS` keys/types/enums/ranges against the sidecar `19da4b1` contract, and `tests/recording-director.test.js` keeps the renderer fallback whitelist in sync.
+
+| Effect / preset | Sidecar mapping | DemoLab request support / remaining prerequisite |
+| --- | --- | --- |
+| `slowmo` | `clip.fx.slowmo` (3x capture + post slow-mo around `killTicks`) | Ready (uses `killTicks`). |
+| `damage` | `clip.fx.damage` + `clip.hits` drawtext | Ready: real per-clip hits from `events.damage`; warns and renders empty overlay if events were unavailable. |
+| `xray` | `clip.fx.xray` | Ready. |
+| `hud`: `full` / `killfeed` | `clip.fx.hud` (`cl_draw_only_deathnotices`) | Ready. |
+| `hud: match` | `clip.fx.hud` + `scripts/hud.cjs` frames | Degrades with warning to `full` HUD because DemoLab does not pass a Node/parser helper; functional once a helper is packaged/configured. |
+| `hud: game` | `clip.fx.hud` + patched `mirv_pov` hook | Degrades with warning to `full` HUD unless the sidecar ships the pinned `res/pov`/`pov/AfxHookSource2.dll` hook. |
+| `keys` | `clip.fx.keys` + `scripts/hud.cjs` frames | Same Node/parser helper prerequisite as `hud: match`; otherwise warns and disables keys. |
+| `camVictim` | `clip.cine` from `clip.kills[]` | Ready: `victimSlot` preferred (resolved per round); display-name fallback remains for missing/unknown victims (sidecar warns). |
+| `replayMark` | `clip.fx.replayMark` overlay on replay segment | Ready when `camVictim` produced a replay; no effect alone. |
+| `replayVoice` | `clip.fx.replayVoice` | Ready; only affects replay audio (pairs with `camVictim`). |
+| `voiceTail` | `clip.tail` from `endsRound`/`respawn`/`nextStart`/`tailSecs` | Ready for clips reaching round end with a next round; warns/skips for non-ending clips, last round or missing round facts. Requires a non-`none` `voice` mode. |
+| `killFlash` / `flashColor` | `clip.fx.killFlash` / `clip.fx.flashColor` | Ready (defaults `pink` when flash is enabled without a colour). |
+| `hsZoom` | `clip.fx.hsZoom` + `hsTicks` from `kills[].headshot` | Ready; warns if no headshot kill metadata is in the clip. |
+| `editFx` | `clip.fx.editFx` + `clip.shotTicks` | Ready: real shot ticks from `events.shots`; shot-shake part warns if no shot metadata exists. |
+| `voice`: `none` / `all` / `team` / `enemy` | `clip.voice` mask; `team`/`enemy` use `job.roster[]` | Ready with roster metadata; `team`/`enemy` warn and fall back to `none` if roster/team is missing. |
+| `fov` (integer 60..120) | `clip.fx.fov` | Ready (clamped/rounded by DemoLab and revalidated by the sidecar). |
+
+Sidecar warnings/events surface: `record.warning` events and terminal `record.done` `warnings[]` are forwarded by `recordingRun.js` as `{ log: "Warning: ..." }` entries, which the existing `record:update` log modal displays; they are not dropped. Sidecar warning text stays English/raw (no extra UI relocalization), and `record.progress`/`record.log`/terminal events keep their existing handling. `pov-only` (empty effects) remains identical to the Slice 1 parity request.
 
 ## Sidecar engine requirements (fork)
 

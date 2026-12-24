@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { StringDecoder } = require('string_decoder');
-const { normalizeSlot, safeConsoleName, accountIdOf } = require('./playerIdentity');
+const { normalizeSlot, safeConsoleName, accountIdOf, accountIdNumber } = require('./playerIdentity');
 const { resolveJobPreset } = require('./recordingPresets');
 
 const ENGINE_NAME = 'fraglight-engine';
@@ -66,7 +66,7 @@ function positiveNumber(value, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-function killMetadata(kill) {
+function killMetadata(kill, victimSlot = null) {
   const out = {
     tick: kill.tick,
     victim: kill.victim ?? kill.victimName ?? '',
@@ -75,7 +75,75 @@ function killMetadata(kill) {
   };
   const victimSteamid = kill.victimSteamid ?? kill.victimSteamId;
   if (victimSteamid !== undefined && victimSteamid !== null && victimSteamid !== '') out.victimSteamid = String(victimSteamid);
+  const slot = normalizeSlot(victimSlot ?? kill.victimSlot);
+  if (slot) out.victimSlot = slot;
   return out;
+}
+
+function tickValue(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : null;
+}
+
+function rosterMetadata(entries) {
+  if (!Array.isArray(entries)) return [];
+  const teamMap = { T: 2, CT: 3 };
+  const out = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rawSteamid = String(entry.steamid ?? '').trim();
+    const steamid = /^\d{17}$/.test(rawSteamid) ? rawSteamid : null;
+    const accountId = accountIdNumber(entry.accountId);
+    if (!steamid && accountId === null) continue;
+    const slot = normalizeSlot(entry.slot);
+    const rawTeam = typeof entry.team === 'string' ? entry.team.trim().toUpperCase() : entry.team;
+    const team =
+      typeof rawTeam === 'string' && Object.prototype.hasOwnProperty.call(teamMap, rawTeam)
+        ? teamMap[rawTeam]
+        : Number(rawTeam);
+    if (!slot || !Number.isInteger(team)) continue;
+    const member = { slot, team };
+    if (steamid) member.steamid = steamid;
+    if (accountId !== null) member.accountId = accountId;
+    // Keep a stable, deterministic field order matching the sidecar schema.
+    const ordered = {
+      ...(member.steamid ? { steamid: member.steamid } : {}),
+      ...(member.accountId !== undefined ? { accountId: member.accountId } : {}),
+      slot: member.slot,
+      team: member.team
+    };
+    out.push(ordered);
+  }
+  out.sort((a, b) => a.slot - b.slot || String(a.steamid || '').localeCompare(String(b.steamid || '')));
+  return out;
+}
+
+function clipHits(entries, startTick, endTick) {
+  if (!Array.isArray(entries)) return [];
+  const out = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const tick = tickValue(entry.tick);
+    if (tick === null || tick < startTick || tick > endTick) continue;
+    const raw = Number(entry.dmg);
+    if (!Number.isFinite(raw)) continue;
+    const dmg = Math.round(raw);
+    if (dmg <= 0) continue;
+    out.push({ tick, dmg: Math.min(100, dmg), head: !!entry.head });
+  }
+  out.sort((a, b) => a.tick - b.tick || a.dmg - b.dmg || Number(a.head) - Number(b.head));
+  return out;
+}
+
+function clipShotTicks(entries, startTick, endTick) {
+  if (!Array.isArray(entries)) return [];
+  const ticks = new Set();
+  for (const entry of entries) {
+    const tick = tickValue(entry);
+    if (tick !== null && tick >= startTick && tick <= endTick) ticks.add(tick);
+  }
+  return [...ticks].sort((a, b) => a - b);
 }
 
 // Pure mapping from DemoLab record jobs to the sidecar `RecordingRequest` contract. Paths and run
@@ -141,9 +209,43 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
     const name = safeConsoleName(player.name);
     if (!slot && !name) throw new Error('The highlighted player has no recording slot or usable name.');
     const steamid = String(player.steamid || '');
-    const accountId = player.accountId !== undefined && player.accountId !== null ? player.accountId : accountIdOf(steamid);
+    const rawAccountId =
+      player.accountId !== undefined && player.accountId !== null ? player.accountId : accountIdOf(steamid);
+    const accountId = accountIdNumber(rawAccountId);
     const tickrate = positiveNumber(job.tickrate ?? highlight.tickrate, 64);
-    const hKills = Array.isArray(highlight.kills) ? highlight.kills.filter(k => k && Number.isFinite(k.tick)) : [];
+    const meta =
+      job.recordingMetadata && typeof job.recordingMetadata === 'object' && !Array.isArray(job.recordingMetadata)
+        ? job.recordingMetadata
+        : Array.isArray(ctx.jobMetadata) && ctx.jobMetadata[jobIndex] && typeof ctx.jobMetadata[jobIndex] === 'object'
+          ? ctx.jobMetadata[jobIndex]
+          : null;
+    const metaKills = Array.isArray(meta?.kills) ? meta.kills : [];
+    const metaClips = Array.isArray(meta?.clips) ? meta.clips : [];
+    const roster = rosterMetadata(meta?.roster);
+    const victimSlotFor = (kill, index) => {
+      const direct = normalizeSlot(kill.victimSlot);
+      if (direct) return direct;
+      const sameIndex = metaKills[index];
+      if (sameIndex && typeof sameIndex === 'object') {
+        if (sameIndex.tick === undefined || Number(sameIndex.tick) === Number(kill.tick)) {
+          const slotFromIndex = normalizeSlot(sameIndex.victimSlot);
+          if (slotFromIndex) return slotFromIndex;
+        }
+      }
+      const victimSteamid = String(kill.victimSteamid ?? kill.victimSteamId ?? '').trim();
+      for (const item of metaKills) {
+        if (!item || typeof item !== 'object' || Number(item.tick) !== Number(kill.tick)) continue;
+        const itemSteamid = String(item.victimSteamid ?? '').trim();
+        if (victimSteamid && itemSteamid && itemSteamid !== victimSteamid) continue;
+        if (!victimSteamid && item.victim && kill.victim && String(item.victim) !== String(kill.victim)) continue;
+        const match = normalizeSlot(item.victimSlot);
+        if (match) return match;
+      }
+      return null;
+    };
+    const hKills = (Array.isArray(highlight.kills) ? highlight.kills : [])
+      .map((kill, index) => ({ kill, index }))
+      .filter(({ kill }) => kill && Number.isFinite(kill.tick));
     const multi = segments.length > 1;
     const clips = segments.map((seg, segIndex) => {
       const startTick = Number(seg?.start);
@@ -154,19 +256,34 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
       if (endTick <= startTick) {
         throw new Error(`Highlight job ${jobIndex + 1} segment ${segIndex + 1} ends before it starts.`);
       }
-      const segKills = hKills.filter(k => k.tick >= startTick && k.tick <= endTick);
-      const killTicks = [...new Set(segKills.map(k => k.tick))].sort((a, b) => a - b);
+      const segKills = hKills.filter(({ kill }) => kill.tick >= startTick && kill.tick <= endTick);
+      const killTicks = [...new Set(segKills.map(({ kill }) => kill.tick))].sort((a, b) => a - b);
       const clipId = multi ? `clip-${jobIndex + 1}-${segIndex + 1}` : `clip-${jobIndex + 1}`;
-      return {
+      const clip = {
         id: clipId,
         candidateId: highlight.candidateId ?? highlight.id ?? null,
         round: highlight.round,
         startTick,
         endTick,
         killTicks,
-        kills: segKills.map(killMetadata),
+        kills: segKills.map(({ kill, index }) => killMetadata(kill, victimSlotFor(kill, index))),
         preset: { id: resolvedPreset.id, effects: { ...resolvedPreset.effects } }
       };
+      const clipMeta = metaClips[segIndex] && typeof metaClips[segIndex] === 'object' ? metaClips[segIndex] : null;
+      if (clipMeta) {
+        const hits = clipHits(clipMeta.hits, startTick, endTick);
+        if (hits.length) clip.hits = hits;
+        const shotTicks = clipShotTicks(clipMeta.shotTicks, startTick, endTick);
+        if (shotTicks.length) clip.shotTicks = shotTicks;
+        if (typeof clipMeta.endsRound === 'boolean') clip.endsRound = clipMeta.endsRound;
+        const respawn = tickValue(clipMeta.respawn);
+        if (respawn !== null) clip.respawn = respawn;
+        const nextStart = tickValue(clipMeta.nextStart);
+        if (nextStart !== null) clip.nextStart = nextStart;
+        const tailSecs = tickValue(clipMeta.tailSecs);
+        if (tailSecs !== null) clip.tailSecs = Math.min(12, Math.max(1, tailSecs));
+      }
+      return clip;
     });
     return {
       id: `job-${jobIndex + 1}`,
@@ -175,6 +292,7 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
       map: job.map || '',
       tickrate,
       player: { steamid, name, slot: slot || 0, accountId },
+      ...(roster.length ? { roster } : {}),
       clips
     };
   });

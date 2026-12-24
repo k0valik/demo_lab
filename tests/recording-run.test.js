@@ -265,6 +265,27 @@ test('runRecording resolves custom preset ids from the injected preset directory
   }
 });
 
+test('runRecording forwards done warnings to the record:update log', async () => {
+  const setup = setupEnv('done-warning');
+  try {
+    const emits = [];
+    const controller = runRecording({
+      jobs: [makeJob()],
+      settings: setup.settings,
+      env: setup.env,
+      emit: update => emits.push(update),
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 1);
+    assert(emits.some(u => u.log === 'Warning: tail skipped'));
+    assert(emits.some(u => u.log === 'Warning: hud fallback'));
+  } finally {
+    setup.cleanup();
+  }
+});
+
 test('runRecording keeps raw files when keepRaw is enabled and cleans workDir otherwise', async () => {
   const setup = setupEnv('happy', { settings: { keepRaw: true } });
   try {

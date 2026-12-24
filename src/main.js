@@ -27,6 +27,7 @@ const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
+const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
 const { demoRef } = require('./lib/demoRef');
 const { weaponName } = require('./lib/weaponNames');
@@ -2484,30 +2485,23 @@ function registerIpc() {
       const pool = await candidatePoolOf(it.demoPath, data);
       const raw = pool.find(c => c.id === it.candidateId);
       if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
-      const ranked = rankForStack([raw], null);
-      const h = toHighlightView(ranked[0], { tickrate: data.tickrate || 64, clipTiming });
-      const identity = resolvePlayerIdentity(data, { steamid: raw.player.steamid, name: raw.player.name }, h.round);
-      const player = {
-        steamid: raw.player.steamid,
-        name: identity?.name || raw.player.name,
-        accountId: identity?.accountId || null,
-        userId: identity?.userId ?? null,
-        slot: identity?.slot ?? null
-      };
+      const demoId = store.idOf(it.demoPath);
+      const events = store.readEvents(demoId);
+      const { job, player } = buildRecordingJob({
+        item: it,
+        data,
+        events,
+        raw,
+        clipTiming,
+        preset,
+        demoId,
+        demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath))
+      });
       log(
         `record: POV target ${player.name || '?'} (${player.steamid || '?'})` +
           (player.slot ? ` slot ${player.slot}` : ' no numeric slot - name fallback')
       );
-      jobs.push({
-        demoPath: it.demoPath,
-        demoId: store.idOf(it.demoPath),
-        demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath)),
-        map: data.map,
-        player,
-        highlight: h,
-        ...(preset !== undefined && preset !== null ? { preset } : {}),
-        ...(it.video && typeof it.video === 'object' && !Array.isArray(it.video) ? { video: { ...it.video } } : {})
-      });
+      jobs.push(job);
     }
     if (!jobs.length) throw new Error('Nothing to record.');
 
