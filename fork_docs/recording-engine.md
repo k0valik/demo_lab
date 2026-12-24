@@ -259,10 +259,10 @@ Deliverables (in this repo):
 - Move `demoRef` to shared helper if still needed by Watch; update tests and add fake-sidecar protocol tests; update `THIRD-PARTY-NOTICES.md` (FragLight MIT attribution).
 - Acceptance: `pnpm test` covers request mapping/protocol/finalization; no duplicate HLAE recording path remains; existing queue IPC/events and library metadata shape preserved.
 
-### Slice 3 — Direction/effect options in the sidecar (3A implemented, 3B pending)
+### Slice 3 — Direction/effect options in the sidecar (3A/3B implemented; helper packaging in Slice 5)
 
 - Expose FragLight's existing options via preset schema: victim POV replay, HUD modes, slow-mo, kill flash/colour, headshot zoom, key/speed overlay, damage/xray/voice/transition, per-clip output overrides.
-- Add the recording director subpage/UX in Highlight studio (localized EN/HU, minimum 1100×680 check) with presets persistable in `camera-presets.json` per `clip-camera-presets.md` (3A added `src/lib/recordingPresets.js`, built-in/custom preset storage, localized keys and request/library metadata; UI + sidecar effect application remain 3B).
+- Add the recording director subpage/UX in Highlight studio (localized EN/HU, minimum 1100×680 check) with presets persistable in `camera-presets.json` per `clip-camera-presets.md` (implemented in DemoLab `src/lib/recordingPresets.js` + `src/lib/presetCatalog.js` + `src/renderer/recording-director.js`; sidecar effects in FragLight `19da4b1`; request metadata in DemoLab `recordingMetadata.js`/`recordingJob.js`).
 - Sidecar resource packaging for patched `res/pov` hook where needed; pin/verify and log in references/packaging docs.
 - Tests for preset→request mapping and config generation; golden fixtures for generated HLAE cfg/ffmpeg plans.
 
