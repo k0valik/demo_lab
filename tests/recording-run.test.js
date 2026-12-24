@@ -565,6 +565,7 @@ test('main record:start uses the sidecar orchestrator and demoRef helper', () =>
   assert.match(main, /require\('\.\/lib\/recordingRun'\)/);
   assert.match(main, /require\('\.\/lib\/demoRef'\)/);
   assert.doesNotMatch(main, /require\('\.\/lib\/recorder'\)/);
+  assert.match(main, /require\('\.\/lib\/recordingHelper'\)/);
   const start = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
   assert.match(start, /runRecording\(/);
   assert.doesNotMatch(start, /new Recorder/);
@@ -573,7 +574,52 @@ test('main record:start uses the sidecar orchestrator and demoRef helper', () =>
   assert.match(start, /it\.presetId/);
   assert.match(start, /it\.highlight\?\.preset/);
   assert.match(start, /presetDir: app\.getPath\('userData'\)/);
+  assert.match(start, /resolveRecordingHelperInfo\(/);
+  assert.match(start, /recording helper not found; hud:"match"\/keys will warn and fall back/);
+  assert.match(
+    start,
+    /node: recordingHelper \? \{ path: recordingHelper\.nodePath, parserDir: recordingHelper\.parserDir \} : undefined/
+  );
+  assert.doesNotMatch(start, /fixDemo/);
   const cancel = main.slice(main.indexOf("handle('record:cancel'"), main.indexOf("handle('demo:watch'"));
   assert.match(cancel, /recorder\?\.cancel\(\)/);
   assert.equal(fs.existsSync(path.join(__dirname, '../src/lib/recorder.js')), false);
+});
+
+test('runRecording forwards resolved helper node paths and omits node when the helper is missing', async () => {
+  const withHelper = setupEnv('happy');
+  try {
+    const controller = runRecording({
+      jobs: [makeJob()],
+      settings: withHelper.settings,
+      env: withHelper.env,
+      emit: () => {},
+      paths: { ...withHelper.paths, node: { path: '/helper/node.exe', parserDir: '/helper' } },
+      ffmpegImpl: withHelper.ffmpeg
+    });
+    await controller.done;
+    const request = JSON.parse(fs.readFileSync(withHelper.dumpFile, 'utf8'));
+    assert.deepEqual(request.node, { path: '/helper/node.exe', parserDir: '/helper' });
+    assert.equal('fixDemo' in request.options, false);
+  } finally {
+    withHelper.cleanup();
+  }
+
+  const withoutHelper = setupEnv('happy');
+  try {
+    const controller = runRecording({
+      jobs: [makeJob()],
+      settings: withoutHelper.settings,
+      env: withoutHelper.env,
+      emit: () => {},
+      paths: withoutHelper.paths,
+      ffmpegImpl: withoutHelper.ffmpeg
+    });
+    await controller.done;
+    const request = JSON.parse(fs.readFileSync(withoutHelper.dumpFile, 'utf8'));
+    assert.equal('node' in request, false);
+    assert.equal('fixDemo' in request.options, false);
+  } finally {
+    withoutHelper.cleanup();
+  }
 });

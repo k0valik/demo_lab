@@ -6,6 +6,8 @@ build/ffmpeg-cache/
 build/hlae/
 build/hlae-cache/
 build/recording-engine/
+build/recording-helper/
+build/node/
 /screenshots/
 replay/target/
 .ai-jail

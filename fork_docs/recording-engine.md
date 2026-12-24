@@ -1,6 +1,6 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging implemented (2026-12-24); pinned fork `12526347` includes Slice 4C + the sidecar asset manager; 4D Windows/HLAE runtime validation and Watch/Practice/training lifecycle migration pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging + optional recording helper (Node/parser/hud.cjs) packaging implemented (2026-12-24); pinned fork `12526347` includes Slice 4C + the sidecar asset manager; 4D Windows/HLAE runtime validation and Watch/Practice/training lifecycle migration pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
 Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings), `db9b2f3`/`461323c`/`108215a`/`48d8fb7` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`, Slice 4C forward-only pass planner) and `b6aedf4`/`1252634` (Slice 5 explicit asset management protocol/updater + merge of Slice 4C). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata) and Slice 5 packaging/CI + explicit asset status/update UI/IPC pinned to fork commit `12526347d4fc9c71725a3a9d3912dfcd71b94a3e` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
 
@@ -187,7 +187,7 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 - **Shot shake:** `clip.shotTicks[]` is derived from `events.shots` tuples `[tick, round, steamid, ...]` filtered to the highlighted player and clip window, sorted and unique, as absolute demo ticks (the sidecar filters to the clip window again).
 - **Round tail (`voiceTail`) metadata:** `endsRound` is true when the clip end reaches the round end (`endTick >= round.endTick`); `respawn` is the next round's `round_start` tick (`round.nextStartTick` / next round `startTick`), matching FragLight's `respawn` semantics; `nextStart` is the next round's `freezeEndTick` (the sidecar clamps the tail to stop before the next round goes live). `respawn` is sent only when a next-round start tick exists (`round.nextStartTick` or the next round's `startTick`), and `nextStart` only when the next round's `freezeEndTick` is present; on the last round or missing round/next-round facts they are omitted, never invented, so the sidecar warns and skips the reaction tail. DemoLab does not send `tailSecs` (sidecar default 4 s, clamped 1–12).
 - **Account/team numeric types:** the sidecar expects numeric JSON integers for `player.accountId`/`roster[].accountId` and `roster[].team`; DemoLab converts its decimal identity strings to integers and omits invalid values. (A string `accountId` would fail sidecar deserialization.)
-- **Node helper:** DemoLab does not ship or configure the FragLight `node.path`/`parserDir` helper (no extra downloads/deps), so `node` is omitted. Clips requesting `hud: "match"` or `keys` warn and fall back/disable keys in the sidecar; `hud: "game"` uses the patched `res/pov` hook packaged under `resources/recording-engine/pov/` next to the sidecar and otherwise warns/falls back to `full`.
+- **Node helper:** DemoLab stages and packages the optional helper (`resources/recording-helper/`: pinned official Node.js `22.12.0` `node.exe`, FragLight `scripts/hud.cjs`, vendored demoparser2 behind an `@laihoe/demoparser2` shim, licenses, `manifest.json`). `src/lib/recordingHelper.js` resolves it locally (explicit `settings.recordingHelperPath`/`DEMOLAB_RECORDING_HELPER_DIR`, packaged `resources/recording-helper`, dev `build/recording-helper`; no downloads/PATH probing), and `main.js` `record:start` passes `{ path, parserDir }` via request `node` when present or logs `recording helper not found; hud:"match"/keys will warn and fall back`. POV recordings never require the helper and `fixDemo:false` behaviour is unchanged. Missing/invalid helper still warns/falls back in the sidecar; `hud: "game"` uses the patched `res/pov` hook packaged under `resources/recording-engine/pov/` next to the sidecar and otherwise warns/falls back to `full`.
 
 ### Camera preset fields and optional `clip.cameraAnchors` (Slice 4A)
 
@@ -241,9 +241,9 @@ The full chain works end-to-end: Recording director UI selection -> Highlight st
 | `damage` | `clip.fx.damage` + `clip.hits` drawtext | Ready: real per-clip hits from `events.damage`; warns and renders empty overlay if events were unavailable. |
 | `xray` | `clip.fx.xray` | Ready. |
 | `hud`: `full` / `killfeed` | `clip.fx.hud` (`cl_draw_only_deathnotices`) | Ready. |
-| `hud: match` | `clip.fx.hud` + `scripts/hud.cjs` frames | Degrades with warning to `full` HUD because DemoLab does not pass a Node/parser helper; functional once a helper is packaged/configured. |
+| `hud: match` | `clip.fx.hud` + `scripts/hud.cjs` frames | Ready statically: recording helper (pinned Node.js + `scripts/hud.cjs` + demoparser2) staged into `resources/recording-helper/` and resolved by `recordingHelper.js`; missing/mismatched helper still warns and falls back to `full` HUD. Windows runtime validation pending; `hud.cjs` assumes 64-tick demos and a 1:55 round timer. |
 | `hud: game` | `clip.fx.hud` + patched `mirv_pov` hook | Ready statically: pinned patched `res/pov` hook is staged into `resources/recording-engine/pov/` and verified in the staging manifest; degrades with warning to `full` HUD if the hook is missing/mismatched (Windows runtime validation pending). |
-| `keys` | `clip.fx.keys` + `scripts/hud.cjs` frames | Same Node/parser helper prerequisite as `hud: match`; otherwise warns and disables keys. |
+| `keys` | `clip.fx.keys` + `scripts/hud.cjs` frames | Same recording helper as `hud: match`; otherwise warns and disables keys. |
 | `camVictim` | `clip.cine` from `clip.kills[]` | Ready: `victimSlot` preferred (resolved per round); display-name fallback remains for missing/unknown victims (sidecar warns). |
 | `replayMark` | `clip.fx.replayMark` overlay on replay segment | Ready when `camVictim` produced a replay; no effect alone. |
 | `replayVoice` | `clip.fx.replayVoice` | Ready; only affects replay audio (pairs with `camVictim`). |
@@ -321,7 +321,7 @@ Deliverables (in this repo):
 - Move `demoRef` to shared helper if still needed by Watch; update tests and add fake-sidecar protocol tests; update `THIRD-PARTY-NOTICES.md` (FragLight MIT attribution).
 - Acceptance: `pnpm test` covers request mapping/protocol/finalization; no duplicate HLAE recording path remains; existing queue IPC/events and library metadata shape preserved.
 
-### Slice 3 — Direction/effect options in the sidecar (3A/3B implemented; helper packaging in Slice 5)
+### Slice 3 — Direction/effect options in the sidecar (3A/3B implemented; helper packaging implemented in Slice 5 follow-up)
 
 - Expose FragLight's existing options via preset schema: victim POV replay, HUD modes, slow-mo, kill flash/colour, headshot zoom, key/speed overlay, damage/xray/voice/transition, per-clip output overrides.
 - Add the recording director subpage/UX in Highlight studio (localized EN/HU, minimum 1100×680 check) with presets persistable in `camera-presets.json` per `clip-camera-presets.md` (implemented in DemoLab `src/lib/recordingPresets.js` + `src/lib/presetCatalog.js` + `src/renderer/recording-director.js`; sidecar effects in FragLight `19da4b1`; request metadata in DemoLab `recordingMetadata.js`/`recordingJob.js`).
@@ -387,9 +387,12 @@ Deliverables (in this repo):
     manifest SHA-256 verification; runtime Windows CS2 validation of the game HUD hook is still
     deferred (ADR-0017). If the hook is missing/mismatched, the sidecar warns and falls back to
     `full` HUD.
-  - `hud: "match"` and `keys` still need the optional Node/parser helper (`node.path`/`parserDir`,
-    `scripts/hud.cjs` + parser); not bundled/configured, so those options warn/fall back or disable
-    keys. No runtime download is added for it.
+  - `hud: "match"` and `keys` now have the optional recording helper staged/packaged (see
+    [Recording helper packaging](#recording-helper-packaging-slice-5-follow-up)); missing/mismatched
+    helpers still warn/fall back or disable keys. No runtime download is added. The bundled
+    `scripts/hud.cjs` assumes 64-tick demos and a 1:55 round timer (`TICKRATE=64`, `ROUND_SECS=115`,
+    `BOMB_SECS=40`), so 128-tick demos or custom round times are not accurately modelled yet; real
+    Windows/CS2 validation of `hud: match`/`keys` remains deferred.
   - The FragLight pin (`vendor/fraglight/PIN.json`) now points at `12526347d4fc9c71725a3a9d3912dfcd71b94a3e`
     (sidecar `assets` protocol/manager + Slice 4C + patched `res/pov` hook pinned in `assets/PINS.json`).
     Future fork bumps follow the same PIN bump + re-stage/re-verify flow.
@@ -400,6 +403,72 @@ Deliverables (in this repo):
     in the staging manifest (there is no committed binary hash; reproducibility relies on pinned
     commit/toolchain/lockfile and runner provenance).
 
+## Recording helper packaging (Slice 5 follow-up)
+
+- **Purpose:** optional helper for the sidecar's `hud: "match"` and `keys` effects. The sidecar
+  invokes `node.path` on `scripts/hud.cjs` (resolved from `parserDir/scripts/hud.cjs` in release
+  builds) with `parserDir` holding `node.exe`, `scripts/hud.cjs`, and `node_modules/@laihoe/demoparser2`
+  (a tiny shim requiring the platform `.node` package). POV-only recordings and `fixDemo:false`
+  never depend on it.
+- **Pins/vendor:**
+  - `vendor/node/PIN.json`: official Node.js `22.12.0` win-x64 `node.exe`, URL
+    `https://nodejs.org/dist/v22.12.0/win-x64/node.exe`, exact size `82818704`, SHA-256
+    `b3b117a08ee61efee09e6fd523ab33c0c018da1b570bde08e4fd914dc1170ed6` (also checked against the
+    official `SHASUMS256.txt`). `vendor/node/LICENSE` is the official Node license/third-party
+    notice file (MIT, shipped as `LICENSE-NODE.txt`). `scripts/node-vendor.js` downloads only when
+    missing into gitignored `build/node/`, verifies exact size + SHA-256 (or verifies `NODE_EXE`),
+    supports `DEMOLAB_NODE_CACHE`/`NODE_CACHE_DIR` overrides for tests, and has no runtime path.
+  - `vendor/demoparser2/SHA256SUMS` already pins `demoparser2.win32-x64-msvc.node`
+    (`fd33b67503e5712a8bb8d9029179093417f91ed92503ea29ab0437c7d82ea6c7`) and
+    `demoparser2.linux-x64-gnu.node` (`3cdf19a5f7cfc2aefce497763f0ff8fa6eb19dbfb4be4822b1c1c35909f1ce40`).
+  - `vendor/recording-helper/PIN.json` pins the FragLight repository/commit
+    (`12526347d4fc9c71725a3a9d3912dfcd71b94a3e`) plus the exact `scripts/hud.cjs` SHA-256
+    `6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff`. A FragLight pin bump requires an
+    explicit helper pin/hash update; the workflow fails if the checkout commit or `hud.cjs` hash
+    does not match.
+- **Staging (`scripts/recording-helper.js`):** `--stage`/`--verify`/`--ensure` (platform-aware;
+  Windows required target, Linux optional for local tests) resolves the pinned FragLight checkout
+  (`FRAGLIGHT_DIR`/`DEMOLAB_FRAGLIGHT_DIR`/sibling `../FragLight`), verifies `git rev-parse HEAD`,
+  copies `scripts/hud.cjs` verbatim, copies the vendored parser binary into
+  `node_modules/@laihoe/demoparser2-<platform>/` with minimal `package.json`, writes the
+  `node_modules/@laihoe/demoparser2/{index.js,package.json}` shim, copies pinned `node.exe` (or the
+  verified Linux `NODE_EXE`/`process.execPath` as `node`), copies
+  `LICENSE-NODE.txt`/`LICENSE-DEMOPARSER2.txt`/`LICENSE-FRAGLIGHT.txt`, and writes `manifest.json`
+  (platform, FragLight commit, node version/size/SHA-256/source/pin, parser binary SHA-256 +
+  expected SHA-256 from SHA256SUMS, hud SHA-256 + pinned hash, licenses, full file list with
+  size/SHA-256). `--verify` checks presence/non-empty files, manifest hashes, the pinned
+  `hud.cjs` hash, the parser `.node` hash against `vendor/demoparser2/SHA256SUMS`, and on Windows
+  the node binary against `vendor/node/PIN.json`; it never downloads. `--ensure` reuses a valid
+  staged helper or stages when available.
+- **Staged layout (`build/recording-helper/` → `resources/recording-helper/`):** `node.exe`,
+  `scripts/hud.cjs`, `node_modules/@laihoe/demoparser2/index.js`,
+  `node_modules/@laihoe/demoparser2/package.json`,
+  `node_modules/@laihoe/demoparser2-win32-x64-msvc/{package.json,demoparser2.win32-x64-msvc.node}`,
+  `LICENSE-NODE.txt`, `LICENSE-DEMOPARSER2.txt`, `LICENSE-FRAGLIGHT.txt`, `manifest.json`. Linux
+  optional layout uses `node` and
+  `node_modules/@laihoe/demoparser2-linux-x64-gnu/demoparser2.linux-x64-gnu.node`.
+- **Runtime resolution (`src/lib/recordingHelper.js`):** pure resolver with injectable `exists`;
+  order is explicit `settings.recordingHelperPath`/`env.DEMOLAB_RECORDING_HELPER_DIR`, then packaged
+  `resources/recording-helper`, then dev `build/recording-helper`. A candidate is accepted only when
+  it contains the node executable, `scripts/hud.cjs`, and the parser module/binary. No download,
+  PATH probing or mutation. `main.js` `record:start` resolves it, logs
+  `record: recording helper <nodePath> (<source>)` or
+  `recording helper not found; hud:"match"/keys will warn and fall back`, and passes `node` paths to
+  `runRecording` only when found; POV recordings stay unaffected. `env:get` exposes a small
+  `recordingHelper: { available, source?, nodePath?, parserDir?, error? }` readiness summary for
+  logs/diagnostics (no new UI).
+- **Packaging/CI:** electron-builder `extraResources` bundles `build/recording-helper` →
+  `recording-helper` (`node.exe`/`node`, `scripts/**`, `node_modules/**`, `LICENSE*`,
+  `manifest.json`) on Windows and Linux. `scripts/dist.js` calls `ensureStagedRecordingHelper`
+  alongside `ensureStagedRecordingEngine`; Windows packaging fails clearly when the helper is
+  missing, Linux stays optional and keeps the resource folder present. `.github/workflows/release.yml`
+  and `.github/workflows/recording-engine.yml` stage + verify the helper after the pinned FragLight
+  checkout (using pinned Node `22.12.0`; `scripts/node-vendor.js` downloads/verifies `node.exe` at
+  build time), then smoke-check `node.exe --version`, `node --check scripts/hud.cjs`, and loading the
+  `@laihoe/demoparser2` shim on Windows. The sidecar CI workflow also uploads the staged helper
+  artifact. `THIRD-PARTY-NOTICES.md` records Node.js MIT + bundled notices and FragLight
+  `scripts/hud.cjs` MIT attribution.
+
 ## Open questions / validation
 
 - Sidecar packaging strategy is resolved by Slice 5: DemoLab CI checks out the pinned fork source,
@@ -409,4 +478,7 @@ Deliverables (in this repo):
   `resources/recording-engine/pov/` for `hud: "game"`; runtime validation remains deferred.
 - Exact fixed capture fps mapping: FragLight's blur/slow-mo recording multiplier vs DemoLab's fixed fps; parity slice disables multiplier until post effects are enabled.
 - How to treat `keepRaw` and raw-take metadata in library/DaVinci manifest.
-- `fix-demo.cjs`/HUD Node helper packaging: sidecar parity sets `fixDemo:false` so it never modifies original demos or requires Node; HUD/keys/fix-demo features need the helper packaged when exposed.
+- `fix-demo.cjs`/HUD Node helper packaging: resolved for HUD/keys with the optional recording
+  helper above; sidecar parity keeps `fixDemo:false` so it never modifies original demos or requires
+  Node. Windows/CS2 runtime validation of `hud: match`/`keys`, and the bundled `hud.cjs` 64-tick /
+  1:55 round-time assumptions, remain deferred.

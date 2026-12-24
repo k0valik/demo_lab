@@ -6,10 +6,16 @@ on:
       - '**'
     paths:
       - 'vendor/fraglight/**'
+      - 'vendor/node/**'
+      - 'vendor/recording-helper/**'
       - 'scripts/recording-engine.js'
+      - 'scripts/node-vendor.js'
+      - 'scripts/recording-helper.js'
       - 'scripts/dist.js'
       - 'tests/recording-engine-packaging.test.js'
+      - 'tests/recording-helper.test.js'
       - 'src/lib/recordingEngine.js'
+      - 'src/lib/recordingHelper.js'
       - 'src/lib/recordingAssets.js'
       - 'src/lib/recordingAssetBridge.js'
       - 'tests/recording-assets.test.js'
@@ -18,10 +24,16 @@ on:
   pull_request:
     paths:
       - 'vendor/fraglight/**'
+      - 'vendor/node/**'
+      - 'vendor/recording-helper/**'
       - 'scripts/recording-engine.js'
+      - 'scripts/node-vendor.js'
+      - 'scripts/recording-helper.js'
       - 'scripts/dist.js'
       - 'tests/recording-engine-packaging.test.js'
+      - 'tests/recording-helper.test.js'
       - 'src/lib/recordingEngine.js'
+      - 'src/lib/recordingHelper.js'
       - 'src/lib/recordingAssets.js'
       - 'src/lib/recordingAssetBridge.js'
       - 'tests/recording-assets.test.js'
@@ -93,6 +105,21 @@ jobs:
         run: |
           test -s build/recording-engine/pov/AfxHookSource2.dll
           test -s build/recording-engine/pov/LICENSE-HLAE.txt
+      - name: Stage recording helper
+        shell: bash
+        env:
+          FRAGLIGHT_DIR: ${{ github.workspace }}/_fraglight
+        run: node scripts/recording-helper.js --stage --platform win32
+      - name: Verify staged recording helper
+        shell: bash
+        run: node scripts/recording-helper.js --verify --platform win32
+      - name: Smoke test staged recording helper
+        shell: bash
+        run: |
+          node_version="$(./build/recording-helper/node.exe --version | tr -d '\r')"
+          test "$node_version" = "v$(node -p "require('./vendor/node/PIN.json').version")"
+          node --check build/recording-helper/scripts/hud.cjs
+          node -e "require('./build/recording-helper/node_modules/@laihoe/demoparser2'); console.log('staged helper parser load OK')"
       - name: Smoke test staged sidecar protocol
         shell: bash
         run: |
@@ -129,5 +156,12 @@ jobs:
         with:
           name: fraglight-sidecar-staged-windows-x64
           path: build/recording-engine/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload staged recording helper
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recording-helper-staged-windows-x64
+          path: build/recording-helper/
           if-no-files-found: error
           retention-days: 7

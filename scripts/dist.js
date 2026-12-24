@@ -4,7 +4,10 @@
 // FFmpeg and HLAE come from pinned, SHA-256-verified upstream archives (vendor/ffmpeg/PIN.json,
 // src/lib/hlae.js PINNED_RELEASE), downloaded into build/ caches at build time and never committed.
 // The FragLight sidecar is pinned in vendor/fraglight/PIN.json and staged from a local/CI build into
-// build/recording-engine (scripts/recording-engine.js); it is never downloaded at runtime.
+// build/recording-engine (scripts/recording-engine.js); it is never downloaded at runtime. The optional
+// recording helper (pinned Node.js + scripts/hud.cjs + vendored demoparser2) is staged into
+// build/recording-helper by scripts/recording-helper.js; Node.js itself is build-time downloaded and
+// SHA-256 verified via scripts/node-vendor.js (cache under build/node/).
 //   pnpm run dist
 //   pnpm run dist -- --dir   (unpacked build for local validation)
 const fs = require('fs');
@@ -12,6 +15,7 @@ const path = require('path');
 const { extractAsset } = require('./ffmpeg-vendor');
 const { stageHlae } = require('./hlae-vendor');
 const { ensureStagedRecordingEngine } = require('./recording-engine');
+const { ensureStagedRecordingHelper } = require('./recording-helper');
 
 const root = path.join(__dirname, '..');
 const isWindows = process.platform === 'win32';
@@ -27,6 +31,20 @@ async function main() {
     // not bundle the Windows-only recording sidecar.
     fs.mkdirSync(path.join(root, 'build', 'recording-engine'), { recursive: true });
     console.log('recording-engine: not staged for Linux; packaging without the sidecar.');
+  }
+
+  const helper = await ensureStagedRecordingHelper({ platform: process.platform, requireHelper: isWindows });
+  if (helper) {
+    console.log(
+      'recording-helper:',
+      helper.stageDir,
+      `(node ${helper.node?.version || '?'}, sha256 ${String(helper.node?.sha256 || '').slice(0, 12)}…)`
+    );
+  } else {
+    // Keep the extraResources source directory present for electron-builder when Linux does not
+    // bundle the Windows-only recording helper.
+    fs.mkdirSync(path.join(root, 'build', 'recording-helper'), { recursive: true });
+    console.log('recording-helper: not staged for Linux; packaging without the helper.');
   }
 
   const out = path.join(root, 'build', 'ffmpeg');

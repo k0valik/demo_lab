@@ -174,6 +174,7 @@ test('buildRecordingRequest honors explicit keepRaw and omits optional node', ()
   assert.equal(request.options.keepRaw, true);
   assert.deepEqual(request.options.setupCommands, []);
   assert.equal('node' in request, false);
+  assert.equal('fixDemo' in request.options, false);
   assert.equal(request.jobs[0].clips[0].id, 'clip-1');
   assert.deepEqual(request.jobs[0].clips[0].preset, { id: 'pov-only', effects: {} });
 });

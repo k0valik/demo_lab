@@ -99,6 +99,21 @@ jobs:
         run: |
           test -s build/recording-engine/pov/AfxHookSource2.dll
           test -s build/recording-engine/pov/LICENSE-HLAE.txt
+      - name: Stage recording helper
+        shell: bash
+        env:
+          FRAGLIGHT_DIR: ${{ github.workspace }}/_fraglight
+        run: node scripts/recording-helper.js --stage --platform win32
+      - name: Verify staged recording helper
+        shell: bash
+        run: node scripts/recording-helper.js --verify --platform win32
+      - name: Smoke test staged recording helper
+        shell: bash
+        run: |
+          node_version="$(./build/recording-helper/node.exe --version | tr -d '\r')"
+          test "$node_version" = "v$(node -p "require('./vendor/node/PIN.json').version")"
+          node --check build/recording-helper/scripts/hud.cjs
+          node -e "require('./build/recording-helper/node_modules/@laihoe/demoparser2'); console.log('staged helper parser load OK')"
       - name: Build Windows installer
         run: pnpm run dist
       - name: Create SHA256SUMS

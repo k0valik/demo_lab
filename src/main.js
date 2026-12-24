@@ -27,6 +27,7 @@ const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
+const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge } = require('./lib/recordingAssetBridge');
 const { resolveHlaeDir } = require('./lib/recordingAssets');
 const { buildRecordingJob } = require('./lib/recordingJob');
@@ -1868,23 +1869,35 @@ function registerIpc() {
     auto.icon = img;
     if (win && !win.isDestroyed()) win.setIcon(img);
   });
-  handle(
-    'env:get',
-    async () => (
-      await encoderReady,
-      {
-        ...env,
-        ffmpeg: ffmpegFound,
-        encoder: ffmpeg.encoder,
-        outputDir: outputDir(),
-        mySteamId: mySteamId(),
-        cs2Running: hlae.cs2Pids().length > 0,
-        hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
-        assets: assetsBridge?.getCachedStatus() || null,
-        capabilities: currentCapabilities()
-      }
-    )
-  );
+  handle('env:get', async () => {
+    await encoderReady;
+    const recordingHelper = resolveRecordingHelperInfo({
+      settings: s(),
+      resourcesPath: process.resourcesPath,
+      repoRoot: path.join(__dirname, '..'),
+      env,
+      platform: process.platform
+    });
+    return {
+      ...env,
+      ffmpeg: ffmpegFound,
+      encoder: ffmpeg.encoder,
+      outputDir: outputDir(),
+      mySteamId: mySteamId(),
+      cs2Running: hlae.cs2Pids().length > 0,
+      hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
+      assets: assetsBridge?.getCachedStatus() || null,
+      recordingHelper: recordingHelper.helper
+        ? {
+            available: true,
+            source: recordingHelper.helper.source,
+            nodePath: recordingHelper.helper.nodePath,
+            parserDir: recordingHelper.helper.parserDir
+          }
+        : { available: false, error: recordingHelper.error },
+      capabilities: currentCapabilities()
+    };
+  });
 
   handle('i18n:get', () => ({
     catalog: localeCatalog,
@@ -2523,6 +2536,20 @@ function registerIpc() {
     }
     if (!jobs.length) throw new Error('Nothing to record.');
 
+    const helperInfo = resolveRecordingHelperInfo({
+      settings: s(),
+      resourcesPath: process.resourcesPath,
+      repoRoot: path.join(__dirname, '..'),
+      env,
+      platform: process.platform
+    });
+    const recordingHelper = helperInfo.helper;
+    if (recordingHelper) {
+      log(`record: recording helper ${recordingHelper.nodePath} (${recordingHelper.source})`);
+    } else {
+      log('recording helper not found; hud:"match"/keys will warn and fall back');
+    }
+
     recorder = runRecording({
       jobs,
       settings: { ...s(), outputDir: outputDir(), hlae: { ...s().hlae, path: hlaeDir() }, targetMB: +opts.mb || 0 },
@@ -2533,7 +2560,8 @@ function registerIpc() {
         hlaeDir: hlaeDir(),
         resourcesPath: process.resourcesPath,
         presetDir: app.getPath('userData'),
-        customPresets
+        customPresets,
+        node: recordingHelper ? { path: recordingHelper.nodePath, parserDir: recordingHelper.parserDir } : undefined
       }
     });
     const r = recorder;

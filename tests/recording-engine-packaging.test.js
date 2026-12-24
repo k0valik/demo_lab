@@ -474,3 +474,78 @@ test('release and sidecar CI workflows build from PIN.json and stage before pack
   }
   assert.match(sidecar, /features\.includes\(['"]assets['"]\)/, 'sidecar smoke test checks the assets feature');
 });
+
+test('recording helper packaging pins, extraResources, dist and CI wiring are in place', () => {
+  const pkg = require('../package.json');
+  const findHelper = list => list.find(entry => entry.from === 'build/recording-helper');
+  assert.deepEqual(findHelper(pkg.build.win.extraResources), {
+    from: 'build/recording-helper',
+    to: 'recording-helper',
+    filter: ['node.exe', 'scripts/**', 'node_modules/**', 'LICENSE*', 'manifest.json']
+  });
+  assert.deepEqual(findHelper(pkg.build.linux.extraResources), {
+    from: 'build/recording-helper',
+    to: 'recording-helper',
+    filter: ['node', 'scripts/**', 'node_modules/**', 'LICENSE*', 'manifest.json']
+  });
+
+  const helperPin = require('../vendor/recording-helper/PIN.json');
+  const fragPin = require('../vendor/fraglight/PIN.json');
+  const nodePin = require('../vendor/node/PIN.json');
+  assert.equal(helperPin.fraglightRepository, fragPin.repository);
+  assert.equal(helperPin.fraglightCommit, fragPin.commit);
+  assert.equal(helperPin.hudSource, 'scripts/hud.cjs');
+  assert.match(helperPin.hudSha256, /^[0-9a-f]{64}$/);
+  assert.equal(helperPin.nodePin, 'vendor/node/PIN.json');
+  assert.equal(nodePin.version, '22.12.0');
+  assert.equal(nodePin.targets.win32.url, 'https://nodejs.org/dist/v22.12.0/win-x64/node.exe');
+  assert.equal(nodePin.targets.win32.size, 82818704);
+  assert.equal(nodePin.targets.win32.sha256, 'b3b117a08ee61efee09e6fd523ab33c0c018da1b570bde08e4fd914dc1170ed6');
+  assert(fs.existsSync(path.join(root, 'vendor', 'node', 'LICENSE')));
+  assert.equal(
+    fs.statSync(path.join(root, 'vendor', 'node', 'LICENSE')).size > 0,
+    true
+  );
+  assert.equal(fs.existsSync(path.join(root, 'vendor', 'node', 'node.exe')), false);
+
+  const ignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+  assert.match(ignore, /build\/recording-helper\//);
+  assert.match(ignore, /build\/node\//);
+
+  const dist = fs.readFileSync(path.join(root, 'scripts', 'dist.js'), 'utf8');
+  assert.match(dist, /ensureStagedRecordingHelper/);
+  assert(dist.indexOf('ensureStagedRecordingHelper') < dist.indexOf('builder.build'));
+
+  const release = fs.readFileSync(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
+  const sidecar = fs.readFileSync(path.join(root, '.github', 'workflows', 'recording-engine.yml'), 'utf8');
+  for (const [name, workflow] of [
+    ['release', release],
+    ['recording-engine', sidecar]
+  ]) {
+    assert.match(workflow, /FRAGLIGHT_DIR: \$\{\{ github\.workspace \}\}\/_fraglight/, `${name} stages helper from pinned fork`);
+    assert.match(workflow, /node scripts\/recording-helper\.js --stage --platform win32/, `${name} stages helper`);
+    assert.match(workflow, /node scripts\/recording-helper\.js --verify --platform win32/, `${name} verifies helper`);
+    assert.match(workflow, /build\/recording-helper\/node\.exe --version/, `${name} smoke tests staged node.exe`);
+    assert.match(workflow, /require\('\.\/vendor\/node\/PIN\.json'\)\.version/, `${name} checks pinned Node version`);
+    assert.match(workflow, /node --check build\/recording-helper\/scripts\/hud\.cjs/, `${name} syntax-checks hud.cjs`);
+    assert.match(
+      workflow,
+      /require\('\.\/build\/recording-helper\/node_modules\/@laihoe\/demoparser2'\)/,
+      `${name} smoke loads parser shim`
+    );
+  }
+  assert(release.indexOf('Stage recording helper') < release.indexOf('Build Windows installer'));
+  assert(release.indexOf('Verify staged recording helper') < release.indexOf('Build Windows installer'));
+  assert(sidecar.indexOf('Stage recording helper') > sidecar.indexOf('Verify staged pov hook'));
+  assert.match(sidecar, /recording-helper-staged-windows-x64/);
+  assert.match(sidecar, /path: build\/recording-helper\//);
+  for (const trigger of ['vendor/node/**', 'vendor/recording-helper/**', 'scripts/node-vendor.js', 'scripts/recording-helper.js']) {
+    assert(sidecar.includes(`- '${trigger}'`), `sidecar workflow watches ${trigger}`);
+  }
+
+  const notices = fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8');
+  assert.match(notices, /## Node\.js/);
+  assert.match(notices, /## Recording helper/);
+  assert(notices.includes(nodePin.targets.win32.sha256));
+  assert(notices.includes(helperPin.hudSha256));
+});

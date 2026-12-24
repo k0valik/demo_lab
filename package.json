@@ -108,6 +108,17 @@
             "LICENSE",
             "pov/**"
           ]
+        },
+        {
+          "from": "build/recording-helper",
+          "to": "recording-helper",
+          "filter": [
+            "node.exe",
+            "scripts/**",
+            "node_modules/**",
+            "LICENSE*",
+            "manifest.json"
+          ]
         }
       ]
     },
@@ -140,6 +151,17 @@
             "manifest.json",
             "LICENSE",
             "pov/**"
+          ]
+        },
+        {
+          "from": "build/recording-helper",
+          "to": "recording-helper",
+          "filter": [
+            "node",
+            "scripts/**",
+            "node_modules/**",
+            "LICENSE*",
+            "manifest.json"
           ]
         }
       ]

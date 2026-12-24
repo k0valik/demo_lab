@@ -73,12 +73,43 @@ are included in the repository and, where applicable, in the built installer (`r
   `fraglight-engine.exe`. It is used only for the `hud: "game"` ("As in game") mode; the user's
   HLAE install is left untouched. No third-party download is performed for this hook.
 
+## Node.js (recording helper)
+
+- **Component:** Node.js `22.12.0` Windows x64 `node.exe` (official build)
+- **Source:** https://nodejs.org/dist/v22.12.0/win-x64/node.exe
+- **License:** MIT; the official `LICENSE` file (`vendor/node/LICENSE`, shipped as
+  `resources/recording-helper/LICENSE-NODE.txt`) also carries the notices for third-party
+  components bundled into Node.js.
+- **Pin:** `vendor/node/PIN.json` records the exact URL, size (`82818704`) and SHA-256
+  (`b3b117a08ee61efee09e6fd523ab33c0c018da1b570bde08e4fd914dc1170ed6`).
+  `scripts/node-vendor.js` downloads and verifies it at build time into the gitignored
+  `build/node/` cache (or verifies `NODE_EXE`); it is not committed and is never downloaded at
+  app runtime.
+
+## Recording helper (`scripts/hud.cjs` + parser shim)
+
+- **Component:** FragLight `scripts/hud.cjs` snapshot from the pinned
+  `k0vaclanker/FragLight` commit `12526347d4fc9c71725a3a9d3912dfcd71b94a3e` (v0.28.0; forked from
+  `BeanDx/FragLight`, MIT license, copyright BeanDx, fork modifications by k0valik)
+- **Source:** https://github.com/k0vaclanker/FragLight (`scripts/hud.cjs` at the commit pinned in
+  `vendor/fraglight/PIN.json`)
+- **License:** MIT (see `vendor/fraglight/LICENSE`, shipped as
+  `resources/recording-helper/LICENSE-FRAGLIGHT.txt`).
+- **Pin/staging:** `vendor/recording-helper/PIN.json` pins the FragLight commit plus the exact
+  `scripts/hud.cjs` SHA-256
+  (`6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff`).
+  `scripts/recording-helper.js` copies `scripts/hud.cjs` verbatim, stages the vendored demoparser2
+  binary behind minimal `@laihoe/demoparser2` / platform package shims, copies the pinned Node.js
+  executable and license files, and records all hashes in `manifest.json`; electron-builder bundles
+  this as `resources/recording-helper/`. No helper file is downloaded at runtime.
+
 ## demoparser
 
 - **Component:** Rust NAPI parser built from `LaihoE/demoparser` commit
   `857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17`
 - **Source:** https://github.com/LaihoE/demoparser
-- **License:** MIT (see `vendor/demoparser2/LICENSE`)
+- **License:** MIT (see `vendor/demoparser2/LICENSE`; the recording helper copies it as
+  `resources/recording-helper/LICENSE-DEMOPARSER2.txt`)
 
 ## Electron and bundled dependencies
 
