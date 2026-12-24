@@ -1,0 +1,390 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const RecordingDirector = require('../src/renderer/recording-director');
+const presets = require('../src/lib/recordingPresets');
+const { loadCatalog, flattenCatalog, createTranslator } = require('../src/lib/i18n');
+
+const root = path.join(__dirname, '..');
+const directorSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-director.js'), 'utf8');
+const highlightsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'highlights.js'), 'utf8');
+const entries = flattenCatalog(loadCatalog());
+
+test('rendered effect whitelist mirrors the main-process EFFECT_FIELDS', () => {
+  assert.deepEqual(Object.keys(RecordingDirector.FALLBACK_EFFECT_FIELDS), Object.keys(presets.EFFECT_FIELDS));
+  for (const [key, spec] of Object.entries(presets.EFFECT_FIELDS)) {
+    const rendered = RecordingDirector.FALLBACK_EFFECT_FIELDS[key];
+    assert.equal(rendered.type, spec.type, `${key}.type`);
+    assert.deepEqual(rendered.values, spec.values, `${key}.values`);
+    assert.equal(rendered.min, spec.min, `${key}.min`);
+    assert.equal(rendered.max, spec.max, `${key}.max`);
+    assert.equal(rendered.integer, spec.integer, `${key}.integer`);
+  }
+});
+
+test('all recordingDirector keys used by the renderer exist with EN and HU text', () => {
+  for (const source of [directorSource, highlightsSource]) {
+    for (const match of source.matchAll(/'(recordingDirector\.[A-Za-z0-9_]+)'/g)) {
+      const entry = entries[match[1]];
+      assert.ok(entry, `locale key ${match[1]} exists`);
+      assert(entry.en.trim().length > 0, `${match[1]} has English`);
+      assert(entry.hu.trim().length > 0, `${match[1]} has Hungarian`);
+    }
+  }
+  for (const key of Object.values(RecordingDirector.EFFECT_LABEL_KEYS)) {
+    assert.ok(entries[key], `effect label key ${key} exists`);
+  }
+  for (const values of Object.values(RecordingDirector.EFFECT_VALUE_KEYS)) {
+    for (const key of Object.values(values)) assert.ok(entries[key], `effect value key ${key} exists`);
+  }
+  for (const key of Object.keys(presets.EFFECT_FIELDS)) {
+    assert.ok(RecordingDirector.EFFECT_LABEL_KEYS[key], `effect ${key} has a label key`);
+  }
+});
+
+test('preset names, descriptions and effect summaries are localized', () => {
+  const tr = key => (entries[key] ? entries[key].en : key);
+  assert.equal(RecordingDirector.presetName(presets.getBuiltinPreset('pov-only'), tr), 'POV only');
+  assert.equal(
+    RecordingDirector.presetDescription(presets.getBuiltinPreset('pov-only'), tr),
+    "The current recording: the highlighted player's POV with no extra look."
+  );
+  assert.equal(RecordingDirector.presetName({ id: 'mine', name: 'My look' }, tr), 'My look');
+  assert.equal(RecordingDirector.presetName({ id: 'no-name' }, tr), 'no-name');
+  assert.equal(RecordingDirector.presetDescription({ id: 'mine', description: 'Desc' }, tr), 'Desc');
+  assert.equal(RecordingDirector.presetDescription({ id: 'mine' }, tr), '');
+
+  assert.deepEqual(RecordingDirector.effectSummary(presets.getBuiltinPreset('pov-only'), presets.EFFECT_FIELDS, tr), []);
+  assert.deepEqual(RecordingDirector.effectSummary(presets.getBuiltinPreset('frag-pop'), presets.EFFECT_FIELDS, tr), [
+    'Slow motion',
+    'Kill flash',
+    'Kill flash colour: Pink',
+    'Headshot zoom'
+  ]);
+  assert.deepEqual(
+    RecordingDirector.effectSummary(
+      {
+        id: 'custom',
+        effects: {
+          slowmo: false,
+          damage: true,
+          hud: 'killfeed',
+          voice: 'team',
+          fov: 100,
+          unknown: true
+        }
+      },
+      presets.EFFECT_FIELDS,
+      tr
+    ),
+    ['Damage numbers', 'HUD: Killfeed only', 'Voice: Team only', 'Field of view: 100']
+  );
+});
+
+test('queue keys, preset selection and catalog reconciliation keep custom selections valid', () => {
+  const itemA = { demo: { id: 'demo-1' }, player: { steamid: 'p1' }, highlight: { id: 'cand-1' } };
+  const itemB = { demo: { id: 'demo-1' }, player: { steamid: 'p2' }, highlight: { id: 'cand-2' } };
+  assert.equal(RecordingDirector.queueKey(itemA), '["demo-1","p1","cand-1"]');
+  assert.notEqual(RecordingDirector.queueKey(itemA), RecordingDirector.queueKey(itemB));
+
+  const catalog = {
+    presets: [
+      { id: 'pov-only', nameKey: 'recordingPresets.pov_only_name', effects: {} },
+      { id: 'frag-pop', nameKey: 'recordingPresets.frag_pop_name', effects: { slowmo: true } },
+      { id: 'my-look', name: 'My Look', effects: { slowmo: true } }
+    ],
+    builtinIds: ['pov-only', 'frag-pop'],
+    defaultPresetId: 'pov-only',
+    effectFields: presets.EFFECT_FIELDS
+  };
+  const hlState = {
+    presetCatalog: catalog,
+    defaultPresetId: 'victim-pov', // stale, not in this catalog -> fallback pov-only
+    presetByKey: new Map([[RecordingDirector.queueKey(itemA), 'my-look']])
+  };
+  const reconciled = RecordingDirector.reconcileSelections(
+    { defaultPresetId: hlState.defaultPresetId, assignments: hlState.presetByKey },
+    catalog
+  );
+  assert.equal(reconciled.defaultPresetId, 'pov-only');
+  assert.deepEqual([...reconciled.assignments.entries()], [['["demo-1","p1","cand-1"]', 'my-look']]);
+  hlState.defaultPresetId = reconciled.defaultPresetId;
+  hlState.presetByKey = reconciled.assignments;
+
+  assert.equal(RecordingDirector.presetIdFor(hlState, itemA), 'my-look');
+  assert.equal(RecordingDirector.presetIdFor(hlState, itemB), 'pov-only');
+
+  // A deleted custom preset falls back to the default; an invalid default falls back to pov-only.
+  hlState.presetByKey.set(RecordingDirector.queueKey(itemA), 'deleted-look');
+  hlState.defaultPresetId = 'deleted-look';
+  assert.equal(RecordingDirector.presetIdFor(hlState, itemA), 'pov-only');
+  hlState.presetByKey.set(RecordingDirector.queueKey(itemA), 'frag-pop');
+  assert.equal(RecordingDirector.presetIdFor(hlState, itemA), 'frag-pop');
+});
+
+test('validateDraft normalizes ids, clamps effects, strips unknown fields and rejects invalid drafts', () => {
+  const catalog = {
+    builtinIds: ['pov-only', 'frag-pop'],
+    effectFields: presets.EFFECT_FIELDS
+  };
+  const valid = RecordingDirector.validateDraft(
+    {
+      id: ' My Custom Look! ',
+      name: ' My Custom Look ',
+      description: ' A nice look ',
+      effects: {
+        slowmo: true,
+        damage: false,
+        hud: 'KILLFEED',
+        flashColor: 'gold',
+        voice: 'nobody',
+        fov: 999,
+        consoleCommands: ['quit'],
+        injected: true
+      }
+    },
+    { catalog }
+  );
+  assert.deepEqual(valid, {
+    ok: true,
+    payload: {
+      id: 'my-custom-look',
+      name: 'My Custom Look',
+      description: 'A nice look',
+      effects: { slowmo: true, hud: 'killfeed', flashColor: 'gold', fov: 120 }
+    }
+  });
+
+  const clamped = RecordingDirector.validateDraft(
+    { id: 'low-fov', name: 'Low', effects: { fov: 1 } },
+    { catalog }
+  );
+  assert.equal(clamped.ok, true);
+  assert.deepEqual(clamped.payload.effects, { fov: 60 });
+  assert.equal('description' in clamped.payload, false);
+
+  const edited = RecordingDirector.validateDraft(
+    { id: 'changed-id-ignored', name: 'Edited', effects: { fov: '75' } },
+    { catalog, editingOriginalId: 'my-custom-look' }
+  );
+  assert.equal(edited.ok, true);
+  assert.equal(edited.payload.id, 'my-custom-look');
+  assert.deepEqual(edited.payload.effects, { fov: 75 });
+
+  assert.deepEqual(
+    RecordingDirector.validateDraft({ id: 'missing-name', name: '   ', effects: {} }, { catalog }),
+    { ok: false, errorKey: 'recordingDirector.preset_name_required' }
+  );
+  assert.deepEqual(
+    RecordingDirector.validateDraft({ id: '   ', name: 'No id', effects: {} }, { catalog }),
+    { ok: false, errorKey: 'recordingDirector.preset_id_invalid' }
+  );
+  assert.deepEqual(
+    RecordingDirector.validateDraft({ id: 'pov-only', name: 'Built-in', effects: {} }, { catalog }),
+    { ok: false, errorKey: 'recordingDirector.builtin_readonly' }
+  );
+  assert.deepEqual(
+    RecordingDirector.validateDraft(
+      { id: 'whatever', name: 'Built-in edit', effects: {} },
+      { catalog, editingOriginalId: 'frag-pop' }
+    ),
+    { ok: false, errorKey: 'recordingDirector.builtin_readonly' }
+  );
+});
+
+function fakeH(tag, attrs = {}, ...children) {
+  return { tag, attrs: attrs || {}, children: children.flat(Infinity).filter(child => child != null && child !== false) };
+}
+
+function renderWithContext(mutate) {
+  const catalogData = loadCatalog();
+  const translator = createTranslator({ catalog: catalogData, language: 'hu' });
+  const state = {
+    view: 'highlights',
+    hl: {
+      queue: new Map(),
+      presetByKey: new Map(),
+      defaultPresetId: 'pov-only',
+      presetCatalog: {
+        presets: [
+          ...presets.listBuiltinPresets(),
+          {
+            id: 'my-look',
+            version: 1,
+            name: 'My Look',
+            description: 'Custom description',
+            effects: { slowmo: true, fov: 100 }
+          }
+        ],
+        builtinIds: presets.BUILTIN_PRESETS.map(preset => preset.id),
+        defaultPresetId: 'pov-only',
+        effectFields: presets.EFFECT_FIELDS
+      },
+      presetsLoading: false,
+      presetsError: null,
+      director: true,
+      directorEditing: null,
+      directorEditorError: '',
+      directorSaving: false
+    }
+  };
+  mutate?.(state);
+  const context = vm.createContext({
+    state,
+    h: fakeH,
+    icon: svg => fakeH('svg', { svg }),
+    ICONS: { x: 'x', trash: 'trash', film: 'film', check: 'check', rec: 'rec' },
+    toast: () => {},
+    spinner: px => fakeH('span', { class: 'spinner', size: px }),
+    modal: content => {
+      context.lastModal = content;
+      return content;
+    },
+    closeModal: () => {},
+    mapThumb: map => fakeH('img', { class: 'map-thumb', map }),
+    avatar: (name, steamid) => fakeH('span', { class: 'avatar', name, steamid }),
+    mapName: map => map,
+    fmtShort: ms => `date-${ms}`,
+    fmtDate: ms => `date-${ms}`,
+    trKey: (key, vars) => translator.t(key, vars),
+    trText: (text, vars) => translator.tr(text, vars),
+    renderHighlights: () => {},
+    navBatch: fn => fn(),
+    api: {
+      presetsList: async () => state.hl.presetCatalog,
+      presetsSave: async payload => payload,
+      presetsDelete: async () => true
+    },
+    console
+  });
+  vm.runInContext(`${directorSource}\nthis.__director = RecordingDirector;`, context);
+  return { context, state, translator, tree: context.__director.render() };
+}
+
+const allNodes = node => {
+  if (!node || typeof node !== 'object') return [];
+  return [node, ...(node.children || []).filter(child => typeof child === 'object').flatMap(allNodes)];
+};
+const allText = node =>
+  typeof node === 'string'
+    ? [node]
+    : node && typeof node === 'object'
+      ? (node.children || []).flatMap(allText)
+      : [];
+const findBy = (tree, predicate) => allNodes(tree).filter(predicate);
+
+test('director page renders localized queue rows, built-in cards and custom actions', () => {
+  const item = {
+    demo: { id: 'demo-1', date: 1767225600000, customName: null },
+    map: 'de_mirage',
+    score: { mine: 13, enemy: 9 },
+    player: { steamid: 'p1', name: 'KÁZSÉ' },
+    highlight: { id: 'cand-1', round: 7 }
+  };
+  const { state, translator, tree } = renderWithContext(st => {
+    st.hl.queue.set(RecordingDirector.queueKey(item), item);
+    st.hl.presetByKey.set(RecordingDirector.queueKey(item), 'my-look');
+  });
+  const text = allText(tree).join('\n');
+  assert.match(text, new RegExp(translator.t('recordingDirector.open')));
+  assert.match(text, new RegExp(translator.t('recordingDirector.queue_title')));
+  assert.match(text, new RegExp(translator.t('recordingPresets.pov_only_name')));
+  assert.match(text, new RegExp(translator.t('recordingPresets.pov_only_desc')));
+  assert.match(text, /My Look/);
+  assert.match(text, /Custom description/);
+  assert.match(text, new RegExp(translator.t('recordingDirector.effect_slowmo')));
+  assert.match(text, /Látómező: 100/);
+  assert.match(text, /de_mirage · R7 · KÁZSÉ/);
+  assert.match(text, new RegExp(translator.t('recordingDirector.queue_count', { n: 1 })));
+
+  const selects = findBy(tree, node => node.tag === 'select');
+  assert(selects.length >= 2, 'default and per-clip preset selects render');
+  const queueSelect = selects.find(select => select.attrs['aria-label'] === translator.t('recordingDirector.clip_preset_title'));
+  assert(queueSelect, 'queue row has a preset selector');
+  assert.deepEqual(
+    queueSelect.children.map(option => option.attrs.value),
+    ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud', 'my-look']
+  );
+
+  const buttons = findBy(tree, node => node.tag === 'button');
+  const editButtons = buttons.filter(button => allText(button).join('').includes(translator.t('common.edit')));
+  const deleteButtons = buttons.filter(button => allText(button).join('').includes(translator.t('common.delete')));
+  assert.equal(editButtons.length, 1, 'only the custom preset has an Edit action');
+  assert.equal(deleteButtons.length, 1, 'only the custom preset has a Delete action');
+  assert.equal(
+    buttons.filter(button => allText(button).join('').includes(translator.t('recordingDirector.read_only'))).length,
+    0,
+    'read-only badge is not a button'
+  );
+  assert.equal(
+    allText(tree).filter(value => value === translator.t('recordingDirector.read_only')).length,
+    presets.BUILTIN_PRESETS.length
+  );
+
+  // Built-ins have no Edit/Delete buttons; deleting asks via modal.
+  const customCard = findBy(tree, node => node.tag === 'article' && allText(node).join(' ').includes('My Look'))[0];
+  const customButtons = findBy(customCard, node => node.tag === 'button');
+  customButtons.find(button => allText(button).join('').includes(translator.t('common.delete'))).attrs.onclick();
+  assert.equal(state.hl.queue.size, 1);
+  assert.equal(state.hl.presetByKey.get(RecordingDirector.queueKey(item)), 'my-look');
+});
+
+test('director page renders loading/error/empty states and the custom preset editor', () => {
+  const loading = renderWithContext(st => {
+    st.hl.presetCatalog = null;
+    st.hl.presetsLoading = true;
+  });
+  assert.match(allText(loading.tree).join('\n'), new RegExp(loading.translator.t('recordingDirector.loading')));
+
+  const error = renderWithContext(st => {
+    st.hl.presetCatalog = null;
+    st.hl.presetsLoading = false;
+    st.hl.presetsError = 'disk failed';
+  });
+  const errorText = allText(error.tree).join('\n');
+  assert.match(errorText, /disk failed/);
+  assert.match(errorText, new RegExp(error.translator.t('common.try_again')));
+
+  const empty = renderWithContext(st => {
+    st.hl.presetCatalog.presets = presets.listBuiltinPresets();
+  });
+  assert.match(allText(empty.tree).join('\n'), new RegExp(empty.translator.t('recordingDirector.queue_empty_title')));
+  assert.match(allText(empty.tree).join('\n'), new RegExp(empty.translator.t('recordingDirector.custom_empty')));
+
+  const editing = renderWithContext(st => {
+    st.hl.directorEditing = {
+      mode: 'edit',
+      originalId: 'my-look',
+      id: 'my-look',
+      name: 'My Look',
+      description: 'Custom description',
+      effects: { slowmo: true, fov: 100 }
+    };
+  });
+  const editor = findBy(editing.tree, node => node.tag === 'section' && String(node.attrs.class).includes('director-editor'))[0];
+  assert(editor, 'editor section renders');
+  const inputs = findBy(editor, node => node.tag === 'input');
+  const idInput = inputs.find(input => input.attrs.id === 'directorPresetId');
+  assert.equal(idInput.attrs.disabled, true, 'existing custom preset id is locked');
+  assert.equal(idInput.attrs.value, 'my-look');
+  const nameInput = inputs.find(input => input.attrs.id === 'directorPresetName');
+  assert.equal(nameInput.attrs.value, 'My Look');
+  const fovInput = inputs.find(input => input.attrs.min === 60 && input.attrs.max === 120);
+  assert.ok(fovInput, 'fov input is bounded 60..120');
+  assert.equal(fovInput.attrs.value, 100);
+  const textarea = findBy(editor, node => node.tag === 'textarea')[0];
+  assert.equal(textarea.value, 'Custom description');
+  const editorText = allText(editor).join('\n');
+  assert.match(editorText, new RegExp(editing.translator.t('recordingDirector.editor_effects_hint')));
+  assert.match(editorText, new RegExp(editing.translator.t('recordingDirector.editor_fov_hint')));
+  for (const labelKey of Object.values(RecordingDirector.EFFECT_LABEL_KEYS)) {
+    assert.match(editorText, new RegExp(editing.translator.t(labelKey).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.equal(
+    findBy(editor, node => node.tag === 'input' && String(node.attrs.class || '').includes('console')).length,
+    0,
+    'no raw console command field is exposed'
+  );
+});

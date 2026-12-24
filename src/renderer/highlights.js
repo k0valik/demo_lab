@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, trKey */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -24,7 +24,16 @@ state.hl = {
   sort: 'score',
   demo: null,
   limit: 60,
-  queue: new Map()
+  queue: new Map(),
+  director: false,
+  presetCatalog: null,
+  presetsLoading: false,
+  presetsError: null,
+  presetByKey: new Map(),
+  defaultPresetId: 'pov-only',
+  directorEditing: null,
+  directorEditorError: '',
+  directorSaving: false
 };
 
 const hlRating = hl => HighlightRating.starsForScore(hl.score);
@@ -358,7 +367,8 @@ function weaponBuyButton(weapons, onclick) {
   );
 }
 
-const hlQueueKey = item => JSON.stringify([item.demo.id, item.player.steamid, item.highlight.id]);
+const hlQueueKey = item => RecordingDirector.queueKey(item);
+const hlPresetFor = item => RecordingDirector.presetIdFor(state.hl, item);
 // Adds the selected candidates of the open match page to the studio's persistent Clip queue.
 // Returns how many were newly queued (an already queued candidate is replaced, not duplicated).
 function hlQueueMatchHighlights(hls) {
@@ -385,7 +395,11 @@ function hlQueueMatchHighlights(hls) {
       highlight
     };
     const key = hlQueueKey(item);
-    if (!st.queue.has(key)) added++;
+    if (!st.queue.has(key)) {
+      added++;
+      if (st.presetByKey && !st.presetByKey.has(key))
+        st.presetByKey.set(key, st.defaultPresetId || RecordingDirector.DEFAULT_PRESET_ID);
+    }
     st.queue.set(key, item);
   }
   return added;
@@ -601,9 +615,17 @@ function hlStackPicker(match) {
 }
 
 function hlToggleQueue(item) {
-  const queue = state.hl.queue,
+  const st = state.hl,
+    queue = st.queue,
     key = hlQueueKey(item);
-  queue.has(key) ? queue.delete(key) : queue.set(key, item);
+  if (queue.has(key)) {
+    queue.delete(key);
+    st.presetByKey?.delete(key);
+  } else {
+    queue.set(key, item);
+    if (st.presetByKey && !st.presetByKey.has(key))
+      st.presetByKey.set(key, st.defaultPresetId || RecordingDirector.DEFAULT_PRESET_ID);
+  }
   renderHighlights(false);
 }
 
@@ -620,10 +642,19 @@ function hlRecordQueue() {
       itemsFor: hls =>
         hls.map(hl => {
           const item = byHighlight.get(hl);
-          return { demoPath: item.demo.path, candidateId: hl.id, steamid: item.player.steamid };
+          return {
+            demoPath: item.demo.path,
+            candidateId: hl.id,
+            steamid: item.player.steamid,
+            presetId: hlPresetFor(item)
+          };
         }),
       onStarted: hls => {
-        for (const hl of hls) state.hl.queue.delete(hlQueueKey(byHighlight.get(hl)));
+        for (const hl of hls) {
+          const key = hlQueueKey(byHighlight.get(hl));
+          state.hl.queue.delete(key);
+          state.hl.presetByKey?.delete(key);
+        }
         if (state.view === 'highlights') renderHighlights(false);
       }
     }
@@ -705,6 +736,7 @@ function hlQueueBar() {
         disabled: !queued.length,
         onclick: () => {
           state.hl.queue.clear();
+          state.hl.presetByKey?.clear();
           renderHighlights(false);
         }
       },
@@ -874,6 +906,11 @@ function renderHighlights(check = true) {
   // Each visit reads the list again (new demos, player or detection rules); internal renders never fetch.
   if (check && !st.loading) {
     loadHighlights();
+    return;
+  }
+  if (st.director) {
+    renderContent(view, 'hl:director', RecordingDirector.render());
+    navConsumePendingScroll();
     return;
   }
   const change = patch => {
@@ -1262,6 +1299,17 @@ function renderHighlights(check = true) {
               ? spinner(14)
               : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
             'Refresh'
+          ),
+          h(
+            'button',
+            {
+              class: 'btn hl-director-btn',
+              type: 'button',
+              title: trKey('recordingDirector.open_title'),
+              onclick: () => RecordingDirector.open()
+            },
+            icon(RecordingDirector.DIRECTOR_ICONS.camera),
+            trKey('recordingDirector.open')
           ),
           h(
             'button',

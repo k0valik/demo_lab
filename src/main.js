@@ -27,6 +27,7 @@ const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
+const presetCatalog = require('./lib/presetCatalog');
 const { demoRef } = require('./lib/demoRef');
 const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
@@ -2551,6 +2552,12 @@ function registerIpc() {
     recorder?.cancel();
     return true;
   });
+
+  // Declarative camera/effect preset catalog for the Highlight studio recording director. Built-ins
+  // are defined in code and read-only; custom presets live in <userData>/camera-presets.json.
+  handle('presets:list', () => presetCatalog.listCatalog({ dir: app.getPath('userData') }));
+  handle('presets:save', preset => presetCatalog.savePreset(preset, { dir: app.getPath('userData') }));
+  handle('presets:delete', id => presetCatalog.deletePreset(id, { dir: app.getPath('userData') }));
 
   // "View demo" / "Watch in CS2": opens the demo in CS2 through HLAE, as for recording, and jumps to
   // a moment in one player's eyes.

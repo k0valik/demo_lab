@@ -65,7 +65,8 @@ Live status and router for the fork. Check items off as they land; keep it short
   - [x] Slice 2 — DemoLab sidecar client + request builder, switch `record:start`/cancel to sidecar, remove duplicate recorder HLAE code, preserve naming/fit/thumbnail/library metadata and tests (sidecar binary packaging/Windows validation still pending).
   - [ ] Slice 3 — expose recording/effect presets (victim POV, HUD, slow-mo, kill flash, zoom, overlays) + Highlight studio recording director subpage (EN/HU).
     - [x] Slice 3A — declarative preset model/storage (`src/lib/recordingPresets.js`, `<userData>/camera-presets.json`), localized built-in preset keys, per-clip request/job preset plumbing and clip-library `presetId`/`presetVersion`/`presetEffects` metadata (no UI yet).
-    - [ ] Slice 3B — sidecar preset handling + Highlight studio recording director subpage (EN/HU).
+    - [x] Slice 3B (DemoLab UI/IPC) — preset catalog IPC/preload (`presets:list`/`presets:save`/`presets:delete`, `api.presetsList`/`presetsSave`/`presetsDelete`), Highlight studio **Recording director** subpage (localized EN/HU; per-clip queue preset selection, default for new clips + apply-to-all, built-in/custom preset list with effect summaries, custom preset editor/delete confirmation, 1100×680 layout) and `presetId` passed from the queue to recording jobs. Sidecar preset effect application is handled separately.
+    - [ ] Slice 3B (sidecar) — apply preset effect options in the FragLight sidecar (in progress in parallel).
   - [ ] Slice 4 — camera direction presets (orbit/pan/follow) via pinned HLAE `mirv_campath`/pass planner; evaluate custom hook only if needed.
   - [ ] Slice 5 — migrate remaining Watch/Practice/training HLAE lifecycle to sidecar and finalize sidecar packaging/CI + licence notices.
 - [ ] Add an optional local editor handoff manifest (JSON/CSV; no specific NLE requirement) for recorded clips.

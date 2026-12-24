@@ -12197,5 +12197,395 @@
       "en": "Match-style player HUD with damage numbers and the pressed-keys/speed overlay.",
       "hu": "Meccs stílusú játékos HUD sebzésszámokkal és billentyű-/sebességkijelzővel."
     }
+  },
+  "recordingDirector": {
+    "open": {
+      "en": "Recording director",
+      "hu": "Felvétel rendező"
+    },
+    "open_title": {
+      "en": "Choose camera and effect presets for queued clips",
+      "hu": "Kamera- és effektpresetek választása a sorba állított klipekhez"
+    },
+    "back": {
+      "en": "Back to Highlight studio",
+      "hu": "Vissza a Highlight stúdióba"
+    },
+    "back_title": {
+      "en": "Return to Highlight studio without losing the queue or filters",
+      "hu": "Vissza a Highlight stúdióba a sor és a szűrők elvesztése nélkül"
+    },
+    "subtitle": {
+      "en": "Choose camera and effect presets for queued clips, or create your own looks.",
+      "hu": "Válassz kamera- és effektpresetet a sorba állított klipekhez, vagy készíts saját megjelenést."
+    },
+    "refresh": {
+      "en": "Refresh presets",
+      "hu": "Presetek frissítése"
+    },
+    "loading": {
+      "en": "Loading recording presets…",
+      "hu": "Felvétel presetek betöltése…"
+    },
+    "load_error": {
+      "en": "Could not load recording presets: {message}",
+      "hu": "Nem sikerült betölteni a felvétel preseteket: {message}"
+    },
+    "queue_title": {
+      "en": "Queue presets",
+      "hu": "Sor presetjei"
+    },
+    "queue_hint": {
+      "en": "Pick a look for each queued clip, or set the default for new clips.",
+      "hu": "Válassz megjelenést minden sorba állított klipekhez, vagy állítsd be az új klipek alapértelmezését."
+    },
+    "queue_count": {
+      "en": "In queue: {n}",
+      "hu": "Sorban: {n}"
+    },
+    "queue_empty_title": {
+      "en": "Clip queue is empty",
+      "hu": "A klipsor üres"
+    },
+    "queue_empty": {
+      "en": "Add highlights to the queue in Highlight studio, then pick a look for each clip here.",
+      "hu": "Adj hozzá highlightokat a sorhoz a Highlight stúdióban, majd itt válassz megjelenést mindegyikhez."
+    },
+    "default_label": {
+      "en": "Default for new clips",
+      "hu": "Alapértelmezés új klipekhez"
+    },
+    "default_hint": {
+      "en": "New highlights you queue use this look until you pick another preset.",
+      "hu": "Az újonnan sorba állított highlightok ezt a megjelenést kapják, amíg más preset nem választasz."
+    },
+    "apply_all": {
+      "en": "Apply to all queued",
+      "hu": "Alkalmazás minden sorba állított klipre"
+    },
+    "apply_all_title": {
+      "en": "Assign the default preset to every queued clip",
+      "hu": "Az alapértelmezett preset hozzárendelése minden sorba állított kliphez"
+    },
+    "applied_all": {
+      "en": "Applied the default look to all queued clips.",
+      "hu": "Az alapértelmezett megjelenés minden sorba állított klipre alkalmazva."
+    },
+    "clip_preset": {
+      "en": "Preset",
+      "hu": "Preset"
+    },
+    "clip_preset_title": {
+      "en": "Preset for this clip",
+      "hu": "Preset ehhez a kliphez"
+    },
+    "library": {
+      "en": "Preset library",
+      "hu": "Preset könyvtár"
+    },
+    "library_hint": {
+      "en": "Built-in looks are read-only. Custom looks are saved locally in camera-presets.json.",
+      "hu": "A beépített megjelenések csak olvashatók. A saját megjelenések helyben, a camera-presets.json fájlban tárolódnak."
+    },
+    "new_preset": {
+      "en": "New custom preset",
+      "hu": "Új saját preset"
+    },
+    "builtin_presets": {
+      "en": "Built-in presets",
+      "hu": "Beépített presetek"
+    },
+    "builtin_hint": {
+      "en": "Read-only looks that ship with DemoLab.",
+      "hu": "Csak olvasható megjelenések, amelyek a DemoLabbal érkeznek."
+    },
+    "custom_presets": {
+      "en": "Custom presets",
+      "hu": "Saját presetek"
+    },
+    "custom_hint": {
+      "en": "Your own local looks. Edit or delete them any time.",
+      "hu": "A saját helyi megjelenéseid. Bármikor szerkesztheted vagy törölheted őket."
+    },
+    "custom_empty": {
+      "en": "No custom presets yet.",
+      "hu": "Még nincs saját preset."
+    },
+    "custom_empty_hint": {
+      "en": "Create one with New custom preset.",
+      "hu": "Készíts egyet az Új saját preset gombbal."
+    },
+    "badge_builtin": {
+      "en": "Built-in",
+      "hu": "Beépített"
+    },
+    "badge_custom": {
+      "en": "Custom",
+      "hu": "Saját"
+    },
+    "badge_default": {
+      "en": "Default",
+      "hu": "Alapértelmezett"
+    },
+    "set_default": {
+      "en": "Set as default",
+      "hu": "Beállítás alapértelmezettként"
+    },
+    "is_default": {
+      "en": "Default look for new clips",
+      "hu": "Alapértelmezett megjelenés új klipekhez"
+    },
+    "apply_queue": {
+      "en": "Apply to queue",
+      "hu": "Alkalmazás a sorra"
+    },
+    "apply_queue_title": {
+      "en": "Assign this preset to every queued clip",
+      "hu": "Ez a preset hozzárendelése minden sorba állított kliphez"
+    },
+    "applied_preset": {
+      "en": "Applied \"{name}\" to all queued clips.",
+      "hu": "„{name}” alkalmazva minden sorba állított klipre."
+    },
+    "read_only": {
+      "en": "Read-only",
+      "hu": "Csak olvasható"
+    },
+    "builtin_readonly_title": {
+      "en": "Built-in presets cannot be edited or deleted.",
+      "hu": "A beépített presetek nem szerkeszthetők és nem törölhetők."
+    },
+    "no_description": {
+      "en": "No description.",
+      "hu": "Nincs leírás."
+    },
+    "no_extra_effects": {
+      "en": "No extra effects — the highlighted player's POV.",
+      "hu": "Nincs extra effekt — a kiemelt játékos POV-ja."
+    },
+    "delete_title": {
+      "en": "Delete custom preset?",
+      "hu": "Törlöd a saját presetet?"
+    },
+    "delete_body": {
+      "en": "Delete \"{name}\"? Clips already recorded keep their saved look. Queued clips using it switch back to the default preset.",
+      "hu": "Törlöd a(z) „{name}” presetet? A már felvett klipek megtartják a mentett megjelenésüket. A sorban lévő klipek, amelyek használták, visszaállnak az alapértelmezett presetre."
+    },
+    "deleted": {
+      "en": "Preset deleted.",
+      "hu": "Preset törölve."
+    },
+    "saved": {
+      "en": "Preset saved.",
+      "hu": "Preset mentve."
+    },
+    "editor_new_title": {
+      "en": "Create custom preset",
+      "hu": "Saját preset létrehozása"
+    },
+    "editor_edit_title": {
+      "en": "Edit custom preset",
+      "hu": "Saját preset szerkesztése"
+    },
+    "editor_id": {
+      "en": "Preset ID",
+      "hu": "Preset azonosító"
+    },
+    "editor_id_placeholder": {
+      "en": "my-look",
+      "hu": "my-look"
+    },
+    "editor_id_hint": {
+      "en": "Lowercase letters, numbers, dashes or underscores. Built-in IDs cannot be overwritten.",
+      "hu": "Kisbetűk, számok, kötőjelek vagy aláhúzások. Beépített azonosítót nem lehet felülírni."
+    },
+    "editor_id_locked": {
+      "en": "Preset ID cannot be changed after saving.",
+      "hu": "A preset azonosító mentés után nem módosítható."
+    },
+    "editor_name": {
+      "en": "Name",
+      "hu": "Név"
+    },
+    "editor_name_placeholder": {
+      "en": "My look",
+      "hu": "Saját megjelenés"
+    },
+    "editor_description": {
+      "en": "Description",
+      "hu": "Leírás"
+    },
+    "editor_description_placeholder": {
+      "en": "What this look does",
+      "hu": "Mit csinál ez a megjelenés"
+    },
+    "editor_effects": {
+      "en": "Effects",
+      "hu": "Effektek"
+    },
+    "editor_effects_hint": {
+      "en": "Only whitelisted recording effects are applied; custom console commands are never sent.",
+      "hu": "Csak az engedélyezett felvételi effektek kerülnek alkalmazásra; egyedi konzolparancsok soha nem kerülnek elküldésre."
+    },
+    "editor_fov_hint": {
+      "en": "Field of view in degrees, clamped to 60–120.",
+      "hu": "Látómező fokban, 60–120 közé vágva."
+    },
+    "editor_fov_placeholder": {
+      "en": "Default (90)",
+      "hu": "Alapértelmezett (90)"
+    },
+    "option_default": {
+      "en": "Default",
+      "hu": "Alapértelmezett"
+    },
+    "save": {
+      "en": "Save preset",
+      "hu": "Preset mentése"
+    },
+    "saving": {
+      "en": "Saving…",
+      "hu": "Mentés…"
+    },
+    "preset_invalid": {
+      "en": "Preset data is invalid.",
+      "hu": "A preset adatok érvénytelenek."
+    },
+    "preset_id_invalid": {
+      "en": "Choose a preset ID using lowercase letters, numbers, dashes or underscores.",
+      "hu": "Válassz preset azonosítót kisbetűkkel, számokkal, kötőjelekkel vagy aláhúzásokkal."
+    },
+    "preset_name_required": {
+      "en": "Give the preset a name.",
+      "hu": "Adj nevet a presetnek."
+    },
+    "builtin_readonly": {
+      "en": "Built-in presets are read-only.",
+      "hu": "A beépített presetek csak olvashatók."
+    },
+    "builtin_overwrite": {
+      "en": "Built-in presets cannot be overwritten.",
+      "hu": "A beépített presetek nem írhatók felül."
+    },
+    "builtin_delete": {
+      "en": "Built-in presets cannot be deleted.",
+      "hu": "A beépített presetek nem törölhetők."
+    },
+    "storage_required": {
+      "en": "A preset storage folder is required.",
+      "hu": "Preset tárolási mappa szükséges."
+    },
+    "save_failed": {
+      "en": "Could not save the preset.",
+      "hu": "Nem sikerült menteni a preset."
+    },
+    "delete_failed": {
+      "en": "Could not delete the preset.",
+      "hu": "Nem sikerült törölni a preset."
+    },
+    "effect_slowmo": {
+      "en": "Slow motion",
+      "hu": "Lassítás"
+    },
+    "effect_damage": {
+      "en": "Damage numbers",
+      "hu": "Sebzésszámok"
+    },
+    "effect_xray": {
+      "en": "X-ray",
+      "hu": "Röntgen"
+    },
+    "effect_hud": {
+      "en": "HUD",
+      "hu": "HUD"
+    },
+    "effect_keys": {
+      "en": "Keys overlay",
+      "hu": "Billentyűkijelző"
+    },
+    "effect_camVictim": {
+      "en": "Victim POV cut",
+      "hu": "Áldozat POV vágás"
+    },
+    "effect_replayMark": {
+      "en": "REC replay mark",
+      "hu": "REC visszajátszás jelölés"
+    },
+    "effect_replayVoice": {
+      "en": "Replay voice",
+      "hu": "Visszajátszás hang"
+    },
+    "effect_voiceTail": {
+      "en": "Voice tail",
+      "hu": "Hang kifutás"
+    },
+    "effect_killFlash": {
+      "en": "Kill flash",
+      "hu": "Kill flash"
+    },
+    "effect_flashColor": {
+      "en": "Kill flash colour",
+      "hu": "Kill flash szín"
+    },
+    "effect_hsZoom": {
+      "en": "Headshot zoom",
+      "hu": "Headshot zoom"
+    },
+    "effect_editFx": {
+      "en": "Edit effects",
+      "hu": "Vágó effektek"
+    },
+    "effect_voice": {
+      "en": "Voice",
+      "hu": "Hang"
+    },
+    "effect_fov": {
+      "en": "Field of view",
+      "hu": "Látómező"
+    },
+    "value_hud_full": {
+      "en": "Full HUD",
+      "hu": "Teljes HUD"
+    },
+    "value_hud_killfeed": {
+      "en": "Killfeed only",
+      "hu": "Csak killfeed"
+    },
+    "value_hud_match": {
+      "en": "Match HUD",
+      "hu": "Meccs HUD"
+    },
+    "value_hud_game": {
+      "en": "Game HUD",
+      "hu": "Játék HUD"
+    },
+    "value_flash_pink": {
+      "en": "Pink",
+      "hu": "Rózsaszín"
+    },
+    "value_flash_white": {
+      "en": "White",
+      "hu": "Fehér"
+    },
+    "value_flash_gold": {
+      "en": "Gold",
+      "hu": "Arany"
+    },
+    "value_voice_none": {
+      "en": "None",
+      "hu": "Nincs"
+    },
+    "value_voice_all": {
+      "en": "All voices",
+      "hu": "Minden hang"
+    },
+    "value_voice_team": {
+      "en": "Team only",
+      "hu": "Csak csapat"
+    },
+    "value_voice_enemy": {
+      "en": "Enemy only",
+      "hu": "Csak ellenfél"
+    }
   }
 }

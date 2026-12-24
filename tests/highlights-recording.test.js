@@ -147,3 +147,91 @@ test('clipsOf matches candidate ids so multiple moments in one round stay distin
   assert.equal(ctx.clipsOf({ id: 'cand-2', round: 1 }).length, 1);
   assert.equal(ctx.clipsOf({ id: 'cand-3', round: 1 }).length, 0);
 });
+
+test('highlight queue record items carry each clip preset and clear assignments on start', () => {
+  const RecordingDirector = require('../src/renderer/recording-director');
+  const highlights = read('src/renderer/highlights.js');
+  const itemA = {
+    demo: { id: 'demo-1', path: '/demos/a.dem', customName: null, date: 1 },
+    map: 'de_mirage',
+    score: null,
+    player: { steamid: 'p1', name: 'A' },
+    highlight: { id: 'cand-1', round: 1 }
+  };
+  const itemB = {
+    demo: { id: 'demo-2', path: '/demos/b.dem', customName: 'Custom', date: 2 },
+    map: 'de_inferno',
+    score: { mine: 13, enemy: 10 },
+    player: { steamid: 'p2', name: 'B' },
+    highlight: { id: 'cand-2', round: 5 }
+  };
+  const keyA = RecordingDirector.queueKey(itemA);
+  const keyB = RecordingDirector.queueKey(itemB);
+  const st = {
+    recording: null,
+    recordStarting: false,
+    view: 'highlights',
+    hl: {
+      queue: new Map([
+        [keyA, itemA],
+        [keyB, itemB]
+      ]),
+      presetByKey: new Map([
+        [keyA, 'frag-pop'],
+        [keyB, 'my-look']
+      ]),
+      defaultPresetId: 'pov-only',
+      presetCatalog: {
+        presets: [
+          { id: 'pov-only', effects: {} },
+          { id: 'frag-pop', effects: { slowmo: true } },
+          { id: 'my-look', name: 'My Look', effects: { slowmo: true } }
+        ],
+        builtinIds: ['pov-only', 'frag-pop'],
+        defaultPresetId: 'pov-only',
+        effectFields: {}
+      }
+    }
+  };
+  let captured;
+  const context = vm.createContext({
+    state: st,
+    RecordingDirector,
+    hlPresetFor: item => RecordingDirector.presetIdFor(st.hl, item),
+    hlQueueKey: item => RecordingDirector.queueKey(item),
+    hlClipKeys: () => new Set(),
+    hlIsClipped: () => false,
+    confirmRecord: (hls, ctx) => {
+      captured = { hls, context: ctx };
+    },
+    renderHighlights: () => {}
+  });
+  const start = highlights.indexOf('function hlRecordQueue() {');
+  const end = highlights.indexOf('function hlQueueBar() {');
+  assert.ok(start >= 0 && end > start, 'hlRecordQueue is present');
+  vm.runInContext(highlights.slice(start, end), context);
+  context.hlRecordQueue();
+  assert.ok(captured, 'confirmRecord receives the queue');
+  assert.deepEqual(
+    Array.from(captured.hls, hl => hl.id),
+    ['cand-1', 'cand-2']
+  );
+  const items = captured.context.itemsFor(captured.hls);
+  assert.deepEqual(
+    Array.from(items, item => [item.demoPath, item.candidateId, item.steamid, item.presetId]),
+    [
+      ['/demos/a.dem', 'cand-1', 'p1', 'frag-pop'],
+      ['/demos/b.dem', 'cand-2', 'p2', 'my-look']
+    ]
+  );
+  captured.context.onStarted(captured.hls);
+  assert.equal(st.hl.queue.size, 0);
+  assert.equal(st.hl.presetByKey.size, 0);
+
+  // The queued items are forwarded unchanged to api.record by startRecord.
+  assert.match(highlights, /presetId: hlPresetFor\(item\)/);
+  const appSource = read('src/renderer/app.js');
+  const startRecordSource = appSource.slice(appSource.indexOf('async function startRecord('), appSource.indexOf('function renderRecording('));
+  assert.match(startRecordSource, /const items = context\.itemsFor \? context\.itemsFor\(hls\)/);
+  assert.match(startRecordSource, /api\.record\(items, steamid, \{ mb, clipTiming \}\)/);
+});

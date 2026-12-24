@@ -283,7 +283,8 @@ function openHighlightStudio({ demo = null, map = null } = {}) {
         side: 'all',
         hsOnly: false,
         notClipped: false,
-        limit: 60
+        limit: 60,
+        director: false
       });
     }
     applyPageView('highlights');
@@ -312,7 +313,8 @@ function navHighlightSnapshot() {
     sort: st.sort || 'score',
     demo: st.demo || null,
     limit: st.limit || 60,
-    queueOpen: !!st.queueOpen
+    queueOpen: !!st.queueOpen,
+    director: !!st.director
   };
 }
 function navRestoreHighlight(snap) {
@@ -331,6 +333,7 @@ function navRestoreHighlight(snap) {
   st.demo = snap.demo || null;
   st.limit = snap.limit || 60;
   st.queueOpen = !!snap.queueOpen;
+  st.director = !!snap.director;
 }
 function navScrollSnapshot() {
   const snap = {};
