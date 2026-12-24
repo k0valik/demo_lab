@@ -24,17 +24,23 @@ are included in the repository and, where applicable, in the built installer (`r
 
 ## FragLight fork (`fraglight-engine` sidecar)
 
-- **Component:** FragLight fork (`k0vaclanker/FragLight`) headless recording sidecar
-  (`fraglight-engine`), forked from `BeanDx/FragLight` v0.28.0 commit
-  `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`
+- **Component:** FragLight fork (`k0vaclanker/FragLight`) commit
+  `108215a66a490fdb848d67732d5eacdedc552f0a` (v0.28.0, headless recording sidecar
+  `fraglight-engine`, workspace member `sidecar`; forked from `BeanDx/FragLight` v0.28.0 commit
+  `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`)
 - **Source:** https://github.com/k0vaclanker/FragLight (fork of
   https://github.com/BeanDx/FragLight)
-- **License:** MIT (see `vendor/fraglight/LICENSE`; upstream copyright BeanDx, fork modifications
-  by k0valik)
-- **Notes:** DemoLab delegates highlight recording to this sidecar over stdio. The sidecar binary is
-  not committed to this repository; its pinned fork revision, build and SHA-256 are recorded when
-  packaged. FragLight's inherited self-update/network behaviour is not used; DemoLab supplies
-  pinned HLAE/FFmpeg paths.
+- **License:** MIT (see `vendor/fraglight/LICENSE`, shipped as
+  `resources/recording-engine/LICENSE`; upstream copyright BeanDx, fork modifications by k0valik)
+- **Pin/build:** `vendor/fraglight/PIN.json` records the exact fork commit, sidecar crate/binary,
+  targets and Rust toolchain (`1.100.1`). CI builds the sidecar from that pinned commit, stages
+  it into `build/recording-engine` with a manifest recording commit/size/SHA-256, and bundles it
+  as `resources/recording-engine/fraglight-engine.exe` (+ `manifest.json`, `LICENSE`). The
+  binary is not committed or downloaded at runtime.
+- **Notes:** DemoLab delegates highlight recording to this sidecar over stdio. The sidecar binary
+  is not committed to this repository; its pinned fork revision, build and SHA-256 are recorded
+  in the staging manifest when packaged. FragLight's inherited self-update/network behaviour is
+  not used; DemoLab supplies pinned HLAE/FFmpeg paths.
 
 ## demoparser
 

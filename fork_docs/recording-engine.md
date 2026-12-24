@@ -1,8 +1,8 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2, 3A, 3B and 4A implemented (2026-12-24); 4B+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI implemented (2026-12-24); 4C/4D and Watch/Practice/training lifecycle migration pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
-Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings) and `db9b2f3`/`461323c`/`108215a` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata) and `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata).
+Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings) and `db9b2f3`/`461323c`/`108215a` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata) and Slice 5 packaging/CI pinned to fork commit `108215a66a490fdb848d67732d5eacdedc552f0a` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
 
 ## Goals
 
@@ -315,15 +315,64 @@ Deliverables (in this repo):
 - Forward-only pass planner for second angles/overlapping takes; store resolved preset/camera plan in request/result and clip metadata.
 - Runtime Windows/HLAE validation checklist; fallback to `pov-only` when anchor/camera data unavailable.
 
-### Slice 5 — Consolidate remaining HLAE lifecycle (if worthwhile)
+### Slice 5 — Sidecar packaging/CI (implemented) and remaining HLAE lifecycle migration (follow-up)
 
-- Migrate Watch/Practice/scenario/training sessions to sidecar (or shared engine module) so only one process owns HLAE/CS2; retire `hlae.js` session driver except install/version helpers.
-- Final packaging/CI for sidecar binary (Windows build, pinned SHA, fork revision recorded) and docs/README cleanup.
+- [x] Final packaging/CI for the sidecar binary: pinned fork revision/toolchain in `vendor/fraglight/PIN.json`, local/CI staging script with SHA-256 manifest, electron-builder `extraResources` (`resources/recording-engine/fraglight-engine.exe`), release workflow build step and dedicated sidecar CI workflow; licence notices updated. No runtime download.
+- [ ] Migrate Watch/Practice/scenario/training sessions to the sidecar (or shared engine module) so only one process owns HLAE/CS2; retire `hlae.js` session driver except install/version helpers. This is a separate follow-up, not part of the packaging slice.
+
+## Sidecar packaging and CI (Slice 5 implemented)
+
+- **Pin (`vendor/fraglight/PIN.json`):** repository `k0vaclanker/FragLight`, exact commit
+  `108215a66a490fdb848d67732d5eacdedc552f0a`, version `0.28.0`, crate/binary `fraglight-engine`
+  (workspace member `sidecar`, protocol `1`, features `record`/`autoStart`/`pov-target`), MIT,
+  Rust toolchain `1.100.1`, build command `cargo build --release -p fraglight-engine`, Windows x64
+  target `target/release/fraglight-engine.exe` and optional Linux target
+  `target/release/fraglight-engine`. `vendor/fraglight/LICENSE` stays in the repo and is copied
+  into the packaged resources. Updating the fork revision is a PIN bump (+ docs/notices) because
+  the workflows read repository/commit/toolchain from `PIN.json`.
+- **Staging (`scripts/recording-engine.js`):** resolves the fork checkout from `FRAGLIGHT_DIR` (or
+  `DEMOLAB_FRAGLIGHT_DIR`) or the sibling `../FragLight` checkout, verifies `git rev-parse HEAD`
+  equals the pinned commit, requires the built `target/release/<binary>`, and copies the binary,
+  MIT `LICENSE` and a `manifest.json` (commit/version/platform/toolchain/size/SHA-256) into
+  `build/recording-engine/`. `--verify` checks the staged binary/license plus manifest against the
+  pin; `--ensure` reuses a valid staged copy or stages when available; there is no download path.
+  Missing checkout/build/binary or a mismatched revision fails with a clear error.
+- **Packaging (`package.json` / `scripts/dist.js`):** Windows and Linux `extraResources` map
+  `build/recording-engine` → `resources/recording-engine` (`fraglight-engine.exe`/`fraglight-engine`,
+  `manifest.json`, `LICENSE`), matching `resolveEnginePathInfo`'s packaged path
+  `resources/recording-engine/fraglight-engine(.exe)`. `scripts/dist.js` runs
+  `ensureStagedRecordingEngine` before electron-builder: Windows packaging fails clearly when the
+  sidecar is missing, while Linux stays optional (recording capability is Windows-only) and keeps
+  the resource directory present.
+- **CI workflows:** `.github/workflows/recording-engine.yml` builds the pinned fork sidecar on
+  `windows-latest` for relevant path changes/`workflow_dispatch` (Rust `1.100.1`,
+  `Swatinem/rust-cache`, stage/verify, `hello`/`shutdown` stdio smoke test, staged artifact) without
+  publishing releases. `.github/workflows/release.yml` checks out the fork at the PIN commit into
+  `_fraglight`, builds `cargo build --release -p fraglight-engine` with the pinned toolchain/cache,
+  stages/verifies `build/recording-engine` and only then runs `pnpm run dist`; existing OIDC
+  attestation/publication steps are unchanged. `pnpm run check` covers the new packaging tests.
+- **Remaining prerequisites/risks:**
+  - `hud: "game"` still needs the patched `mirv_pov` HLAE hook (`res/pov/AfxHookSource2.dll` with
+    its upstream `LICENSE-HLAE.txt`, built from HLAE `v2.193.2` + `advancedfx#1174`); package it
+    under `resources/recording-engine/pov/` (the sidecar checks `pov/` next to its exe), pin its
+    hash/modified build, and document the patch provenance. Not shipped yet, so the sidecar warns
+    and falls back to `full` HUD.
+  - `hud: "match"` and `keys` need the optional Node/parser helper (`node.path`/`parserDir`,
+    `scripts/hud.cjs` + parser); not bundled/configured, so those options warn/fall back or disable
+    keys. No runtime download is added for it.
+  - HLAE/CS2 injection with `-insecure` is the expected recording setup and not a blocker; never
+    join VAC-protected servers with the injected session.
+  - Slice 4C forward-only pass planner and Slice 4D Windows/HLAE runtime validation remain pending.
+    If 4C lands on fork main, bump `vendor/fraglight/PIN.json` commit and rebuild/re-stage; the
+    built binary SHA-256 is recorded per build in the staging manifest (there is no committed
+    binary hash; reproducibility relies on pinned commit/toolchain/lockfile and runner provenance).
 
 ## Open questions / validation
 
-- Which sidecar packaging strategy: build in fork CI and copy artifact into DemoLab `build/recording-engine` at release time, or vendor source/build in DemoLab CI? (Default: fork CI + pinned artifact/hash; no runtime download.)
-- Do we ship a custom HLAE hook build (`res/pov`, maybe later SourceMVM camera features) or stay on upstream pinned HLAE `v2.193.2` for slice 1–3? Default: stay upstream for POV-only/everything not needing `mirv_pov`; decide before game-HUD mode.
+- Sidecar packaging strategy is resolved by Slice 5: DemoLab CI checks out the pinned fork source,
+  builds it with the pinned Rust toolchain and stages the binary; no runtime download.
+- Custom HLAE hook build: still decide whether/when to ship the patched `res/pov` hook for
+  `hud: "game"` (upstream pinned HLAE `v2.193.2` covers POV-only/effects/camera paths).
 - Exact fixed capture fps mapping: FragLight's blur/slow-mo recording multiplier vs DemoLab's fixed fps; parity slice disables multiplier until post effects are enabled.
 - How to treat `keepRaw` and raw-take metadata in library/DaVinci manifest.
 - `fix-demo.cjs`/HUD Node helper packaging: sidecar parity sets `fixDemo:false` so it never modifies original demos or requires Node; HUD/keys/fix-demo features need the helper packaged when exposed.

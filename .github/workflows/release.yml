@@ -52,6 +52,48 @@ jobs:
         run: pnpm run check
       - name: Audit dependencies
         run: pnpm audit --audit-level high
+      - name: Read pinned FragLight revision
+        id: fraglight
+        shell: bash
+        run: |
+          echo "repository=$(node -p "require('./vendor/fraglight/PIN.json').repository")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./vendor/fraglight/PIN.json').commit")" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$(node -p "require('./vendor/fraglight/PIN.json').rustToolchain")" >> "$GITHUB_OUTPUT"
+      - name: Check out pinned FragLight sidecar source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.fraglight.outputs.repository }}
+          ref: ${{ steps.fraglight.outputs.commit }}
+          path: _fraglight
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "${{ steps.fraglight.outputs.toolchain }}" --profile minimal --no-self-update
+          rustup default "${{ steps.fraglight.outputs.toolchain }}"
+          rustc --version
+          cargo --version
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: '_fraglight -> target'
+          cache-on-failure: true
+      - name: Verify pinned FragLight revision
+        shell: bash
+        run: test "$(git -C _fraglight rev-parse HEAD)" = "${{ steps.fraglight.outputs.commit }}"
+      - name: Build recording engine sidecar
+        shell: bash
+        working-directory: _fraglight
+        run: cargo build --release -p fraglight-engine
+      - name: Stage recording engine sidecar
+        shell: bash
+        env:
+          FRAGLIGHT_DIR: ${{ github.workspace }}/_fraglight
+        run: node scripts/recording-engine.js --stage --platform win32
+      - name: Verify staged recording engine
+        shell: bash
+        run: node scripts/recording-engine.js --verify --platform win32
       - name: Build Windows installer
         run: pnpm run dist
       - name: Create SHA256SUMS

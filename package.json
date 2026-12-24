@@ -98,6 +98,15 @@
           "filter": [
             "dust-replay.exe"
           ]
+        },
+        {
+          "from": "build/recording-engine",
+          "to": "recording-engine",
+          "filter": [
+            "fraglight-engine.exe",
+            "manifest.json",
+            "LICENSE"
+          ]
         }
       ]
     },
@@ -120,6 +129,15 @@
           "filter": [
             "ffmpeg",
             "LICENSE.txt"
+          ]
+        },
+        {
+          "from": "build/recording-engine",
+          "to": "recording-engine",
+          "filter": [
+            "fraglight-engine",
+            "manifest.json",
+            "LICENSE"
           ]
         }
       ]

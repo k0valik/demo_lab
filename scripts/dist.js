@@ -3,18 +3,32 @@
 //   Linux:   dist/CS2-DemoLab-<version>.AppImage (or dist/linux-unpacked with --dir)
 // FFmpeg and HLAE come from pinned, SHA-256-verified upstream archives (vendor/ffmpeg/PIN.json,
 // src/lib/hlae.js PINNED_RELEASE), downloaded into build/ caches at build time and never committed.
+// The FragLight sidecar is pinned in vendor/fraglight/PIN.json and staged from a local/CI build into
+// build/recording-engine (scripts/recording-engine.js); it is never downloaded at runtime.
 //   pnpm run dist
 //   pnpm run dist -- --dir   (unpacked build for local validation)
 const fs = require('fs');
 const path = require('path');
 const { extractAsset } = require('./ffmpeg-vendor');
 const { stageHlae } = require('./hlae-vendor');
+const { ensureStagedRecordingEngine } = require('./recording-engine');
 
 const root = path.join(__dirname, '..');
 const isWindows = process.platform === 'win32';
 const dirOnly = process.argv.includes('--dir') || process.env.DEMOLAB_DIST_DIR === '1';
 
 async function main() {
+  const engine = ensureStagedRecordingEngine({ platform: process.platform, requireBinary: isWindows });
+  if (engine) {
+    const commit = engine.commit ? `${engine.commit.slice(0, 12)}…` : 'unrecorded';
+    console.log('recording-engine:', engine.path, `(commit ${commit}, sha256 ${engine.sha256.slice(0, 12)}…)`);
+  } else {
+    // Keep the extraResources source directory present for electron-builder even when Linux does
+    // not bundle the Windows-only recording sidecar.
+    fs.mkdirSync(path.join(root, 'build', 'recording-engine'), { recursive: true });
+    console.log('recording-engine: not staged for Linux; packaging without the sidecar.');
+  }
+
   const out = path.join(root, 'build', 'ffmpeg');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });

@@ -1,0 +1,119 @@
+name: Recording engine sidecar
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'vendor/fraglight/**'
+      - 'scripts/recording-engine.js'
+      - 'scripts/dist.js'
+      - 'tests/recording-engine-packaging.test.js'
+      - 'src/lib/recordingEngine.js'
+      - 'package.json'
+      - '.github/workflows/recording-engine.yml'
+  pull_request:
+    paths:
+      - 'vendor/fraglight/**'
+      - 'scripts/recording-engine.js'
+      - 'scripts/dist.js'
+      - 'tests/recording-engine-packaging.test.js'
+      - 'src/lib/recordingEngine.js'
+      - 'package.json'
+      - '.github/workflows/recording-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recording-engine-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-sidecar:
+    name: Build and stage sidecar (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.12.0
+      - name: Read pinned FragLight revision
+        id: fraglight
+        shell: bash
+        run: |
+          echo "repository=$(node -p "require('./vendor/fraglight/PIN.json').repository")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./vendor/fraglight/PIN.json').commit")" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$(node -p "require('./vendor/fraglight/PIN.json').rustToolchain")" >> "$GITHUB_OUTPUT"
+      - name: Check out pinned FragLight sidecar source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.fraglight.outputs.repository }}
+          ref: ${{ steps.fraglight.outputs.commit }}
+          path: _fraglight
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "${{ steps.fraglight.outputs.toolchain }}" --profile minimal --no-self-update
+          rustup default "${{ steps.fraglight.outputs.toolchain }}"
+          rustc --version
+          cargo --version
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: '_fraglight -> target'
+          cache-on-failure: true
+      - name: Verify pinned FragLight revision
+        shell: bash
+        run: test "$(git -C _fraglight rev-parse HEAD)" = "${{ steps.fraglight.outputs.commit }}"
+      - name: Build release sidecar
+        shell: bash
+        working-directory: _fraglight
+        run: cargo build --release -p fraglight-engine
+      - name: Stage sidecar for packaging
+        shell: bash
+        env:
+          FRAGLIGHT_DIR: ${{ github.workspace }}/_fraglight
+        run: node scripts/recording-engine.js --stage --platform win32
+      - name: Verify staged sidecar
+        shell: bash
+        run: node scripts/recording-engine.js --verify --platform win32
+      - name: Smoke test staged sidecar protocol
+        shell: bash
+        run: |
+          node <<'NODE'
+          const { spawnSync } = require('child_process');
+          const path = require('path');
+          const exe = path.join('build', 'recording-engine', 'fraglight-engine.exe');
+          const input =
+            JSON.stringify({ id: 1, method: 'hello', params: {} }) +
+            '\n' +
+            JSON.stringify({ id: 2, method: 'shutdown', params: {} }) +
+            '\n';
+          const run = spawnSync(exe, [], { input, encoding: 'utf8', timeout: 15000 });
+          if (run.error) throw run.error;
+          if (run.status !== 0) throw new Error(`sidecar exited with ${run.status}: ${run.stderr}`);
+          const messages = run.stdout
+            .trim()
+            .split(/\r?\n/)
+            .filter(Boolean)
+            .map(line => JSON.parse(line));
+          const hello = messages.find(message => message.id === 1);
+          if (!hello?.ok || hello.result?.protocol !== 1 || hello.result?.engine !== 'fraglight-sidecar') {
+            throw new Error(`unexpected hello response: ${JSON.stringify(hello)}`);
+          }
+          const shutdown = messages.find(message => message.id === 2);
+          if (shutdown?.ok !== true) throw new Error(`unexpected shutdown response: ${JSON.stringify(shutdown)}`);
+          console.log('staged sidecar hello OK:', hello.result.version, hello.result.features.join(','));
+          NODE
+      - name: Upload staged sidecar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fraglight-sidecar-staged-windows-x64
+          path: build/recording-engine/
+          if-no-files-found: error
+          retention-days: 7
