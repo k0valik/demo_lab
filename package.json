@@ -63,7 +63,8 @@
       "src/**/*",
       "vendor/demoparser2/**",
       "THIRD-PARTY-NOTICES.md",
-      "package.json"
+      "package.json",
+      "vendor/recording-assets/**"
     ],
     "win": {
       "target": [
@@ -76,24 +77,6 @@
       ],
       "icon": "build/icon.png",
       "extraResources": [
-        {
-          "from": "build/ffmpeg",
-          "to": "ffmpeg",
-          "filter": [
-            "ffmpeg.exe",
-            "*.dll",
-            "LICENSE.txt",
-            "clipforge_version.txt"
-          ]
-        },
-        {
-          "from": "build/hlae",
-          "to": "hlae",
-          "filter": [
-            "hlae_*.zip",
-            "LICENSE"
-          ]
-        },
         {
           "from": "replay/target/release",
           "to": "replay",
@@ -137,15 +120,6 @@
       "category": "Game",
       "artifactName": "CS2-DemoLab-${version}.${ext}",
       "extraResources": [
-        {
-          "from": "build/ffmpeg",
-          "to": "ffmpeg",
-          "filter": [
-            "ffmpeg",
-            "LICENSE.txt",
-            "clipforge_version.txt"
-          ]
-        },
         {
           "from": "build/recording-engine",
           "to": "recording-engine",

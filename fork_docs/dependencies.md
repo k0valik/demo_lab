@@ -12,10 +12,10 @@ Status: see ADR-0003 (automation) and ADR-0009 (exact pinning).
 - Updates are managed by Dependabot (`.github/dependabot.yml`): weekly, `versioning-strategy: increase`, `cooldown.default-days: 7`, npm/Cargo/GitHub Actions.
 - Security overrides in `pnpm-workspace.yaml`: `adm-zip 0.6.1`, `steam-appticket 2.0.1`, `protobufjs 7.6.6`.
 - Rust: exact `=x.y.z` for direct crates in `Cargo.toml`; `Cargo.lock` committed; build with `--locked`.
-- HLAE: pin an exact release version **and archive SHA-256**; bundle the verified archive in the Windows installer (download only as a source-run fallback); do not follow `releases/latest` or install arbitrary newer builds automatically.
-- FFmpeg: pin the exact FFmpeg-Builds release URL, size and SHA-256 in `vendor/ffmpeg/PIN.json`; download into a build cache, verify, extract and bundle only the needed files; do not commit archives.
+- HLAE/FFmpeg: pin the exact release version, official release URL, size, SHA-256 and layout in the single DemoLab manifest `vendor/recording-assets/PIN.json` (schema validated by `src/lib/recordingAssetPins.js`); never bundle or build-time download them and never follow `releases/latest`/floating URLs. On explicit user Install/Update, DemoLab passes the exact vetted target to the FragLight sidecar, which validates the official allowlist, downloads it into the managed `<userData>/hlae`/`<userData>/ffmpeg` folder, verifies size/SHA-256 before extraction and installs atomically. `node scripts/check-recording-assets.js` is a read-only maintainer aid to find newer upstream candidates; it never edits pins or downloads assets.
 - GitHub Actions: pin actions by full commit SHA when workflows are added; pin Node/tool versions explicitly.
 - Demoparser: pin exact upstream commit + patch; record binary/archive hash. See [`demoparser.md`](demoparser.md).
+- Recording engine/helper pins: FragLight sidecar commit (`vendor/fraglight/PIN.json`), patched `pov` hook SHA-256 + layout expectations (FragLight `assets/PINS.json`), `hud.cjs` hash + Node pin (`vendor/node/PIN.json`), and the vetted HLAE/FFmpeg manifest (`vendor/recording-assets/PIN.json`) are bumped deliberately per [`dependency-maintenance.md`](dependency-maintenance.md); see the maintainer script and tests.
 - Docker images (if added): pin by digest.
 - Dependabot or Renovate opens PRs that bump exact pins; CI validates; merge = explicit version change.
 

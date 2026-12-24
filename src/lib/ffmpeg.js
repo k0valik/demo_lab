@@ -5,24 +5,23 @@ const path = require('path');
 
 let ffmpegPath = 'ffmpeg';
 
-// Resolution order: explicit settings override, the sidecar-managed <userData>/ffmpeg/ffmpeg(.exe)
-// when present/usable, then the bundled resources/ffmpeg (installer extraResources), the dev
-// build/ffmpeg extraction and finally PATH/known locations as a last resort.
+// Resolution order: explicit developer override (env `DEMOLAB_FFMPEG_PATH`, passed by main as
+// `custom`; normal users never manage paths), the sidecar-managed
+// <userData>/ffmpeg/bin/ffmpeg(.exe) folder (with legacy flattened managed path as fallback), then
+// local dev build/ffmpeg and PATH/known locations. The packaged app never bundles FFmpeg; it is
+// installed/updated into the managed folder on explicit user action and used immediately.
 function resolve(custom, opts = {}) {
   const windows = (opts.platform || process.platform) === 'win32';
   const candidates = [];
   if (custom) candidates.push(custom);
   if (opts.userData) {
     // Sidecar-managed FFmpeg uses the upstream FFmpeg-Builds layout (<root>/ffmpeg/bin/ffmpeg.exe);
-    // keep the legacy flattened path as a fallback for older installs.
+    // keep the legacy flattened managed path as a fallback for older installs.
     candidates.push(path.join(opts.userData, 'ffmpeg', 'bin', windows ? 'ffmpeg.exe' : 'ffmpeg'));
     candidates.push(path.join(opts.userData, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
   }
-  const resourcesPath = 'resourcesPath' in opts ? opts.resourcesPath : process.resourcesPath;
-  // The installer ships ffmpeg in resources/ffmpeg (package.json → build.extraResources).
-  if (resourcesPath) candidates.push(path.join(resourcesPath, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
   const repoRoot = opts.repoRoot || path.join(__dirname, '..', '..');
-  // Source runs can use the extracted build from scripts/dist.js without installing ffmpeg globally.
+  // Source runs can use a local build/ffmpeg extraction without installing ffmpeg globally.
   candidates.push(path.join(repoRoot, 'build', 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
   if (windows) {
     if (!opts.skipPath) {
@@ -479,8 +478,25 @@ function thumbnail(input, output, at = 1) {
   ]);
 }
 
+// Explains developer/legacy overrides to the UI without ever applying a hidden normal-user path
+// override: only DEMOLAB_FFMPEG_PATH is honored by resolve() (main passes it as `custom`); a saved
+// settings.ffmpegPath from older builds is ignored and reported as a warning.
+function overrideWarning({ settings = {}, env = {}, userData, platform = process.platform } = {}) {
+  const dev = String(env.DEMOLAB_FFMPEG_PATH || '').trim();
+  if (dev) return `Developer FFmpeg override in use: ${path.resolve(dev)}`;
+  const legacy = String(settings?.ffmpegPath || '').trim();
+  if (legacy) {
+    const managed = userData
+      ? path.join(userData, 'ffmpeg', 'bin', platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg')
+      : 'the managed app-data folder';
+    return `Saved FFmpeg path setting is ignored; using ${managed}.`;
+  }
+  return '';
+}
+
 module.exports = {
   resolve,
+  overrideWarning,
   probe,
   pickEncoder,
   mux,

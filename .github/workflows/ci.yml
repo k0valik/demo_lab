@@ -52,10 +52,11 @@ jobs:
         run: pnpm run format:check
       - name: Test
         run: pnpm run test
-      # Packaging (NSIS installer) stays in release.yml: scripts/dist.js always builds the
-      # Windows NSIS target (it only supports --dir on Linux), downloads the pinned FFmpeg/HLAE
-      # archives and needs the full electron-builder toolchain. That is too heavy for every
-      # push; release.yml already supports a build-only workflow_dispatch dry run.
+      # Packaging (NSIS installer) stays in release.yml: scripts/dist.js builds the
+      # Windows NSIS target (it only supports --dir on Linux), stages the pinned sidecar/helper
+      # and needs the full electron-builder toolchain (HLAE/FFmpeg are runtime-downloaded, not
+      # bundled). That is too heavy for every push; release.yml supports a build-only
+      # workflow_dispatch dry run.
 
   audit:
     name: Dependency audit

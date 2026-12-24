@@ -1,61 +1,68 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { PINNED_RELEASE, latestRelease, archiveName, verifiedArchive, hlaeFiles } = require('../src/lib/hlae');
+const { loadManifest, HLAE_SOURCE_PREFIX, HLAE_DOWNLOAD_PREFIX } = require('../src/lib/recordingAssetPins');
 
-test('HLAE update lookup returns the pinned, checksum-verified release without network access', async () => {
-  assert.deepEqual(PINNED_RELEASE, {
-    version: '2.193.2',
-    published: '2026-11-24T03:15:52Z',
-    url: 'https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip',
-    size: 9137061,
-    sha256: '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86'
-  });
-  assert.deepEqual(await latestRelease(), PINNED_RELEASE);
-  assert.equal(archiveName(PINNED_RELEASE), 'hlae_2_193_2.zip');
-  assert.match(PINNED_RELEASE.sha256, /^[0-9a-f]{64}$/);
+const root = path.join(__dirname, '..');
+
+test('HLAE manifest entry records the exact pinned release, official URL, size, SHA-256 and license', () => {
+  const manifest = loadManifest();
+  const hlae = manifest.hlae;
+  assert.equal(hlae.version, 'v2.193.2');
+  assert.equal(hlae.source, `${HLAE_SOURCE_PREFIX}v2.193.2`);
+  assert.equal(hlae.url, `${HLAE_DOWNLOAD_PREFIX}v2.193.2/hlae_2_193_2.zip`);
+  assert.equal(hlae.size, 9137061);
+  assert.equal(hlae.sha256, '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86');
+  assert.equal(hlae.license, 'MIT');
+  assert.deepEqual(hlae.files, ['HLAE.exe', 'x64/AfxHookSource2.dll']);
 });
 
-test('HLAE pin ships license and third-party notices', () => {
-  const root = path.join(__dirname, '..');
-  assert.match(fs.readFileSync(path.join(root, 'vendor', 'hlae', 'LICENSE'), 'utf8'), /MIT License/);
-  assert.match(fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8'), /HLAE/);
+test('HLAE pin ships license and third-party notices without bundled installer assets', () => {
+  assert.match(fs.readFileSync(path.join(root, 'vendor', 'recording-assets', 'LICENSE-HLAE.txt'), 'utf8'), /MIT License/);
+  assert.match(fs.readFileSync(path.join(root, 'vendor', 'recording-assets', 'LICENSE-HLAE.txt'), 'utf8'), /AdvancedFX|HLAE/i);
+  const notices = fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8');
+  assert.match(notices, /HLAE/);
+  assert.match(notices, /vendor\/recording-assets\/PIN\.json/);
   const pkg = require('../package.json');
-  assert(JSON.stringify(pkg.build.win.extraResources).includes('build/hlae'));
+  assert.equal(JSON.stringify(pkg.build).includes('build/hlae'), false);
+  assert.equal(JSON.stringify(pkg.build).includes('build/ffmpeg'), false);
 });
 
-test('HLAE verifiedArchive rejects wrong size or checksum', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-hlae-'));
-  try {
-    const file = path.join(dir, 'hlae.zip');
-    fs.writeFileSync(file, 'hlae payload');
-    const release = {
-      size: 12,
-      sha256: crypto.createHash('sha256').update('hlae payload').digest('hex')
-    };
-    assert(await verifiedArchive(file, release));
-    assert(!(await verifiedArchive(file, { ...release, size: 13 })));
-    assert(!(await verifiedArchive(file, { ...release, sha256: '0'.repeat(64) })));
-    assert(!(await verifiedArchive(file, { ...release, sha256: null })));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('hlae.js keeps only install/version/pinned helpers; session driver lives in hlaeSession.js', () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src/lib/hlae.js'), 'utf8');
+test('hlae.js keeps only local file/version/process helpers; no bundled download/install or session driver', () => {
+  const source = fs.readFileSync(path.join(root, 'src', 'lib', 'hlae.js'), 'utf8');
   const helpers = require('../src/lib/hlae');
+  assert.deepEqual(Object.keys(helpers).sort(), ['cs2Pids', 'hlaeFiles', 'hlaeVersion', 'isInstalled', 'missingFiles']);
+  assert.equal(helpers.PINNED_RELEASE, undefined);
+  assert.equal(helpers.latestRelease, undefined);
+  assert.equal(helpers.installRelease, undefined);
+  assert.equal(helpers.bundledArchive, undefined);
   assert.equal(helpers.HlaeSession, undefined);
-  assert.equal(typeof helpers.hlaeFiles, 'function');
-  assert.equal(typeof helpers.cs2Pids, 'function');
-  assert.equal(helpers.FFMPEG_OPTS, undefined);
-  assert.doesNotMatch(source, /HlaeSession|netconport|net\.connect|require\(['"]net['"]\)|require\(['"]child_process['"]\).*spawn/);
-  assert.deepEqual(hlaeFiles('C:\\hlae'), {
+  assert.doesNotMatch(source, /PINNED_RELEASE|latestRelease|installRelease|bundledArchive|https\.get|createHash|Expand-Archive/);
+  assert.doesNotMatch(source, /HlaeSession|netconport|net\.connect|require\(['"]net['"]\)/);
+  assert.deepEqual(helpers.hlaeFiles('C:\\hlae'), {
     exe: path.join('C:\\hlae', 'HLAE.exe'),
     hook: path.join('C:\\hlae', 'x64', 'AfxHookSource2.dll'),
     ini: path.join('C:\\hlae', 'ffmpeg', 'ffmpeg.ini')
   });
+});
+
+test('local HLAE missingFiles/isInstalled checks required files without network', () => {
+  const { missingFiles, isInstalled, hlaeVersion } = require('../src/lib/hlae');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-hlae-local-'));
+  try {
+    assert.deepEqual(missingFiles(dir, 'win32').sort(), ['HLAE.exe', path.join('x64', 'AfxHookSource2.dll')].sort());
+    assert.equal(isInstalled(dir, 'win32'), false);
+    fs.mkdirSync(path.join(dir, 'x64'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'HLAE.exe'), 'exe');
+    fs.writeFileSync(path.join(dir, 'x64', 'AfxHookSource2.dll'), 'hook');
+    fs.writeFileSync(path.join(dir, 'changelog.xml'), '<changelog><version>2.193.2</version></changelog>');
+    assert.deepEqual(missingFiles(dir, 'win32'), []);
+    assert.equal(isInstalled(dir, 'win32'), true);
+    assert.equal(hlaeVersion(dir), '2.193.2');
+    assert.deepEqual(missingFiles(dir, 'linux'), ['HLAE is only supported on Windows']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

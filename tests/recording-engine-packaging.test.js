@@ -93,7 +93,7 @@ test('FragLight pin records exact fork revision, sidecar crate/binary, targets a
   assert.equal(PIN.repository, 'k0vaclanker/FragLight');
   assert.equal(PIN.source, 'https://github.com/k0vaclanker/FragLight');
   assert.match(PIN.commit, /^[0-9a-f]{40}$/);
-  assert.equal(PIN.commit, '89134c28a2c0fca91499dcdccf16b8c464cb6a85');
+  assert.equal(PIN.commit, '376b16c476c010e2a1f5ff265f19bcb16c54da0a');
   assert.equal(PIN.version, '0.28.0');
   assert.equal(PIN.crate, 'fraglight-engine');
   assert.equal(PIN.workspaceMember, 'sidecar');
@@ -424,6 +424,12 @@ test('ensureStagedRecordingEngine reuses staged output, stages from fork and hon
 
 test('electron-builder extraResources and the engine resolver use resources/recording-engine', () => {
   const pkg = require('../package.json');
+  assert(JSON.stringify(pkg.build.files).includes('vendor/recording-assets/**'), 'app files carry the vetted asset manifest');
+  for (const platform of ['win', 'linux']) {
+    const entries = pkg.build[platform].extraResources;
+    assert.equal(entries.some(item => item.from === 'build/ffmpeg'), false, `${platform} does not bundle FFmpeg`);
+    assert.equal(entries.some(item => item.from === 'build/hlae'), false, `${platform} does not bundle HLAE`);
+  }
   const findEntry = list => list.find(entry => entry.from === 'build/recording-engine');
   assert.deepEqual(findEntry(pkg.build.win.extraResources), {
     from: 'build/recording-engine',

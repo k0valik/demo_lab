@@ -1,8 +1,9 @@
-// Asset management over the FragLight fork sidecar (Slice 5 binary ownership):
-// the sidecar owns HLAE/FFmpeg checks and explicit pulls/updates, while DemoLab keeps the bundled
-// pinned assets as an offline/repair baseline. These helpers spawn a short-lived sidecar client
-// for `assets.status` (local-only), `assets.check` (explicit network check) and `assets.update`
-// (explicit update with progress/log events), reusing resolveEnginePathInfo for lookup.
+// Asset management over the FragLight fork sidecar:
+// the sidecar performs local checks and verified explicit updates against vetted targets supplied
+// by DemoLab's `vendor/recording-assets/PIN.json` manifest. These helpers spawn a short-lived
+// sidecar client for `assets.status` (local-only), `assets.check` (local-only comparison against
+// the supplied target) and `assets.update` (explicit verified download/install), reusing
+// resolveEnginePathInfo for lookup.
 const fs = require('fs');
 const path = require('path');
 const { RecordingEngineClient, resolveEnginePathInfo } = require('./recordingEngine');
@@ -15,10 +16,6 @@ function codedError(code, message) {
   const error = new Error(message);
   error.code = code;
   return error;
-}
-
-function isAssetFallbackError(error) {
-  return !!error && (error.code === SIDECAR_MISSING || error.code === ASSETS_UNSUPPORTED);
 }
 
 function normalizeAsset(value) {
@@ -112,18 +109,21 @@ function runAssetUpdate(params = {}, options = {}) {
   return withAssetClient(options, client => client.assetsUpdate(request), 'assets.update');
 }
 
-// HLAE location: explicit settings override, then the sidecar-managed <userData>/hlae, then a
-// bundled/extracted resources/hlae copy and the legacy tools/hlae dev folder, defaulting to the
-// managed folder so a fresh install/update lands there.
+// HLAE location: sidecar-managed <userData>/hlae is the primary/effective folder; dev checkouts can
+// fall back to tools/hlae or build/hlae only when one of those has a usable install. The installer
+// no longer bundles resources/hlae. A developer override via env DEMOLAB_HLAE_DIR is explicit;
+// saved legacy settings.hlae.path values are ignored (never silently shadow managed updates) and
+// surfaced as a warning.
 function resolveHlaeDir({
   userData,
   settings = {},
+  env = {},
   resourcesPath,
   repoRoot = path.join(__dirname, '..', '..'),
   isInstalled = defaultHlaeInstalled
 } = {}) {
-  const override = String(settings?.hlae?.path || '').trim();
-  if (override) return path.resolve(override);
+  const devOverride = String(env?.DEMOLAB_HLAE_DIR || '').trim();
+  if (devOverride) return path.resolve(devOverride);
   const candidates = [];
   const add = dir => {
     if (!dir) return;
@@ -131,14 +131,14 @@ function resolveHlaeDir({
     if (!candidates.includes(resolved)) candidates.push(resolved);
   };
   if (userData) add(path.join(userData, 'hlae'));
-  if (resourcesPath) add(path.join(resourcesPath, 'hlae'));
   add(path.join(repoRoot, 'tools', 'hlae'));
+  add(path.join(repoRoot, 'build', 'hlae'));
   for (const dir of candidates) {
     try {
       if (isInstalled(dir)) return dir;
     } catch {}
   }
-  return candidates[0] || '';
+  return (userData ? path.resolve(path.join(userData, 'hlae')) : '') || candidates[0] || '';
 }
 
 function defaultHlaeInstalled(dir) {
@@ -152,12 +152,22 @@ function defaultHlaeInstalled(dir) {
   }
 }
 
+function overrideWarning({ settings = {}, env = {}, userData } = {}) {
+  const dev = String(env?.DEMOLAB_HLAE_DIR || '').trim();
+  if (dev) return `Developer HLAE override in use: ${path.resolve(dev)}`;
+  const legacy = String(settings?.hlae?.path || '').trim();
+  if (legacy) {
+    const managed = userData ? path.join(path.resolve(userData), 'hlae') : 'the managed app-data folder';
+    return `Saved HLAE folder setting is ignored; using ${managed}.`;
+  }
+  return '';
+}
+
 module.exports = {
   SIDECAR_MISSING,
   ASSETS_UNSUPPORTED,
   ASSET_VALUES,
   codedError,
-  isAssetFallbackError,
   normalizeAsset,
   assetEventPayload,
   openAssetClient,
@@ -167,5 +177,6 @@ module.exports = {
   runAssetCheck,
   runAssetUpdate,
   resolveHlaeDir,
-  defaultHlaeInstalled
+  defaultHlaeInstalled,
+  overrideWarning
 };

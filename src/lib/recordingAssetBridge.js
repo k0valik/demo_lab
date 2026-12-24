@@ -1,21 +1,23 @@
-// Main-process bridge for explicit recording-asset status/check/update (Slice 5):
+// Main-process bridge for explicit recording-asset status/check/update:
 //  - `assets.status` / `assets.check` / `assets.update` delegate to the FragLight sidecar asset
-//    manager (explicit update model A) and forward `assets.progress`/`assets.log` events to the
-//    renderer on the `assets:update` channel.
-//  - legacy `hlae:check` / `hlae:update` keep working by delegating to the sidecar when it supports
-//    asset management, and falling back to DemoLab's bundled pinned HLAE baseline for offline/repair.
+//    manager, passing the vetted target(s) resolved from `vendor/recording-assets/PIN.json`
+//    (main-side only; renderer input remains whitelisted to `{ asset, force }`).
+//  - `assets.check` is local-only (sidecar compares installed vs supplied target, no upstream
+//    latest lookup); `assets.update` downloads only the supplied exact pinned target.
+//  - `hlae:check` / `hlae:update` delegate to the same pinned sidecar path only (no legacy bundled
+//    archive fallback/download).
 const path = require('path');
 const {
   runAssetStatus,
   runAssetCheck,
   runAssetUpdate,
-  isAssetFallbackError,
   normalizeAsset,
   assetEventPayload
 } = require('./recordingAssets');
+const { loadManifest, targetsForAsset } = require('./recordingAssetPins');
 
 // IPC/bridge input whitelist: renderer callers may only choose the asset and (for updates) force.
-// Path resolution stays main-side in assetParams().
+// Paths and vetted targets are resolved main-side in assetParams().
 function normalizeAssetInput(input, { allowForce = false } = {}) {
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const out = {};
@@ -31,13 +33,13 @@ function createAssetBridge({
   getResourcesPath = () => process.resourcesPath,
   getPlatform = () => process.platform,
   repoRoot,
-  hlae,
   getHlaeDir = () => '',
   getFfmpegFound = () => '',
   refreshFfmpeg = () => {},
   getRecordingActive = () => false,
   getCs2Running = () => false,
   claimUpdate = null,
+  getManifest = () => loadManifest(),
   log = () => {},
   emit = () => {},
   assetOps = {}
@@ -50,7 +52,6 @@ function createAssetBridge({
   };
   let cachedStatus = null;
   let cachedCheck = null;
-  let hlaeLatest = null;
 
   function engineOptions(extra = {}) {
     return {
@@ -64,7 +65,9 @@ function createAssetBridge({
     };
   }
 
-  function assetParams(extra = {}) {
+  // Main-resolved paths plus the manifest target(s) for the requested asset. `target` carries one
+  // asset's target; `targets` carries { hlae, ffmpeg } for combined `all` requests.
+  function assetParams(extra = {}, { withTargets = true } = {}) {
     const out = {};
     const assetsDir = getUserData();
     if (assetsDir) out.assetsDir = assetsDir;
@@ -72,37 +75,12 @@ function createAssetBridge({
     if (hlaeDir) out.hlaeDir = hlaeDir;
     const ffmpegPath = getFfmpegFound();
     if (ffmpegPath) out.ffmpegPath = ffmpegPath;
-    return { ...out, ...normalizeAssetInput(extra, { allowForce: true }) };
-  }
-
-  function samePath(a, b) {
-    const norm = value => path.resolve(String(value || '')).replace(/\\/g, '/');
-    const left = norm(a);
-    const right = norm(b);
-    return getPlatform() === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
-  }
-
-  // The sidecar contract classifies any path outside its managed <assetsDir> root as `custom`.
-  // DemoLab's bundled resources are pinned offline baselines, so classify those resolved bundled
-  // paths as `bundled` for the UI without changing the sidecar request/response contract.
-  function normalizeStatusSources(result) {
-    if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
-    const resourcesPath = getResourcesPath();
-    const platform = getPlatform();
-    const exe = platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
-    const bundledFfmpeg = [resourcesPath && path.join(resourcesPath, 'ffmpeg', exe), repoRoot && path.join(repoRoot, 'build', 'ffmpeg', exe)].filter(Boolean);
-    const bundledHlae = [resourcesPath && path.join(resourcesPath, 'hlae'), repoRoot && path.join(repoRoot, 'tools', 'hlae'), repoRoot && path.join(repoRoot, 'build', 'hlae')].filter(Boolean);
-    const out = { ...result };
-    if (out.ffmpeg && typeof out.ffmpeg === 'object' && out.ffmpeg.source === 'custom') {
-      if (bundledFfmpeg.some(candidate => samePath(candidate, out.ffmpeg.path))) {
-        out.ffmpeg = { ...out.ffmpeg, source: 'bundled' };
-      }
-    }
-    if (out.hlae && typeof out.hlae === 'object' && out.hlae.source === 'custom') {
-      const dir = out.hlae.dir || (out.hlae.path ? path.dirname(out.hlae.path) : '');
-      if (bundledHlae.some(candidate => samePath(candidate, dir))) {
-        out.hlae = { ...out.hlae, source: 'bundled' };
-      }
+    const clean = normalizeAssetInput(extra, { allowForce: true });
+    out.asset = normalizeAsset(clean.asset);
+    if (clean.asset === undefined) delete out.asset;
+    if (clean.force !== undefined) out.force = clean.force;
+    if (withTargets) {
+      Object.assign(out, targetsForAsset(normalizeAsset(clean.asset), getPlatform(), getManifest()));
     }
     return out;
   }
@@ -127,7 +105,7 @@ function createAssetBridge({
   }
 
   async function status() {
-    const result = normalizeStatusSources(await ops.status(assetParams(), engineOptions()));
+    const result = await ops.status(assetParams({}, { withTargets: false }), engineOptions());
     cachedStatus = result;
     return result;
   }
@@ -153,15 +131,13 @@ function createAssetBridge({
     const asset = normalizeAsset(clean.asset);
     assertUpdateAllowed();
     const release = claimUpdateOwner();
-    const request = { ...clean, asset };
     try {
       const rawResult = await ops.update(
-        assetParams(request),
+        assetParams({ ...clean, asset }),
         engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
       );
-      const result = normalizeStatusSources(rawResult);
-      if (Array.isArray(result?.failed) && result.failed.length) {
-        for (const item of result.failed) {
+      if (Array.isArray(rawResult?.failed) && rawResult.failed.length) {
+        for (const item of rawResult.failed) {
           log('asset update partial failure:', item?.asset || asset, item?.error || 'unknown error');
         }
       }
@@ -170,8 +146,8 @@ function createAssetBridge({
         log('asset status refresh failed:', error.message);
         return null;
       });
-      emit('assets:update', { type: 'result', asset, result, status: refreshed });
-      return result;
+      emit('assets:update', { type: 'result', asset, result: rawResult, status: refreshed });
+      return rawResult;
     } catch (error) {
       emit('assets:update', { type: 'error', asset, message: error.message });
       throw error;
@@ -180,113 +156,55 @@ function createAssetBridge({
     }
   }
 
-  async function hlaeCheckFallback() {
-    hlaeLatest = await hlae.latestRelease();
-    const installed = hlae.hlaeVersion(getHlaeDir());
-    const updateAvailable = !installed || hlae.cmpVersion(hlaeLatest.version, installed) > 0;
-    return {
-      installed,
-      latest: hlaeLatest.version,
-      published: hlaeLatest.published ?? null,
-      size: hlaeLatest.size ?? null,
-      updateAvailable,
-      source: 'bundled'
-    };
-  }
-
-  // Legacy HLAE check: sidecar assets.check when available, else the bundled pinned release.
+  // Legacy HLAE check delegates to the pinned sidecar assets.check only (local-only).
   async function hlaeCheck() {
-    try {
-      const result = await check({ asset: 'hlae' });
-      const info = result?.hlae || {};
-      if (info.latest) hlaeLatest = { version: info.latest, url: info.url, sha256: info.sha256 };
-      const mapped = {
-        installed: info.current ?? null,
-        latest: info.latest ?? info.current ?? null,
-        published: info.published ?? null,
-        size: info.size ?? null,
-        updateAvailable: !!info.updateAvailable,
-        source: 'sidecar'
-      };
-      for (const key of ['url', 'sha256', 'verifiedBy', 'error']) {
-        if (info[key] !== undefined) mapped[key] = info[key];
-      }
-      return mapped;
-    } catch (error) {
-      if (!isAssetFallbackError(error)) throw error;
-      log('HLAE check fallback to bundled pin:', error.message);
-      return hlaeCheckFallback();
-    }
-  }
-
-  function extractVersion(result) {
-    const status = result?.status && typeof result.status === 'object' ? result.status : result;
-    const managed = result?.managed && typeof result.managed === 'object' ? result.managed : {};
-    return {
-      status,
-      version: managed.hlaeVersion || status?.hlae?.version || result?.hlae?.version || result?.version || null
+    const result = await check({ asset: 'hlae' });
+    const info = result?.hlae || {};
+    const mapped = {
+      installed: info.current ?? null,
+      latest: info.latest ?? info.current ?? null,
+      published: info.published ?? null,
+      size: info.size ?? null,
+      updateAvailable: !!info.updateAvailable,
+      source: 'sidecar'
     };
-  }
-
-  async function hlaeUpdateFallback() {
-    const latest = hlaeLatest || (await hlae.latestRelease());
-    emit('assets:update', {
-      type: 'progress',
-      asset: 'hlae',
-      step: `Installing bundled HLAE ${latest.version}…`,
-      progress: 0
-    });
-    try {
-      const version = await hlae.installRelease(latest, getHlaeDir(), getFfmpegFound() || 'ffmpeg');
-      hlaeLatest = latest;
-      refreshFfmpeg();
-      const refreshed = await refreshStatusCache();
-      emit('assets:update', { type: 'result', asset: 'hlae', result: { version, source: 'bundled' }, status: refreshed });
-      log('HLAE updated to', version, '(bundled fallback)');
-      return { version, source: 'bundled' };
-    } catch (error) {
-      emit('assets:update', { type: 'error', asset: 'hlae', message: error.message });
-      throw error;
+    for (const key of ['url', 'sha256', 'verifiedBy', 'error']) {
+      if (info[key] !== undefined) mapped[key] = info[key];
     }
+    return mapped;
   }
 
-  // Legacy HLAE update: sidecar assets.update when available, else bundled pinned HLAE archive.
+  // Legacy HLAE update delegates to the pinned sidecar assets.update only (no bundled fallback).
   async function hlaeUpdate() {
     assertUpdateAllowed();
     const release = claimUpdateOwner();
     try {
-      try {
-        const rawUpdate = await ops.update(
-          assetParams({ asset: 'hlae' }),
-          engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
-        );
-        const result = normalizeStatusSources(rawUpdate);
-        const { status: finalStatus, version: rawVersion } = extractVersion(result);
-        refreshFfmpeg();
-        let refreshed = null;
-        if (finalStatus && finalStatus.hlae && finalStatus.ffmpeg) {
-          cachedStatus = finalStatus;
-          refreshed = finalStatus;
-        } else {
-          refreshed = await refreshStatusCache();
-        }
-        const version = rawVersion || refreshed?.hlae?.version || null;
-        emit('assets:update', { type: 'result', asset: 'hlae', result, status: refreshed });
-        log('HLAE updated to', version || 'unknown');
-        return {
-          version: version || 'unknown',
-          source: 'sidecar',
-          ...(Array.isArray(result?.updated) ? { updated: result.updated } : {}),
-          ...(Array.isArray(result?.skipped) ? { skipped: result.skipped } : {})
-        };
-      } catch (error) {
-        if (!isAssetFallbackError(error)) {
-          emit('assets:update', { type: 'error', asset: 'hlae', message: error.message });
-          throw error;
-        }
-        log('HLAE update fallback to bundled pin:', error.message);
-        return hlaeUpdateFallback();
+      const result = await ops.update(
+        assetParams({ asset: 'hlae' }),
+        engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
+      );
+      const statusObj = result?.status && typeof result.status === 'object' ? result.status : result;
+      const managed = result?.managed && typeof result.managed === 'object' ? result.managed : {};
+      const version = managed.hlaeVersion || statusObj?.hlae?.version || result?.hlae?.version || result?.version || null;
+      refreshFfmpeg();
+      let refreshed = null;
+      if (statusObj && statusObj.hlae && statusObj.ffmpeg) {
+        cachedStatus = statusObj;
+        refreshed = statusObj;
+      } else {
+        refreshed = await refreshStatusCache();
       }
+      emit('assets:update', { type: 'result', asset: 'hlae', result, status: refreshed });
+      log('HLAE updated to', version || 'unknown');
+      return {
+        version: version || 'unknown',
+        source: 'sidecar',
+        ...(Array.isArray(result?.updated) ? { updated: result.updated } : {}),
+        ...(Array.isArray(result?.skipped) ? { skipped: result.skipped } : {})
+      };
+    } catch (error) {
+      emit('assets:update', { type: 'error', asset: 'hlae', message: error.message });
+      throw error;
     } finally {
       release();
     }

@@ -9,7 +9,7 @@ Electron main process (src/main.js, ~2.4k lines)
   ├─ preload (src/preload.js) — contextBridge `window.api`
   ├─ renderer (src/renderer/index.html + app.js + page modules) — contextIsolation, no nodeIntegration, strict CSP
   ├─ worker threads (src/lib/parseWorker.js, sight.js, integrity.js) — demo parsing/analysis off the UI thread
-  ├─ local child processes — ffmpeg, HLAE/CS2, cargo (inherited 3D viewer), PowerShell (HLAE zip), tasklist/taskkill
+  ├─ local child processes — ffmpeg, HLAE/CS2, cargo (inherited 3D viewer), tasklist/taskkill
   └─ network — GitHub (k0valik/demo_lab updater/releases), Steam, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (CS.Money/FACEIT removed)
 ```
 
@@ -34,9 +34,9 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 ### Recording / clips (core for highlights)
 
-- `hlae.js` — installs the bundled pinned HLAE archive (pinned download only as a source-run fallback), and still drives the HLAE/CS2 session for Watch/Practice/scenario/training (`-insecure`, localhost TCP console, kills CS2 on quit). Highlight recording no longer uses its session driver.
+- `hlae.js` — local HLAE file layout/version/missing-file and CS2 PID helpers only; HLAE/FFmpeg install/update is performed by the FragLight sidecar from vetted targets (`vendor/recording-assets/PIN.json`). Watch/Practice/scenario/training sessions live in `hlaeSession.js` (`-insecure`, localhost TCP console, kills CS2 on quit). Highlight recording no longer uses its session driver.
 - `recordingEngine.js` / `recordingRun.js` — DemoLab side of the FragLight-fork recording sidecar (ADR-0020): builds the declarative `RecordingRequest` (jobs, player slot/name fallback, clip windows/kills, presets, paths/options), spawns `fraglight-engine` over newline-delimited JSON stdio, forwards progress/log events, maps terminal results/cancel, then finalizes rendered parts into `outputDir` (naming, target-MB/height/fps fit via `ffmpeg.encodeClip`, thumbnail, probe, library metadata including `candidateId`/`presetId`). The sidecar owns HLAE/CS2 launch, `mirv_cmd`/`mirv_streams`/camera config, POV targeting/locking, recording and ffmpeg effects; `src/lib/recorder.js` was removed. `recordingPresets.js` holds declarative built-in/custom look presets (`<userData>/camera-presets.json`). `demoRef.js` remains for Watch's `playdemo` path prep.
-- `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; inherited gallery/share paths remain.
+- `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; resolution prefers sidecar-managed `<userData>/ffmpeg/bin` (dev/PATH fallback only; no packaged resources/ffmpeg, legacy path settings ignored with warning); inherited gallery/share paths remain.
 - `library.js` — clip/montage library JSON in the output folder.
 
 ### Ingestion / downloads (retained; CS.Money/FACEIT removal only)
@@ -91,7 +91,7 @@ Key implications:
 
 ## Build / release / tests
 
-- `scripts/dist.js` — electron-builder NSIS Windows/Linux package; fetches and SHA-256-verifies pinned FFmpeg into `build/ffmpeg`, stages pinned HLAE into `build/hlae` on Windows.
+- `scripts/dist.js` — electron-builder Windows/Linux package; stages/ensures the pinned FragLight sidecar and recording helper and packages `vendor/recording-assets/**` (manifest/licenses). HLAE/FFmpeg are not bundled or downloaded at build time; they are runtime-installed by the sidecar on explicit user action into managed `<userData>` folders. `scripts/check-recording-assets.js` is a read-only maintainer pin check.
 - `scripts/release.js` — creates and pushes tag `v<version>`; `.github/workflows/release.yml` builds the installer on `windows-latest`, attests it with GitHub OIDC, and publishes the GitHub Release on `k0valik/demo_lab` (first release `v1.0.0` published 2026-12-22).
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
@@ -101,6 +101,6 @@ Key implications:
 
 ## Network surface
 
-Current upstream endpoints include Steam/Steam Community/store, FACEIT, CSFloat/Skinport/CS.Money, qu.ax/catbox/is.gd/tinyurl, GitHub API/raw/GitHub Pages, HLTV, prices.csgotrader.app, api.skinport.com, awpy-data releases, ByMykel CSGO-API, Steam CDN, local `127.0.0.1` GSI/HLAE console.
+Current upstream endpoints include Steam/Steam Community/store, CSFloat/Skinport, qu.ax/catbox/is.gd/tinyurl, GitHub API/raw/GitHub Pages (plus explicit sidecar HLAE/FFmpeg target downloads from `advancedfx/advancedfx`/`FFmpeg-Builds/FFmpeg-Builds` only on user Install/Update), HLTV, prices.csgotrader.app, api.skinport.com, awpy-data releases, ByMykel CSGO-API, Steam CDN, local `127.0.0.1` GSI/HLAE console. (CS.Money/FACEIT removed.)
 
 Intended fork direction: keep retained inherited features/endpoints; remove CS.Money and FACEIT endpoints; disable/repoint upstream updater; add explicit/cached awpy-data geometry download hardening (pin/hash TODO); no hidden calls or uploads.

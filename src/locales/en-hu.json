@@ -4835,8 +4835,8 @@
       "hu": "Indítás…"
     },
     "downloading_the_pinned_hlae_release_from_advancedfx_": {
-      "en": "Installing the bundled pinned HLAE release…",
-      "hu": "A csomagolt rögzített HLAE kiadás telepítése…"
+      "en": "Installing the pinned recording components…",
+      "hu": "A rögzített felvételi komponensek telepítése…"
     },
     "hlae_var_installed": {
       "en": "HLAE {version} installed",
@@ -12851,8 +12851,8 @@
       "hu": "Az eszközállapot nem érhető el: {message}"
     },
     "fallback_note": {
-      "en": "Using the bundled pinned assets until the recording sidecar is available.",
-      "hu": "Amíg a felvételi sidecar nem érhető el, a csomagolt rögzített eszközök vannak használatban."
+      "en": "Install recording components from Settings → Recording once the recording sidecar is available.",
+      "hu": "A felvételi komponenseket a Beállítások → Felvétel menüpontból telepítheted, amint a felvételi sidecar elérhető."
     },
     "check_failed_var": {
       "en": "Update check failed: {error}",
@@ -12975,8 +12975,8 @@
       "hu": "Egyéni útvonal"
     },
     "managed_update_hint": {
-      "en": "Updates install into DemoLab's managed app-data folder; custom paths are left untouched.",
-      "hu": "A frissítések a DemoLab kezelt alkalmazásadatok mappájába települnek; az egyéni útvonalak érintetlenek maradnak."
+      "en": "Installs and updates go into DemoLab's managed app-data folder and are used by the next recording immediately.",
+      "hu": "A telepítések és frissítések a DemoLab kezelt alkalmazásadat-mappájába kerülnek, és a következő felvétel azonnal használja őket."
     },
     "hlae_up_to_date": {
       "en": "HLAE is already up to date",
@@ -13025,6 +13025,66 @@
     "step_error": {
       "en": "Error",
       "hu": "Hiba"
+    },
+    "pinned_target_var": {
+      "en": "Pinned target: {version}",
+      "hu": "Rögzített célverzió: {version}"
+    },
+    "update_available_from_var": {
+      "en": "Update available: {current} → {latest}",
+      "hu": "Frissítés elérhető: {current} → {latest}"
+    },
+    "install_required_var": {
+      "en": "Install required: {latest}",
+      "hu": "Telepítés szükséges: {latest}"
+    },
+    "components_row_label": {
+      "en": "Recording components",
+      "hu": "Felvételi komponensek"
+    },
+    "components_row_hint": {
+      "en": "HLAE and FFmpeg are downloaded into DemoLab's managed app-data folder on explicit install/update; recording uses them immediately.",
+      "hu": "A HLAE és az FFmpeg explicit telepítéskor/frissítéskor a DemoLab kezelt alkalmazásadat-mappájába töltődik le; a felvétel azonnal ezeket használja."
+    },
+    "install_update_components": {
+      "en": "Install / update recording components",
+      "hu": "Felvételi komponensek telepítése / frissítése"
+    },
+    "updating_components": {
+      "en": "Updating recording components…",
+      "hu": "Felvételi komponensek frissítése…"
+    },
+    "installing_components": {
+      "en": "Installing pinned recording components…",
+      "hu": "Rögzített felvételi komponensek telepítése…"
+    },
+    "components_action_hint": {
+      "en": "Recording components need install/update",
+      "hu": "A felvételi komponensek telepítést/frissítést igényelnek"
+    },
+    "components_up_to_date": {
+      "en": "Recording components are up to date",
+      "hu": "A felvételi komponensek naprakészek"
+    },
+    "components_updated": {
+      "en": "Recording components updated",
+      "hu": "Felvételi komponensek frissítve"
+    },
+    "components_updated_with_var": {
+      "en": "Recording components updated: {versions}",
+      "hu": "Felvételi komponensek frissítve: {versions}"
+    },
+    "override_warning_var": {
+      "en": "Path override warning: {warning}",
+      "hu": "Útvonal-felülírás figyelmeztetés: {warning}"
+    },
+    "could_not_start": {
+      "en": "Could not start",
+      "hu": "Nem sikerült elindítani"
+    },
+    "close": {
+      "en": "Close",
+      "hu": "Bezárás"
     }
   }
 }

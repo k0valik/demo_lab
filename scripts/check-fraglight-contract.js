@@ -112,6 +112,9 @@ function compareContract({ pin = PIN, presetSource, cameraSource, protocolSource
     if (!readme.includes(method)) differences.push(`sidecar/README.md missing ${method}`);
   }
   if (!readme.includes('protocol')) differences.push('sidecar/README.md missing protocol basics');
+  for (const token of ['target', 'targets']) {
+    if (!readme.includes(token)) differences.push(`sidecar/README.md missing ${token} asset contract`);
+  }
   return { differences, sidePreset, sideCamera, sideProtocol };
 }
 

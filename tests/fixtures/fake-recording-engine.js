@@ -83,26 +83,43 @@ function fakeAssetStatus(params = {}) {
   };
 }
 
+function targetFor(params, asset) {
+  if (params.targets && typeof params.targets === 'object' && params.targets[asset]) return params.targets[asset];
+  if ((params.asset || 'all') === asset && params.target && typeof params.target === 'object') return params.target;
+  return null;
+}
+
+function missingTarget(params, asset) {
+  const wanted = asset === 'all' ? ['hlae', 'ffmpeg'] : [asset];
+  for (const name of wanted) {
+    if (!targetFor(params, name)) return `assets request for ${name} requires a vetted target (target or targets.${name})`;
+  }
+  if (asset === 'all' && params.target) return 'target is only valid for a single asset; use targets for "all"';
+  return null;
+}
+
 function fakeAssetCheck(params = {}) {
+  const asset = params.asset || 'all';
+  const hlaeTarget = targetFor(params, 'hlae') || {};
+  const ffmpegTarget = targetFor(params, 'ffmpeg') || {};
   const hlae = {
     current: 'v2.193.1',
-    latest: 'v2.193.2',
+    latest: hlaeTarget.version || 'v2.193.2',
     updateAvailable: true,
-    url: 'https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip',
-    sha256: '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86',
-    size: 9137061,
-    verifiedBy: 'github_digest'
+    url: hlaeTarget.url || 'https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip',
+    sha256: hlaeTarget.sha256 || '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86',
+    size: hlaeTarget.size || 9137061,
+    verifiedBy: 'vetted_target'
   };
   const ffmpeg = {
     current: 'N-130504-g0000000',
-    latest: 'N-130505-g065ec55e1d',
+    latest: ffmpegTarget.version || 'N-130505-g065ec55e1d',
     updateAvailable: true,
-    url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared.zip',
-    sha256: '81085b0f9ab1bebfa9cb4431d81a3843213ceac813d132cb05ac94510ae26117',
-    size: 92959975,
-    verifiedBy: 'pinned_manifest'
+    url: ffmpegTarget.url || 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared.zip',
+    sha256: ffmpegTarget.sha256 || '81085b0f9ab1bebfa9cb4431d81a3843213ceac813d132cb05ac94510ae26117',
+    size: ffmpegTarget.size || 92959975,
+    verifiedBy: 'vetted_target'
   };
-  const asset = params.asset || 'all';
   const result = {};
   if (asset === 'all' || asset === 'hlae') result.hlae = hlae;
   if (asset === 'all' || asset === 'ffmpeg') result.ffmpeg = ffmpeg;
@@ -282,6 +299,11 @@ function handleLine(line) {
     return;
   }
   if (method === 'assets.check') {
+    const targetError = missingTarget(params, params.asset || 'all');
+    if (targetError) {
+      fail(id, 'invalid_request', targetError);
+      return;
+    }
     if (process.env.FAKE_ENGINE_ASSETS_FAIL === 'check') {
       fail(id, 'assets_failed', 'check failed');
       return;
@@ -291,6 +313,11 @@ function handleLine(line) {
     return;
   }
   if (method === 'assets.update') {
+    const targetError = missingTarget(params, params.asset || 'all');
+    if (targetError) {
+      fail(id, 'invalid_request', targetError);
+      return;
+    }
     if (process.env.FAKE_ENGINE_ASSETS_FAIL === 'update') {
       send({ event: 'assets.log', params: { asset: params.asset || 'all', message: 'update failed: fake update error' } });
       fail(id, 'asset_update_failed', 'fake update error');

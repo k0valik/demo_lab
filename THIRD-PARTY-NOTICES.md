@@ -9,23 +9,31 @@ are included in the repository and, where applicable, in the built installer (`r
   shared x64 / Linux static x64)
 - **Source:** https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-21-12-44
   (linked from https://ffmpeg.org/download.html)
-- **License:** GNU General Public License v3 (see `vendor/ffmpeg/LICENSE.txt`, shipped as
-  `resources/ffmpeg/LICENSE.txt`)
-- **Pin:** `vendor/ffmpeg/PIN.json` and `vendor/ffmpeg/SHA256SUMS`; downloads are size- and
-  SHA-256-verified at build time.
+- **License:** GNU General Public License v3 (license text in
+  `vendor/recording-assets/LICENSE-FFMPEG.txt`; the downloaded archive also carries `LICENSE.txt`
+  beside the binary in the managed `<userData>/ffmpeg` folder)
+- **Pin/runtime:** `vendor/recording-assets/PIN.json` records the exact release, per-platform URL,
+  size, SHA-256 and layout. FFmpeg is **not bundled** in the installer and is not downloaded at
+  build time; the FragLight sidecar downloads the exact pinned archive only on explicit user
+  Install/Update in DemoLab, verifies size/SHA-256 before extraction and installs into the managed
+  folder. No background/runtime self-update or upstream-latest lookup is performed.
 
 ## HLAE (AdvancedFX)
 
 - **Component:** HLAE v2.193.2 portable (`hlae_2_193_2.zip`)
 - **Source:** https://github.com/advancedfx/advancedfx/releases/tag/v2.193.2
-- **License:** MIT (see `vendor/hlae/LICENSE`, shipped as `resources/hlae/LICENSE`; the archive
-  also contains upstream third-party license files under `LICENSES/`)
-- **Pin:** `PINNED_RELEASE` in `src/lib/hlae.js`; verified at build/install time.
+- **License:** MIT (license text in `vendor/recording-assets/LICENSE-HLAE.txt`; the downloaded
+  archive also contains upstream third-party license files under `LICENSES/`)
+- **Pin/runtime:** `vendor/recording-assets/PIN.json` records the exact version, official release
+  URL, size and SHA-256. HLAE is **not bundled** in the installer and is not downloaded at build
+  time; the FragLight sidecar downloads the exact pinned archive only on explicit user
+  Install/Update, verifies size/SHA-256, validates the installed files/changelog version and
+  atomically swaps the managed `<userData>/hlae` folder. No upstream-latest lookup is performed.
 
 ## FragLight fork (`fraglight-engine` sidecar)
 
 - **Component:** FragLight fork (`k0vaclanker/FragLight`) commit
-  `89134c28a2c0fca91499dcdccf16b8c464cb6a85` (v0.28.0, headless recording sidecar
+  `376b16c476c010e2a1f5ff265f19bcb16c54da0a` (v0.28.0, headless recording sidecar
   `fraglight-engine`, workspace member `sidecar`; forked from `BeanDx/FragLight` v0.28.0 commit
   `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`)
 - **Source:** https://github.com/k0vaclanker/FragLight (fork of
@@ -38,18 +46,16 @@ are included in the repository and, where applicable, in the built installer (`r
   pov hook hashes, and bundles it as `resources/recording-engine/fraglight-engine.exe`
   (+ `manifest.json`, `LICENSE`, `pov/`). The binary is not committed or downloaded at runtime.
 - **Notes:** DemoLab delegates highlight recording and explicit recording-asset management to this
-  sidecar over stdio. **Explicit asset update model (model A):** the sidecar owns explicit network
-  checks and pulls/updates of HLAE and FFmpeg (legitimate upstream `advancedfx/advancedfx` HLAE
-  releases and `FFmpeg-Builds/FFmpeg-Builds` archives, verified against upstream SHA-256 digests);
-  DemoLab shows status/update UI and keeps its own pinned bundled HLAE/FFmpeg archives
-  (`src/lib/hlae.js`, `vendor/ffmpeg/PIN.json`) as the offline/repair baseline and build input. No
-  background asset downloads are performed; checks/updates run only on explicit user action.
-  DemoLab passes `assetsDir: <userData>` so the sidecar-managed `<userData>/hlae` and
-  `<userData>/ffmpeg/bin/ffmpeg(.exe)` folders align with DemoLab's path resolution; updates write
-  only under that managed root (custom/settings overrides are inspection-only there), while
-  bundled `resources/hlae` and `resources/ffmpeg` remain the DemoLab fallback. FragLight's
-  inherited self-update/network behaviour is not used. FragLight `assets/PINS.json` pins the
-  FFmpeg-Builds release and patched hook hashes used by the sidecar.
+  sidecar over stdio. **Curated vetted manifest + explicit target contract:** DemoLab's single
+  manifest `vendor/recording-assets/PIN.json` is the vetted source of truth for HLAE/FFmpeg; each
+  explicit `assets.check`/`assets.update` request supplies the exact target (`version`, official
+  URL, size, SHA-256, platform layout). `assets.check` is local-only (compares installed vs target;
+  no upstream latest lookup); `assets.update` validates the official upstream allowlist, downloads
+  only that exact target URL, verifies size/SHA-256 and installs into the managed
+  `<userData>/hlae` or `<userData>/ffmpeg` folder. FragLight `assets/PINS.json` keeps only
+  engine-owned metadata (patched `pov.sha256` + required layout expectations); no external
+  HLAE/FFmpeg pins or floating URLs. DemoLab bundles no HLAE/FFmpeg baseline; the sidecar's
+  inherited self-update/network behaviour is not used.
 
 ## Patched HLAE hook (`mirv_pov` / `res/pov`)
 
@@ -64,7 +70,8 @@ are included in the repository and, where applicable, in the built installer (`r
   `resources/recording-engine/pov/LICENSE-HLAE.txt`).
 - **Pin:** FragLight `assets/PINS.json` pins the patched hook SHA-256
   (`3f4bbbefcfb429608bf4fcaebd1e890a0ceb3833c202faf425078567db0f9a10`, also copied from
-  FragLight `res/pov/README.md`), alongside the pinned HLAE/FFmpeg release metadata.
+  FragLight `res/pov/README.md`) plus engine layout expectations only (no external HLAE/FFmpeg
+  release pins).
 - **Packaging:** `scripts/recording-engine.js` copies `res/pov/` (`AfxHookSource2.dll`,
   `LICENSE-HLAE.txt`, optional `README.md`/`clipforge-parts.patch`) into
   `build/recording-engine/pov/`, verifies the hook SHA-256 against `assets/PINS.json`, records
@@ -89,7 +96,7 @@ are included in the repository and, where applicable, in the built installer (`r
 ## Recording helper (`scripts/hud.cjs` + parser shim)
 
 - **Component:** FragLight `scripts/hud.cjs` snapshot from the pinned
-  `k0vaclanker/FragLight` commit `89134c28a2c0fca91499dcdccf16b8c464cb6a85` (v0.28.0; forked from
+  `k0vaclanker/FragLight` commit `376b16c476c010e2a1f5ff265f19bcb16c54da0a` (v0.28.0; forked from
   `BeanDx/FragLight`, MIT license, copyright BeanDx, fork modifications by k0valik)
 - **Source:** https://github.com/k0vaclanker/FragLight (`scripts/hud.cjs` at the commit pinned in
   `vendor/fraglight/PIN.json`)

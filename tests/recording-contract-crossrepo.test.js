@@ -45,7 +45,7 @@ function syntheticSidecar() {
     rustArray('FEATURES', PIN.features)
   ].join('\n');
   const mainSource = EXPECTED_METHODS.map(method => `"${method}" => {}`).join('\n');
-  const readme = `Sidecar protocol ${PIN.protocol}\n${EXPECTED_METHODS.join('\n')}\n`;
+  const readme = `Sidecar protocol ${PIN.protocol}\n${EXPECTED_METHODS.join('\n')}\ntarget targets\n`;
   return { presetSource, cameraSource: cameraLines.join('\n'), protocolSource, mainSource, readme };
 }
 

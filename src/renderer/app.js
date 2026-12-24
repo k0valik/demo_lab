@@ -4120,7 +4120,7 @@ function viewInCs2Button(label, cls, title, opts, doneMsg) {
       await api.watchDemo(file, o);
       toast(doneMsg, 'ok');
     } catch (e) {
-      toast(e.message.replace(/^.*HLAE_MISSING:\s*/, ''), 'error');
+      toast(e.message.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, ''), 'error');
     }
     btn.disabled = false;
     text.textContent = trText(label);
@@ -8133,7 +8133,7 @@ function utDetail(x) {
       await api.watchDemo(demo.path, { tick: x.source.tick, name: x.source.player, lead: 5, pause: true });
       toast('CS2 plays the throw and pauses when the grenade leaves the hand.', 'ok');
     } catch (e) {
-      toast(e.message.replace(/^.*HLAE_MISSING:\s*/, ''), 'error');
+      toast(e.message.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, ''), 'error');
     }
     watch.disabled = false;
   };
@@ -9505,10 +9505,10 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
     context.onStarted?.(hls);
     renderRecording({ state: 'running', step: 'Starting…', progress: 0 });
   } catch (e) {
-    const hlaeMissing = e.message.includes('HLAE_MISSING:');
-    const msg = e.message.replace(/^.*HLAE_MISSING:\s*/, '');
+    const missingAsset = /HLAE_MISSING:|FFMPEG_MISSING:/.test(e.message);
+    const msg = e.message.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, '');
     const status = h('div', { class: 'hint' });
-    const install = hlaeMissing
+    const install = missingAsset
       ? h(
           'button',
           {
@@ -9516,10 +9516,12 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
             onclick: async ev => {
               const btn = ev.currentTarget;
               btn.disabled = true;
-              status.textContent = trText('Installing the bundled pinned HLAE release…');
+              status.textContent = trKey('recordingAssets.installing_components');
               try {
-                const r = await api.hlaeUpdate();
-                toast(`HLAE ${r.version} installed`, 'ok');
+                const r = await api.assetsUpdate({ asset: 'all', force: false });
+                const failed = Array.isArray(r?.failed) && r.failed.length;
+                if (failed) throw new Error(failed.map(item => `${item.asset || 'component'}: ${item.error || 'update failed'}`).join('; '));
+                toast(trKey('recordingAssets.components_updated'), 'ok');
                 await refreshEnv();
                 closeModal();
                 startRecord(hls, mb, context, overrides, clipTiming);
@@ -9529,14 +9531,14 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
               }
             }
           },
-          'Install HLAE'
+          trKey('recordingAssets.install_update_components')
         )
       : null;
     modal([
-      h('h2', {}, 'Could not start'),
+      h('h2', {}, trKey('recordingAssets.could_not_start')),
       h('div', { class: 'err-box' }, msg),
       status,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => closeModal() }, 'Close'), install)
+      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => closeModal() }, trKey('recordingAssets.close')), install)
     ]);
   } finally {
     state.recordStarting = false;
@@ -10639,29 +10641,9 @@ function renderSettings() {
           h('h3', {}, 'Recording'),
           h('div', { class: 'desc' }, 'CS2 runs through HLAE, which records in the background while you keep using your PC.'),
           row(
-            'HLAE folder',
-            h(
-              'div',
-              { class: 'ctl' },
-              h('span', { class: 'mono', style: { flex: 1 } }, e.hlae?.dir || ''),
-              h('span', { class: `pill ${e.hlae?.installed ? 'ok' : 'bad'}` }, e.hlae?.installed ? `HLAE ${e.hlae.version}` : 'Not found'),
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  onclick: async () => {
-                    const p = await api.pickFolder('HLAE folder (contains HLAE.exe)');
-                    if (p) {
-                      await save({ hlae: { path: p } });
-                      await refreshEnv();
-                      renderSettings();
-                    }
-                  }
-                },
-                'Browse'
-              )
-            ),
-            'HLAE must match your CS2 version. After a CS2 update, recording can fail until HLAE is updated.'
+            trKey('recordingAssets.components_row_label'),
+            componentsCtl(),
+            trKey('recordingAssets.components_row_hint')
           ),
           row('HLAE updates', hlaeUpdateCtl()),
           row(trKey('recordingAssets.pov_row_label'), povHookCtl(), trKey('recordingAssets.pov_row_hint')),

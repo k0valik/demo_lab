@@ -28,7 +28,12 @@ Related docs: [`packaging-release.md`](packaging-release.md) (release CI/OIDC de
 | FFmpeg (mux/concat/post-process) | Official `FFmpeg-Builds/FFmpeg-Builds` exact release, vetted; **not bundled in target state** | Same DemoLab manifest `vendor/recording-assets/PIN.json` (per-platform URL, size, SHA-256, files/layout metadata) | Rarely bumped by maintainer → DemoLab release; friend clicks Install/Update; sidecar downloads exact pinned archive and installs | Managed `<userData>/ffmpeg/bin/ffmpeg(.exe)` (FFmpeg-Builds layout; legacy flat path detection only as status fallback) | FFmpeg is stable; keep exact pin. No floating latest URL. Sidecar/helper still embed structural layout expectations (required files, `ffmpeg -version` validation, `clipforge_version.txt`). |
 | Other pinned assets (map geometry awpy-data, Node, radars, etc.) | DemoLab vendor pins | e.g. `vendor/geometry` / `vendor/node/PIN.json`; see `dependencies.md` | DemoLab release/build-time verified as today | App resources/build caches | Not part of HLAE/FFmpeg runtime asset flow. |
 
-### Curated asset manifest contract (target)
+### Parser / helper ownership distinction (important)
+
+- **DemoLab npm/Native parser pin:** `@laihoe/demoparser2` (`0.42.0`) / `vendor/demoparser2/{BASE_COMMIT,SHA256SUMS}` with the vendored `demoparser2.win32-x64-msvc.node` and `demoparser2.linux-x64-gnu.node` is required by **all DemoLab UI analysis** (Matches/AIM/2D replay/candidates/anchor extraction) and by the recording helper's `scripts/hud.cjs`. It stays app-bundled (in app files) and staged into `resources/recording-helper/node_modules/@laihoe/demoparser2...` on every DemoLab release. It is **not** part of the managed HLAE/FFmpeg download manifest and must not be removed by the runtime-asset model.
+- **FragLight core internals:** the FragLight sidecar links its own Rust `source2-demo` crate for demo rewrite/skins/voice primitives; that is not a Rust binding of `@laihoe/demoparser2` and has no Node dependency. Its optional Node helper (`scripts/hud.cjs`) invokes the DemoLab-supplied Node runtime + `node_modules/@laihoe/demoparser2` shim/binary via `node.path`/`node.parserDir`. One DemoLab parser pin (`vendor/demoparser2/SHA256SUMS` + `BASE_COMMIT`) remains the single source for both app analysis and helper staging (`scripts/recording-helper.js`), verified by tests/CI.
+
+### Curated asset manifest contract (implemented)
 
 - **Single source of truth:** `vendor/recording-assets/PIN.json` (exact schema documented there and tested). Contains the vetted HLAE and FFmpeg targets: exact `version`, official HTTPS `url`, exact `size`, exact `sha256`, and FFmpeg platform layout/required file metadata as needed. `vendor/ffmpeg/PIN.json` (and HLAE duplicate pin in code) are removed/merged so external asset pins do not live in two repos.
 - **Request contract:** DemoLab main resolves/validates the manifest entry and passes the target to sidecar `assets.check` / `assets.update` (for one asset, or `all` via explicit combined target payloads). Sidecar returns status/check/update responses as today plus the target version/hash metadata; no upstream latest network check in normal `assets.check`/`assets.update`. Explicit `assets.status` stays local-only.
@@ -50,7 +55,7 @@ Related docs: [`packaging-release.md`](packaging-release.md) (release CI/OIDC de
 5. **Release DemoLab:** bump `package.json` version, commit/push, tag via `scripts/release.js`/`workflow_dispatch` as documented in `packaging-release.md`; release workflow builds pinned FragLight/helper, bundles small engine/helper/demoparser artifacts + manifest (not HLAE/FFmpeg archives), attests installer with OIDC, publishes on `k0valik/demo_lab`.
 6. **Friend flow:** DemoLab app updater installs the new release (least friction, same GitHub updater). On launch/Settings/Recording, the new manifest shows pinned HLAE/FFmpeg Install/Update buttons if changed/missing; friend clicks once; sidecar downloads/verifies/installs into managed userData; next recording run uses those paths immediately. No manual paths, no reinstall for asset bumps, no hidden downloads.
 
-## Release bundle contents (target)
+## Release bundle contents (implemented)
 
 Bundle in the DemoLab installer / `extraResources`:
 
@@ -78,7 +83,69 @@ This cuts the largest installer payloads (FFmpeg extracted binary, HLAE archive)
 - Committing real demos (`/demos/`), caches, archives, staged binaries, `.pi/`, or build artifacts.
 - Re-investing in dropped Watch/Practice/training/scenario sidecar `session.*` migration (out of scope; see ADR-0020 addendum).
 
-## Current implementation status / transition (update as work lands)
+## Current implementation status (implemented 2026-12-24)
 
-- **2026-12-24 baseline before this model's implementation:** FragLight sidecar owns HLAE/FFmpeg checks/updates via its own `assets/PINS.json`; HLAE check queries upstream latest; FFmpeg is pinned to FragLight manifest. DemoLab bundles pinned FFmpeg/HLAE offline baselines (`vendor/ffmpeg/PIN.json`, HLAE pin in `src/lib/hlae.js`), has legacy bundled fallback paths/scripts, and duplicates pins across repos. Model A audit fixes (busy guard, worker update, partial failures, POV warning, etc.) are implemented.
-- **Implementation in progress:** migrate to the single DemoLab `vendor/recording-assets/PIN.json` curated manifest + sidecar explicit target requests (strict vetted update, no upstream latest in normal check/update), remove bundled FFmpeg/HLAE from the installer/build pipeline and legacy bundled fallback update paths, surface a simple Install/Update recording-components flow in Settings/Record preflight (EN/HU), add maintainer upstream check script, update tests/contract checker/CI/docs, and bump the FragLight pin after fork contract changes. Update this section and `packaging-release.md`/`dependencies.md`/`recording-engine.md` when landed.
+The single curated manifest + managed runtime-download model is implemented end-to-end:
+
+- **Manifest / pins:** `vendor/recording-assets/PIN.json` (schema 1, HLAE `v2.193.2` + FFmpeg-Builds
+  `autobuild-2026-12-21-12-44`/`N-130505-g065ec55e1d` with per-platform archive/url/size/sha256/
+  root/executable/files) is the single external-asset source of truth. Pure loader/validator/target
+  mapper: `src/lib/recordingAssetPins.js` (`validateManifest`, `loadManifest`, `targetForAsset`,
+  `targetsForAsset`, `pinsSummary`). Duplicate pins were retired: `vendor/ffmpeg/PIN.json`,
+  `vendor/ffmpeg/SHA256SUMS`, `vendor/hlae/README.md` and `src/lib/hlae.js` download/install/PIN code
+  are gone; licenses moved to `vendor/recording-assets/LICENSE-FFMPEG.txt` and
+  `LICENSE-HLAE.txt` with `vendor/recording-assets/README.md`.
+- **FragLight sidecar (pinned `376b16c476c010e2a1f5ff265f19bcb16c54da0a`):** `assets.check` takes
+  `target` (single asset) or `targets` (`hlae`/`ffmpeg`, both required for `all`) carrying
+  `version`/`url`/`size`/`sha256`/layout fields; it compares installed vs target **locally** (no
+  GitHub/upstream latest lookup, no network) and returns `latest` (= target version),
+  `updateAvailable`, `url`, `sha256`, `size`, `verifiedBy: "vetted_target"`. `assets.update`
+  validates the official origin allowlist (`advancedfx/advancedfx` / `FFmpeg-Builds/FFmpeg-Builds`
+  release download prefixes), non-placeholder version/URL/hash, positive size, platform and required
+  layout files, downloads only the supplied target URL, verifies size/SHA-256 before extraction,
+  validates files/executable/version metadata, preserves HLAE `ffmpeg/bin` + `ffmpeg.ini`, atomically
+  swaps managed dirs and keeps the busy/worker/abort/partial-failed/log/progress semantics.
+  FragLight `assets/PINS.json` now carries only engine-owned metadata (`schema: 2`, `pov.sha256`,
+  `layout.hlae.requiredFiles`, `layout.ffmpeg.{requiredFiles,executables}`); `sidecar/README.md`
+  documents the explicit target contract.
+- **DemoLab asset flow/UI:** `src/lib/recordingAssetBridge.js` resolves manifest `target`/`targets`
+  main-side for `assets.check`/`assets.update` and legacy `hlae:check`/`hlae:update` now delegate to
+  the pinned sidecar only (no bundled archive fallback/download); renderer input stays `{asset,
+  force}` and paths/targets remain main-resolved. `src/lib/recordingAssets.js` resolves managed
+  `<userData>/hlae` primary (dev `tools/hlae`/`build/hlae` fallbacks only) and reports dev/legacy
+  override warnings (env `DEMOLAB_HLAE_DIR` explicit; saved `settings.hlae.path` ignored).
+  `src/lib/ffmpeg.js` resolves managed `<userData>/ffmpeg/bin` primary (legacy flattened managed
+  fallback; dev `build/ffmpeg`/PATH only; no packaged `resources/ffmpeg`; explicit dev override env
+  `DEMOLAB_FFMPEG_PATH`; saved `settings.ffmpegPath` ignored + warned). `src/lib/hlae.js` keeps only
+  `hlaeFiles`/`hlaeVersion`/`missingFiles`/`isInstalled`/`cs2Pids`. Settings → Recording/Output
+  (`src/renderer/recording-assets.js`, EN/HU `recordingAssets` locale group) shows installed vs
+  pinned versions, per-asset Check/Install-Update, a combined **Install / update recording
+  components** action, progress/log/partial-failure/error states and the patched hook status; normal
+  UI has no HLAE/FFmpeg path browsing. `env:get` exposes `assetPins` + `assetOverrideWarning`.
+  Recording preflight errors use `HLAE_MISSING`/`FFMPEG_MISSING` pointing to the one-click Install/
+  Update components action (modal button calls pinned `assets.update` all); after update DemoLab
+  re-resolves paths and the next recording run uses them immediately.
+- **Packaging/build:** `package.json` bundles only app files + `vendor/recording-assets/**` + sidecar/
+  helper `extraResources` (and inherited replay config); `build/ffmpeg` and `build/hlae` are removed
+  from both win/linux `extraResources`. `scripts/dist.js` only stages/ensures the sidecar/helper and
+  runs electron-builder; `scripts/ffmpeg-vendor.js` and `scripts/hlae-vendor.js` were deleted;
+  `.github/workflows/recording-engine.yml` watches the manifest/new script/tests; CI/release comments
+  no longer assume build-time HLAE/FFmpeg downloads. `THIRD-PARTY-NOTICES.md`, `AGENTS.md`,
+  `packaging-release.md`, `recording-engine.md`, `dependencies.md`, `architecture.md`, `TODO.md`,
+  `windows-runtime-validation.md` and `README.md` reflect runtime-downloaded, non-bundled HLAE/FFmpeg.
+- **Maintainer helper:** `node scripts/check-recording-assets.js` (read-only; never writes pins or
+  downloads/installs assets; network only on explicit CLI run) queries official HLAE/FFmpeg-Builds
+  GitHub releases and compares against `vendor/recording-assets/PIN.json`, printing newer candidates,
+  local pin info (FragLight/helper/demoparser/Node) and commands. Fixture/test modes:
+  `--json`, `--hlae-json <file>`, `--ffmpeg-json <file>`, `--help`; robust rate-limit/HTTP error
+  handling; exit 1 when a query/validation fails, 2 on CLI usage errors. Pure helpers exported for
+  fixtures; tests in `tests/check-recording-assets.test.js`.
+- **Tests / validation:** `node scripts/test.js` (425 tests, 424 pass + 1 environment-skipped),
+  `node scripts/check-fraglight-contract.js` (matches pinned `376b16c4`, protocol 1, features
+  `record, autoStart, pov-target, assets`), `node scripts/check-recording-assets.js --fixtures`
+  behavior covered by tests, and FragLight Ubuntu pure-library CI + Windows CI. New/updated tests:
+  `tests/recording-asset-pins.test.js`, `tests/check-recording-assets.test.js`,
+  `tests/ffmpeg-pin.test.js`, `tests/hlae-pin.test.js`, `tests/recording-assets.test.js`,
+  `tests/recording-engine-packaging.test.js`, `tests/settings-render.test.js`.
+  Real Windows CS2/HLAE/FFmpeg runtime validation (4D) and real network download/install remain
+  deferred/manual per ADR-0017; no release/tag was published for this change.

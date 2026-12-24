@@ -103,8 +103,8 @@ A képek a jelenlegi asztali felületről készültek. A játékoskártya a jobb
 
 ### Telepítővel (ajánlott)
 
-1. Töltsd le a legfrissebb Windows-telepítőt a [k0valik/demo_lab kiadásai](https://github.com/k0valik/demo_lab/releases/latest) oldalról (az első kiadás a [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0)). A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és tartalmazza a rögzített ffmpeg-et, valamint a HLAE csomagot. Ha mégis forrásból indítanád, használd a lentebbi útmutatót.
-2. Nyisd meg a jobb felső sarokban a **játékoskártyát → Beállítások → Felvétel**, és a **HLAE frissítések** részben telepítsd a csomagolt HLAE-t.
+1. Töltsd le a legfrissebb Windows-telepítőt a [k0valik/demo_lab kiadásai](https://github.com/k0valik/demo_lab/releases/latest) oldalról (az első kiadás a [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0)). A telepítő csak a saját Windows-fiókodhoz telepít, rendszergazdai jog nélkül, és az alkalmazást, a rögzítési oldalcart, a segédet valamint a rögzített eszközmanifesztet tartalmazza; a HLAE és az FFmpeg nem része a telepítőnek, hanem a beállításokból telepíthető. Ha mégis forrásból indítanád, használd a lentebbi útmutatót.
+2. Nyisd meg a jobb felső sarokban a **játékoskártyát → Beállítások → Felvétel**, és a **Felvételi komponensek** részben kattints a **Felvételi komponensek telepítése / frissítése** gombra. A DemoLab az ellenőrzött, rögzített HLAE-t és FFmpeg-et a kezelt alkalmazásadat-mappájába tölti le és ellenőrzi (méret és SHA-256), majd a következő felvétel azonnal ezeket használja.
 3. A felső sáv állapotjelzőivel ellenőrizd, hogy a **CS2**, az **ffmpeg** és a **Recorder** (HLAE) rendben van-e. A CS2 sárga lehet, ha telepítve van, de éppen nem fut; az ffmpeg és a Recorder legyen zöld. Linuxos fejlesztői builden a Recorder helyett a **Parser** állapotjelző látható.
 
 > [!NOTE]
@@ -124,15 +124,15 @@ Szükséged lesz:
 
 - **Windows 10/11 (64-bit)**, **Steam** és **CS2** (indítsd el egyszer a CS2-t, hogy létrejöjjenek a mappái)
 - **[Node.js](https://nodejs.org) 22.12+** (LTS) és **pnpm** (`corepack enable`, vagy [pnpm telepítése](https://pnpm.io/installation))
-- **ffmpeg**, például a [gyan.dev essentials build](https://www.gyan.dev/ffmpeg/builds/), vagy `winget install Gyan.FFmpeg`. A DemoLab a `PATH`-ban, valamint a `C:\ffmpeg\bin` és a `C:\ffmpeg` mappákban keresi; más helyen a **Beállítások → Kimenet → ffmpeg** alatt állítsd be.
+- **ffmpeg** és **HLAE** a **Beállítások → Felvétel → Felvételi komponensek** részből telepíthető/ellenőrizhető (a rögzített, ellenőrzött verziók a `vendor/recording-assets/PIN.json` manifesztből). Forrásból indítva a DemoLab a `PATH`-t és a fejlesztői `build/ffmpeg` / `tools/hlae` mappákat is használhatja; normál felhasználói útvonal-felülírás nincs.
 - A **[Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)**, amelyet a demóparser használ.
 
 Ezután:
 
 1. Kattints duplán a **`Start DemoLab.bat`** fájlra. Az első indítás `pnpm install`-t futtat, és letölti az Electront, ami néhány percet vehet igénybe. (Vagy futtasd kézzel a `pnpm install`, majd a `pnpm start` parancsot.)
-2. A HLAE-t a **Beállítások → Felvétel** részben telepítsd, a fenti útmutató szerint.
+2. A **Beállítások → Felvétel → Felvételi komponensek** részből telepítsd a rögzített HLAE-t és FFmpeg-et, a fenti útmutató szerint.
 
-Saját Windows-telepítő készítéséhez: `pnpm run dist`. A program letölti és SHA-256 ellenőrzéssel kicsomagolja a rögzített FFmpeg-archívumot (`vendor/ffmpeg/PIN.json`), Windows buildnél a rögzített HLAE archívumot is a csomagba teszi, majd a `dist\` mappába írja a telepítőt. Az `electron-builder` verziója szintén rögzítve van a `devDependencies` listában.
+Saját Windows-telepítő készítéséhez: `pnpm run dist`. A program a rögzített FragLight sidecart és az opcionális felvételi segédet állítja össze (a `vendor/recording-assets/**` manifesztet és licenceket az app-fájlok közé teszi), **nem** csomagol HLAE-t vagy FFmpeg-et és build időben nem tölti le őket; ezeket a sidecar futásidőben, explicit felhasználói telepítéskor/frissítéskor tölti le a kezelt mappába. Az `electron-builder` verziója szintén rögzítve van a `devDependencies` listában.
 
 **Linuxos ellenőrző build:** `pnpm install`, majd `pnpm start` (vagy `pnpm run dist` AppImage-hez, illetve `pnpm run dist -- --dir` a `dist/linux-unpacked` mappához). Linuxon a program felismeri a natív, Flatpak és Snap Steam/CS2-telepítéseket, vagy beállíthatod a **Beállítások → Counter-Strike 2 → CS2 mappa** mezőt. A demóbeolvasás, az elemzés, a 2D replay, a Highlights, a klipkönyvtár, a montázs és a Steam Communityből való letöltés használható. A HLAE-felvétel, a Valve meccslista, a 3D megjelenítő, az önfrissítés és a Steam storage unitok csak Windowson érhetők el.
 
@@ -178,7 +178,7 @@ A **Klipek** oldalon a **Highlights oldalam** funkcióval közzétehetsz kivála
 
 ### HLAE és a felvétel biztonsága
 
-A felvételhez a DemoLab telepíti a csomagolt, ellenőrzött **HLAE**-t és elindítja, amely beinjektálja magát a CS2-be, és közvetlenül a játék motorjából rögzíti a képet és a hangot. Ezért nem képernyőfelvételt készít, hanem a játékmotorból menti a képkockákat; a felvétel akkor is rendesen lefut, ha a CS2-ablak nincs előtérben.
+A felvételhez a DemoLab az explicit telepített/frissített, rögzített és ellenőrzött **HLAE**-t használja és elindítja, amely beinjektálja magát a CS2-be, és közvetlenül a játék motorjából rögzíti a képet és a hangot. Ezért nem képernyőfelvételt készít, hanem a játékmotorból menti a képkockákat; a felvétel akkor is rendesen lefut, ha a CS2-ablak nincs előtérben.
 
 > [!WARNING]
 > A felvétel alatt a CS2 **`-insecure`** kapcsolóval indul, így nem lehet VAC-védett szerverekre csatlakozni vele. **Soha ne menj online meccsre** ebből a munkamenetből, és ne használd online játékra a CS2-t, amíg a DemoLab felvételhez indította.
@@ -383,7 +383,7 @@ Egy új demót – akár a Letöltésekből, a CS2 Watch füléről vagy egy dem
 | „A CS2 már normál módban fut”                                        | Zárd be teljesen a CS2-t (a Steamben is ellenőrizd, hogy nem fut), majd kattints újra a **Felvétel** gombra |
 | A CS2 megnyílik, de nem vesz fel, vagy CS2-frissítés után összeomlik | Frissítsd a HLAE-t a **Beállítások → Felvétel** részben                                                     |
 | Az első klip közvetlenül a CS2 megnyílása után hibás lesz            | Növeld a **CS2 indítási várakozás** értékét a **Beállítások → Haladó időzítés és parancsok** részben        |
-| „A HLAE nem készített videofájlt”                                    | Ellenőrizd az ffmpeg elérési útját a **Beállítások → Kimenet** részben                                      |
+| „A HLAE nem készített videofájlt”                                    | Ellenőrizd/telepítsd a felvételi komponenseket a **Beállítások → Felvétel** részben                          |
 | A felvétel hosszú szüneteket vág ki a clutchok közben                | Növeld a **Hosszabb szünetek kivágása, mint** értékét a **Beállítások → Highlights** részben (pl. 60 s)     |
 | A Steam Community bejelentkezés nem marad meg                        | Nézd meg a `%APPDATA%\cs2-demolab\demolab.log` fájlt                                                        |
 | Egy demó nem olvasható                                               | Lehet, hogy olyan játékmódból származik, amelyet a demóparser még nem ismer                                 |
@@ -400,8 +400,8 @@ Egy új demót – akár a Letöltésekből, a CS2 Watch füléről vagy egy dem
 - A CS2 HLAE-n keresztül, ablakban, `-insecure` (nincs VAC-szerver) és `-afxFixNetCon` kapcsolóval indul, és a program a konzolportján keresztül vezérli. A CS2-nek nem kell fókuszban lennie.
 - A HLAE `mirv_streams` része közvetlenül a motortól veszi a képkockákat rögzített képsebességgel (alapból 60 fps), és ffmpeg-gel kódolja őket; a `mirv_cmd` a pontos demótickre indítja és állítja le a felvételt.
 - A felvétel végén a CS2 **mindig bezáródik**. Soha ne használj HLAE-s vagy `-insecure` CS2-munkamenetet online meccshez.
-- A HLAE-nek illeszkednie kell a telepített CS2 verziójához. A DemoLab rögzített, ellenőrzőösszeggel védett HLAE-kiadást használ; ha CS2-frissítés után újabb kiadás kell, frissítsd a rögzített verziót a `src/lib/hlae.js` fájlban, és telepítsd a **Beállítások → Felvétel** részből.
-- A HLAE-t először a `%APPDATA%\cs2-demolab\hlae` mappában, majd a projekt `tools\hlae` mappájában keresi a program (a **Tallózás** más mappát is kiválaszt).
+- A HLAE-nek illeszkednie kell a telepített CS2 verziójához. A DemoLab a `vendor/recording-assets/PIN.json` manifesztben rögzített, ellenőrzőösszeggel védett HLAE-kiadást használja; ha CS2-frissítés után újabb kiadás kell, a maintainer frissíti a manifesztet egy új DemoLab-kiadásban, a felhasználó pedig a **Beállítások → Felvétel** részben frissít.
+- A HLAE-t a kezelt `%APPDATA%\cs2-demolab\hlae` mappában keresi és oda telepíti a program; forrásból indítva a projekt `tools\hlae` / `build\hlae` mappái lehetnek fejlesztői fallbackek. Normál felhasználói Tallózás/útvonal-felülírás nincs.
 
 </details>
 
@@ -504,8 +504,8 @@ src/lib/matchStacks.js              Meccsenként mentett stackek
 src/lib/integrity.js                Aim- és láthatósági anomáliák játékosonként
 src/lib/geometry.js / sight.js      Térkép collision mesh (awpy-data) és látótér-számítás
 src/lib/parser.js                   A mellékelt demóparser betöltése
-src/lib/hlae.js                     CS2 indítása HLAE-n keresztül, konzolport, HLAE-frissítés
-src/lib/recorder.js                 Lejátszás és felvétel vezérlése
+src/lib/hlae.js                     HLAE fájlok/verzió/CS2 processzek helyi segédei
+src/lib/recordingAssetPins.js       Ellenőrzött HLAE/FFmpeg manifeszt betöltése és célfordítása
 src/lib/ffmpeg.js                   Mux, összefűzés, montázs, miniatűrök
 src/lib/matches.js / gcWorker.js    Meccsletöltés (Valve és Steam Community)
 src/lib/training.js                 HLAE-s tréningmunkamenetek és forgatókönyv-felvétel

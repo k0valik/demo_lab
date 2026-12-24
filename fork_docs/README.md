@@ -25,7 +25,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`ci-validation.md`](ci-validation.md) — Windows validation, GitHub Actions, Docker/CI options.
 - [`web-exposure.md`](web-exposure.md) — investigation: can the app become an HTTPS page hosted in Docker? (deferred)
 - [`references.md`](references.md) — static-first research log: CS2/Half-Life wikis, known CS2 repos, local demoparser upstream clone, prior-art repos.
-- [`dependency-maintenance.md`](dependency-maintenance.md) — **authoritative** dependency/release/recording-asset model: what ships in a DemoLab release, what the sidecar downloads (HLAE/FFmpeg), pin locations, maintainer bump workflow, update UI and bundle contents. Read before any release/pin bump.
+- [`dependency-maintenance.md`](dependency-maintenance.md) — **authoritative** dependency/release/recording-asset model: what ships in a DemoLab release, what the sidecar downloads (HLAE/FFmpeg), pin locations, maintainer bump workflow, update UI and bundle contents. Read before any release/pin bump; maintainer upstream check: `node scripts/check-recording-assets.js`.
 - [`packaging-release.md`](packaging-release.md) — planned Windows build CI, tagged GitHub releases, GitHub OIDC verified build provenance/attestations and release artifacts.
 - [`linux-support.md`](linux-support.md) — dual-OS design: Linux validation target, path discovery, capability gating and Linux build plan (design only; execute after compaction).
 

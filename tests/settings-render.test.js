@@ -25,6 +25,8 @@ function renderSettingsFor(capabilities) {
       settings,
       env: {
         capabilities,
+        assetPins: { hlae: { version: 'v2.193.2' }, ffmpeg: { version: 'N-130505-g065ec55e1d' } },
+        assetOverrideWarning: '',
         hlae: { dir: 'C:\\Program Files\\DemoLab\\hlae', installed: true, version: '2.193.2' },
         ffmpeg: 'C:\\Program Files\\DemoLab\\ffmpeg\\ffmpeg.exe',
         encoder: 'h264_nvenc',
@@ -60,6 +62,7 @@ function renderSettingsFor(capabilities) {
     refreshEnv: async () => {},
     loadDemos: async () => {},
     renderSettings: () => {},
+    componentsCtl: () => h('ctl', { id: 'recording-components' }),
     hlaeUpdateCtl: () => h('ctl', { id: 'hlae-updates' }),
     povHookCtl: () => h('ctl', { id: 'pov-hook' }),
     ffmpegAssetCtl: () => h('ctl', { id: 'ffmpeg-assets' }),
@@ -107,6 +110,7 @@ test('Settings renders all Windows-only recording and update cards', () => {
   assert.ok(copy.includes('Clip timing'), 'renders Clip timing');
   assert.ok(copy.includes('Before') && copy.includes('After'), 'renders both clip timing fields');
   assert.match(JSON.stringify(page), /"min":1\.5/);
+  assert.match(JSON.stringify(page), /"id":"recording-components"/, 'renders the combined recording-components control');
   assert.match(JSON.stringify(page), /"id":"hlae-updates"/, 'renders the HLAE asset update control');
   assert.match(JSON.stringify(page), /"id":"pov-hook"/, 'renders the patched game HUD hook status row');
   assert.match(JSON.stringify(page), /"id":"ffmpeg-assets"/, 'renders the FFmpeg asset status/update control');

@@ -105,8 +105,8 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 ### Installer (recommended)
 
 1. Download the latest Windows installer from the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases/latest) (first release: [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0)); upstream installers are not fork builds.
-   The installer installs for your Windows account only (no admin rights), with the pinned ffmpeg and HLAE archive included. If you prefer, use the source-run steps below.
-2. Open the **player card → Settings → Recording** and use **Check installed version → Install HLAE** to install the bundled HLAE.
+   The installer installs for your Windows account only (no admin rights) and ships the app, recording sidecar, optional helper and the vetted asset manifest; HLAE and FFmpeg are **not** bundled. If you prefer, use the source-run steps below.
+2. Open the **player card → Settings → Recording** and click **Install / update recording components** to install the pinned, verified HLAE and FFmpeg into DemoLab's managed app-data folder. They are used by the next recording immediately.
 3. Hover the status dots in the top bar to check **CS2**, **ffmpeg** and **Recorder** (HLAE).
    CS2 shows amber when installed but closed; ffmpeg and Recorder should be green.
 
@@ -127,29 +127,30 @@ You need:
 
 - **Windows 10/11 (64-bit)** with **Steam** and **CS2** (start CS2 once so its folders exist)
 - **[Node.js](https://nodejs.org) 22.12+** (LTS) and **pnpm** (`corepack enable` or [pnpm install](https://pnpm.io/installation))
-- **ffmpeg**, for example the [gyan.dev essentials build](https://www.gyan.dev/ffmpeg/builds/)
-  or `winget install Gyan.FFmpeg`. DemoLab looks on your `PATH`, in `C:\ffmpeg\bin` and in `C:\ffmpeg`;
-  anywhere else, set it in **Settings → Output → ffmpeg**.
+- **ffmpeg** and **HLAE** are installed from **Settings → Recording → Recording components** using the
+  exact pins in `vendor/recording-assets/PIN.json` (size and SHA-256 verified before extraction). Source runs
+  may also fall back to the dev `build/ffmpeg` / `tools/hlae` folders or PATH; there is no normal-user path override.
 - The **[Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)**, used by the demo parser
 
 Then:
 
 1. Double-click **`Start DemoLab.bat`**. The first launch runs `pnpm install` and downloads Electron, which
    takes a few minutes. (Or run `pnpm install` then `pnpm start`.)
-2. Install HLAE from **Settings → Recording**, as above.
+2. Install the pinned HLAE and FFmpeg from **Settings → Recording → Recording components**, as above.
 
-To build the Windows installer yourself: `pnpm run dist`. It downloads, SHA-256-verifies and extracts the
-pinned FFmpeg archive (`vendor/ffmpeg/PIN.json`), stages the pinned HLAE archive, and writes the installer to `dist\`.
-`electron-builder` is pinned in `devDependencies`.
+To build the Windows installer yourself: `pnpm run dist`. It stages/ensures the pinned FragLight sidecar
+and optional recording helper, packages `vendor/recording-assets/**` (vetted manifest + licenses) in app files,
+and writes the installer to `dist\`. It does not bundle or build-time download HLAE/FFmpeg; the sidecar
+downloads exactly the manifest-pinned targets at runtime on explicit user Install/Update. `electron-builder`
+is pinned in `devDependencies`.
 
 **Linux validation build:** `pnpm install`, then `pnpm start` (or `pnpm run dist` for an AppImage, or
 `pnpm run dist -- --dir` for `dist/linux-unpacked`). Linux auto-detects native, Flatpak and Snap Steam/CS2
 installations (or set `Settings → Counter-Strike 2 → CS2 folder`), scans the CS2 `replays` folder and extra
 demo folders, and supports parsing, analysis, 2D replay, Highlights, clip library/montage and Steam Community
 downloads. HLAE recording, Valve GC match list, 3D viewer, self-updates and Steam storage units are
-Windows-only and gated. `pnpm run dist` downloads, verifies and bundles the pinned FFmpeg archive from its upstream
-pin; for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
-from `PATH` / `Settings → Output`.
+Windows-only and gated. `pnpm run dist` does not bundle/download HLAE or FFmpeg; for a Linux source run, use an
+FFmpeg from `PATH` or a local `build/ffmpeg` fallback (Linux recording itself stays Windows-gated).
 
 **Visual check (Linux):** `pnpm run screenshots` builds `dist/linux-unpacked`, starts it headless against
 `demos/`, and saves page screenshots plus `manifest.json`/logs to the gitignored
@@ -400,7 +401,7 @@ priority on fewer cores. **Settings → New matches** turns any of it off.
 | "CS2 is already running normally"                          | Close CS2 completely (check Steam says it isn't running), then click **Record** again |
 | CS2 opens but never records, or crashes after a CS2 update | Update HLAE in **Settings → Recording**                                               |
 | The first clip fails right after CS2 opens                 | Raise **CS2 startup wait** in **Settings → Advanced timing & commands**               |
-| "HLAE did not produce a video file"                        | Check the ffmpeg path in **Settings → Output**                                        |
+| "HLAE did not produce a video file"                        | Check/install the recording components in **Settings → Recording**                    |
 | Clips cut long pauses during clutches                      | Raise **Cut gaps longer than** in **Settings → Highlights** (e.g. 60 s)               |
 | Steam Community sign-in doesn't stick                      | Look at `%APPDATA%\cs2-demolab\demolab.log`                                           |
 
@@ -418,9 +419,11 @@ Demos from game modes newer than the demo parser may not be readable.
 - HLAE's `mirv_streams` records frames straight from the engine at a fixed frame rate (60 fps by default) and
   encodes them with ffmpeg; `mirv_cmd` starts and stops each recording on the exact demo tick.
 - CS2 is **always closed** when recording ends. Never use an HLAE / `-insecure` CS2 session to join matches.
-- HLAE has to match the installed CS2 version. DemoLab uses a pinned, checksum-verified HLAE release;
-  if a newer release is needed after a CS2 update, update the pin in `src/lib/hlae.js` and install it from **Settings → Recording**.
-- HLAE is looked for in `%APPDATA%\cs2-demolab\hlae`, then in the project's `tools\hlae` (**Browse** picks another folder).
+- HLAE has to match the installed CS2 version. DemoLab uses the pinned, checksum-verified HLAE release
+  from `vendor/recording-assets/PIN.json`; after a CS2-update fix the maintainer bumps the manifest and ships
+  a DemoLab release, then the user clicks Install/Update in **Settings → Recording**.
+- HLAE is installed/used from the managed `%APPDATA%\cs2-demolab\hlae` folder; source runs may fall back to
+  the project's `tools\hlae` / `build\hlae`. There is no normal-user Browse/path override.
 
 </details>
 
@@ -529,7 +532,7 @@ src/lib/integrity.js     Aim/visibility anomalies per player (Integrity tab) and
 src/lib/geometry.js      Map collision meshes (awpy-data download) and line-of-sight ray casts
 src/lib/parser.js        Loads the vendored demo parser (or the npm package one)
 src/lib/highlights.js    Multi-kill / clutch / special-kill detection, clip segments
-src/lib/hlae.js          Starting CS2 through HLAE, console port, HLAE updates
+src/lib/hlae.js          Local HLAE file/version/process helpers
 src/lib/recorder.js      Playback + recording orchestration
 src/lib/ffmpeg.js        Mux, join, montage, thumbnails
 src/lib/matches.js       Match downloads (gcWorker.js: Valve's list, community.js: Steam Community)

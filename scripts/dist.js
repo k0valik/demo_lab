@@ -1,19 +1,17 @@
 // Builds the current platform's DemoLab package with electron-builder:
-//   Windows: dist/CS2-DemoLab-Setup-<version>.exe (NSIS, per-user, bundled pinned FFmpeg + HLAE)
+//   Windows: dist/CS2-DemoLab-Setup-<version>.exe (NSIS, per-user)
 //   Linux:   dist/CS2-DemoLab-<version>.AppImage (or dist/linux-unpacked with --dir)
-// FFmpeg and HLAE come from pinned, SHA-256-verified upstream archives (vendor/ffmpeg/PIN.json,
-// src/lib/hlae.js PINNED_RELEASE), downloaded into build/ caches at build time and never committed.
-// The FragLight sidecar is pinned in vendor/fraglight/PIN.json and staged from a local/CI build into
-// build/recording-engine (scripts/recording-engine.js); it is never downloaded at runtime. The optional
-// recording helper (pinned Node.js + scripts/hud.cjs + vendored demoparser2) is staged into
-// build/recording-helper by scripts/recording-helper.js; Node.js itself is build-time downloaded and
-// SHA-256 verified via scripts/node-vendor.js (cache under build/node/).
+// The installer ships the app code plus small app-coupled artifacts: the pinned FragLight sidecar
+// (vendor/fraglight/PIN.json, staged into build/recording-engine via scripts/recording-engine.js,
+// including the patched pov hook), the optional recording helper (pinned Node.js + scripts/hud.cjs
+// + vendored demoparser2 staged into build/recording-helper via scripts/recording-helper.js; Node.js
+// is build-time downloaded/verified via scripts/node-vendor.js), and vendor/recording-assets/**
+// (vetted manifest + licenses). HLAE and FFmpeg are NOT bundled or downloaded at build time: the
+// sidecar downloads exactly the DemoLab-pinned targets at runtime on explicit Install/Update.
 //   pnpm run dist
 //   pnpm run dist -- --dir   (unpacked build for local validation)
 const fs = require('fs');
 const path = require('path');
-const { extractAsset } = require('./ffmpeg-vendor');
-const { stageHlae } = require('./hlae-vendor');
 const { ensureStagedRecordingEngine } = require('./recording-engine');
 const { ensureStagedRecordingHelper } = require('./recording-helper');
 
@@ -45,19 +43,6 @@ async function main() {
     // bundle the Windows-only recording helper.
     fs.mkdirSync(path.join(root, 'build', 'recording-helper'), { recursive: true });
     console.log('recording-helper: not staged for Linux; packaging without the helper.');
-  }
-
-  const out = path.join(root, 'build', 'ffmpeg');
-  fs.rmSync(out, { recursive: true, force: true });
-  fs.mkdirSync(out, { recursive: true });
-  const ffmpeg = await extractAsset(isWindows ? 'win32' : 'linux', out, { log: m => console.log('ffmpeg:', m) });
-  console.log('ffmpeg:', ffmpeg.binary, `(${ffmpeg.commit}, sha256 ${ffmpeg.sha256.slice(0, 12)}…)`);
-
-  if (isWindows) {
-    const hlaeDir = path.join(root, 'build', 'hlae');
-    fs.rmSync(hlaeDir, { recursive: true, force: true });
-    const hlae = await stageHlae(hlaeDir, { log: m => console.log('hlae:', m) });
-    console.log('hlae:', hlae.archive, `(v${hlae.release.version}, sha256 ${hlae.release.sha256.slice(0, 12)}…)`);
   }
 
   let builder;

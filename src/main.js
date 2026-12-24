@@ -29,7 +29,8 @@ const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
-const { resolveHlaeDir } = require('./lib/recordingAssets');
+const { resolveHlaeDir, overrideWarning: hlaeOverrideWarning } = require('./lib/recordingAssets');
+const { loadManifest, pinsSummary } = require('./lib/recordingAssetPins');
 const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
 const { readCustomPresets } = require('./lib/recordingPresets');
@@ -126,6 +127,9 @@ function trMain(text, vars) {
 let recorder = null;
 let watching = null; // the "Watch in CS2" / "Practice in CS2" request being opened
 let ffmpegFound = null;
+function resolveFfmpegPath() {
+  return ffmpeg.resolve(String(process.env.DEMOLAB_FFMPEG_PATH || '').trim(), { userData: app.getPath('userData') });
+}
 // Single-owner CS2 lifecycle guard and the shared Watch/Practice/training/scenario session manager.
 const cs2Ownership = createCs2Ownership();
 const sessions = new Cs2SessionManager({
@@ -225,14 +229,15 @@ function currentCapabilities() {
 function requireCapability(name, message) {
   if (!currentCapabilities()[name]) throw new Error(message);
 }
-// HLAE location: the folder set in Settings, else the first usable install among the sidecar-managed
-// app data folder (<userData>/hlae), bundled resources/hlae and the project's tools/hlae; a fresh
-// install/update goes to the managed app data folder (assetsDir passed to the FragLight sidecar).
+// HLAE location: sidecar-managed app-data folder (<userData>/hlae) is primary; dev checkouts can
+// fall back to tools/hlae or build/hlae when present. No packaged resources/hlae and no normal-user
+// path overrides (legacy settings.hlae.path is ignored and surfaced only as a warning). Explicit
+// developer override is env DEMOLAB_HLAE_DIR.
 function hlaeDir() {
   return resolveHlaeDir({
     userData: app.getPath('userData'),
     settings: s(),
-    resourcesPath: process.resourcesPath,
+    env: process.env,
     repoRoot: path.join(__dirname, '..'),
     isInstalled: dir => hlae.isInstalled(dir)
   });
@@ -1492,7 +1497,7 @@ async function startTraining(req) {
   const missing = hlae.missingFiles(hlaeDir());
   if (missing.length)
     throw new Error(
-      `HLAE_MISSING: Training in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording.`
+      `HLAE_MISSING: Training in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording (Install recording components).`
     );
   const drill = req.drill;
   const def = DRILLS[drill];
@@ -1636,7 +1641,7 @@ async function startRecorder(map) {
   const missing = hlae.missingFiles(hlaeDir());
   if (missing.length)
     throw new Error(
-      `HLAE_MISSING: Recording in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording.`
+      `HLAE_MISSING: Recording in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording (Install recording components).`
     );
   const g = gsiServer();
   try {
@@ -1876,6 +1881,13 @@ function registerIpc() {
       env,
       platform: process.platform
     });
+    const encoderOverride = ffmpeg.overrideWarning({
+      settings: s(),
+      env: process.env,
+      userData: app.getPath('userData'),
+      platform: process.platform
+    });
+    const hlaeOverride = hlaeOverrideWarning({ settings: s(), env: process.env, userData: app.getPath('userData') });
     return {
       ...env,
       ffmpeg: ffmpegFound,
@@ -1884,6 +1896,8 @@ function registerIpc() {
       mySteamId: mySteamId(),
       cs2Running: isCs2Running(),
       hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
+      assetPins: pinsSummary(loadManifest()),
+      assetOverrideWarning: [hlaeOverride, encoderOverride].filter(Boolean).join(' '),
       assets: assetsBridge?.getCachedStatus() || null,
       recordingHelper: recordingHelper.helper
         ? {
@@ -1907,10 +1921,11 @@ function registerIpc() {
     const old = s();
     const next = settings.update(patch);
     if (patch.language !== undefined) syncMainLanguage();
-    if (patch.ffmpegPath !== undefined)
-      ffmpegFound = ffmpeg.resolve(next.ffmpegPath, { userData: app.getPath('userData') });
-    if (patch.ffmpegPath !== undefined || patch.hlae?.path !== undefined)
+    // Legacy path overrides are ignored for managed resolution; refresh env/status warnings only.
+    if (patch.ffmpegPath !== undefined || patch.hlae?.path !== undefined) {
       assetsBridge?.refreshStatusCache().catch(e => log('assets refresh:', e.message));
+      refreshEnv();
+    }
     if (patch.cs2Dir !== undefined) refreshEnv();
     if (patch.encoder !== undefined && patch.encoder !== old.encoder) encoderReady = ffmpeg.pickEncoder(next.encoder);
     if (patch.lowEnd !== undefined) parserThreads(next.lowEnd);
@@ -2407,13 +2422,13 @@ function registerIpc() {
     return store.name(id);
   });
 
-  // Explicit recording-asset management (Slice 5): the FragLight sidecar owns pulling/updating HLAE
-  // and FFmpeg; DemoLab verifies/shows status and keeps its bundled pinned baseline for offline/repair.
+  // Explicit recording-asset management: DemoLab resolves the vetted manifest targets and the
+  // FragLight sidecar performs local checks / verified updates into the managed app-data folders.
   handle('assets:status', () => assetsBridge.status());
   handle('assets:check', params => assetsBridge.check(normalizeAssetInput(params)));
   handle('assets:update', params => assetsBridge.update(normalizeAssetInput(params, { allowForce: true })));
-  // Legacy HLAE channels stay; the bridge delegates to the sidecar asset manager when available and
-  // falls back to the bundled pinned HLAE release when it is not.
+  // Legacy HLAE channels stay; the bridge delegates to the pinned sidecar asset path only (no
+  // bundled archive fallback).
   handle('hlae:check', () => {
     requireCapability('hlae', 'HLAE is only supported on Windows.');
     return assetsBridge.hlaeCheck();
@@ -2490,7 +2505,17 @@ function registerIpc() {
       // Never let CS2 start while the Steam helper is pretending to be CS2.
       while (downloader.checking) await new Promise(r => setTimeout(r, 500));
       if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
-      if (!ffmpegFound) throw new Error('ffmpeg not found. Set its path in Settings.');
+      if (!ffmpegFound) {
+        const managedFfmpeg = path.join(
+          app.getPath('userData'),
+          'ffmpeg',
+          'bin',
+          process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+        );
+        throw new Error(
+          `FFMPEG_MISSING: FFmpeg is not installed or incomplete in ${managedFfmpeg}. Click "Install recording components" in Settings → Recording or the recording prompt to install the pinned FFmpeg build.`
+        );
+      }
       const missing = hlae.missingFiles(hlaeDir());
       if (missing.length) {
         let listing = '';
@@ -2501,7 +2526,7 @@ function registerIpc() {
         }
         log('HLAE check failed in', hlaeDir(), '- missing/unreadable:', missing.join(', '), '- folder:', listing);
         throw new Error(
-          `HLAE_MISSING: HLAE is not installed or incomplete in ${hlaeDir()} (missing or unreadable: ${missing.join(', ')}). If it was installed before, an antivirus may have removed or locked it. Click "Install HLAE" to download it, or choose another folder in Settings → Recording.`
+          `HLAE_MISSING: HLAE is not installed or incomplete in ${hlaeDir()} (missing or unreadable: ${missing.join(', ')}). If it was installed before, an antivirus may have removed or locked it. Click "Install recording components" in Settings → Recording or the recording prompt to install the pinned HLAE build.`
         );
       }
 
@@ -2632,7 +2657,7 @@ function registerIpc() {
     const missing = hlae.missingFiles(hlaeDir());
     if (missing.length)
       throw new Error(
-        `HLAE_MISSING: Viewing demos in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from the Highlights & clips tab or Settings → Recording.`
+        `HLAE_MISSING: Viewing demos in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording → Install recording components.`
       );
     cs2Ownership.claim('watch');
     try {
@@ -2677,7 +2702,7 @@ function registerIpc() {
     const missing = hlae.missingFiles(hlaeDir());
     if (missing.length)
       throw new Error(
-        `HLAE_MISSING: Practicing in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording.`
+        `HLAE_MISSING: Practicing in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording (Install recording components).`
       );
     cs2Ownership.claim('practice');
     try {
@@ -3132,7 +3157,7 @@ function registerIpc() {
       .list()
       .find(x => x.id === id);
     if (!c) throw new Error('This clip is no longer in the library.');
-    if (!ffmpegFound) throw new Error('ffmpeg not found. Set its path in Settings.');
+    if (!ffmpegFound) throw new Error('FFMPEG_MISSING: FFmpeg is not installed or incomplete. Click "Install recording components" in Settings → Recording.');
     await encoderReady;
     try {
       const extra = await clipContext(c).catch(e => {
@@ -3194,7 +3219,7 @@ function registerIpc() {
     const lib = library();
     const c = lib.list().find(x => x.id === id);
     if (!c) throw new Error('This clip is no longer in the library.');
-    if (!ffmpegFound) throw new Error('ffmpeg not found. Set its path in Settings.');
+    if (!ffmpegFound) throw new Error('FFMPEG_MISSING: FFmpeg is not installed or incomplete. Click "Install recording components" in Settings → Recording.');
     if (opts.music?.file && !fs.existsSync(opts.music.file)) throw new Error('The music file was not found.');
     const kills = c.kind === 'clip' ? await clipKillsOf(c).catch(() => null) : null;
     const lastKill = kills?.at(-1);
@@ -3532,7 +3557,7 @@ app.whenReady().then(() => {
     onChange: v => send('update:state', v)
   });
   refreshEnv();
-  ffmpegFound = ffmpeg.resolve(settings.get().ffmpegPath, { userData: app.getPath('userData') });
+  ffmpegFound = resolveFfmpegPath();
   assetsBridge = createAssetBridge({
     getSettings: () => s(),
     getEnv: () => env,
@@ -3544,7 +3569,7 @@ app.whenReady().then(() => {
     getHlaeDir: () => hlaeDir(),
     getFfmpegFound: () => ffmpegFound,
     refreshFfmpeg: () => {
-      ffmpegFound = ffmpeg.resolve(s().ffmpegPath, { userData: app.getPath('userData') });
+      ffmpegFound = resolveFfmpegPath();
       encoderReady = ffmpeg.pickEncoder(s().encoder);
     },
     getRecordingActive: () => !!recorder || cs2Ownership.is('recording'),
