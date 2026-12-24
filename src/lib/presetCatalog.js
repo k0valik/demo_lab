@@ -6,6 +6,7 @@ const {
   BUILTIN_PRESETS,
   DEFAULT_PRESET_ID,
   EFFECT_FIELDS,
+  CAMERA_FIELDS,
   readCustomPresets,
   listPresets,
   saveCustomPreset,
@@ -27,8 +28,8 @@ function storageDir(options = {}) {
   return dir;
 }
 
-function cloneEffectFields() {
-  return JSON.parse(JSON.stringify(EFFECT_FIELDS));
+function cloneFields(fields) {
+  return JSON.parse(JSON.stringify(fields));
 }
 
 function listCatalog(options = {}) {
@@ -40,7 +41,8 @@ function listCatalog(options = {}) {
     builtinIds: [...BUILTIN_IDS],
     customIds: custom.map(preset => preset.id),
     defaultPresetId: DEFAULT_PRESET_ID,
-    effectFields: cloneEffectFields()
+    effectFields: cloneFields(EFFECT_FIELDS),
+    cameraFields: cloneFields(CAMERA_FIELDS)
   };
 }
 
@@ -67,7 +69,8 @@ function savePreset(preset, options = {}) {
         id,
         name,
         description: preset.description,
-        effects: preset.effects
+        effects: preset.effects,
+        camera: preset.camera
       },
       { dir }
     );

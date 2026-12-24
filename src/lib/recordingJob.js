@@ -4,6 +4,8 @@
 const { rankForStack, toHighlightView } = require('./highlightAnalysis');
 const { resolvePlayerIdentity } = require('./playerIdentity');
 const { buildRecordingMetadata } = require('./recordingMetadata');
+const { resolvePreset } = require('./recordingPresets');
+const { needsCameraAnchors, extractCameraAnchors } = require('./recordingAnchors');
 
 function buildRecordingJob({
   item,
@@ -13,7 +15,9 @@ function buildRecordingJob({
   clipTiming = null,
   preset = null,
   demoId = null,
-  demoDate = null
+  demoDate = null,
+  customPresets = [],
+  geometryDir = null
 } = {}) {
   if (!item || typeof item !== 'object') throw new Error('A queued highlight is required.');
   if (!data || typeof data !== 'object') throw new Error('Demo facts are required.');
@@ -33,6 +37,28 @@ function buildRecordingJob({
     slot: identity?.slot ?? null
   };
   const recordingMetadata = buildRecordingMetadata({ core: data, events, highlight, player });
+  const resolvedPreset = resolvePreset(preset, { customPresets });
+  if (recordingMetadata && needsCameraAnchors(resolvedPreset)) {
+    // Anchor extraction is optional: parser failures/unsupported properties leave cameraAnchors
+    // absent and the sidecar falls back to POV with a warning instead of failing recording.
+    try {
+      const anchors = extractCameraAnchors({
+        file: item.demoPath,
+        core: data,
+        events,
+        highlight,
+        player,
+        preset: resolvedPreset,
+        geometryDir,
+        tickrate: data.tickrate || 64
+      });
+      if (Array.isArray(recordingMetadata.clips)) {
+        anchors.forEach((clipAnchors, index) => {
+          if (clipAnchors && recordingMetadata.clips[index]) recordingMetadata.clips[index].cameraAnchors = clipAnchors;
+        });
+      }
+    } catch {}
+  }
   const job = {
     demoPath: item.demoPath,
     demoId: demoId ?? item.demoId ?? null,

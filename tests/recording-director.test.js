@@ -24,6 +24,18 @@ test('rendered effect whitelist mirrors the main-process EFFECT_FIELDS', () => {
   }
 });
 
+test('rendered camera whitelist mirrors the main-process CAMERA_FIELDS', () => {
+  assert.deepEqual(Object.keys(RecordingDirector.FALLBACK_CAMERA_FIELDS), Object.keys(presets.CAMERA_FIELDS));
+  for (const [key, spec] of Object.entries(presets.CAMERA_FIELDS)) {
+    const rendered = RecordingDirector.FALLBACK_CAMERA_FIELDS[key];
+    assert.equal(rendered.type, spec.type, `${key}.type`);
+    assert.deepEqual(rendered.values, spec.values, `${key}.values`);
+    assert.equal(rendered.min, spec.min, `${key}.min`);
+    assert.equal(rendered.max, spec.max, `${key}.max`);
+    assert.equal(rendered.integer, spec.integer, `${key}.integer`);
+  }
+});
+
 test('all recordingDirector keys used by the renderer exist with EN and HU text', () => {
   for (const source of [directorSource, highlightsSource]) {
     for (const match of source.matchAll(/'(recordingDirector\.[A-Za-z0-9_]+)'/g)) {
@@ -42,10 +54,19 @@ test('all recordingDirector keys used by the renderer exist with EN and HU text'
   for (const key of Object.keys(presets.EFFECT_FIELDS)) {
     assert.ok(RecordingDirector.EFFECT_LABEL_KEYS[key], `effect ${key} has a label key`);
   }
+  for (const key of Object.keys(presets.CAMERA_FIELDS)) {
+    assert.ok(RecordingDirector.CAMERA_LABEL_KEYS[key], `camera ${key} has a label key`);
+  }
+  for (const values of Object.values(RecordingDirector.CAMERA_VALUE_KEYS)) {
+    for (const key of Object.values(values)) assert.ok(entries[key], `camera value key ${key} exists`);
+  }
 });
 
 test('preset names, descriptions and effect summaries are localized', () => {
-  const tr = key => (entries[key] ? entries[key].en : key);
+  const tr = (key, vars) => {
+    const text = entries[key] ? entries[key].en : key;
+    return vars ? text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text;
+  };
   assert.equal(RecordingDirector.presetName(presets.getBuiltinPreset('pov-only'), tr), 'POV only');
   assert.equal(
     RecordingDirector.presetDescription(presets.getBuiltinPreset('pov-only'), tr),
@@ -80,6 +101,22 @@ test('preset names, descriptions and effect summaries are localized', () => {
       tr
     ),
     ['Damage numbers', 'HUD: Killfeed only', 'Voice: Team only', 'Field of view: 100']
+  );
+  assert.deepEqual(RecordingDirector.cameraSummary(presets.getBuiltinPreset('pov-only'), presets.CAMERA_FIELDS, tr), []);
+  assert.deepEqual(
+    RecordingDirector.cameraSummary(presets.getBuiltinPreset('death-orbit'), presets.CAMERA_FIELDS, tr),
+    ['Camera mode: Orbit', 'Camera anchor: Victim death', 'Camera target: Victim', 'Duration (s): 1.4 s', 'FOV: 90 → 70', 'Easing: Ease out']
+  );
+  assert.deepEqual(
+    RecordingDirector.cameraSummary(
+      {
+        id: 'custom-cam',
+        camera: { mode: 'PAN', panDeg: 999, fovStart: 80, xml: '<x/>' }
+      },
+      presets.CAMERA_FIELDS,
+      tr
+    ),
+    ['Camera mode: Pan', 'FOV: 80 → —']
   );
 });
 
@@ -194,6 +231,57 @@ test('validateDraft normalizes ids, clamps effects, strips unknown fields and re
   );
 });
 
+test('validateDraft normalizes camera drafts, strips unknown keys and omits empty cameras', () => {
+  const catalog = { builtinIds: ['pov-only', 'frag-pop'], effectFields: presets.EFFECT_FIELDS, cameraFields: presets.CAMERA_FIELDS };
+  const valid = RecordingDirector.validateDraft(
+    {
+      id: 'cam-look',
+      name: 'Cam Look',
+      effects: {},
+      camera: {
+        mode: 'ORBIT',
+        anchor: 'victim-death',
+        target: 'victim',
+        durationSec: 99,
+        fovStart: '70',
+        easing: 'EASE-IN-OUT',
+        rawXml: '<point/>',
+        commands: 'quit'
+      }
+    },
+    { catalog }
+  );
+  assert.deepEqual(valid, {
+    ok: true,
+    payload: {
+      id: 'cam-look',
+      name: 'Cam Look',
+      effects: {},
+      camera: {
+        mode: 'orbit',
+        anchor: 'victim-death',
+        target: 'victim',
+        durationSec: 3,
+        fovStart: 70,
+        easing: 'ease-in-out'
+      }
+    }
+  });
+  const none = RecordingDirector.validateDraft(
+    { id: 'no-cam', name: 'No cam', effects: {}, camera: { mode: '', distance: 100 } },
+    { catalog }
+  );
+  assert.equal(none.ok, true);
+  assert.equal('camera' in none.payload, false);
+  assert.deepEqual(none.payload, { id: 'no-cam', name: 'No cam', effects: {} });
+  const invalidMode = RecordingDirector.validateDraft(
+    { id: 'bad-cam', name: 'Bad cam', camera: { mode: 'dolly', distance: 100 } },
+    { catalog }
+  );
+  assert.equal(invalidMode.ok, true);
+  assert.equal('camera' in invalidMode.payload, false);
+});
+
 function fakeH(tag, attrs = {}, ...children) {
   return { tag, attrs: attrs || {}, children: children.flat(Infinity).filter(child => child != null && child !== false) };
 }
@@ -220,7 +308,8 @@ function renderWithContext(mutate) {
         ],
         builtinIds: presets.BUILTIN_PRESETS.map(preset => preset.id),
         defaultPresetId: 'pov-only',
-        effectFields: presets.EFFECT_FIELDS
+        effectFields: presets.EFFECT_FIELDS,
+        cameraFields: presets.CAMERA_FIELDS
       },
       presetsLoading: false,
       presetsError: null,
@@ -305,7 +394,17 @@ test('director page renders localized queue rows, built-in cards and custom acti
   assert(queueSelect, 'queue row has a preset selector');
   assert.deepEqual(
     queueSelect.children.map(option => option.attrs.value),
-    ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud', 'my-look']
+    [...presets.BUILTIN_PRESETS.map(preset => preset.id), 'my-look']
+  );
+  assert.match(
+    text,
+    new RegExp(`${translator.t('recordingDirector.camera_mode')}: ${translator.t('recordingDirector.value_camera_mode_orbit')}`)
+  );
+  assert.match(
+    text,
+    new RegExp(
+      `${translator.t('recordingDirector.camera_anchor')}: ${translator.t('recordingDirector.value_camera_anchor_victim_death')}`
+    )
   );
 
   const buttons = findBy(tree, node => node.tag === 'button');
@@ -387,4 +486,63 @@ test('director page renders loading/error/empty states and the custom preset edi
     0,
     'no raw console command field is exposed'
   );
+  // Custom preset without a camera shows only the POV-only/none camera mode selector.
+  const cameraSection = findBy(editor, node => node.tag === 'div' && node.attrs.class === 'director-camera-section')[0];
+  assert.ok(cameraSection, 'camera section renders');
+  const cameraModeSelect = findBy(cameraSection, node => node.tag === 'select' && node.attrs.id === 'directorCameraMode')[0];
+  assert.ok(cameraModeSelect, 'camera mode select renders');
+  assert.equal(cameraModeSelect.value, '');
+  assert.equal(cameraModeSelect.children[0].attrs.value, '');
+  assert.match(allText(cameraSection).join(' '), new RegExp(editing.translator.t('recordingDirector.editor_camera_hint')));
+  assert.equal(
+    findBy(cameraSection, node => node.tag === 'input').length,
+    0,
+    'no camera numeric inputs render until a camera mode is chosen'
+  );
+});
+
+test('camera editor exposes bounded controls and POV-only/none handling', () => {
+  const editing = renderWithContext(st => {
+    st.hl.directorEditing = {
+      mode: 'edit',
+      originalId: 'my-look',
+      id: 'my-look',
+      name: 'My Look',
+      description: '',
+      effects: { slowmo: true },
+      camera: { mode: 'orbit', anchor: 'victim-death', target: 'victim', durationSec: 1.4, fovStart: 90, fovEnd: 70, easing: 'ease-out' }
+    };
+  });
+  const editor = findBy(editing.tree, node => node.tag === 'section' && String(node.attrs.class).includes('director-editor'))[0];
+  const cameraSection = findBy(editor, node => node.tag === 'div' && node.attrs.class === 'director-camera-section')[0];
+  const selects = findBy(cameraSection, node => node.tag === 'select');
+  const modeSelect = selects.find(select => select.attrs.id === 'directorCameraMode');
+  assert.equal(modeSelect.value, 'orbit');
+  assert.deepEqual(
+    modeSelect.children.map(option => option.attrs.value),
+    ['', 'orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']
+  );
+  assert.equal(selects.filter(select => select.attrs.id !== 'directorCameraMode').length, 3, 'anchor, target and easing selects render');
+  const numericInputs = findBy(cameraSection, node => node.tag === 'input' && node.attrs.type === 'number');
+  assert.equal(numericInputs.length, 11, 'all numeric camera fields render');
+  const duration = numericInputs.find(input => input.attrs['aria-label'] === editing.translator.t('recordingDirector.camera_durationSec'));
+  assert.equal(duration.attrs.min, 0.4);
+  assert.equal(duration.attrs.max, 3);
+  assert.equal(duration.attrs.step, 0.05);
+  assert.equal(duration.attrs.value, 1.4);
+  const fovStart = numericInputs.find(input => input.attrs['aria-label'] === editing.translator.t('recordingDirector.camera_fovStart'));
+  assert.equal(fovStart.attrs.min, 40);
+  assert.equal(fovStart.attrs.max, 110);
+  assert.equal(fovStart.attrs.value, 90);
+  // Editing a numeric value clamps into bounds on change.
+  const orbit = numericInputs.find(input => input.attrs['aria-label'] === editing.translator.t('recordingDirector.camera_orbitDeg'));
+  orbit.attrs.onchange({ target: { value: '999' } });
+  assert.equal(editing.state.hl.directorEditing.camera.orbitDeg, 180);
+  // Selecting the empty mode clears the camera bag (POV only/none).
+  modeSelect.attrs.onchange({ target: { value: '' } });
+  assert.equal(editing.state.hl.directorEditing.camera, null);
+  // Selecting a mode again creates a fresh camera draft with that mode.
+  modeSelect.attrs.onchange({ target: { value: 'pan' } });
+  assert.equal(editing.state.hl.directorEditing.camera.mode, 'pan');
+  assert.equal(Object.keys(editing.state.hl.directorEditing.camera).length, 1);
 });

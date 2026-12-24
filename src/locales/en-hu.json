@@ -12196,6 +12196,46 @@
     "match_hud_desc": {
       "en": "Match-style player HUD with damage numbers and the pressed-keys/speed overlay.",
       "hu": "Meccs stílusú játékos HUD sebzésszámokkal és billentyű-/sebességkijelzővel."
+    },
+    "death_orbit_name": {
+      "en": "Death orbit",
+      "hu": "Death orbit"
+    },
+    "death_orbit_desc": {
+      "en": "Slowly orbits and pulls back around the victim's death position after the kill.",
+      "hu": "A kill után lassan körbeforog és hátrahúz az áldozat halálhelyzete körül."
+    },
+    "death_pan_name": {
+      "en": "Pan to death",
+      "hu": "Pan a halálhoz"
+    },
+    "death_pan_desc": {
+      "en": "Sweeps from your view to the victim's death position after the kill.",
+      "hu": "A kill után a nézetedből az áldozat halálhelyzete felé söpör."
+    },
+    "kill_zoom_name": {
+      "en": "Kill zoom",
+      "hu": "Kill zoom"
+    },
+    "kill_zoom_desc": {
+      "en": "Zooms in on the victim at the last kill in the clip.",
+      "hu": "Ráközelít az áldozatra a klip utolsó killjénél."
+    },
+    "static_angle_name": {
+      "en": "Static angle",
+      "hu": "Statikus szög"
+    },
+    "static_angle_desc": {
+      "en": "Cuts to a fixed third-person angle on the victim's death position.",
+      "hu": "Vág egy fix külső nézetre az áldozat halálhelyzetén."
+    },
+    "killer_chase_name": {
+      "en": "Chase killer",
+      "hu": "Killer követése"
+    },
+    "killer_chase_desc": {
+      "en": "Briefly follows the killer's track after the last kill in the clip.",
+      "hu": "Röviden követi a killer pályáját a klip utolsó killje után."
     }
   },
   "recordingDirector": {
@@ -12586,6 +12626,178 @@
     "value_voice_enemy": {
       "en": "Enemy only",
       "hu": "Csak ellenfél"
+    },
+    "camera_mode": {
+      "en": "Camera mode",
+      "hu": "Kamera mód"
+    },
+    "camera_mode_hint": {
+      "en": "Pick a camera move or keep POV only.",
+      "hu": "Válassz kameramozgást, vagy maradj a Csak POV-nál."
+    },
+    "camera_none": {
+      "en": "POV only (no camera)",
+      "hu": "Csak POV (nincs kamera)"
+    },
+    "camera_none_title": {
+      "en": "Use the highlighted player's POV with no camera move.",
+      "hu": "A kiemelt játékos POV-ja kamera mozgás nélkül."
+    },
+    "camera_anchor": {
+      "en": "Camera anchor",
+      "hu": "Kamera horgony"
+    },
+    "camera_target": {
+      "en": "Camera target",
+      "hu": "Kamera célpont"
+    },
+    "camera_startDelaySec": {
+      "en": "Start delay (s)",
+      "hu": "Kezdési késleltetés (s)"
+    },
+    "camera_durationSec": {
+      "en": "Duration (s)",
+      "hu": "Hossz (s)"
+    },
+    "camera_distance": {
+      "en": "Distance",
+      "hu": "Távolság"
+    },
+    "camera_height": {
+      "en": "Height",
+      "hu": "Magasság"
+    },
+    "camera_orbitDeg": {
+      "en": "Orbit (degrees)",
+      "hu": "Körbeforgás (fok)"
+    },
+    "camera_yawOffsetDeg": {
+      "en": "Yaw offset (degrees)",
+      "hu": "Yaw eltolás (fok)"
+    },
+    "camera_panDeg": {
+      "en": "Pan (degrees)",
+      "hu": "Pan (fok)"
+    },
+    "camera_fovStart": {
+      "en": "Start FOV",
+      "hu": "Kezdő FOV"
+    },
+    "camera_fovEnd": {
+      "en": "End FOV",
+      "hu": "Záró FOV"
+    },
+    "camera_easing": {
+      "en": "Easing",
+      "hu": "Lágyítás"
+    },
+    "camera_speed": {
+      "en": "Speed",
+      "hu": "Sebesség"
+    },
+    "camera_pushIn": {
+      "en": "Push-in",
+      "hu": "Ráközelítés"
+    },
+    "camera_fov": {
+      "en": "FOV",
+      "hu": "FOV"
+    },
+    "camera_fov_range": {
+      "en": "{start} → {end}",
+      "hu": "{start} → {end}"
+    },
+    "camera_seconds": {
+      "en": "{value} s",
+      "hu": "{value} s"
+    },
+    "editor_camera": {
+      "en": "Camera",
+      "hu": "Kamera"
+    },
+    "editor_camera_hint": {
+      "en": "Only whitelisted camera parameters are sent; raw XML or console commands are never included. Camera modes need valid demo anchors at recording time.",
+      "hu": "Csak az engedélyezett kamera paraméterek kerülnek elküldésre; nyers XML vagy konzolparancs soha nem kerül bele. A kameramódokhoz érvényes demó horgony kell a felvételkor."
+    },
+    "value_camera_mode_orbit": {
+      "en": "Orbit",
+      "hu": "Orbit"
+    },
+    "value_camera_mode_pan": {
+      "en": "Pan",
+      "hu": "Pan"
+    },
+    "value_camera_mode_zoom": {
+      "en": "Zoom",
+      "hu": "Zoom"
+    },
+    "value_camera_mode_static": {
+      "en": "Static",
+      "hu": "Statikus"
+    },
+    "value_camera_mode_chase": {
+      "en": "Chase",
+      "hu": "Követés"
+    },
+    "value_camera_mode_post_zoom": {
+      "en": "Post zoom",
+      "hu": "Utólagos zoom"
+    },
+    "value_camera_anchor_last_kill": {
+      "en": "Last kill",
+      "hu": "Utolsó kill"
+    },
+    "value_camera_anchor_victim_death": {
+      "en": "Victim death",
+      "hu": "Áldozat halála"
+    },
+    "value_camera_anchor_target_death": {
+      "en": "Target death",
+      "hu": "Célpont halála"
+    },
+    "value_camera_anchor_clip_end": {
+      "en": "Clip end",
+      "hu": "Klip vége"
+    },
+    "value_camera_anchor_round_end": {
+      "en": "Round end",
+      "hu": "Round vége"
+    },
+    "value_camera_anchor_respawn": {
+      "en": "Respawn",
+      "hu": "Respawn"
+    },
+    "value_camera_target_victim": {
+      "en": "Victim",
+      "hu": "Áldozat"
+    },
+    "value_camera_target_killer": {
+      "en": "Killer",
+      "hu": "Killer"
+    },
+    "value_camera_target_pov_player": {
+      "en": "POV player",
+      "hu": "POV játékos"
+    },
+    "value_camera_target_world": {
+      "en": "World point",
+      "hu": "Világpont"
+    },
+    "value_camera_easing_linear": {
+      "en": "Linear",
+      "hu": "Lineáris"
+    },
+    "value_camera_easing_ease_in": {
+      "en": "Ease in",
+      "hu": "Ease in"
+    },
+    "value_camera_easing_ease_out": {
+      "en": "Ease out",
+      "hu": "Ease out"
+    },
+    "value_camera_easing_ease_in_out": {
+      "en": "Ease in-out",
+      "hu": "Ease in-out"
     }
   }
 }

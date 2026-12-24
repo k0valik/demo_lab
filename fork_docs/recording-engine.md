@@ -1,6 +1,6 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2, 3A and 3B implemented (2026-12-24); slice 4+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A, 3B and 4A implemented (2026-12-24); 4B+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
 Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue) and `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC) and the `feature/request-metadata` request-metadata enrichment (victim slots, roster, hits, shot ticks, round tail metadata).
 
@@ -76,12 +76,13 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 {"event":"record.progress","params":{"runId":"r1","step":"Recording 1/3: Round 7 – 3K","progress":0.42,"clipIndex":0}}
 {"event":"record.log","params":{"runId":"r1","message":"POV target: KÁZSÉ (7656..., slot 3)"}}
 {"event":"record.warning","params":{"runId":"r1","message":"..."}}
-{"event":"record.done","params":{"runId":"r1","clips":[{"jobId":"job-1","clipId":"clip-1","index":0,"file":"/abs/part_00.mp4"}],"warnings":[]}}
+{"event":"record.done","params":{"runId":"r1","clips":[{"jobId":"job-1","clipId":"clip-1","index":0,"file":"/abs/part_00.mp4","camera":{"mode":"orbit","anchorTick":1200,"target":"victim","takeMode":"insert","fallback":false,"geometryUsed":false,"planHash":"...","warnings":[]}}],"warnings":[]}}
 {"event":"record.error","params":{"runId":"r1","message":"...","cancelled":false}}
 {"event":"record.cancelled","params":{"runId":"r1","message":"render stopped"}}
 ```
 
 - `clips` is in the flattened request clip order; each entry identifies the request job/clip and the rendered file path. A missing expected output is an error (or reported in `warnings` with `file:null`; DemoLab treats missing files as failed clip).
+- Each `clips[]` entry may carry optional `camera` metadata returned by the sidecar camera planner (Slice 4B): mode, resolved anchor tick, target, window, fov, distance, height, orbit/pan, easing, speed, take mode, fallback, geometry used, plan hash and warnings. DemoLab tolerates `camera` being absent (effects-only/POV-only requests and older sidecar results) and never fails finalization because it is missing.
 - `record.cancelled` is emitted when cancel was requested; DemoLab surfaces the existing cancelled state.
 
 ### Cancel / shutdown
@@ -140,7 +141,7 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
           "respawn": 2500,
           "nextStart": 3460,
           "tailSecs": 4, // optional; DemoLab omits it and uses the sidecar default
-          "preset": { "id": "pov-only", "effects": {} }
+          "preset": { "id": "pov-only", "effects": {} } // or { id, effects, camera? }; optional cameraAnchors documented below
         }
       ]
     }
@@ -153,7 +154,7 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 - Each DemoLab job (`{demoPath, demoId, demoDate, map, player, highlight, video?}`) maps to a request job; each `highlight.segments[]` maps to one clip (current views emit one segment). If a job has multiple segments, sidecar renders them as separate clips under the same job/clip grouping and DemoLab concatenates the finished parts in post-processing (no duplicate HLAE path).
 - `player.slot` = numeric 1-based controller slot resolved by `playerIdentity.js`; if missing, send `slot: 0` + sanitized/display `name` and the sidecar falls back to `spec_player "<sanitized name>"` without spec lock, matching current fallback behavior.
 - `startTick`/`endTick` = clip timing window from `toHighlightView` (`clipTiming.js`); `killTicks` = member kill ticks inside the clip (plus `kills[]` metadata for sidecar-aware effects/metadata).
-- `preset.id` defaults to `"pov-only"` with empty effects for parity.
+- `preset.id` defaults to `"pov-only"` with empty effects for parity. When the resolved preset has a sanitized `camera` bag (Slice 4A) the clip carries `preset.camera`; POV-only/effects-only requests keep the exact `{ id, effects }` shape with no `camera` or `cameraAnchors` keys.
 - `workDir` is a fresh run directory (e.g. under app temp or `outputDir/.fraglight-work`); sidecar writes `parts/part_<index>.mp4` and optional raw takes there. DemoLab finalizes files into `outputDir`.
 - `options.setupCommands` comes from the existing `settings.commands.setup` string split on `;` (trimmed, non-empty).
 
@@ -169,9 +170,51 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 - **Account/team numeric types:** the sidecar expects numeric JSON integers for `player.accountId`/`roster[].accountId` and `roster[].team`; DemoLab converts its decimal identity strings to integers and omits invalid values. (A string `accountId` would fail sidecar deserialization.)
 - **Node helper:** DemoLab does not ship or configure the FragLight `node.path`/`parserDir` helper (no extra downloads/deps), so `node` is omitted. Clips requesting `hud: "match"` or `keys` warn and fall back/disable keys in the sidecar; `hud: "game"` needs the patched `res/pov` hook next to the sidecar and otherwise warns/falls back to `full`.
 
+### Camera preset fields and optional `clip.cameraAnchors` (Slice 4A)
+
+`preset.camera` is a sanitized, whitelisted bag (never raw XML or console commands); bounded numbers are clamped, enums lowercased and unknown keys stripped. A camera bag without a valid `mode` is dropped (POV-only). Fields: `mode` (`orbit|pan|zoom|static|chase|post-zoom`), `anchor` (`last-kill|victim-death|target-death|clip-end|round-end|respawn`), `target` (`victim|killer|pov-player|world`), `startDelaySec` 0..1, `durationSec` 0.4..3.0, `distance` 40..250, `height` 0..150, `orbitDeg` -180..180, `yawOffsetDeg` -90..90, `panDeg` 30..180, `fovStart`/`fovEnd` 40..110, `easing` (`linear|ease-in|ease-out|ease-in-out`), `speed` 0.25..1, `pushIn` 0.7..1. Built-in camera presets are `death-orbit`, `death-pan`, `kill-zoom`, `static-angle` and `killer-chase`; `pov-only` and the effects-only built-ins have no `camera`. Custom presets in `<userData>/camera-presets.json` round-trip the sanitized `camera`.
+
+At `record:start`, DemoLab resolves presets (`recordingJob.js` / `main.js`), extracts optional anchors only for camera modes that need world/player samples (not `post-zoom`), and `recordingEngine.js` attaches them as `clip.cameraAnchors`. POV-only/effects-only requests are byte-shape identical to the previous request (no `preset.camera`, no `clip.cameraAnchors`).
+
+Exact `clip.cameraAnchors` request schema expected by the sidecar:
+
+```jsonc
+{
+  "version": 1,
+  "anchor": {
+    "killTick": 1200,                 // selected kill tick (or resolved anchor tick if no kill)
+    "attackerSteamid": "7656...",     // '' when unavailable
+    "victimSteamid": "7656...",       // '' when unavailable
+    "attackerSlot": 3,                // 0 when unresolved
+    "victimSlot": 7,                  // 0 when unresolved
+    "killIndex": 0                    // clip-local kill index, -1 when no kill
+  },
+  "round": { "startTick": 640, "freezeEndTick": 1280, "endTick": 2600, "nextStartTick": 3000 },
+  "gameTimeOffset": 0.125,            // optional; omitted if game_time is unavailable
+  "stepTicks": 2,
+  "players": [
+    {
+      "steamid": "7656...",
+      "slot": 3,
+      "role": "pov",                  // pov | victim | killer (only required roles)
+      "samples": [[1200, 123.4, -56.7, 64, 90.1, -2.5, 1, 0]] // [tick, x, y, z, yaw, pitch, alive, duck]
+    }
+  ],
+  "geometryPath": "/abs/userData/geometry/de_mirage.mesh" // optional cached awpy AWMH mesh only
+}
+```
+
+- Extraction is parser-backed through the existing `parserAdapter.parseTicks` seam using `X`, `Y`, `Z`, `pitch`, `yaw`, `is_alive`, `duck_amount` and optional `game_time`; it takes a 2-tick cadence around the anchor window with an explicit exact kill/anchor-tick sample. Samples are normalized/rounded, `alive` is numeric `0|1`, `duck` is `0..1`, and `yaw` precedes `pitch` in the tuple.
+- Slots and roles resolve via `playerIdentity.js` (`resolvePlayerIdentity`); only the roles needed by the selected mode/target/anchor are included (`pov` plus target/anchor roles such as `victim`/`killer`).
+- `geometryPath` is emitted only when `<userData>/geometry/<map>.mesh` already exists (plain existence check); recording never calls `ensureGeometry` and never downloads geometry.
+- `gameTimeOffset` is derived as `game_time(anchorTick) - anchorTick / tickrate` when the parser exposes a finite `game_time`; if the property is missing/unsupported the parser is retried without `game_time`, the field is omitted, and the sidecar must tolerate its absence. The pinned parser's property list contains `game_time`, but its runtime semantics are not validated against real demos yet (static-first, ADR-0017); existing code already verifies `X/Y/Z/pitch/yaw/is_alive/duck_amount`.
+- Extraction failures, missing files, missing anchors (e.g. kill anchor without a kill, last-round `respawn`) or malformed parser rows leave `clip.cameraAnchors` absent without failing recording; the sidecar is expected to fall back to POV with a warning. `killIndex` is the index in the request clip's `kills[]`.
+
+`finalizeJob` persists the resolved `preset.camera` as `presetCamera` (or `null`) and the sidecar-returned `clips[].camera` as `cameraPlan` (or `null`) in clip-library metadata alongside `presetId`/`presetVersion`/`presetEffects`. Missing sidecar camera metadata is tolerated and does not fail finalization.
+
 ## Recording director ↔ sidecar compatibility (Slice 3B audit)
 
-The full chain works end-to-end: Recording director UI selection -> Highlight studio queue item (`presetId`) -> `main.js` `record:start` (job `preset`) -> `recordingPresets.js` `resolveJobPreset` (built-in or `<userData>/camera-presets.json` custom) -> per-clip `preset: { id, effects }` -> sidecar `preset.rs` whitelist -> `Clip.fx` / `clip.cine` / `clip.tail` / `clip.voice`. Queue selections survive re-render/order by `queueKey`; missing/invalid custom presets resolve to `pov-only`; custom preset storage uses the same `app.getPath('userData')` directory for catalog IPC and recording (`paths.presetDir`). `tests/recording-sidecar-contract.test.js` locks the DemoLab `EFFECT_FIELDS` keys/types/enums/ranges against the sidecar `19da4b1` contract, and `tests/recording-director.test.js` keeps the renderer fallback whitelist in sync.
+The full chain works end-to-end: Recording director UI selection -> Highlight studio queue item (`presetId`) -> `main.js` `record:start` (job `preset`) -> `recordingPresets.js` `resolveJobPreset` (built-in or `<userData>/camera-presets.json` custom) -> per-clip `preset: { id, effects }` -> sidecar `preset.rs` whitelist -> `Clip.fx` / `clip.cine` / `clip.tail` / `clip.voice`. Queue selections survive re-render/order by `queueKey`; missing/invalid custom presets resolve to `pov-only`; custom preset storage uses the same `app.getPath('userData')` directory for catalog IPC and recording (`paths.presetDir`). `tests/recording-sidecar-contract.test.js` locks the DemoLab `EFFECT_FIELDS` keys/types/enums/ranges against the sidecar `19da4b1` contract, and `tests/recording-director.test.js` keeps the renderer fallback whitelist in sync. Slice 4A locks the camera whitelist to the refined plan in `tests/recording-sidecar-contract.test.js` and covers anchor extraction/request metadata in `tests/recording-camera-anchors.test.js`; the sidecar camera parser/planner (4B) and pass planner (4C) remain pending.
 
 | Effect / preset | Sidecar mapping | DemoLab request support / remaining prerequisite |
 | --- | --- | --- |

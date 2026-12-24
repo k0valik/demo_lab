@@ -9,10 +9,17 @@ const {
   PRESET_FILENAME,
   BUILTIN_PRESETS,
   EFFECT_FIELDS,
+  CAMERA_FIELDS,
   HUD_MODES,
   FLASH_COLORS,
   VOICE_MODES,
+  CAMERA_MODES,
+  CAMERA_ANCHORS,
+  CAMERA_TARGETS,
+  EASINGS,
   normalizeEffects,
+  normalizeCamera,
+  cameraOfPreset,
   normalizePreset,
   resolvePreset,
   presetRefOf,
@@ -30,12 +37,23 @@ const { loadCatalog, flattenCatalog } = require('../src/lib/i18n');
 
 const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
-test('built-in presets cover the default POV-only look and named FragLight looks', () => {
-  assert.equal(PRESET_VERSION, 1);
+test('built-in presets cover the default POV-only look, FragLight looks and Slice 4 camera looks', () => {
+  assert.equal(PRESET_VERSION, 2);
   assert.equal(DEFAULT_PRESET_ID, 'pov-only');
   assert.equal(PRESET_FILENAME, 'camera-presets.json');
   const ids = BUILTIN_PRESETS.map(preset => preset.id);
-  assert.deepEqual(ids, ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud']);
+  assert.deepEqual(ids, [
+    'pov-only',
+    'victim-pov',
+    'frag-pop',
+    'clean-killfeed',
+    'match-hud',
+    'death-orbit',
+    'death-pan',
+    'kill-zoom',
+    'static-angle',
+    'killer-chase'
+  ]);
   assert.equal(new Set(ids).size, ids.length);
   for (const preset of BUILTIN_PRESETS) {
     assert.equal(preset.version, PRESET_VERSION);
@@ -43,14 +61,24 @@ test('built-in presets cover the default POV-only look and named FragLight looks
     assert.match(preset.descriptionKey, /^recordingPresets\./);
     assert.equal(typeof preset.effects, 'object');
     for (const key of Object.keys(preset.effects)) assert(key in EFFECT_FIELDS, `${preset.id}.${key} is whitelisted`);
+    if (preset.camera) {
+      assert(preset.camera.mode, `${preset.id} has a camera mode`);
+      for (const [key, value] of Object.entries(preset.camera)) {
+        assert(key in CAMERA_FIELDS, `${preset.id}.camera.${key} is whitelisted`);
+        const spec = CAMERA_FIELDS[key];
+        if (spec.type === 'enum') assert(spec.values.includes(value), `${preset.id}.camera.${key}=${value}`);
+        else assert(value >= spec.min && value <= spec.max, `${preset.id}.camera.${key} bounded`);
+      }
+    }
   }
   assert.deepEqual(getBuiltinPreset('pov-only'), {
     id: 'pov-only',
-    version: 1,
+    version: 2,
     nameKey: 'recordingPresets.pov_only_name',
     descriptionKey: 'recordingPresets.pov_only_desc',
     effects: {}
   });
+  assert.equal('camera' in getBuiltinPreset('pov-only'), false, 'POV only has no camera bag');
   assert.deepEqual(getBuiltinPreset('victim-pov').effects, { camVictim: true, replayMark: true });
   assert.deepEqual(getBuiltinPreset('frag-pop').effects, {
     slowmo: true,
@@ -64,6 +92,17 @@ test('built-in presets cover the default POV-only look and named FragLight looks
   assert.deepEqual(HUD_MODES, ['full', 'killfeed', 'match', 'game']);
   assert.deepEqual(FLASH_COLORS, ['pink', 'white', 'gold']);
   assert.deepEqual(VOICE_MODES, ['none', 'all', 'team', 'enemy']);
+  assert.deepEqual(CAMERA_MODES, ['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']);
+  assert.deepEqual(CAMERA_ANCHORS, ['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn']);
+  assert.deepEqual(CAMERA_TARGETS, ['victim', 'killer', 'pov-player', 'world']);
+  assert.deepEqual(EASINGS, ['linear', 'ease-in', 'ease-out', 'ease-in-out']);
+  assert.equal(getBuiltinPreset('death-orbit').camera.mode, 'orbit');
+  assert.equal(getBuiltinPreset('death-orbit').camera.anchor, 'victim-death');
+  assert.equal(getBuiltinPreset('death-pan').camera.mode, 'pan');
+  assert.equal(getBuiltinPreset('kill-zoom').camera.mode, 'zoom');
+  assert.equal(getBuiltinPreset('static-angle').camera.mode, 'static');
+  assert.equal(getBuiltinPreset('killer-chase').camera.mode, 'chase');
+  assert.equal(getBuiltinPreset('killer-chase').camera.target, 'killer');
 });
 
 test('every built-in preset name and description key exists in the bilingual catalog', () => {
@@ -105,6 +144,61 @@ test('normalizeEffects strips unknown/invalid fields and clamps bounded values',
   assert.deepEqual(normalizeEffects({ fov: Infinity }), {});
 });
 
+test('normalizeCamera validates modes, clamps bounds, lowercases enums and strips raw commands/XML', () => {
+  assert.deepEqual(normalizeCamera(null), {});
+  assert.deepEqual(normalizeCamera([]), {});
+  assert.deepEqual(normalizeCamera({}), {});
+  assert.deepEqual(normalizeCamera({ anchor: 'last-kill' }), {}, 'missing mode drops the camera bag');
+  assert.deepEqual(normalizeCamera({ mode: 'dolly' }), {}, 'unknown mode drops the camera bag');
+  assert.deepEqual(
+    normalizeCamera({
+      mode: ' ORBIT ',
+      anchor: ' VICTIM-DEATH ',
+      target: 'VICTIM',
+      easing: 'EASE-OUT',
+      startDelaySec: 9,
+      durationSec: '0.1',
+      distance: 999,
+      height: -5,
+      orbitDeg: -400,
+      yawOffsetDeg: 400,
+      panDeg: 5,
+      fovStart: 10,
+      fovEnd: 500,
+      speed: 0,
+      pushIn: 2,
+      xml: '<point x="1"/>',
+      commands: ['mirv_cmd'],
+      unknown: true
+    }),
+    {
+      mode: 'orbit',
+      anchor: 'victim-death',
+      target: 'victim',
+      startDelaySec: 1,
+      durationSec: 0.4,
+      distance: 250,
+      height: 0,
+      orbitDeg: -180,
+      yawOffsetDeg: 90,
+      panDeg: 30,
+      fovStart: 40,
+      fovEnd: 110,
+      easing: 'ease-out',
+      speed: 0.25,
+      pushIn: 1
+    }
+  );
+  assert.deepEqual(normalizeCamera({ mode: 'post-zoom', anchor: 'bogus', fovStart: 80, fovEnd: 80 }), {
+    mode: 'post-zoom',
+    fovStart: 80,
+    fovEnd: 80
+  });
+  assert.deepEqual(cameraOfPreset({ camera: { mode: 'pan', panDeg: 90, bad: 1 } }), { mode: 'pan', panDeg: 90 });
+  assert.equal(cameraOfPreset({ camera: { mode: 'nope' } }), null);
+  assert.equal(cameraOfPreset({ effects: {} }), null);
+});
+
 test('normalizePreset and resolvePreset are deterministic, serializable and clone-safe', () => {
   const a = normalizePreset({
     id: ' My Look! ',
@@ -124,10 +218,22 @@ test('normalizePreset and resolvePreset are deterministic, serializable and clon
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   assert.deepEqual(a, {
     id: 'my-look',
-    version: 3,
+    version: 2,
     name: 'My Look',
     description: 'Custom',
     effects: { killFlash: true, flashColor: 'white' }
+  });
+  assert.deepEqual(normalizePreset({ id: 'old-v1', version: 1, effects: { slowmo: true } }), {
+    id: 'old-v1',
+    version: 2,
+    effects: { slowmo: true }
+  });
+  assert.equal('camera' in normalizePreset({ id: 'old-v1', version: 1, effects: { slowmo: true } }), false);
+  assert.deepEqual(normalizePreset({ id: 'cam', version: 1, effects: {}, camera: { mode: 'STATIC', fovEnd: 500, xml: '<x/>' } }), {
+    id: 'cam',
+    version: 2,
+    effects: {},
+    camera: { mode: 'static', fovEnd: 110 }
   });
 
   assert.deepEqual(resolvePreset(), getBuiltinPreset('pov-only'));
@@ -188,14 +294,14 @@ test('custom preset storage saves, lists and deletes validated presets in camera
     );
     assert.deepEqual(saved, {
       id: 'my-custom',
-      version: 1,
+      version: 2,
       name: 'My Custom',
       effects: { slowmo: true, flashColor: 'gold', fov: 120 }
     });
     const file = path.join(dir, PRESET_FILENAME);
     assert(fs.existsSync(file));
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.deepEqual(raw, { version: 1, presets: [saved] });
+    assert.deepEqual(raw, { version: 2, presets: [saved] });
 
     saveCustomPreset({ id: 'alpha', name: 'Alpha', effects: { hud: 'game' } }, { file });
     assert.deepEqual(
@@ -203,7 +309,7 @@ test('custom preset storage saves, lists and deletes validated presets in camera
       [...BUILTIN_PRESETS.map(preset => preset.id), 'alpha', 'my-custom']
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'alpha', version: 1, name: 'Alpha', effects: { hud: 'game' } },
+      { id: 'alpha', version: 2, name: 'Alpha', effects: { hud: 'game' } },
       saved
     ]);
 
@@ -261,16 +367,83 @@ test('custom preset storage ignores corrupt files and filters invalid/built-in e
       })
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'clean', version: 1, name: 'Clean', effects: { hud: 'full' } },
-      { id: 'dup', version: 1, effects: { hud: 'game' } }
+      { id: 'clean', version: 2, name: 'Clean', effects: { hud: 'full' } },
+      { id: 'dup', version: 2, effects: { hud: 'game' } }
     ]);
     // A write through the normal helper repairs the file to validated presets.
     const repaired = writeCustomPresets(
       [{ id: 'only', effects: { slowmo: true } }, { id: 'pov-only', effects: {} }],
       { dir }
     );
-    assert.deepEqual(repaired, [{ id: 'only', version: 1, effects: { slowmo: true } }]);
+    assert.deepEqual(repaired, [{ id: 'only', version: 2, effects: { slowmo: true } }]);
     assert.deepEqual(readCustomPresets({ dir }), repaired);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('custom preset storage round-trips sanitized camera bags and v1 effects-only documents', () => {
+  const dir = tempDir('demolab-presets-camera-');
+  try {
+    const saved = saveCustomPreset(
+      {
+        id: 'my-orbit',
+        name: 'My orbit',
+        effects: { slowmo: true },
+        camera: {
+          mode: 'ORBIT',
+          anchor: 'victim-death',
+          target: 'victim',
+          durationSec: 9,
+          fovStart: 20,
+          fovEnd: 70,
+          easing: 'ease-out',
+          rawXml: '<mirv_campath/>',
+          command: 'mirv_cmd addAtTick 1 quit'
+        }
+      },
+      { dir }
+    );
+    assert.deepEqual(saved, {
+      id: 'my-orbit',
+      version: 2,
+      name: 'My orbit',
+      effects: { slowmo: true },
+      camera: {
+        mode: 'orbit',
+        anchor: 'victim-death',
+        target: 'victim',
+        durationSec: 3,
+        fovStart: 40,
+        fovEnd: 70,
+        easing: 'ease-out'
+      }
+    });
+    assert.deepEqual(readCustomPresets({ dir }), [saved]);
+    assert.deepEqual(resolvePreset('my-orbit', { customPresets: readCustomPresets({ dir }) }), saved);
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, PRESET_FILENAME), 'utf8'));
+    assert.equal(raw.version, 2);
+    assert.equal(JSON.stringify(raw).includes('rawXml'), false);
+
+    // A stored legacy v1 effects-only document loads as version 2 with no camera.
+    fs.writeFileSync(
+      path.join(dir, PRESET_FILENAME),
+      JSON.stringify({
+        version: 1,
+        presets: [{ id: 'legacy', version: 1, name: 'Legacy', effects: { slowmo: true } }]
+      })
+    );
+    assert.deepEqual(readCustomPresets({ dir }), [
+      { id: 'legacy', version: 2, name: 'Legacy', effects: { slowmo: true } }
+    ]);
+
+    // A camera bag without a valid mode is discarded (POV-only).
+    const noCamera = saveCustomPreset(
+      { id: 'no-camera', name: 'No camera', effects: {}, camera: { mode: 'bogus', distance: 100 } },
+      { dir }
+    );
+    assert.equal('camera' in noCamera, false);
+    assert.deepEqual(noCamera, { id: 'no-camera', version: 2, name: 'No camera', effects: {} });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

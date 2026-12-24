@@ -1,6 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { EFFECT_FIELDS, HUD_MODES, FLASH_COLORS, VOICE_MODES, BUILTIN_PRESETS } = require('../src/lib/recordingPresets');
+const {
+  EFFECT_FIELDS,
+  HUD_MODES,
+  FLASH_COLORS,
+  VOICE_MODES,
+  CAMERA_FIELDS,
+  CAMERA_MODES,
+  CAMERA_ANCHORS,
+  CAMERA_TARGETS,
+  EASINGS,
+  BUILTIN_PRESETS
+} = require('../src/lib/recordingPresets');
 
 // Mirrors the Slice 3B sidecar contract at FragLight commit 19da4b1:
 // sidecar/src/preset.rs `PresetEffects` + `parse_effects` and sidecar/README.md clip-presets table.
@@ -54,6 +65,60 @@ test('built-in preset effects stay inside the sidecar whitelist', () => {
         if (spec.integer) assert(Number.isInteger(value), `${preset.id}.${key} integer`);
         assert(value >= spec.min && value <= spec.max, `${preset.id}.${key} bounded`);
       }
+    }
+  }
+});
+
+// Expected Slice 4 camera contract from fork_docs/clip-camera-presets.md (refined Slice 4 plan).
+// The sidecar 4B camera parser/planner is implemented in a parallel branch; this locks DemoLab's
+// sent whitelist to the agreed field names/bounds/enums so both sides cannot drift.
+const SLICE_4_CAMERA_FIELDS = {
+  mode: { type: 'enum', values: ['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom'] },
+  anchor: { type: 'enum', values: ['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn'] },
+  target: { type: 'enum', values: ['victim', 'killer', 'pov-player', 'world'] },
+  startDelaySec: { type: 'number', min: 0, max: 1 },
+  durationSec: { type: 'number', min: 0.4, max: 3 },
+  distance: { type: 'number', min: 40, max: 250 },
+  height: { type: 'number', min: 0, max: 150 },
+  orbitDeg: { type: 'number', min: -180, max: 180 },
+  yawOffsetDeg: { type: 'number', min: -90, max: 90 },
+  panDeg: { type: 'number', min: 30, max: 180 },
+  fovStart: { type: 'number', min: 40, max: 110 },
+  fovEnd: { type: 'number', min: 40, max: 110 },
+  easing: { type: 'enum', values: ['linear', 'ease-in', 'ease-out', 'ease-in-out'] },
+  speed: { type: 'number', min: 0.25, max: 1 },
+  pushIn: { type: 'number', min: 0.7, max: 1 }
+};
+
+test('DemoLab camera preset whitelist and enums match the refined Slice 4 camera contract', () => {
+  assert.deepEqual(Object.keys(CAMERA_FIELDS), Object.keys(SLICE_4_CAMERA_FIELDS));
+  for (const [key, expected] of Object.entries(SLICE_4_CAMERA_FIELDS)) {
+    const actual = CAMERA_FIELDS[key];
+    assert.equal(actual.type, expected.type, `${key}.type`);
+    if (expected.type === 'enum') {
+      assert.deepEqual(actual.values, expected.values, `${key}.values`);
+      assert.equal(actual.values.includes(''), false, `${key} has no empty enum value`);
+    }
+    if (expected.type === 'number') {
+      assert.equal(actual.min, expected.min, `${key}.min`);
+      assert.equal(actual.max, expected.max, `${key}.max`);
+    }
+  }
+  assert.deepEqual(CAMERA_MODES, SLICE_4_CAMERA_FIELDS.mode.values);
+  assert.deepEqual(CAMERA_ANCHORS, SLICE_4_CAMERA_FIELDS.anchor.values);
+  assert.deepEqual(CAMERA_TARGETS, SLICE_4_CAMERA_FIELDS.target.values);
+  assert.deepEqual(EASINGS, SLICE_4_CAMERA_FIELDS.easing.values);
+});
+
+test('built-in camera presets stay inside the camera whitelist', () => {
+  for (const preset of BUILTIN_PRESETS) {
+    if (!preset.camera) continue;
+    assert(CAMERA_MODES.includes(preset.camera.mode), `${preset.id}.camera.mode`);
+    for (const [key, value] of Object.entries(preset.camera)) {
+      const spec = CAMERA_FIELDS[key];
+      assert(spec, `${preset.id}.camera.${key} is whitelisted`);
+      if (spec.type === 'enum') assert(spec.values.includes(value), `${preset.id}.camera.${key}=${value}`);
+      else if (spec.type === 'number') assert(value >= spec.min && value <= spec.max, `${preset.id}.camera.${key} bounded`);
     }
   }
 });

@@ -28,6 +28,91 @@ const RecordingDirector = (() => {
     fov: Object.freeze({ type: 'number', min: 60, max: 120, integer: true })
   });
 
+  // Mirror of `CAMERA_FIELDS` in lib/recordingPresets.js. Tests assert exact parity with main.
+  const FALLBACK_CAMERA_FIELDS = Object.freeze({
+    mode: Object.freeze({ type: 'enum', values: Object.freeze(['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']) }),
+    anchor: Object.freeze({
+      type: 'enum',
+      values: Object.freeze(['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn'])
+    }),
+    target: Object.freeze({ type: 'enum', values: Object.freeze(['victim', 'killer', 'pov-player', 'world']) }),
+    startDelaySec: Object.freeze({ type: 'number', min: 0, max: 1 }),
+    durationSec: Object.freeze({ type: 'number', min: 0.4, max: 3 }),
+    distance: Object.freeze({ type: 'number', min: 40, max: 250 }),
+    height: Object.freeze({ type: 'number', min: 0, max: 150 }),
+    orbitDeg: Object.freeze({ type: 'number', min: -180, max: 180 }),
+    yawOffsetDeg: Object.freeze({ type: 'number', min: -90, max: 90 }),
+    panDeg: Object.freeze({ type: 'number', min: 30, max: 180 }),
+    fovStart: Object.freeze({ type: 'number', min: 40, max: 110 }),
+    fovEnd: Object.freeze({ type: 'number', min: 40, max: 110 }),
+    easing: Object.freeze({ type: 'enum', values: Object.freeze(['linear', 'ease-in', 'ease-out', 'ease-in-out']) }),
+    speed: Object.freeze({ type: 'number', min: 0.25, max: 1 }),
+    pushIn: Object.freeze({ type: 'number', min: 0.7, max: 1 })
+  });
+
+  const CAMERA_LABEL_KEYS = Object.freeze({
+    mode: 'recordingDirector.camera_mode',
+    anchor: 'recordingDirector.camera_anchor',
+    target: 'recordingDirector.camera_target',
+    startDelaySec: 'recordingDirector.camera_startDelaySec',
+    durationSec: 'recordingDirector.camera_durationSec',
+    distance: 'recordingDirector.camera_distance',
+    height: 'recordingDirector.camera_height',
+    orbitDeg: 'recordingDirector.camera_orbitDeg',
+    yawOffsetDeg: 'recordingDirector.camera_yawOffsetDeg',
+    panDeg: 'recordingDirector.camera_panDeg',
+    fovStart: 'recordingDirector.camera_fovStart',
+    fovEnd: 'recordingDirector.camera_fovEnd',
+    easing: 'recordingDirector.camera_easing',
+    speed: 'recordingDirector.camera_speed',
+    pushIn: 'recordingDirector.camera_pushIn'
+  });
+
+  const CAMERA_VALUE_KEYS = Object.freeze({
+    mode: Object.freeze({
+      orbit: 'recordingDirector.value_camera_mode_orbit',
+      pan: 'recordingDirector.value_camera_mode_pan',
+      zoom: 'recordingDirector.value_camera_mode_zoom',
+      static: 'recordingDirector.value_camera_mode_static',
+      chase: 'recordingDirector.value_camera_mode_chase',
+      'post-zoom': 'recordingDirector.value_camera_mode_post_zoom'
+    }),
+    anchor: Object.freeze({
+      'last-kill': 'recordingDirector.value_camera_anchor_last_kill',
+      'victim-death': 'recordingDirector.value_camera_anchor_victim_death',
+      'target-death': 'recordingDirector.value_camera_anchor_target_death',
+      'clip-end': 'recordingDirector.value_camera_anchor_clip_end',
+      'round-end': 'recordingDirector.value_camera_anchor_round_end',
+      respawn: 'recordingDirector.value_camera_anchor_respawn'
+    }),
+    target: Object.freeze({
+      victim: 'recordingDirector.value_camera_target_victim',
+      killer: 'recordingDirector.value_camera_target_killer',
+      'pov-player': 'recordingDirector.value_camera_target_pov_player',
+      world: 'recordingDirector.value_camera_target_world'
+    }),
+    easing: Object.freeze({
+      linear: 'recordingDirector.value_camera_easing_linear',
+      'ease-in': 'recordingDirector.value_camera_easing_ease_in',
+      'ease-out': 'recordingDirector.value_camera_easing_ease_out',
+      'ease-in-out': 'recordingDirector.value_camera_easing_ease_in_out'
+    })
+  });
+
+  const CAMERA_STEPS = Object.freeze({
+    startDelaySec: 0.05,
+    durationSec: 0.05,
+    distance: 1,
+    height: 1,
+    orbitDeg: 1,
+    yawOffsetDeg: 1,
+    panDeg: 1,
+    fovStart: 1,
+    fovEnd: 1,
+    speed: 0.05,
+    pushIn: 0.05
+  });
+
   const EFFECT_LABEL_KEYS = Object.freeze({
     slowmo: 'recordingDirector.effect_slowmo',
     damage: 'recordingDirector.effect_damage',
@@ -104,6 +189,10 @@ const RecordingDirector = (() => {
     const fields = catalog && catalog.effectFields;
     return fields && typeof fields === 'object' && !Array.isArray(fields) ? fields : FALLBACK_EFFECT_FIELDS;
   }
+  function cameraFieldsOf(catalog) {
+    const fields = catalog && catalog.cameraFields;
+    return fields && typeof fields === 'object' && !Array.isArray(fields) ? fields : FALLBACK_CAMERA_FIELDS;
+  }
 
   function normalizeCatalog(raw) {
     const presets = Array.isArray(raw && raw.presets)
@@ -118,7 +207,8 @@ const RecordingDirector = (() => {
       customIds: Array.isArray(raw && raw.customIds) ? raw.customIds.filter(id => typeof id === 'string') : [],
       defaultPresetId:
         raw && typeof raw.defaultPresetId === 'string' && raw.defaultPresetId ? raw.defaultPresetId : DEFAULT_PRESET_ID,
-      effectFields: fieldsOf(raw)
+      effectFields: fieldsOf(raw),
+      cameraFields: cameraFieldsOf(raw)
     };
   }
 
@@ -160,6 +250,48 @@ const RecordingDirector = (() => {
         if (Number.isFinite(number)) summary.push(`${label}: ${number}`);
       }
     }
+    return summary;
+  }
+
+  function formatCameraNumber(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '';
+    return String(Math.round(number * 100) / 100);
+  }
+
+  function localizedCameraValue(key, value, translate) {
+    const valueKey = CAMERA_VALUE_KEYS[key] && CAMERA_VALUE_KEYS[key][value];
+    return valueKey ? translate(valueKey) : value;
+  }
+
+  function cameraSummary(preset, fields = FALLBACK_CAMERA_FIELDS, translate = translateKey) {
+    const camera = normalizeCameraDraft(preset && preset.camera, fields);
+    if (!camera.mode) return [];
+    const summary = [];
+    const label = key => translate(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
+    const addValue = (key, value) =>
+      summary.push(`${label(key)}: ${localizedCameraValue(key, value, translate)}`);
+    addValue('mode', camera.mode);
+    if (camera.anchor) addValue('anchor', camera.anchor);
+    if (camera.target) addValue('target', camera.target);
+    if (Number.isFinite(Number(camera.durationSec))) {
+      summary.push(
+        `${label('durationSec')}: ${translate('recordingDirector.camera_seconds', {
+          value: formatCameraNumber(camera.durationSec)
+        })}`
+      );
+    }
+    if (Number.isFinite(Number(camera.fovStart)) || Number.isFinite(Number(camera.fovEnd))) {
+      const start = Number.isFinite(Number(camera.fovStart)) ? formatCameraNumber(camera.fovStart) : '—';
+      const end = Number.isFinite(Number(camera.fovEnd)) ? formatCameraNumber(camera.fovEnd) : '—';
+      summary.push(
+        `${translate('recordingDirector.camera_fov')}: ${translate('recordingDirector.camera_fov_range', {
+          start,
+          end
+        })}`
+      );
+    }
+    if (camera.easing) addValue('easing', camera.easing);
     return summary;
   }
 
@@ -249,6 +381,35 @@ const RecordingDirector = (() => {
     return effects;
   }
 
+  function normalizeCameraDraft(input, fields = FALLBACK_CAMERA_FIELDS) {
+    const source = input && typeof input === 'object' && !Array.isArray(input) ? input : null;
+    const specs = fields && typeof fields === 'object' ? fields : FALLBACK_CAMERA_FIELDS;
+    if (!source) return {};
+    const modeSpec = specs.mode;
+    const mode = typeof source.mode === 'string' ? source.mode.trim().toLowerCase() : '';
+    if (!modeSpec || !Array.isArray(modeSpec.values) || !modeSpec.values.includes(mode)) return {};
+    const camera = { mode };
+    for (const [key, spec] of Object.entries(specs)) {
+      if (key === 'mode' || !Object.prototype.hasOwnProperty.call(source, key) || !spec) continue;
+      const value = source[key];
+      if (value === undefined || value === null) continue;
+      if (spec.type === 'enum') {
+        if (typeof value === 'string') {
+          const normalized = value.trim().toLowerCase();
+          if (spec.values.includes(normalized)) camera[key] = normalized;
+        }
+      } else if (spec.type === 'number') {
+        const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+        if (Number.isFinite(number)) {
+          let clamped = Math.min(spec.max, Math.max(spec.min, number));
+          if (spec.integer) clamped = Math.round(clamped);
+          camera[key] = clamped;
+        }
+      }
+    }
+    return camera;
+  }
+
   function validateDraft(draft, { catalog = null, editingOriginalId = null } = {}) {
     const editingId = typeof editingOriginalId === 'string' && editingOriginalId ? normalizePresetId(editingOriginalId) : '';
     const id = editingId || normalizePresetId(draft && draft.id);
@@ -259,8 +420,10 @@ const RecordingDirector = (() => {
     if (!name) return { ok: false, errorKey: 'recordingDirector.preset_name_required' };
     const description = typeof (draft && draft.description) === 'string' ? draft.description.trim() : '';
     const effects = normalizeEffectsDraft(draft && draft.effects, fieldsOf(catalog));
+    const camera = normalizeCameraDraft(draft && draft.camera, cameraFieldsOf(catalog));
     const payload = { id, name: name.slice(0, 80), effects };
     if (description) payload.description = description.slice(0, 240);
+    if (Object.keys(camera).length) payload.camera = camera;
     return { ok: true, payload };
   }
 
@@ -384,7 +547,7 @@ const RecordingDirector = (() => {
   function startCreate() {
     const st = currentState();
     if (!st) return;
-    st.directorEditing = { mode: 'create', id: '', name: '', description: '', effects: {} };
+    st.directorEditing = { mode: 'create', id: '', name: '', description: '', effects: {}, camera: null };
     st.directorEditorError = '';
     st.directorSaving = false;
     repaint();
@@ -401,7 +564,8 @@ const RecordingDirector = (() => {
       id: preset.id,
       name: preset.name || presetName(preset),
       description: preset.description || presetDescription(preset),
-      effects: { ...(preset.effects || {}) }
+      effects: { ...(preset.effects || {}) },
+      camera: preset.camera && typeof preset.camera === 'object' ? { ...preset.camera } : null
     };
     st.directorEditorError = '';
     st.directorSaving = false;
@@ -809,6 +973,128 @@ const RecordingDirector = (() => {
       }
       return null;
     });
+    if (!Object.prototype.hasOwnProperty.call(draft, 'camera')) draft.camera = null;
+    const cameraFields = cameraFieldsOf(catalog);
+    if (draft.camera && typeof draft.camera !== 'object') draft.camera = null;
+    const cameraModeSpec = cameraFields.mode;
+    const cameraModes = cameraModeSpec && Array.isArray(cameraModeSpec.values) ? cameraModeSpec.values : [];
+    const cameraMode = draft.camera && typeof draft.camera.mode === 'string' ? draft.camera.mode : '';
+    const cameraModeSelect = makeSelect(
+      [
+        h('option', { value: '' }, trKey('recordingDirector.camera_none')),
+        ...cameraModes.map(value =>
+          h(
+            'option',
+            { value },
+            (CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? trKey(CAMERA_VALUE_KEYS.mode[value]) : value)
+          )
+        )
+      ],
+      cameraModes.includes(cameraMode) ? cameraMode : '',
+      {
+        class: 'director-select',
+        id: 'directorCameraMode',
+        'aria-label': trKey('recordingDirector.camera_mode'),
+        title: trKey('recordingDirector.camera_none_title'),
+        onchange: e => {
+          const value = e.target.value;
+          if (!value) draft.camera = null;
+          else {
+            const modeValue = cameraModes.includes(value) ? value : '';
+            if (!modeValue) return;
+            draft.camera = { ...(draft.camera && typeof draft.camera === 'object' ? draft.camera : {}), mode: modeValue };
+          }
+          repaint();
+        }
+      }
+    );
+    const cameraNodes = [
+      h(
+        'label',
+        { class: 'director-field' },
+        h('span', { class: 'director-field-label' }, trKey('recordingDirector.camera_mode')),
+        cameraModeSelect,
+        h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_mode_hint'))
+      )
+    ];
+    if (draft.camera && cameraModes.includes(draft.camera.mode)) {
+      for (const [key, spec] of Object.entries(cameraFields)) {
+        if (key === 'mode' || !spec || !spec.type) continue;
+        const label = trKey(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
+        if (spec.type === 'enum') {
+          const values = Array.isArray(spec.values) ? spec.values : [];
+          const options = [
+            h('option', { value: '' }, trKey('recordingDirector.option_default')),
+            ...values.map(value =>
+              h(
+                'option',
+                { value },
+                CAMERA_VALUE_KEYS[key] && CAMERA_VALUE_KEYS[key][value]
+                  ? trKey(CAMERA_VALUE_KEYS[key][value])
+                  : value
+              )
+            )
+          ];
+          const selected = typeof draft.camera[key] === 'string' ? draft.camera[key] : '';
+          const select = makeSelect(options, selected, {
+            class: 'director-select',
+            'aria-label': label,
+            title: label,
+            onchange: e => {
+              if (e.target.value) draft.camera[key] = e.target.value;
+              else delete draft.camera[key];
+            }
+          });
+          cameraNodes.push(
+            h('label', { class: 'director-field' }, h('span', { class: 'director-field-label' }, label), select)
+          );
+        } else if (spec.type === 'number') {
+          const input = h('input', {
+            type: 'number',
+            class: 'director-input',
+            min: spec.min,
+            max: spec.max,
+            step: CAMERA_STEPS[key] ?? (spec.integer ? 1 : 'any'),
+            inputmode: 'decimal',
+            'aria-label': label,
+            placeholder: trKey('recordingDirector.option_default'),
+            value: Number.isFinite(Number(draft.camera[key])) ? Number(draft.camera[key]) : '',
+            oninput: e => {
+              const raw = e.target.value.trim();
+              if (!raw) {
+                delete draft.camera[key];
+                return;
+              }
+              const number = Number(raw);
+              if (!Number.isFinite(number)) return;
+              let clamped = Math.min(spec.max, Math.max(spec.min, number));
+              if (spec.integer) clamped = Math.round(clamped);
+              draft.camera[key] = clamped;
+            },
+            onchange: e => {
+              const raw = e.target.value.trim();
+              if (!raw) {
+                delete draft.camera[key];
+                return;
+              }
+              const number = Number(raw);
+              if (!Number.isFinite(number)) {
+                e.target.value = '';
+                delete draft.camera[key];
+                return;
+              }
+              let clamped = Math.min(spec.max, Math.max(spec.min, number));
+              if (spec.integer) clamped = Math.round(clamped);
+              draft.camera[key] = clamped;
+              e.target.value = String(clamped);
+            }
+          });
+          cameraNodes.push(
+            h('label', { class: 'director-field' }, h('span', { class: 'director-field-label' }, label), input)
+          );
+        }
+      }
+    }
     const saving = !!st.directorSaving;
     return h(
       'section',
@@ -859,6 +1145,17 @@ const RecordingDirector = (() => {
       ),
       h(
         'div',
+        { class: 'director-camera-section' },
+        h(
+          'div',
+          { class: 'director-effects-head' },
+          h('span', { class: 'director-field-label' }, trKey('recordingDirector.editor_camera')),
+          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.editor_camera_hint'))
+        ),
+        h('div', { class: 'director-camera-grid' }, ...cameraNodes)
+      ),
+      h(
+        'div',
         { class: 'director-editor-actions' },
         h('button', { class: 'btn', type: 'button', disabled: saving, onclick: closeEditor }, trKey('common.cancel')),
         h(
@@ -875,6 +1172,11 @@ const RecordingDirector = (() => {
     const name = presetName(preset);
     const description = presetDescription(preset);
     const effects = effectSummary(preset, fieldsOf(catalog));
+    const cameraChips = cameraSummary(preset, cameraFieldsOf(catalog));
+    const allChips = [
+      ...cameraChips.map(text => ({ text, camera: true })),
+      ...effects.map(text => ({ text, camera: false }))
+    ];
     const isDefault = st.defaultPresetId === preset.id;
     const queueCount = st.queue && typeof st.queue.size === 'number' ? st.queue.size : 0;
     return h(
@@ -899,11 +1201,17 @@ const RecordingDirector = (() => {
         h('span', { class: 'director-preset-id' }, preset.id)
       ),
       h('p', { class: 'director-preset-desc' }, description || trKey('recordingDirector.no_description')),
-      effects.length
+      allChips.length
         ? h(
             'div',
             { class: 'director-effect-chips' },
-            ...effects.map(text => h('span', { class: 'director-effect-chip' }, text))
+            ...allChips.map(chip =>
+              h(
+                'span',
+                { class: `director-effect-chip${chip.camera ? ' director-camera-chip' : ''}` },
+                chip.text
+              )
+            )
           )
         : h('div', { class: 'director-effect-none' }, trKey('recordingDirector.no_extra_effects')),
       h(
@@ -1059,8 +1367,12 @@ const RecordingDirector = (() => {
   return {
     DEFAULT_PRESET_ID,
     FALLBACK_EFFECT_FIELDS,
+    FALLBACK_CAMERA_FIELDS,
     EFFECT_LABEL_KEYS,
     EFFECT_VALUE_KEYS,
+    CAMERA_LABEL_KEYS,
+    CAMERA_VALUE_KEYS,
+    CAMERA_STEPS,
     DIRECTOR_ICONS,
     normalizePresetId,
     queueKey,
@@ -1068,6 +1380,8 @@ const RecordingDirector = (() => {
     presetName,
     presetDescription,
     effectSummary,
+    cameraSummary,
+    normalizeCameraDraft,
     presetOptions,
     reconcileSelections,
     presetIdFor,

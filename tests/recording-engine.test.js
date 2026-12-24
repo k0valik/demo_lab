@@ -225,6 +225,148 @@ test('buildRecordingRequest passes resolved per-clip presets and defaults to pov
   assert.deepEqual(request.jobs[4].clips[0].preset, { id: 'stored-look', effects: { keys: true } });
 });
 
+function sampleAnchors(overrides = {}) {
+  return {
+    version: 1,
+    anchor: {
+      killTick: 1100,
+      attackerSteamid: '76561197991925227',
+      victimSteamid: '76561198000000000',
+      attackerSlot: 3,
+      victimSlot: 7,
+      killIndex: 0
+    },
+    round: { startTick: 640, freezeEndTick: 1280, endTick: 2600, nextStartTick: 3000 },
+    gameTimeOffset: 0.125,
+    stepTicks: 2,
+    players: [
+      {
+        steamid: '76561197991925227',
+        slot: 3,
+        role: 'pov',
+        samples: [[1100, 1.2, 3.4, 64, 90.5, -2.5, 1, 0]]
+      },
+      {
+        steamid: '76561198000000000',
+        slot: 7,
+        role: 'victim',
+        samples: [[1100, 10.2, 13.4, 64, 180.5, 2.5, 1, 0.5]]
+      }
+    ],
+    geometryPath: '/userdata/geometry/de_mirage.mesh',
+    ...overrides
+  };
+}
+
+test('buildRecordingRequest maps camera presets and cameraAnchors with the exact camelCase schema', () => {
+  const anchors = sampleAnchors();
+  const cameraJob = baseJob({
+    preset: 'death-orbit',
+    recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
+  });
+  const customCamera = baseJob({
+    preset: {
+      id: 'custom-cam',
+      effects: { slowmo: true },
+      camera: { mode: ' PAN ', anchor: 'victim-death', target: 'victim', panDeg: 999, rawXml: '<x/>' }
+    },
+    recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
+  });
+  const postZoom = baseJob({
+    preset: { id: 'post-cam', camera: { mode: 'post-zoom', fovStart: 90, fovEnd: 70 } },
+    recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
+  });
+  const noAnchors = baseJob({ preset: 'kill-zoom' });
+  const malformed = baseJob({
+    preset: 'killer-chase',
+    recordingMetadata: { clips: [{ cameraAnchors: { anchor: {}, round: {}, players: [] } }] }
+  });
+  const request = buildRecordingRequest({
+    jobs: [cameraJob, customCamera, postZoom, noAnchors, malformed],
+    settings: baseSettings(),
+    ctx: baseCtx()
+  });
+
+  const clipCamera = request.jobs[0].clips[0];
+  assert.equal(clipCamera.preset.id, 'death-orbit');
+  assert.deepEqual(clipCamera.preset.effects, {});
+  assert.equal(clipCamera.preset.camera.mode, 'orbit');
+  assert.equal(clipCamera.preset.camera.anchor, 'victim-death');
+  assert.deepEqual(clipCamera.cameraAnchors, anchors);
+  assert.deepEqual(Object.keys(clipCamera.cameraAnchors), [
+    'version',
+    'anchor',
+    'round',
+    'gameTimeOffset',
+    'stepTicks',
+    'players',
+    'geometryPath'
+  ]);
+  assert.deepEqual(Object.keys(clipCamera.cameraAnchors.anchor), [
+    'killTick',
+    'attackerSteamid',
+    'victimSteamid',
+    'attackerSlot',
+    'victimSlot',
+    'killIndex'
+  ]);
+  assert.deepEqual(Object.keys(clipCamera.cameraAnchors.round), [
+    'startTick',
+    'freezeEndTick',
+    'endTick',
+    'nextStartTick'
+  ]);
+  assert.deepEqual(Object.keys(clipCamera.cameraAnchors.players[0]), ['steamid', 'slot', 'role', 'samples']);
+
+  const clipCustom = request.jobs[1].clips[0];
+  assert.deepEqual(clipCustom.preset, {
+    id: 'custom-cam',
+    effects: { slowmo: true },
+    camera: { mode: 'pan', anchor: 'victim-death', target: 'victim', panDeg: 180 }
+  });
+  assert.deepEqual(clipCustom.cameraAnchors, anchors);
+
+  const clipPost = request.jobs[2].clips[0];
+  assert.deepEqual(clipPost.preset, {
+    id: 'post-cam',
+    effects: {},
+    camera: { mode: 'post-zoom', fovStart: 90, fovEnd: 70 }
+  });
+  assert.equal('cameraAnchors' in clipPost, false, 'post-zoom is post-only and needs no anchors');
+
+  const clipNoAnchors = request.jobs[3].clips[0];
+  assert.equal(clipNoAnchors.preset.camera.mode, 'zoom');
+  assert.equal('cameraAnchors' in clipNoAnchors, false, 'missing anchors stays absent for sidecar fallback');
+  const clipMalformed = request.jobs[4].clips[0];
+  assert.equal(clipMalformed.preset.camera.mode, 'chase');
+  assert.equal('cameraAnchors' in clipMalformed, false, 'malformed anchors are stripped');
+});
+
+test('buildRecordingRequest keeps POV-only/effects-only clips free of camera and anchor fields', () => {
+  const anchors = sampleAnchors();
+  const pov = baseJob({ recordingMetadata: { clips: [{ cameraAnchors: anchors }] } });
+  const effects = baseJob({
+    preset: 'frag-pop',
+    recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
+  });
+  const request = buildRecordingRequest({ jobs: [pov, effects], settings: baseSettings(), ctx: baseCtx() });
+  for (const clip of [request.jobs[0].clips[0], request.jobs[1].clips[0]]) {
+    assert.equal('cameraAnchors' in clip, false);
+    assert.equal('camera' in clip.preset, false);
+    assert.deepEqual(Object.keys(clip), [
+      'id',
+      'candidateId',
+      'round',
+      'startTick',
+      'endTick',
+      'killTicks',
+      'kills',
+      'preset'
+    ]);
+  }
+  assert.deepEqual(request.jobs[0].clips[0].preset, { id: 'pov-only', effects: {} });
+});
+
 test('buildRecordingRequest rejects missing segments and invalid timing', () => {
   const job = baseJob();
   job.highlight = { ...job.highlight, segments: [] };

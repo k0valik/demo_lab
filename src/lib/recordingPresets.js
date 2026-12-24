@@ -1,11 +1,12 @@
-// Declarative per-clip recording look presets. A preset is a small, versioned document with a
-// whitelisted `effects` bag (FragLight Fx/ClipSettings camelCase names), never raw HLAE console
-// commands. Built-ins are code-defined and localized through `nameKey`/`descriptionKey`; custom
-// presets live locally in `<userData>/camera-presets.json` (no schema migrations, ADR-0002).
+// Declarative per-clip recording look presets. A preset is a small, versioned document with
+// whitelisted `effects` and `camera` bags (FragLight Fx/ClipSettings and Slice 4 camera fields),
+// never raw HLAE console commands or XML. Built-ins are code-defined and localized through
+// `nameKey`/`descriptionKey`; custom presets live locally in `<userData>/camera-presets.json`
+// (no schema migrations, ADR-0002).
 const fs = require('fs');
 const path = require('path');
 
-const PRESET_VERSION = 1;
+const PRESET_VERSION = 2;
 const DEFAULT_PRESET_ID = 'pov-only';
 const PRESET_FILENAME = 'camera-presets.json';
 const MAX_ID_LENGTH = 64;
@@ -33,10 +34,38 @@ const EFFECT_FIELDS = Object.freeze({
   fov: Object.freeze({ type: 'number', min: 60, max: 120, integer: true })
 });
 
+// Slice 4A declarative camera whitelist (bounds/enums match the refined Slice 4 plan). A camera bag
+// requires a valid `mode`; missing/unknown modes drop the whole bag so the clip resolves to POV-only.
+const CAMERA_FIELDS = Object.freeze({
+  mode: Object.freeze({ type: 'enum', values: Object.freeze(['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']) }),
+  anchor: Object.freeze({
+    type: 'enum',
+    values: Object.freeze(['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn'])
+  }),
+  target: Object.freeze({ type: 'enum', values: Object.freeze(['victim', 'killer', 'pov-player', 'world']) }),
+  startDelaySec: Object.freeze({ type: 'number', min: 0, max: 1 }),
+  durationSec: Object.freeze({ type: 'number', min: 0.4, max: 3 }),
+  distance: Object.freeze({ type: 'number', min: 40, max: 250 }),
+  height: Object.freeze({ type: 'number', min: 0, max: 150 }),
+  orbitDeg: Object.freeze({ type: 'number', min: -180, max: 180 }),
+  yawOffsetDeg: Object.freeze({ type: 'number', min: -90, max: 90 }),
+  panDeg: Object.freeze({ type: 'number', min: 30, max: 180 }),
+  fovStart: Object.freeze({ type: 'number', min: 40, max: 110 }),
+  fovEnd: Object.freeze({ type: 'number', min: 40, max: 110 }),
+  easing: Object.freeze({ type: 'enum', values: Object.freeze(['linear', 'ease-in', 'ease-out', 'ease-in-out']) }),
+  speed: Object.freeze({ type: 'number', min: 0.25, max: 1 }),
+  pushIn: Object.freeze({ type: 'number', min: 0.7, max: 1 })
+});
+
 const EFFECT_KEYS = Object.freeze(Object.keys(EFFECT_FIELDS));
+const CAMERA_KEYS = Object.freeze(Object.keys(CAMERA_FIELDS));
 const HUD_MODES = EFFECT_FIELDS.hud.values;
 const FLASH_COLORS = EFFECT_FIELDS.flashColor.values;
 const VOICE_MODES = EFFECT_FIELDS.voice.values;
+const CAMERA_MODES = CAMERA_FIELDS.mode.values;
+const CAMERA_ANCHORS = CAMERA_FIELDS.anchor.values;
+const CAMERA_TARGETS = CAMERA_FIELDS.target.values;
+const EASINGS = CAMERA_FIELDS.easing.values;
 
 function presetError(code, message) {
   const error = new Error(message);
@@ -65,11 +94,22 @@ function normalizeText(value, maxLength) {
   return value.trim().slice(0, maxLength);
 }
 
-function normalizeVersion(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return PRESET_VERSION;
-  const version = Math.trunc(number);
-  return version >= 1 && version <= 999 ? version : PRESET_VERSION;
+function normalizeFieldValue(spec, value) {
+  if (value === undefined || value === null || !spec) return undefined;
+  if (spec.type === 'boolean') return typeof value === 'boolean' ? value : undefined;
+  if (spec.type === 'enum') {
+    if (typeof value !== 'string') return undefined;
+    const normalized = value.trim().toLowerCase();
+    return spec.values.includes(normalized) ? normalized : undefined;
+  }
+  if (spec.type === 'number') {
+    const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+    if (!Number.isFinite(number)) return undefined;
+    let clamped = Math.min(spec.max, Math.max(spec.min, number));
+    if (spec.integer) clamped = Math.round(clamped);
+    return clamped;
+  }
+  return undefined;
 }
 
 function normalizeEffects(input) {
@@ -77,61 +117,167 @@ function normalizeEffects(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return effects;
   for (const key of EFFECT_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
-    const value = input[key];
-    if (value === undefined || value === null) continue;
-    const spec = EFFECT_FIELDS[key];
-    if (spec.type === 'boolean') {
-      if (typeof value === 'boolean') effects[key] = value;
-    } else if (spec.type === 'enum') {
-      if (typeof value === 'string') {
-        const normalized = value.trim().toLowerCase();
-        if (spec.values.includes(normalized)) effects[key] = normalized;
-      }
-    } else if (spec.type === 'number') {
-      const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
-      if (Number.isFinite(number)) {
-        let clamped = Math.min(spec.max, Math.max(spec.min, number));
-        if (spec.integer) clamped = Math.round(clamped);
-        effects[key] = clamped;
-      }
-    }
+    const normalized = normalizeFieldValue(EFFECT_FIELDS[key], input[key]);
+    if (normalized !== undefined) effects[key] = normalized;
   }
   return effects;
 }
 
+// Unknown keys, raw XML/commands and invalid values are dropped deterministically; bounded numbers
+// are clamped and enums lowercased. Missing/invalid `mode` drops the camera bag (POV-only).
+function normalizeCamera(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const mode = normalizeFieldValue(CAMERA_FIELDS.mode, input.mode);
+  if (!mode) return {};
+  const camera = { mode };
+  for (const key of CAMERA_KEYS) {
+    if (key === 'mode' || !Object.prototype.hasOwnProperty.call(input, key)) continue;
+    const normalized = normalizeFieldValue(CAMERA_FIELDS[key], input[key]);
+    if (normalized !== undefined) camera[key] = normalized;
+  }
+  return camera;
+}
+
+function cameraOfPreset(preset) {
+  if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return null;
+  const camera = normalizeCamera(preset.camera);
+  return Object.keys(camera).length ? camera : null;
+}
+
 const BUILTIN_DEFS = [
-  ['pov-only', 'recordingPresets.pov_only_name', 'recordingPresets.pov_only_desc', {}],
+  ['pov-only', 'recordingPresets.pov_only_name', 'recordingPresets.pov_only_desc', {}, null],
   [
     'victim-pov',
     'recordingPresets.victim_pov_name',
     'recordingPresets.victim_pov_desc',
-    { camVictim: true, replayMark: true }
+    { camVictim: true, replayMark: true },
+    null
   ],
   [
     'frag-pop',
     'recordingPresets.frag_pop_name',
     'recordingPresets.frag_pop_desc',
-    { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true }
+    { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true },
+    null
   ],
-  ['clean-killfeed', 'recordingPresets.clean_killfeed_name', 'recordingPresets.clean_killfeed_desc', { hud: 'killfeed' }],
+  ['clean-killfeed', 'recordingPresets.clean_killfeed_name', 'recordingPresets.clean_killfeed_desc', { hud: 'killfeed' }, null],
   [
     'match-hud',
     'recordingPresets.match_hud_name',
     'recordingPresets.match_hud_desc',
-    { damage: true, hud: 'match', keys: true }
+    { damage: true, hud: 'match', keys: true },
+    null
+  ],
+  [
+    'death-orbit',
+    'recordingPresets.death_orbit_name',
+    'recordingPresets.death_orbit_desc',
+    {},
+    {
+      mode: 'orbit',
+      anchor: 'victim-death',
+      target: 'victim',
+      startDelaySec: 0.15,
+      durationSec: 1.4,
+      distance: 140,
+      height: 50,
+      orbitDeg: 120,
+      fovStart: 90,
+      fovEnd: 70,
+      easing: 'ease-out'
+    }
+  ],
+  [
+    'death-pan',
+    'recordingPresets.death_pan_name',
+    'recordingPresets.death_pan_desc',
+    {},
+    {
+      mode: 'pan',
+      anchor: 'victim-death',
+      target: 'victim',
+      startDelaySec: 0.1,
+      durationSec: 1.2,
+      distance: 120,
+      height: 45,
+      yawOffsetDeg: 0,
+      panDeg: 120,
+      fovStart: 90,
+      fovEnd: 80,
+      easing: 'ease-in-out'
+    }
+  ],
+  [
+    'kill-zoom',
+    'recordingPresets.kill_zoom_name',
+    'recordingPresets.kill_zoom_desc',
+    {},
+    {
+      mode: 'zoom',
+      anchor: 'last-kill',
+      target: 'victim',
+      startDelaySec: 0.05,
+      durationSec: 0.9,
+      distance: 110,
+      height: 40,
+      fovStart: 90,
+      fovEnd: 55,
+      easing: 'ease-out'
+    }
+  ],
+  [
+    'static-angle',
+    'recordingPresets.static_angle_name',
+    'recordingPresets.static_angle_desc',
+    {},
+    {
+      mode: 'static',
+      anchor: 'victim-death',
+      target: 'victim',
+      startDelaySec: 0.1,
+      durationSec: 1.5,
+      distance: 160,
+      height: 70,
+      yawOffsetDeg: -30,
+      fovStart: 85,
+      fovEnd: 85,
+      easing: 'linear'
+    }
+  ],
+  [
+    'killer-chase',
+    'recordingPresets.killer_chase_name',
+    'recordingPresets.killer_chase_desc',
+    {},
+    {
+      mode: 'chase',
+      anchor: 'last-kill',
+      target: 'killer',
+      startDelaySec: 0.1,
+      durationSec: 1.5,
+      distance: 120,
+      height: 55,
+      fovStart: 90,
+      fovEnd: 80,
+      easing: 'ease-in-out',
+      speed: 0.8
+    }
   ]
 ];
 
 const BUILTIN_PRESETS = Object.freeze(
-  BUILTIN_DEFS.map(([id, nameKey, descriptionKey, effects]) =>
-    Object.freeze({
+  BUILTIN_DEFS.map(([id, nameKey, descriptionKey, effects, camera]) => {
+    const preset = {
       id,
       version: PRESET_VERSION,
       nameKey,
       descriptionKey,
       effects: Object.freeze(normalizeEffects(effects))
-    })
-  )
+    };
+    const normalizedCamera = normalizeCamera(camera);
+    if (Object.keys(normalizedCamera).length) preset.camera = Object.freeze(normalizedCamera);
+    return Object.freeze(preset);
+  })
 );
 
 const BUILTIN_MAP = Object.freeze(Object.fromEntries(BUILTIN_PRESETS.map(preset => [preset.id, preset])));
@@ -171,8 +317,9 @@ function normalizePreset(input, { customPresets = [] } = {}) {
 
   const id = normalizeId(input.id, DEFAULT_PRESET_ID);
   const hasEffects = Object.prototype.hasOwnProperty.call(input, 'effects') && input.effects !== undefined && input.effects !== null;
+  const hasCamera = Object.prototype.hasOwnProperty.call(input, 'camera') && input.camera !== undefined && input.camera !== null;
   const builtin = BUILTIN_MAP[id];
-  if (builtin && !hasEffects) return clonePreset(builtin);
+  if (builtin && !hasEffects && !hasCamera) return clonePreset(builtin);
   const catalog = catalogEntryFor(id, customPresets);
 
   const nameKey = normalizeText(
@@ -189,13 +336,17 @@ function normalizePreset(input, { customPresets = [] } = {}) {
     MAX_DESCRIPTION_LENGTH
   );
   const effects = normalizeEffects(input.effects !== undefined ? input.effects : catalog?.effects);
+  const camera = normalizeCamera(input.camera !== undefined ? input.camera : catalog?.camera);
 
-  const preset = { id, version: normalizeVersion(input.version) };
+  // Normalized presets are always the current schema version; version-1 effects-only documents are
+  // accepted as input and normalize to version 2 without a migration layer (ADR-0002).
+  const preset = { id, version: PRESET_VERSION };
   if (nameKey) preset.nameKey = nameKey;
   if (descriptionKey) preset.descriptionKey = descriptionKey;
   if (name) preset.name = name;
   if (description) preset.description = description;
   preset.effects = effects;
+  if (Object.keys(camera).length) preset.camera = camera;
   return preset;
 }
 
@@ -216,7 +367,11 @@ function resolvePreset(idOrObject, { customPresets = [] } = {}) {
     Object.prototype.hasOwnProperty.call(idOrObject, 'effects') &&
     idOrObject.effects !== undefined &&
     idOrObject.effects !== null;
-  if (!hasEffects) {
+  const hasCamera =
+    Object.prototype.hasOwnProperty.call(idOrObject, 'camera') &&
+    idOrObject.camera !== undefined &&
+    idOrObject.camera !== null;
+  if (!hasEffects && !hasCamera) {
     const id = normalizeId(idOrObject.id, '');
     if (id) {
       const builtin = BUILTIN_MAP[id];
@@ -339,12 +494,20 @@ module.exports = {
   PRESET_FILENAME,
   EFFECT_FIELDS,
   EFFECT_KEYS,
+  CAMERA_FIELDS,
+  CAMERA_KEYS,
   HUD_MODES,
   FLASH_COLORS,
   VOICE_MODES,
+  CAMERA_MODES,
+  CAMERA_ANCHORS,
+  CAMERA_TARGETS,
+  EASINGS,
   BUILTIN_PRESETS,
   normalizeId,
   normalizeEffects,
+  normalizeCamera,
+  cameraOfPreset,
   normalizePreset,
   resolvePreset,
   presetRefOf,

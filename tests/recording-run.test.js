@@ -156,7 +156,7 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
       assert.equal(clip.height, 720);
       assert.equal(clip.fps, 30);
       assert.equal(clip.presetId, 'pov-only');
-      assert.equal(clip.presetVersion, 1);
+      assert.equal(clip.presetVersion, 2);
       assert.deepEqual(clip.presetEffects, {});
     }
     assert.equal(fs.readFileSync(clips[0].file, 'utf8'), 'part:job-1:clip-1-1+part:job-1:clip-1-2');
@@ -229,10 +229,94 @@ test('runRecording passes presets to the sidecar request and keeps them in clip 
       effects: { slowmo: true, flashColor: 'gold' }
     });
     assert.equal(clips[0].presetId, 'frag-pop');
-    assert.equal(clips[0].presetVersion, 1);
+    assert.equal(clips[0].presetVersion, 2);
     assert.deepEqual(clips[0].presetEffects, { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true });
     assert.equal(clips[1].presetId, 'my-look');
     assert.deepEqual(clips[1].presetEffects, { slowmo: true, flashColor: 'gold' });
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording persists presetCamera and sidecar camera metadata as cameraPlan', async () => {
+  const setup = setupEnv('happy');
+  const cameraPlan = {
+    mode: 'orbit',
+    anchorTick: 1100,
+    target: 'victim',
+    window: { startTick: 1000, endTick: 1300 },
+    fov: { start: 90, end: 70 },
+    distance: 140,
+    height: 50,
+    orbitDeg: 120,
+    easing: 'ease-out',
+    speed: 1,
+    takeMode: 'insert',
+    fallback: false,
+    geometryUsed: false,
+    planHash: 'abc123',
+    warnings: []
+  };
+  setup.paths.engineEnv = { ...setup.paths.engineEnv, FAKE_ENGINE_CAMERA: JSON.stringify(cameraPlan) };
+  try {
+    const job = makeJob({
+      preset: 'death-orbit',
+      highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] }
+    });
+    const controller = runRecording({
+      jobs: [job],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.equal(request.jobs[0].clips[0].preset.camera.mode, 'orbit');
+    assert.equal('cameraAnchors' in request.jobs[0].clips[0], false);
+    assert.equal(clips.length, 1);
+    assert.equal(clips[0].presetId, 'death-orbit');
+    assert.equal(clips[0].presetVersion, 2);
+    assert.equal(clips[0].presetCamera.mode, 'orbit');
+    assert.equal(clips[0].presetCamera.anchor, 'victim-death');
+    assert.deepEqual(clips[0].cameraPlan, cameraPlan);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording tolerates a sidecar result without camera metadata', async () => {
+  const setup = setupEnv('happy');
+  try {
+    const job = makeJob({
+      preset: 'death-orbit',
+      highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] }
+    });
+    const controller = runRecording({
+      jobs: [job],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 1);
+    assert.equal(clips[0].presetCamera.mode, 'orbit');
+    assert.equal(clips[0].cameraPlan, null);
+    // POV-only/effects-only library entries keep null camera metadata without failing finalize.
+    const part = path.join(setup.root, 'pov-part.mp4');
+    fs.writeFileSync(part, 'pov-part');
+    const clip = await finalizeJob({
+      job: makeJob({ highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] } }),
+      partFiles: [part],
+      settings: setup.settings,
+      emit: () => {},
+      ffmpeg: setup.ffmpeg
+    });
+    assert.equal(clip.presetCamera, null);
+    assert.equal(clip.cameraPlan, null);
   } finally {
     setup.cleanup();
   }

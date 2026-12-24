@@ -6,7 +6,7 @@ const path = require('path');
 const ffmpegDefault = require('./ffmpeg');
 const { clipKills } = require('./share');
 const { RecordingEngineClient, buildRecordingRequest, resolveEnginePathInfo } = require('./recordingEngine');
-const { resolveJobPreset, readCustomPresets } = require('./recordingPresets');
+const { resolveJobPreset, readCustomPresets, cameraOfPreset } = require('./recordingPresets');
 
 class Cancelled extends Error {
   constructor(message = 'Cancelled') {
@@ -36,11 +36,14 @@ function movePath(src, dest) {
   }
 }
 
-async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffmpeg = ffmpegDefault, preset = null }) {
+async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffmpeg = ffmpegDefault, preset = null, camera = null }) {
   const out = settings.outputDir;
   if (!out) throw new Error('Output folder is not set.');
   if (!Array.isArray(partFiles) || !partFiles.length) throw new Error('No rendered clip parts were provided.');
   const resolvedPreset = preset || resolveJobPreset(job);
+  const presetCamera = cameraOfPreset(resolvedPreset);
+  const cameraPlan =
+    camera && typeof camera === 'object' && !Array.isArray(camera) ? JSON.parse(JSON.stringify(camera)) : null;
   fs.mkdirSync(out, { recursive: true });
   const h = job.highlight || {};
   const date = new Date(job.demoDate).toISOString().slice(0, 10);
@@ -126,6 +129,8 @@ async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffm
     presetId: resolvedPreset.id,
     presetVersion: resolvedPreset.version,
     presetEffects: { ...resolvedPreset.effects },
+    presetCamera,
+    cameraPlan,
     matchDate: job.demoDate,
     duration: info.duration ?? h.duration,
     createdAt: Date.now(),
@@ -382,12 +387,15 @@ class RecordingRun {
       for (let i = 0; i < mapped.length; i++) {
         if (this.cancelled) throw new Cancelled('Cancelled');
         const { job, parts, preset } = mapped[i];
+        const sidecarCamera =
+          parts.map(part => part.camera).find(item => item && typeof item === 'object' && !Array.isArray(item)) || null;
         this.emit({ step: `Processing clip ${i + 1}/${mapped.length}…`, progress: 0.99 });
         clips.push(
           await finalizeJob({
             job,
             partFiles: parts.map(part => part.file),
             preset,
+            camera: sidecarCamera,
             settings: this.settings,
             emit: update => this.emit(update),
             ffmpeg: this.ffmpeg

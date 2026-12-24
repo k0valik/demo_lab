@@ -29,6 +29,7 @@ const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
 const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
+const { readCustomPresets } = require('./lib/recordingPresets');
 const { demoRef } = require('./lib/demoRef');
 const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
@@ -2471,6 +2472,8 @@ function registerIpc() {
 
     const clipTiming = ClipTiming.normalize(opts.clipTiming ?? s().clipTiming);
     log(`record: clip timing ${clipTiming.beforeSec}s before / ${clipTiming.afterSec}s after`);
+    const customPresets = readCustomPresets({ dir: app.getPath('userData') });
+    const cachedGeometryDir = path.join(app.getPath('userData'), 'geometry');
     const jobs = [];
     for (const it of items) {
       const preset =
@@ -2495,7 +2498,9 @@ function registerIpc() {
         clipTiming,
         preset,
         demoId,
-        demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath))
+        demoDate: matchDate(it.demoPath, fs.statSync(it.demoPath)),
+        customPresets,
+        geometryDir: cachedGeometryDir
       });
       log(
         `record: POV target ${player.name || '?'} (${player.steamid || '?'})` +
@@ -2514,7 +2519,8 @@ function registerIpc() {
         ffmpegPath: ffmpegFound,
         hlaeDir: hlaeDir(),
         resourcesPath: process.resourcesPath,
-        presetDir: app.getPath('userData')
+        presetDir: app.getPath('userData'),
+        customPresets
       }
     });
     const r = recorder;

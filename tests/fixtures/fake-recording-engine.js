@@ -30,11 +30,19 @@ function partsFor(request) {
   fs.mkdirSync(dir, { recursive: true });
   const clips = [];
   let index = 0;
+  let camera = null;
+  if (process.env.FAKE_ENGINE_CAMERA) {
+    try {
+      camera = JSON.parse(process.env.FAKE_ENGINE_CAMERA);
+    } catch {}
+  }
   for (const job of request.jobs || []) {
     for (const clip of job.clips || []) {
       const file = path.join(dir, `part_${index}.mp4`);
       fs.writeFileSync(file, `part:${job.id}:${clip.id}`);
-      clips.push({ jobId: job.id, clipId: clip.id, index, file });
+      const result = { jobId: job.id, clipId: clip.id, index, file };
+      if (camera) result.camera = camera;
+      clips.push(result);
       index++;
     }
   }

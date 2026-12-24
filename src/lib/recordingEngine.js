@@ -6,7 +6,8 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { StringDecoder } = require('string_decoder');
 const { normalizeSlot, safeConsoleName, accountIdOf, accountIdNumber } = require('./playerIdentity');
-const { resolveJobPreset } = require('./recordingPresets');
+const { resolveJobPreset, cameraOfPreset } = require('./recordingPresets');
+const { needsCameraAnchors, normalizeCameraAnchors } = require('./recordingAnchors');
 
 const ENGINE_NAME = 'fraglight-engine';
 
@@ -259,6 +260,9 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
       const segKills = hKills.filter(({ kill }) => kill.tick >= startTick && kill.tick <= endTick);
       const killTicks = [...new Set(segKills.map(({ kill }) => kill.tick))].sort((a, b) => a - b);
       const clipId = multi ? `clip-${jobIndex + 1}-${segIndex + 1}` : `clip-${jobIndex + 1}`;
+      const presetCamera = cameraOfPreset(resolvedPreset);
+      const clipPreset = { id: resolvedPreset.id, effects: { ...resolvedPreset.effects } };
+      if (presetCamera) clipPreset.camera = presetCamera;
       const clip = {
         id: clipId,
         candidateId: highlight.candidateId ?? highlight.id ?? null,
@@ -267,7 +271,7 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
         endTick,
         killTicks,
         kills: segKills.map(({ kill, index }) => killMetadata(kill, victimSlotFor(kill, index))),
-        preset: { id: resolvedPreset.id, effects: { ...resolvedPreset.effects } }
+        preset: clipPreset
       };
       const clipMeta = metaClips[segIndex] && typeof metaClips[segIndex] === 'object' ? metaClips[segIndex] : null;
       if (clipMeta) {
@@ -282,6 +286,10 @@ function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
         if (nextStart !== null) clip.nextStart = nextStart;
         const tailSecs = tickValue(clipMeta.tailSecs);
         if (tailSecs !== null) clip.tailSecs = Math.min(12, Math.max(1, tailSecs));
+        if (presetCamera && needsCameraAnchors({ camera: presetCamera }) && clipMeta.cameraAnchors) {
+          const anchors = normalizeCameraAnchors(clipMeta.cameraAnchors);
+          if (anchors) clip.cameraAnchors = anchors;
+        }
       }
       return clip;
     });

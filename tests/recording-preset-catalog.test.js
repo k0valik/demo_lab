@@ -21,17 +21,25 @@ test('preset catalog lists normalized built-ins, custom ids and whitelist metada
       catalog.presets.map(preset => preset.id),
       presets.BUILTIN_PRESETS.map(preset => preset.id)
     );
-    assert.deepEqual(catalog.builtinIds, ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud']);
+    assert.deepEqual(
+      catalog.builtinIds,
+      ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud', 'death-orbit', 'death-pan', 'kill-zoom', 'static-angle', 'killer-chase']
+    );
     assert.deepEqual(catalog.customIds, []);
     assert.equal(catalog.defaultPresetId, 'pov-only');
     assert.deepEqual(Object.keys(catalog.effectFields), Object.keys(presets.EFFECT_FIELDS));
+    assert.deepEqual(Object.keys(catalog.cameraFields), Object.keys(presets.CAMERA_FIELDS));
     assert.deepEqual(catalog.effectFields.hud.values, presets.HUD_MODES);
-    assert.deepEqual(catalog.effectFields.flashColor.values, presets.FLASH_COLORS);
-    assert.deepEqual(catalog.effectFields.voice.values, presets.VOICE_MODES);
-    assert.deepEqual(catalog.effectFields.fov, { type: 'number', min: 60, max: 120, integer: true });
+    assert.deepEqual(catalog.cameraFields.mode.values, presets.CAMERA_MODES);
+    assert.deepEqual(catalog.cameraFields.anchor.values, presets.CAMERA_ANCHORS);
+    assert.deepEqual(catalog.cameraFields.target.values, presets.CAMERA_TARGETS);
+    assert.deepEqual(catalog.cameraFields.easing.values, presets.EASINGS);
+    assert.deepEqual(catalog.cameraFields.durationSec, { type: 'number', min: 0.4, max: 3 });
     // The returned metadata is a copy suitable for IPC structured cloning.
     catalog.effectFields.fov.min = 1;
+    catalog.cameraFields.durationSec.max = 99;
     assert.equal(presets.EFFECT_FIELDS.fov.min, 60);
+    assert.equal(presets.CAMERA_FIELDS.durationSec.max, 3);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -45,16 +53,18 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
         id: ' My Look! ',
         name: ' My Look ',
         description: ' Custom description ',
-        effects: { slowmo: true, flashColor: 'GOLD', fov: 999, unknown: 'ignored', consoleCommands: ['quit'] }
+        effects: { slowmo: true, flashColor: 'GOLD', fov: 999, unknown: 'ignored', consoleCommands: ['quit'] },
+        camera: { mode: 'ORBIT', anchor: 'victim-death', target: 'victim', distance: 999, rawXml: '<x/>' }
       },
       { dir }
     );
     assert.deepEqual(saved, {
       id: 'my-look',
-      version: 1,
+      version: 2,
       name: 'My Look',
       description: 'Custom description',
-      effects: { slowmo: true, flashColor: 'gold', fov: 120 }
+      effects: { slowmo: true, flashColor: 'gold', fov: 120 },
+      camera: { mode: 'orbit', anchor: 'victim-death', target: 'victim', distance: 250 }
     });
     assert.deepEqual(presets.readCustomPresets({ dir }), [saved]);
 
@@ -68,7 +78,7 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
     );
     assert.deepEqual(updated, {
       id: 'my-look',
-      version: 1,
+      version: 2,
       name: 'Renamed',
       effects: { slowmo: false, hud: 'killfeed', fov: 60 }
     });
@@ -173,7 +183,19 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
 
     const listed = await ipc['presets:list'](null);
     assert.equal(listed.ok, true);
-    assert.deepEqual(listed.value.builtinIds, ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud']);
+    assert.deepEqual(listed.value.builtinIds, [
+      'pov-only',
+      'victim-pov',
+      'frag-pop',
+      'clean-killfeed',
+      'match-hud',
+      'death-orbit',
+      'death-pan',
+      'kill-zoom',
+      'static-angle',
+      'killer-chase'
+    ]);
+    assert.deepEqual(Object.keys(listed.value.cameraFields), Object.keys(presets.CAMERA_FIELDS));
 
     const saved = await ipc['presets:save'](null, {
       id: 'ipc-look',
@@ -183,7 +205,7 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
     assert.equal(saved.ok, true);
     assert.deepEqual(saved.value, {
       id: 'ipc-look',
-      version: 1,
+      version: 2,
       name: 'IPC Look',
       effects: { damage: true, hud: 'match', fov: 120 }
     });

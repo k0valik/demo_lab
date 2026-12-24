@@ -19644,6 +19644,25 @@ table.sb {
 .director-effects-grid .director-select {
   width: 100%;
 }
+.director-camera-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.director-camera-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.director-camera-grid .director-select {
+  width: 100%;
+}
+.director-camera-chip {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line-soft));
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--panel-3));
+}
 .director-editor-actions {
   display: flex;
   justify-content: flex-end;
