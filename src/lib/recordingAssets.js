@@ -123,7 +123,7 @@ function resolveHlaeDir({
   isInstalled = defaultHlaeInstalled
 } = {}) {
   const override = String(settings?.hlae?.path || '').trim();
-  if (override) return override;
+  if (override) return path.resolve(override);
   const candidates = [];
   const add = dir => {
     if (!dir) return;
