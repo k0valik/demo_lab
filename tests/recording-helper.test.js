@@ -620,28 +620,29 @@ test('resolveRecordingHelper checks explicit settings/env, packaged resources an
 });
 
 test('resolveRecordingHelper uses exists injection and never needs network or PATH', () => {
+  const helperDir = path.resolve('/helper');
   const existing = new Set([
-    path.join('/helper', 'node.exe'),
-    path.join('/helper', 'scripts', 'hud.cjs'),
-    path.join('/helper', 'node_modules', '@laihoe', 'demoparser2', 'index.js'),
-    path.join('/helper', 'node_modules', '@laihoe', 'demoparser2', 'package.json'),
-    path.join('/helper', 'node_modules', '@laihoe', 'demoparser2-win32-x64-msvc', 'demoparser2.win32-x64-msvc.node'),
-    path.join('/helper', 'node_modules', '@laihoe', 'demoparser2-win32-x64-msvc', 'package.json')
+    path.join(helperDir, 'node.exe'),
+    path.join(helperDir, 'scripts', 'hud.cjs'),
+    path.join(helperDir, 'node_modules', '@laihoe', 'demoparser2', 'index.js'),
+    path.join(helperDir, 'node_modules', '@laihoe', 'demoparser2', 'package.json'),
+    path.join(helperDir, 'node_modules', '@laihoe', 'demoparser2-win32-x64-msvc', 'demoparser2.win32-x64-msvc.node'),
+    path.join(helperDir, 'node_modules', '@laihoe', 'demoparser2-win32-x64-msvc', 'package.json')
   ]);
   const checkedPaths = [];
   const helper = resolveRecordingHelper({
-    settings: { recordingHelperPath: '/helper' },
+    settings: { recordingHelperPath: helperDir },
     env: {},
-    resourcesPath: '/resources',
-    repoRoot: '/repo',
+    resourcesPath: path.resolve('/resources'),
+    repoRoot: path.resolve('/repo'),
     platform: 'win32',
     exists: file => {
       checkedPaths.push(file);
       return existing.has(file);
     }
   });
-  assert.equal(helper.nodePath, path.join('/helper', 'node.exe'));
-  assert.equal(helper.parserDir, '/helper');
+  assert.equal(helper.nodePath, path.join(helperDir, 'node.exe'));
+  assert.equal(helper.parserDir, helperDir);
   assert.equal(helper.source, 'settings.recordingHelperPath');
-  assert(checkedPaths.every(file => file.startsWith('/helper')));
+  assert(checkedPaths.every(file => file.startsWith(helperDir)));
 });

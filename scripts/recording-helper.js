@@ -39,7 +39,8 @@ const LICENSE_SOURCES = {
   fraglight: path.join('vendor', 'fraglight', 'LICENSE')
 };
 const SHA256_RE = /^[0-9a-f]{64}$/;
-const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const sha256Buffer = buf => crypto.createHash('sha256').update(buf).digest('hex');
+const sha256 = file => sha256Buffer(fs.readFileSync(file));
 
 function defaultRunGit(args) {
   return execFileSync('git', args, {
@@ -280,7 +281,9 @@ async function stageRecordingHelper({
   verifyForkCheckout({ forkDir: fork, pin: fraglightPin, runGit });
 
   const hudSource = requireFile(fromRel(fork, helperPin.hudSource), `FragLight ${helperPin.hudSource}`);
-  const hudDigest = sha256(hudSource);
+  // Normalize CRLF so the pinned hash is identical on Windows and Linux checkouts.
+  const hudContent = Buffer.from(fs.readFileSync(hudSource, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
+  const hudDigest = sha256Buffer(hudContent);
   if (hudDigest !== helperPin.hudSha256) {
     throw new Error(
       `FragLight ${helperPin.hudSource} checksum is ${hudDigest}, expected vendor/recording-helper/PIN.json hudSha256 ${helperPin.hudSha256}. Update the helper pin explicitly when bumping the FragLight pin.`
@@ -300,7 +303,7 @@ async function stageRecordingHelper({
   }
   const licenseSources = {};
   for (const [key, rel] of Object.entries(LICENSE_SOURCES)) {
-    licenseSources[key] = requireFile(path.join(root, rel), `${rel} license`);
+    licenseSources[key] = requireFile(path.join(root, rel), `${toPosix(rel)} license`);
   }
 
   const node = await resolveStageNode({ repoRoot: root, platform, nodePin, env, nodeExe, ensureNode, log });
@@ -315,7 +318,7 @@ async function stageRecordingHelper({
 
   const hudDest = fromRel(destDir, layout.hudFile);
   fs.mkdirSync(path.dirname(hudDest), { recursive: true });
-  fs.copyFileSync(hudSource, hudDest);
+  fs.writeFileSync(hudDest, hudContent);
 
   const parserDest = fromRel(destDir, layout.parserBinary);
   fs.mkdirSync(path.dirname(parserDest), { recursive: true });
