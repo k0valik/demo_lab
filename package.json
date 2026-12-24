@@ -12,6 +12,7 @@
     "release": "node scripts/release.js",
     "test": "node scripts/test.js",
     "screenshots": "node scripts/screenshots.js",
+    "screenshots:recording": "node scripts/screenshots-recording.js",
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

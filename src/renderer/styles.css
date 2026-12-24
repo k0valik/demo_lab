@@ -19566,6 +19566,10 @@ table.sb {
 .director-modal-error {
   margin: 0;
 }
+.director-editor-error.hidden,
+.director-modal-error.hidden {
+  display: none;
+}
 .director-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
