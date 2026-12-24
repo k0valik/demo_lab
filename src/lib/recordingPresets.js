@@ -37,7 +37,7 @@ const EFFECT_FIELDS = Object.freeze({
 // Slice 4A declarative camera whitelist (bounds/enums match the refined Slice 4 plan). A camera bag
 // requires a valid `mode`; missing/unknown modes drop the whole bag so the clip resolves to POV-only.
 const CAMERA_FIELDS = Object.freeze({
-  mode: Object.freeze({ type: 'enum', values: Object.freeze(['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']) }),
+  mode: Object.freeze({ type: 'enum', values: Object.freeze(['orbit', 'pan', 'zoom', 'static', 'chase']) }),
   anchor: Object.freeze({
     type: 'enum',
     values: Object.freeze(['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn'])

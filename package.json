@@ -81,7 +81,8 @@
           "filter": [
             "ffmpeg.exe",
             "*.dll",
-            "LICENSE.txt"
+            "LICENSE.txt",
+            "clipforge_version.txt"
           ]
         },
         {
@@ -140,7 +141,8 @@
           "to": "ffmpeg",
           "filter": [
             "ffmpeg",
-            "LICENSE.txt"
+            "LICENSE.txt",
+            "clipforge_version.txt"
           ]
         },
         {

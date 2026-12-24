@@ -155,11 +155,23 @@ class RecordingRun {
     this.cancelled = false;
     this.runId = null;
     this.workDir = null;
+    this.preservedWorkDir = null;
+    this.failures = [];
   }
 
   cancel() {
     this.cancelled = true;
     this._sendCancel();
+  }
+
+  // Explicit discard of a partially failed run's preserved work directory (parts/raw takes).
+  discard() {
+    const dir = this.preservedWorkDir || this.workDir;
+    if (!dir) return false;
+    this._cleanupWorkDir(dir, false);
+    if (this.preservedWorkDir === dir) this.preservedWorkDir = null;
+    if (this.workDir === dir) this.workDir = null;
+    return true;
   }
 
   _sendCancel() {
@@ -217,7 +229,9 @@ class RecordingRun {
     const results = Array.isArray(params?.clips) ? params.clips : [];
     let flatIndex = 0;
     return request.jobs.map((requestJob, jobIndex) => {
-      const parts = requestJob.clips.map(clip => {
+      const parts = [];
+      const failed = [];
+      for (const clip of requestJob.clips) {
         const index = flatIndex++;
         let found = results.find(r => r && r.jobId === requestJob.id && r.clipId === clip.id);
         if (!found)
@@ -228,15 +242,37 @@ class RecordingRun {
               (r.jobId === undefined || r.jobId === null || r.jobId === requestJob.id)
           );
         if (!found) found = results.find(r => r && r.index === index);
-        if (!found) throw new Error(`Recording engine did not return ${requestJob.id}/${clip.id}.`);
-        if (!found.file) throw new Error(`Recording engine produced no file for ${requestJob.id}/${clip.id}.`);
-        if (!fs.existsSync(found.file))
-          throw new Error(`Recording engine reported a missing file for ${requestJob.id}/${clip.id}: ${found.file}`);
-        return { ...found, clip };
-      });
+        const label = `${requestJob.id}/${clip.id}`;
+        if (!found) {
+          failed.push({ jobId: requestJob.id, clipId: clip.id, index, reason: `Recording engine did not return ${label}.` });
+          continue;
+        }
+        if (!found.file) {
+          failed.push({
+            jobId: requestJob.id,
+            clipId: clip.id,
+            index,
+            file: null,
+            reason: `Recording engine produced no file for ${label}.`
+          });
+          continue;
+        }
+        if (!fs.existsSync(found.file)) {
+          failed.push({
+            jobId: requestJob.id,
+            clipId: clip.id,
+            index,
+            file: found.file,
+            reason: `Recording engine reported a missing file for ${label}: ${found.file}`
+          });
+          continue;
+        }
+        parts.push({ ...found, clip });
+      }
       return {
         job: jobs[jobIndex],
         parts,
+        failed,
         preset: resolvedPresets[jobIndex] || resolveJobPreset(jobs[jobIndex])
       };
     });
@@ -245,10 +281,15 @@ class RecordingRun {
   async run(jobs) {
     if (!Array.isArray(jobs) || !jobs.length) throw new Error('Nothing to record.');
     const started = Date.now();
-    let success = false;
     let workDir = null;
     let client = null;
     let unsubscribe = null;
+    let preserveWorkDir = false;
+    let fullSuccess = false;
+    const failures = [];
+    const seenWarnings = new Set();
+    this.failures = failures;
+    this.preservedWorkDir = null;
     try {
       this.runId = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       const workRoot = this.paths.workRoot || path.join(this.settings.outputDir || os.tmpdir(), '.fraglight-work');
@@ -313,6 +354,12 @@ class RecordingRun {
       const terminal = new Promise(resolve => {
         resolveTerminal = resolve;
       });
+      const emitWarning = warning => {
+        const text = typeof warning === 'string' ? warning : warning?.message || JSON.stringify(warning);
+        if (seenWarnings.has(text)) return;
+        seenWarnings.add(text);
+        this.emit({ log: `Warning: ${text}` });
+      };
       unsubscribe = client.onEvent(message => {
         const params = message.params || {};
         const runId = params.runId ?? message.runId;
@@ -321,11 +368,12 @@ class RecordingRun {
           const update = {};
           if (params.step !== undefined) update.step = params.step;
           if (params.progress !== undefined) update.progress = params.progress;
+          if (params.clipIndex !== undefined) update.clipIndex = params.clipIndex;
           if (Object.keys(update).length) this.emit(update);
         } else if (message.event === 'record.log') {
           if (params.message !== undefined) this.emit({ log: String(params.message) });
         } else if (message.event === 'record.warning') {
-          this.emit({ log: `Warning: ${params.message ?? ''}` });
+          emitWarning(params.message ?? '');
         } else if (
           message.event === 'record.done' ||
           message.event === 'record.error' ||
@@ -378,39 +426,73 @@ class RecordingRun {
         throw new Error(params.message || 'Recording engine failed.');
       }
 
-      for (const warning of Array.isArray(params.warnings) ? params.warnings : []) {
-        const text = typeof warning === 'string' ? warning : warning?.message || JSON.stringify(warning);
-        this.emit({ log: `Warning: ${text}` });
-      }
+      for (const warning of Array.isArray(params.warnings) ? params.warnings : []) emitWarning(warning);
       const mapped = this._mapDoneClips(request, jobs, params, resolvedPresets);
       const clips = [];
+      const recordFailure = failure => {
+        failures.push(failure);
+        preserveWorkDir = true;
+        const label = failure.clipId ? `${failure.jobId}/${failure.clipId}` : failure.jobId;
+        this.emit({ log: `Failed clip ${label}: ${failure.reason}` });
+      };
       for (let i = 0; i < mapped.length; i++) {
         if (this.cancelled) throw new Cancelled('Cancelled');
-        const { job, parts, preset } = mapped[i];
+        const entry = mapped[i];
+        if (entry.failed.length) {
+          // A job with a missing part cannot be assembled into one clip; keep its valid parts in
+          // the preserved work directory and report each failed clip distinctly.
+          for (const failure of entry.failed) recordFailure({ ...failure, jobId: entry.requestJob?.id || `job-${i + 1}` });
+          continue;
+        }
+        const { job, parts, preset } = entry;
         const sidecarCamera =
           parts.map(part => part.camera).find(item => item && typeof item === 'object' && !Array.isArray(item)) || null;
         this.emit({ step: `Processing clip ${i + 1}/${mapped.length}…`, progress: 0.99 });
-        clips.push(
-          await finalizeJob({
-            job,
-            partFiles: parts.map(part => part.file),
-            preset,
-            camera: sidecarCamera,
-            settings: this.settings,
-            emit: update => this.emit(update),
-            ffmpeg: this.ffmpeg
-          })
-        );
+        try {
+          clips.push(
+            await finalizeJob({
+              job,
+              partFiles: parts.map(part => part.file),
+              preset,
+              camera: sidecarCamera,
+              settings: this.settings,
+              emit: update => this.emit(update),
+              ffmpeg: this.ffmpeg
+            })
+          );
+        } catch (error) {
+          if (error instanceof Cancelled) throw error;
+          const label = parts.map(part => `${part.jobId || `job-${i + 1}`}/${part.clipId || part.clip?.id || '?'}`)[0];
+          const [jobId, clipId] = label.includes('/') ? label.split('/') : [`job-${i + 1}`, label];
+          recordFailure({ jobId, clipId, reason: error.message || String(error), error });
+        }
       }
-      success = true;
-      this.emit({ log: `All done in ${secs(started)}` });
+      if (failures.length) {
+        const validParts = mapped.reduce((sum, entry) => sum + (entry.parts?.length || 0), 0);
+        this.emit({
+          log: `Recording finished with ${failures.length} failed clip${failures.length === 1 ? '' : 's'}; kept work files at ${workDir}${validParts ? ` (${validParts} rendered part${validParts === 1 ? '' : 's'} preserved)` : ''}`
+        });
+        if (!clips.length) {
+          const error = new Error(failures.map(item => item.reason).join(' '));
+          error.failures = failures;
+          error.workDir = preserveWorkDir ? workDir : null;
+          throw error;
+        }
+      } else {
+        fullSuccess = true;
+        this.emit({ log: `All done in ${secs(started)}` });
+      }
       return clips;
     } finally {
       if (unsubscribe) unsubscribe();
       if (client && this.client) await this._closeClient(client).catch(() => {});
-      this._cleanupWorkDir(workDir, success && !!this.settings.keepRaw);
+      if (preserveWorkDir && workDir) {
+        this.preservedWorkDir = workDir;
+      } else {
+        this._cleanupWorkDir(workDir, fullSuccess && !!this.settings.keepRaw);
+      }
       this.client = null;
-      this.workDir = null;
+      this.workDir = preserveWorkDir ? workDir : null;
     }
   }
 }

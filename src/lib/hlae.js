@@ -56,14 +56,6 @@ function cs2Pids() {
   }
 }
 
-// ffmpeg output options per encoder, for HLAE's "mirv_streams settings add ffmpeg".
-const FFMPEG_OPTS = {
-  h264_nvenc: '-c:v h264_nvenc -preset p5 -rc vbr -cq 23 -b:v 0 -pix_fmt yuv420p',
-  h264_amf: '-c:v h264_amf -quality quality -rc cqp -qp_i 21 -qp_p 23 -pix_fmt yuv420p',
-  h264_qsv: '-c:v h264_qsv -global_quality 23 -pix_fmt nv12',
-  libx264: '-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p'
-};
-
 const PINNED_RELEASE = {
   version: '2.193.2',
   published: '2026-11-24T03:15:52Z',
@@ -206,7 +198,6 @@ module.exports = {
   isInstalled,
   missingFiles,
   hlaeVersion,
-  FFMPEG_OPTS,
   latestRelease,
   installRelease,
   bundledArchive,

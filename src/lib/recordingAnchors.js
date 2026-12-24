@@ -44,14 +44,13 @@ function clampNum(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-// True only for camera modes that need world/player samples. `post-zoom` is an ffmpeg-only post
-// effect, so it keeps the effects-only request shape without anchor extraction.
+// True only for valid camera modes that need world/player samples. Unknown/removed modes such as
+// the deferred `post-zoom` normalize away and keep the effects-only request shape.
 function needsCameraAnchors(preset) {
   if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return false;
   const rawCamera =
     preset.camera && typeof preset.camera === 'object' && !Array.isArray(preset.camera) ? preset.camera : preset;
-  const camera = cameraOfPreset({ camera: rawCamera });
-  return !!camera && camera.mode !== 'post-zoom';
+  return !!cameraOfPreset({ camera: rawCamera });
 }
 
 // Resolves the sample window around the selected camera anchor. `anchorTick` is the resolved anchor
@@ -167,7 +166,11 @@ function roleSetForCamera(camera) {
     roles.add('victim');
     roles.add('killer');
   }
-  if (anchor === 'target-death') roles.add(target === 'killer' ? 'killer' : 'victim');
+  if (anchor === 'target-death') {
+    // The target-death anchor needs the target's own track; target:pov-player already has `pov`.
+    if (target === 'victim') roles.add('victim');
+    else if (target === 'killer') roles.add('killer');
+  }
   if (mode === 'pan') roles.add('pov');
   return CAMERA_ROLES.filter(role => roles.has(role));
 }
@@ -250,10 +253,31 @@ function buildClipKills({ core, highlight, segment, roundNum }) {
   return out;
 }
 
-// `last-kill`/`victim-death` use the clip's last kill; `target-death` looks for a kill whose victim
-// is the camera target (falling back to the last kill only when the target identity is unknown).
-// Non-kill anchors keep the last kill as context if one exists.
-function selectAnchor({ camera, clipKills, core, roundNum, segment }) {
+function clipKillFromCore({ core, roundNum, coreKill, index = -1 }) {
+  const tick = toTick(coreKill?.tick);
+  if (tick === null) return null;
+  const victimSteamid = toSteamid(coreKill?.victim ?? coreKill?.victimSteamid);
+  const attackerSteamid = toSteamid(coreKill?.attacker ?? coreKill?.attackerSteamid);
+  const victimName =
+    (typeof coreKill?.victimName === 'string' && coreKill.victimName) || victimSteamid || '';
+  const attackerName =
+    (typeof coreKill?.attackerName === 'string' && coreKill.attackerName) || attackerSteamid || '';
+  return {
+    index,
+    tick,
+    victimSteamid,
+    victimName,
+    attackerSteamid,
+    attackerName,
+    victimSlot: slotFor(core, victimSteamid, victimName, roundNum),
+    attackerSlot: slotFor(core, attackerSteamid, attackerName, roundNum)
+  };
+}
+
+// `last-kill`/`victim-death` use the clip's last kill; `target-death` resolves the target
+// identity (victim/killer/pov-player) and looks for that player's death in the clip kills or core
+// kills inside the segment. Non-kill anchors keep the last kill as context if one exists.
+function selectAnchor({ camera, clipKills, core, roundNum, segment, povSteamid = '' }) {
   const anchorKind = camera?.anchor || 'last-kill';
   const target = camera?.target || 'victim';
   const last = clipKills.length ? clipKills[clipKills.length - 1] : null;
@@ -262,34 +286,45 @@ function selectAnchor({ camera, clipKills, core, roundNum, segment }) {
   }
   if (anchorKind === 'target-death') {
     const targetSteamid =
-      target === 'killer' ? last?.attackerSteamid : target === 'victim' || target === 'pov-player' ? last?.victimSteamid : '';
-    if (targetSteamid) {
-      for (let i = clipKills.length - 1; i >= 0; i--) {
-        if (clipKills[i].victimSteamid === targetSteamid) return { kill: clipKills[i], anchorTick: clipKills[i].tick };
-      }
-      const start = toTick(segment?.start);
-      const end = toTick(segment?.end);
-      const coreKills = Array.isArray(core?.kills) ? core.kills : [];
-      const found = coreKills.find(
-        item =>
-          item &&
-          Number(item.round) === Number(roundNum) &&
-          toSteamid(item.victim) === targetSteamid &&
-          Number(item.tick) >= start &&
-          Number(item.tick) <= end
-      );
-      if (found) return { kill: last, anchorTick: Math.round(Number(found.tick)) };
+      target === 'killer'
+        ? last?.attackerSteamid || ''
+        : target === 'victim'
+          ? last?.victimSteamid || ''
+          : target === 'pov-player'
+            ? toSteamid(povSteamid)
+            : '';
+    if (!targetSteamid) {
+      // Preserve the previous tolerant fallback for kill-anchored victim/killer when the kill lacks
+      // SteamIDs; world/pov-player target-death needs an identity and otherwise stays absent.
+      if ((target === 'victim' || target === 'killer') && last) return { kill: last, anchorTick: last.tick };
       return null;
     }
-    if (!last) return null;
-    return { kill: last, anchorTick: last.tick };
+    for (let i = clipKills.length - 1; i >= 0; i--) {
+      if (clipKills[i].victimSteamid === targetSteamid) return { kill: clipKills[i], anchorTick: clipKills[i].tick };
+    }
+    const start = toTick(segment?.start);
+    const end = toTick(segment?.end);
+    const coreKills = Array.isArray(core?.kills) ? core.kills : [];
+    const found = coreKills.find(
+      item =>
+        item &&
+        Number(item.round) === Number(roundNum) &&
+        toSteamid(item.victim) === targetSteamid &&
+        Number.isInteger(Number(item.tick)) &&
+        Number(item.tick) >= start &&
+        Number(item.tick) <= end
+    );
+    if (found) {
+      const kill = clipKillFromCore({ core, roundNum, coreKill: found, index: -1 });
+      if (kill) return { kill, anchorTick: kill.tick };
+    }
+    return null;
   }
   // clip-end / round-end / respawn: the window helper resolves the actual anchor tick.
   return { kill: last, anchorTick: null };
 }
 
 function resolveAnchorTickFallback({ anchorKind, kill, core, roundNum, segment }) {
-  if (kill) return kill.tick;
   const round = roundOf(core, roundNum);
   if (anchorKind === 'clip-end') return toTick(segment?.end);
   if (anchorKind === 'round-end') return toTick(round?.endTick) ?? toTick(segment?.end);
@@ -297,6 +332,7 @@ function resolveAnchorTickFallback({ anchorKind, kill, core, roundNum, segment }
     const bounds = roundBoundsFor(core, roundNum);
     return bounds ? bounds.nextStartTick : null;
   }
+  if (kill) return kill.tick;
   return null;
 }
 
@@ -365,7 +401,7 @@ function extractCameraAnchors({
     for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
       const segment = segments[segmentIndex];
       const clipKills = buildClipKills({ core, highlight, segment, roundNum });
-      const selected = selectAnchor({ camera: resolvedCamera, clipKills, core, roundNum, segment });
+      const selected = selectAnchor({ camera: resolvedCamera, clipKills, core, roundNum, segment, povSteamid });
       if (!selected) continue;
       const anchorKind = resolvedCamera.anchor || 'last-kill';
       let anchorTick = selected.anchorTick;

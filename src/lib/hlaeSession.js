@@ -279,9 +279,9 @@ function preparePracticeGotoCommands({ from, angle, type, side }) {
 // Owns the shared Watch/Practice/training/scenario HLAE session state ({ session, demo, map }),
 // lazily starting it with the startup wait and spec-lock script, and awaiting quit on stop.
 class Cs2SessionManager {
-  constructor({ createSession, startupWaitMs = 0, log = () => {}, sleep = defaultSleep, loadMapFn = loadMap } = {}) {
+  constructor({ createSession, startupWaitMs = 0, log = () => {}, sleep = defaultSleep } = {}) {
     if (typeof createSession !== 'function') throw new Error('Cs2SessionManager needs a createSession factory.');
-    Object.assign(this, { createSession, startupWaitMs, log, sleep, loadMapFn });
+    Object.assign(this, { createSession, startupWaitMs, log, sleep });
     this.state = { session: null, demo: null, map: null };
     this.pending = null;
     this.stopping = false;
@@ -329,23 +329,12 @@ class Cs2SessionManager {
     }
   }
 
-  invalidate() {
-    const previous = this.state.session;
-    this.state = { session: null, demo: null, map: null };
-    return previous;
-  }
-
   isActive() {
     return !!(this.state.session && this.state.session.sock);
   }
 
   isBusy() {
     return !!(this.pending || this.stopping || this.isActive());
-  }
-
-  async loadMap(map, cmd = `map ${map}`, cancelled = () => false) {
-    const session = await this.session();
-    return this.loadMapFn(session, map, cmd, cancelled);
   }
 }
 

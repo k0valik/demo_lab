@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PIN } = require('../scripts/ffmpeg-vendor');
+const { PIN, VERSION_FILE, writeVersionMetadata } = require('../scripts/ffmpeg-vendor');
 const { verifyFile } = require('../scripts/pinned-download');
 
 const root = path.join(__dirname, '..');
@@ -49,6 +49,24 @@ test('FFmpeg archives are not committed or packaged into the app', () => {
   assert(!JSON.stringify(pkg.build.files).includes('vendor/**'));
   assert(!JSON.stringify(pkg.build).includes('vendor/ffmpeg'));
   assert(JSON.stringify(pkg.build.win.extraResources).includes('build/ffmpeg'));
+  for (const platform of ['win', 'linux']) {
+    const entry = pkg.build[platform].extraResources.find(item => item.from === 'build/ffmpeg');
+    assert.ok(entry, `${platform} bundles build/ffmpeg`);
+    assert(entry.filter.includes(VERSION_FILE), `${platform} bundles ${VERSION_FILE}`);
+  }
+});
+
+test('FFmpeg staging writes clipforge_version.txt with the pinned manifest version', () => {
+  assert.equal(VERSION_FILE, 'clipforge_version.txt');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'demolab-ffmpeg-version-'));
+  try {
+    const file = writeVersionMetadata(dir);
+    assert.equal(path.basename(file), 'clipforge_version.txt');
+    assert.equal(fs.readFileSync(file, 'utf8'), PIN.commit);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'N-130505-g065ec55e1d');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('pinned download verification checks exact size and SHA-256', () => {

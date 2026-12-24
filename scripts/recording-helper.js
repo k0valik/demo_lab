@@ -618,17 +618,36 @@ async function ensureStagedRecordingHelper({
   }
 }
 
+function parsePlatformArg(argv = []) {
+  const values = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = String(argv[i]);
+    if (arg === '--platform') {
+      const next = argv[i + 1];
+      if (next === undefined || String(next).startsWith('--') || !String(next).trim()) {
+        throw new Error('--platform requires a platform value (for example --platform win32 or --platform=win32).');
+      }
+      values.push(String(next).trim());
+      i++;
+    } else if (arg.startsWith('--platform=')) {
+      const value = arg.slice('--platform='.length).trim();
+      if (!value) throw new Error('--platform requires a platform value (for example --platform=win32).');
+      values.push(value);
+    }
+  }
+  const unique = [...new Set(values)];
+  if (unique.length > 1) throw new Error(`Conflicting --platform values: ${unique.join(', ')}.`);
+  return unique[0] || process.platform;
+}
+
 function parseCli(argv = process.argv.slice(2)) {
   let mode = 'stage';
   if (argv.includes('--verify')) mode = 'verify';
   else if (argv.includes('--ensure')) mode = 'ensure';
-  const platformArg = argv.find(arg => /^--platform=/.test(arg));
-  const platformIndex = argv.indexOf('--platform');
-  const platform = platformArg
-    ? platformArg.slice('--platform='.length)
-    : platformIndex >= 0 && argv[platformIndex + 1]
-      ? argv[platformIndex + 1]
-      : process.platform;
+  const platform = parsePlatformArg(argv);
+  if (!['win32', 'linux'].includes(platform)) {
+    throw new Error(`Unsupported platform "${platform}". Supported: win32, linux.`);
+  }
   return { mode, platform };
 }
 
@@ -677,5 +696,6 @@ module.exports = {
   stageRecordingHelper,
   verifyStagedRecordingHelper,
   ensureStagedRecordingHelper,
+  parsePlatformArg,
   parseCli
 };

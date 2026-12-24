@@ -347,20 +347,7 @@ function verifyStagedRecordingEngine({
   const digest = sha256(dest);
   const manifestPath = path.join(destDir, MANIFEST_NAME);
   if (!fs.existsSync(manifestPath)) {
-    log(`staged ${target.fileName} has no ${MANIFEST_NAME}; verifying binary presence only (sha256 ${digest.slice(0, 12)}…)`);
-    return {
-      path: dest,
-      manifestPath: null,
-      licensePath,
-      povDir,
-      pov: { dir: POV_DIR_NAME, hook: `${POV_DIR_NAME}/${POV_REQUIRED_FILES[0]}`, sha256: povSummary.sha256, files: povSummary.files },
-      binary: target.fileName,
-      platform,
-      size: stat.size,
-      sha256: digest,
-      commit: null,
-      version: null
-    };
+    throw new Error(`Staged recording engine manifest is missing: ${manifestPath}. ${hint}`);
   }
   let manifest;
   try {
@@ -374,6 +361,16 @@ function verifyStagedRecordingEngine({
   if (manifest.commit !== pin.commit) {
     throw new Error(
       `Staged recording engine is from commit ${manifest.commit || '(missing)'}, expected pinned commit ${pin.commit}. Re-run node scripts/recording-engine.js --stage.`
+    );
+  }
+  if (manifest.version !== pin.version) {
+    throw new Error(
+      `Staged recording engine manifest version ${manifest.version || '(missing)'} does not match pinned version ${pin.version}. Re-run node scripts/recording-engine.js --stage.`
+    );
+  }
+  if (manifest.repository !== pin.repository || manifest.source !== pin.source) {
+    throw new Error(
+      `Staged recording engine manifest repository/source does not match vendor/fraglight/PIN.json (${pin.repository}). Re-run node scripts/recording-engine.js --stage.`
     );
   }
   if (manifest.binary !== target.fileName || manifest.platform !== platform) {
@@ -453,12 +450,34 @@ function ensureStagedRecordingEngine({
   }
 }
 
+function parsePlatformArg(argv = []) {
+  const values = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = String(argv[i]);
+    if (arg === '--platform') {
+      const next = argv[i + 1];
+      if (next === undefined || String(next).startsWith('--') || !String(next).trim()) {
+        throw new Error('--platform requires a platform value (for example --platform win32 or --platform=win32).');
+      }
+      values.push(String(next).trim());
+      i++;
+    } else if (arg.startsWith('--platform=')) {
+      const value = arg.slice('--platform='.length).trim();
+      if (!value) throw new Error('--platform requires a platform value (for example --platform=win32).');
+      values.push(value);
+    }
+  }
+  const unique = [...new Set(values)];
+  if (unique.length > 1) throw new Error(`Conflicting --platform values: ${unique.join(', ')}.`);
+  return unique[0] || process.platform;
+}
+
 function parseCli(argv = process.argv.slice(2)) {
   let mode = 'stage';
   if (argv.includes('--verify')) mode = 'verify';
   else if (argv.includes('--ensure')) mode = 'ensure';
-  const platformArg = argv.find(arg => /^--platform=/.test(arg));
-  const platform = platformArg ? platformArg.slice('--platform='.length) : process.platform;
+  const platform = parsePlatformArg(argv);
+  if (platform !== process.platform) platformTarget(platform, PIN);
   return { mode, platform };
 }
 
@@ -508,5 +527,6 @@ module.exports = {
   stageRecordingEngine,
   verifyStagedRecordingEngine,
   ensureStagedRecordingEngine,
+  parsePlatformArg,
   parseCli
 };

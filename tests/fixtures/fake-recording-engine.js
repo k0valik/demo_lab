@@ -164,6 +164,34 @@ function startEvents(request, id) {
       send({ event: 'record.done', params: { runId, clips, warnings: [] } });
       return;
     }
+    if (scenario === 'partial-missing' || scenario === 'partial-missing-path') {
+      const clips = partsFor(request);
+      if (clips.length > 1) {
+        if (scenario === 'partial-missing') clips[0].file = null;
+        else {
+          const missing = path.join(request.workDir, 'parts', 'missing-0.mp4');
+          if (clips[0].file) fs.rmSync(clips[0].file, { force: true });
+          clips[0].file = missing;
+        }
+      } else if (clips.length) {
+        clips[0].file = null;
+      }
+      send({ event: 'record.done', params: { runId, clips, warnings: [] } });
+      return;
+    }
+    if (scenario === 'duplicate-warning') {
+      send({ event: 'record.warning', params: { runId, message: 'duplicate warning' } });
+      send({ event: 'record.warning', params: { runId, message: 'duplicate warning' } });
+      send({
+        event: 'record.done',
+        params: {
+          runId,
+          clips: partsFor(request),
+          warnings: ['duplicate warning', 'tail skipped', { message: 'hud fallback' }]
+        }
+      });
+      return;
+    }
     if (scenario === 'done-warning') {
       send({
         event: 'record.done',
@@ -197,6 +225,8 @@ function handleLine(line) {
     return;
   }
   const { id, method, params = {} } = message;
+  if (scenario === 'silent') return;
+  if (scenario === 'silent-after-hello' && method !== 'hello') return;
   if (method === 'hello') {
     if (scenario === 'exit-on-hello') {
       process.exit(7);

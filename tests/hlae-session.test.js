@@ -445,7 +445,7 @@ test('HlaeSession quit force-closes only the original hung PIDs and is idempoten
   await session.quit({ timeoutMs: 10 });
 });
 
-test('Cs2SessionManager lazily starts, reuses, stops with timeout, invalidates and loads maps', async () => {
+test('Cs2SessionManager lazily starts, reuses and stops with timeout', async () => {
   const waits = [];
   const sent = [];
   const quits = [];
@@ -468,12 +468,12 @@ test('Cs2SessionManager lazily starts, reuses, stops with timeout, invalidates a
   const manager = new Cs2SessionManager({
     createSession: () => fake,
     startupWaitMs: 125,
-    sleep: async ms => waits.push(ms),
-    loadMapFn: async (session, map, cmd, cancelled) => ({ session, map, cmd, cancelled: cancelled() })
+    sleep: async ms => waits.push(ms)
   });
   assert.equal(manager.isActive(), false);
   assert.equal(manager.isBusy(), false);
-  assert.equal(manager.invalidate(), null);
+  assert.equal(manager.invalidate, undefined);
+  assert.equal(manager.loadMap, undefined);
 
   const session = await manager.session();
   assert.equal(session, fake);
@@ -489,12 +489,6 @@ test('Cs2SessionManager lazily starts, reuses, stops with timeout, invalidates a
   assert.equal(await manager.session(), fake);
   assert.equal(starts, 1);
 
-  const loaded = await manager.loadMap('de_inferno', 'map de_inferno', () => true);
-  assert.equal(loaded.session, fake);
-  assert.equal(loaded.map, 'de_inferno');
-  assert.equal(loaded.cmd, 'map de_inferno');
-  assert.equal(loaded.cancelled, true);
-
   assert.equal(await manager.stop({ timeoutMs: 1500 }), true);
   assert.deepEqual(quits, [{ timeoutMs: 1500 }]);
   assert.equal(manager.isActive(), false);
@@ -505,9 +499,6 @@ test('Cs2SessionManager lazily starts, reuses, stops with timeout, invalidates a
 
   await manager.session();
   assert.equal(manager.isActive(), true);
-  assert.equal(manager.invalidate(), fake);
-  assert.equal(manager.isActive(), false);
-  assert.deepEqual(manager.viewer, { session: null, demo: null, map: null });
   assert.equal(starts, 2);
 });
 

@@ -181,12 +181,29 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   assert.match(training, /cs2Ownership\.claim\('training'\)/);
   assert.match(training, /sessions\.session\(\)/);
   assert.match(training, /cs2Ownership\.release\('training'\)/);
+  // Claim is synchronous immediately after canClaim, before any await/GSI work; sync errors release.
+  const trainingClaim = training.indexOf("cs2Ownership.claim('training')");
+  const trainingCan = training.indexOf("cs2Ownership.canClaim('training')");
+  assert(trainingCan >= 0 && trainingClaim > trainingCan, 'training claims after canClaim');
+  assert.equal(/\bawait\b/.test(training.slice(trainingCan, trainingClaim)), false, 'no await between canClaim and claim');
+  assert(trainingClaim < training.indexOf('gsiServer()'), 'training claims before gsiServer start');
+  assert(trainingClaim < training.indexOf('await g.start()'), 'training claims before GSI start await');
+  assert(trainingClaim < training.indexOf('g.install('), 'training claims before GSI install');
+  assert.match(training, /catch \(error\) \{[\s\S]*?cs2Ownership\.release\('training'\);[\s\S]*?throw error;/);
 
   const recorder = main.slice(main.indexOf('async function startRecorder('), main.indexOf('// Moves the session'));
   assert.match(recorder, /cs2Ownership\.canClaim\('scenarioRecord'\)/);
   assert.match(recorder, /cs2Ownership\.claim\('scenarioRecord'\)/);
   assert.match(recorder, /await sessions\.stop\(\{ timeoutMs: 1000 \}\)/);
   assert.match(recorder, /cs2Ownership\.release\('scenarioRecord'\)/);
+  const recorderClaim = recorder.indexOf("cs2Ownership.claim('scenarioRecord')");
+  const recorderCan = recorder.indexOf("cs2Ownership.canClaim('scenarioRecord')");
+  assert(recorderCan >= 0 && recorderClaim > recorderCan, 'scenario record claims after canClaim');
+  assert.equal(/\bawait\b/.test(recorder.slice(recorderCan, recorderClaim)), false, 'no await between canClaim and claim');
+  assert(recorderClaim < recorder.indexOf('gsiServer()'), 'scenario record claims before gsiServer start');
+  assert(recorderClaim < recorder.indexOf('await g.start()'), 'scenario record claims before GSI start await');
+  assert(recorderClaim < recorder.indexOf('g.install('), 'scenario record claims before GSI install');
+  assert.match(recorder, /catch \(error\) \{[\s\S]*?cs2Ownership\.release\('scenarioRecord'\);[\s\S]*?throw error;/);
 
   assert.match(main, /function isCs2Running\(\) \{\s*return cs2Ownership\.isBusy\(\) \|\| sessions\.isActive\(\) \|\| hlae\.cs2Pids\(\)\.length > 0;/);
   assert.match(main, /cs2Running: isCs2Running\(\)/);

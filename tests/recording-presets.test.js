@@ -92,7 +92,7 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
   assert.deepEqual(HUD_MODES, ['full', 'killfeed', 'match', 'game']);
   assert.deepEqual(FLASH_COLORS, ['pink', 'white', 'gold']);
   assert.deepEqual(VOICE_MODES, ['none', 'all', 'team', 'enemy']);
-  assert.deepEqual(CAMERA_MODES, ['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']);
+  assert.deepEqual(CAMERA_MODES, ['orbit', 'pan', 'zoom', 'static', 'chase']);
   assert.deepEqual(CAMERA_ANCHORS, ['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn']);
   assert.deepEqual(CAMERA_TARGETS, ['victim', 'killer', 'pov-player', 'world']);
   assert.deepEqual(EASINGS, ['linear', 'ease-in', 'ease-out', 'ease-in-out']);
@@ -189,11 +189,7 @@ test('normalizeCamera validates modes, clamps bounds, lowercases enums and strip
       pushIn: 1
     }
   );
-  assert.deepEqual(normalizeCamera({ mode: 'post-zoom', anchor: 'bogus', fovStart: 80, fovEnd: 80 }), {
-    mode: 'post-zoom',
-    fovStart: 80,
-    fovEnd: 80
-  });
+  assert.deepEqual(normalizeCamera({ mode: 'post-zoom', anchor: 'bogus', fovStart: 80, fovEnd: 80 }), {}, 'removed post-zoom mode drops the camera bag');
   assert.deepEqual(cameraOfPreset({ camera: { mode: 'pan', panDeg: 90, bad: 1 } }), { mode: 'pan', panDeg: 90 });
   assert.equal(cameraOfPreset({ camera: { mode: 'nope' } }), null);
   assert.equal(cameraOfPreset({ effects: {} }), null);

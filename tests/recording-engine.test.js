@@ -273,7 +273,7 @@ test('buildRecordingRequest maps camera presets and cameraAnchors with the exact
     },
     recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
   });
-  const postZoom = baseJob({
+  const removedPostZoom = baseJob({
     preset: { id: 'post-cam', camera: { mode: 'post-zoom', fovStart: 90, fovEnd: 70 } },
     recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
   });
@@ -283,7 +283,7 @@ test('buildRecordingRequest maps camera presets and cameraAnchors with the exact
     recordingMetadata: { clips: [{ cameraAnchors: { anchor: {}, round: {}, players: [] } }] }
   });
   const request = buildRecordingRequest({
-    jobs: [cameraJob, customCamera, postZoom, noAnchors, malformed],
+    jobs: [cameraJob, customCamera, removedPostZoom, noAnchors, malformed],
     settings: baseSettings(),
     ctx: baseCtx()
   });
@@ -328,12 +328,9 @@ test('buildRecordingRequest maps camera presets and cameraAnchors with the exact
   assert.deepEqual(clipCustom.cameraAnchors, anchors);
 
   const clipPost = request.jobs[2].clips[0];
-  assert.deepEqual(clipPost.preset, {
-    id: 'post-cam',
-    effects: {},
-    camera: { mode: 'post-zoom', fovStart: 90, fovEnd: 70 }
-  });
-  assert.equal('cameraAnchors' in clipPost, false, 'post-zoom is post-only and needs no anchors');
+  assert.deepEqual(clipPost.preset, { id: 'post-cam', effects: {} }, 'removed post-zoom mode is stripped');
+  assert.equal('camera' in clipPost.preset, false);
+  assert.equal('cameraAnchors' in clipPost, false, 'removed post-zoom needs no anchors');
 
   const clipNoAnchors = request.jobs[3].clips[0];
   assert.equal(clipNoAnchors.preset.camera.mode, 'zoom');
@@ -446,7 +443,8 @@ function spawnClient(scenario, opts = {}) {
   const client = new RecordingEngineClient(process.execPath, {
     args: [fixture, scenario],
     log: message => logs.push(message),
-    env: opts.env
+    env: opts.env,
+    ...(opts.clientOptions || {})
   });
   return { client, logs };
 }
@@ -564,5 +562,60 @@ test('client rejects pending requests when the sidecar exits', async () => {
     );
   } finally {
     record.client.close();
+  }
+});
+
+test('client times out a silent sidecar request, aborts pending requests and kills the hung process', async () => {
+  const { client } = spawnClient('silent', { clientOptions: { requestTimeoutMs: 80 } });
+  try {
+    await assert.rejects(client.hello(), error => {
+      assert.match(error.message, /Recording engine request "hello" timed out after 80 ms/);
+      assert.equal(error.code, 'REQUEST_TIMEOUT');
+      assert.equal(error.method, 'hello');
+      return true;
+    });
+    await assert.rejects(client.request('hello', {}), /stopped after request timeout|has exited/);
+    await client.closed;
+    assert.equal(client.exited, true);
+  } finally {
+    client.close();
+  }
+});
+
+test('client times out record.start after hello and rejects all pending requests', async () => {
+  const { client } = spawnClient('silent-after-hello', {
+    clientOptions: { requestTimeouts: { 'record.start': 80, 'assets.status': 5000 } }
+  });
+  try {
+    assert.equal((await client.hello()).protocol, 1);
+    const start = client.recordStart({ runId: 'r-hang', jobs: [] });
+    const status = client.assetsStatus({});
+    await assert.rejects(start, error => {
+      assert.match(error.message, /request "record\.start" timed out after 80 ms/);
+      assert.equal(error.code, 'REQUEST_TIMEOUT');
+      return true;
+    });
+    await assert.rejects(status, error => {
+      assert.match(error.message, /Aborted pending assets\.status request/);
+      assert.equal(error.code, 'REQUEST_TIMEOUT');
+      return true;
+    });
+    await client.closed;
+    assert.equal(client.exited, true);
+  } finally {
+    client.close();
+  }
+});
+
+test('client shutdown timeout also terminates an unresponsive sidecar', async () => {
+  const { client } = spawnClient('silent-after-hello', {
+    clientOptions: { requestTimeouts: { shutdown: 60 } }
+  });
+  try {
+    await client.hello();
+    await assert.rejects(client.shutdown(), /request "shutdown" timed out after 60 ms/);
+    await client.closed;
+  } finally {
+    client.close();
   }
 });

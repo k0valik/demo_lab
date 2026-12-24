@@ -176,7 +176,6 @@ contextBridge.exposeInMainWorld('api', {
   onDownloads: on('downloads:update'),
   hlaeCheck: () => call('hlae:check'),
   hlaeUpdate: () => call('hlae:update'),
-  onHlaeUpdate: on('hlae:update-available'),
   assetsStatus: params => call('assets:status', params || {}),
   assetsCheck: params => call('assets:check', params || {}),
   assetsUpdate: params => call('assets:update', params || {}),

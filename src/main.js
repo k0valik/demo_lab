@@ -28,7 +28,7 @@ const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = req
 const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
-const { createAssetBridge } = require('./lib/recordingAssetBridge');
+const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
 const { resolveHlaeDir } = require('./lib/recordingAssets');
 const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
@@ -1485,6 +1485,9 @@ async function startTraining(req) {
   if (recorder) throw new Error('A recording is running. Wait until it has finished.');
   if (watching) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
   if (!cs2Ownership.canClaim('training')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+  cs2Ownership.claim('training');
+  let handedOff = false;
+  try {
   if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
   const missing = hlae.missingFiles(hlaeDir());
   if (missing.length)
@@ -1577,7 +1580,6 @@ async function startTraining(req) {
     log('training: could not install the game state config', e.message);
   }
   const run = { plan, cancelled: false, status: { drill, map, phase: 'starting', gsiNew } };
-  cs2Ownership.claim('training');
   training = run;
   const status = st => {
     run.status = { ...run.status, ...st, drill, map };
@@ -1611,7 +1613,12 @@ async function startTraining(req) {
       send('training:update', run.status);
     }
   })();
+  handedOff = true;
   return true;
+  } catch (error) {
+    if (!handedOff) cs2Ownership.release('training');
+    throw error;
+  }
 }
 
 // Recording a scenario in CS2 (runRecorder): keys mark the bots and my start, the result is saved as a
@@ -1621,6 +1628,9 @@ async function startRecorder(map) {
   if (recorder) throw new Error('A recording is running. Wait until it has finished.');
   if (watching) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
   if (!cs2Ownership.canClaim('scenarioRecord')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
+  cs2Ownership.claim('scenarioRecord');
+  let handedOff = false;
+  try {
   if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
   if (!/^[a-z0-9_]+$/i.test(map || '')) throw new Error('Pick a map.');
   const missing = hlae.missingFiles(hlaeDir());
@@ -1648,7 +1658,6 @@ async function startRecorder(map) {
     rec: { bots: [], me: null },
     status: { drill, map, phase: 'starting', gsiNew }
   };
-  cs2Ownership.claim('scenarioRecord');
   training = run;
   run.update = st => {
     run.status = { ...run.status, ...st, drill, map, list: run.rec.bots.map(b => ({ crouch: b.crouch, weapon: b.weapon })) };
@@ -1721,7 +1730,12 @@ async function startRecorder(map) {
       // The terminal update was already sent above. Replaying it would reopen the editor.
     }
   })();
+  handedOff = true;
   return true;
+  } catch (error) {
+    if (!handedOff) cs2Ownership.release('scenarioRecord');
+    throw error;
+  }
 }
 
 // Moves the session's demo out of csgo/, reads it and adds the result to the history.
@@ -2396,13 +2410,13 @@ function registerIpc() {
   // Explicit recording-asset management (Slice 5): the FragLight sidecar owns pulling/updating HLAE
   // and FFmpeg; DemoLab verifies/shows status and keeps its bundled pinned baseline for offline/repair.
   handle('assets:status', () => assetsBridge.status());
-  handle('assets:check', params => assetsBridge.check(params || {}));
-  handle('assets:update', params => assetsBridge.update(params || {}));
-  // Legacy HLAE channels stay for renderer compatibility; the bridge delegates to the sidecar asset
-  // manager when available and falls back to the bundled pinned HLAE release when it is not.
+  handle('assets:check', params => assetsBridge.check(normalizeAssetInput(params)));
+  handle('assets:update', params => assetsBridge.update(normalizeAssetInput(params, { allowForce: true })));
+  // Legacy HLAE channels stay; the bridge delegates to the sidecar asset manager when available and
+  // falls back to the bundled pinned HLAE release when it is not.
   handle('hlae:check', () => {
     requireCapability('hlae', 'HLAE is only supported on Windows.');
-    return assetsBridge.hlaeCheck(true);
+    return assetsBridge.hlaeCheck();
   });
   handle('hlae:update', () => {
     requireCapability('hlae', 'HLAE is only supported on Windows.');

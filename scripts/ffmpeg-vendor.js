@@ -9,9 +9,19 @@ const { execFileSync } = require('child_process');
 const { verifyFile, downloadFile } = require('./pinned-download');
 
 const PIN = require('../vendor/ffmpeg/PIN.json');
+const VERSION_FILE = 'clipforge_version.txt';
 const cacheDir = process.env.DEMOLAB_FFMPEG_CACHE || path.join(__dirname, '..', 'build', 'ffmpeg-cache');
 
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+// FragLight's sidecar reads this metadata file next to the bundled FFmpeg binary to report its
+// version/source and compare against the pinned manifest instead of treating the bundled build as
+// an unversioned custom override. Keep the exact pinned manifest version.
+function writeVersionMetadata(dest, pin = PIN) {
+  const file = path.join(dest, VERSION_FILE);
+  fs.writeFileSync(file, pin.commit);
+  return file;
+}
 
 function archivePath(platform) {
   const asset = PIN.assets[platform];
@@ -90,12 +100,23 @@ async function extractAsset(platform, dest, { log = () => {} } = {}) {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  const versionFile = writeVersionMetadata(dest, PIN);
   return {
     ...asset,
     commit: PIN.commit,
     binary: path.join(dest, platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'),
-    license: path.join(dest, 'LICENSE.txt')
+    license: path.join(dest, 'LICENSE.txt'),
+    versionFile
   };
 }
 
-module.exports = { PIN, cacheDir, archivePath, verifyAsset, ensureAsset, extractAsset };
+module.exports = {
+  PIN,
+  VERSION_FILE,
+  cacheDir,
+  archivePath,
+  verifyAsset,
+  ensureAsset,
+  writeVersionMetadata,
+  extractAsset
+};

@@ -520,7 +520,7 @@ test('camera editor exposes bounded controls and POV-only/none handling', () => 
   assert.equal(modeSelect.value, 'orbit');
   assert.deepEqual(
     modeSelect.children.map(option => option.attrs.value),
-    ['', 'orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']
+    ['', 'orbit', 'pan', 'zoom', 'static', 'chase']
   );
   assert.equal(selects.filter(select => select.attrs.id !== 'directorCameraMode').length, 3, 'anchor, target and easing selects render');
   const numericInputs = findBy(cameraSection, node => node.tag === 'input' && node.attrs.type === 'number');

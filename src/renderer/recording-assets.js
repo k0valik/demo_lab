@@ -29,6 +29,16 @@ const RecordingAssets = (() => {
     override: 'recordingAssets.source_override',
     custom: 'recordingAssets.source_custom'
   };
+  const STEP_KEYS = {
+    check: 'recordingAssets.step_check',
+    download: 'recordingAssets.step_download',
+    verify: 'recordingAssets.step_verify',
+    extract: 'recordingAssets.step_extract',
+    verify_executable: 'recordingAssets.step_verify_executable',
+    install: 'recordingAssets.step_install',
+    complete: 'recordingAssets.step_complete',
+    error: 'recordingAssets.step_error'
+  };
 
   const tr = (key, vars) => (typeof trKey === 'function' ? trKey(key, vars) : key);
   const rerender = () => {
@@ -149,11 +159,30 @@ const RecordingAssets = (() => {
     );
   }
 
+  function localizedStep(step, vars) {
+    if (!step) return '';
+    const raw = String(step);
+    const key = STEP_KEYS[raw.trim().toLowerCase()];
+    if (key) return tr(key, vars);
+    return trText(raw, vars);
+  }
+
+  function localizedLog(message) {
+    const raw = String(message);
+    let match = /^updating asset\(s\): (.+?) \(assetsDir=(.*)\)$/.exec(raw);
+    if (match) return tr('recordingAssets.log_updating_assets', { asset: match[1], dir: match[2] });
+    match = /^update failed: (.*)$/.exec(raw);
+    if (match) return tr('recordingAssets.log_update_failed', { error: match[1] });
+    return tr('recordingAssets.log_line', { message: raw });
+  }
+
   function progressNode(asset) {
     const progress = state.assetProgress;
     if (!progress) return null;
     if (progress.asset && progress.asset !== asset && progress.asset !== 'all') return null;
-    const step = progress.step ? trText(String(progress.step), progress) : tr('recordingAssets.update_in_progress', { asset });
+    const step = progress.step
+      ? localizedStep(progress.step, progress)
+      : tr('recordingAssets.update_in_progress', { asset });
     const raw = Number(progress.progress);
     const percent = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw * 100))) : null;
     const text = percent === null ? step : tr('recordingAssets.progress_with_percent', { step, percent });
@@ -162,7 +191,7 @@ const RecordingAssets = (() => {
       'div',
       { class: 'hint' },
       text,
-      lastLog ? ` · ${tr('recordingAssets.log_line', { message: lastLog })}` : ''
+      lastLog ? ` · ${localizedLog(lastLog)}` : ''
     );
   }
 
@@ -268,16 +297,6 @@ const RecordingAssets = (() => {
       state.assetUpdateError = ev.message || '';
       state.assetProgress = null;
     }
-    rerender();
-  }
-
-  function handleHlaeUpdate(u) {
-    state.hlaeUpdate = u;
-    state.assetCheck = {
-      ...(state.assetCheck || {}),
-      hlae: { current: u.installed ?? null, latest: u.latest ?? null, updateAvailable: !!u.updateAvailable }
-    };
-    toast(tr('settings.pinned_hlae_var_is_available_install_it_in_settings_', { version: u.latest || '?' }), 'ok');
     rerender();
   }
 
@@ -393,12 +412,12 @@ const RecordingAssets = (() => {
 
   if (typeof api !== 'undefined' && api) {
     if (typeof api.onAssetsUpdate === 'function') api.onAssetsUpdate(handleAssetEvent);
-    if (typeof api.onHlaeUpdate === 'function') api.onHlaeUpdate(handleHlaeUpdate);
   }
 
   return {
     ASSET_LABEL_KEYS,
     SOURCE_KEYS,
+    STEP_KEYS,
     assetStatus,
     fallbackStatus,
     statusInfo,
@@ -410,7 +429,6 @@ const RecordingAssets = (() => {
     ffmpegAssetCtl,
     povHookCtl,
     handleAssetEvent,
-    handleHlaeUpdate,
     refreshStatus,
     maybeLoadAssetStatus,
     check,

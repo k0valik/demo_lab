@@ -9548,6 +9548,7 @@ function renderRecording(u) {
   if (u.log) r.log.push(u.log);
   if (u.step) r.step = u.step;
   if (u.progress !== undefined) r.progress = u.progress;
+  if (u.clipIndex !== undefined) r.clipIndex = u.clipIndex;
   if (u.state) r.state = u.state;
   if (u.error) r.error = u.error;
   state.recording = r;

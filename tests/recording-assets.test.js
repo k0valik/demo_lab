@@ -305,7 +305,24 @@ test('asset bridge delegates to the sidecar, emits events, refreshes paths and g
   assert.equal(calls.status[0].options.resourcesPath, '/resources');
   assert.equal(calls.status[0].options.settings.recordingEnginePath, '/engine');
 
-  const hlaeCheck = await bridge.hlaeCheck(true);
+  // Renderer-supplied path overrides are ignored at the bridge boundary.
+  await bridge.check({
+    asset: 'hlae',
+    assetsDir: '/evil',
+    hlaeDir: '/evil-hlae',
+    ffmpegPath: '/evil-ffmpeg',
+    force: true
+  });
+  assert.deepEqual(calls.check[0].params, {
+    assetsDir: '/userdata',
+    hlaeDir: '/custom/hlae',
+    ffmpegPath: '/userdata/ffmpeg/ffmpeg.exe',
+    asset: 'hlae'
+  });
+  assert.equal('force' in calls.check[0].params, false);
+  calls.check.length = 0;
+
+  const hlaeCheck = await bridge.hlaeCheck();
   assert.deepEqual(hlaeCheck, {
     installed: 'v2.193.1',
     latest: 'v2.193.2',
@@ -329,7 +346,14 @@ test('asset bridge delegates to the sidecar, emits events, refreshes paths and g
     ffmpeg: { ...statusResult.ffmpeg, version: 'N-2' },
     hlae: { ...statusResult.hlae, version: '2.193.2' }
   };
-  const updated = await bridge.update({ asset: 'ffmpeg', force: true });
+  const updated = await bridge.update({
+    asset: 'ffmpeg',
+    force: true,
+    assetsDir: '/evil',
+    hlaeDir: '/evil-hlae',
+    ffmpegPath: '/evil-ffmpeg',
+    extra: 'ignored'
+  });
   assert.equal(updated.ffmpeg.version, 'N-2');
   assert.deepEqual(updated.updated, ['ffmpeg']);
   assert.deepEqual(updated.skipped, []);
@@ -371,6 +395,100 @@ test('asset bridge delegates to the sidecar, emits events, refreshes paths and g
   allow.cs2 = true;
   await assert.rejects(bridge.update({ asset: 'ffmpeg' }), /Close CS2 before updating recording assets/);
   await assert.rejects(bridge.hlaeUpdate(), /Close CS2 before updating recording assets/);
+});
+
+test('asset bridge whitelists renderer input to asset/force and never accepts path fields', () => {
+  const calls = { status: [], check: [], update: [] };
+  const bridge = createAssetBridge({
+    getUserData: () => '/userdata',
+    getResourcesPath: () => '/resources',
+    getPlatform: () => 'linux',
+    repoRoot: '/repo',
+    getHlaeDir: () => '/userdata/hlae',
+    getFfmpegFound: () => '/resources/ffmpeg/ffmpeg',
+    assetOps: {
+      async status(params) {
+        calls.status.push(params);
+        return { assetsDir: '/userdata', hlae: {}, ffmpeg: {}, pov: {} };
+      },
+      async check(params) {
+        calls.check.push(params);
+        return { hlae: { updateAvailable: false } };
+      },
+      async update(params) {
+        calls.update.push(params);
+        return { assetsDir: '/userdata', hlae: {}, ffmpeg: {}, updated: ['ffmpeg'], skipped: [] };
+      }
+    }
+  });
+  return (async () => {
+    await bridge.status({ assetsDir: '/evil', hlaeDir: '/evil', ffmpegPath: '/evil' });
+    await bridge.check({ asset: 'ffmpeg', assetsDir: '/evil', hlaeDir: '/evil', ffmpegPath: '/evil', force: true });
+    await bridge.update({ asset: 'ffmpeg', force: true, assetsDir: '/evil', hlaeDir: '/evil', ffmpegPath: '/evil' });
+    assert.deepEqual(calls.status[0], { assetsDir: '/userdata', hlaeDir: '/userdata/hlae', ffmpegPath: '/resources/ffmpeg/ffmpeg' });
+    assert.deepEqual(calls.check[0], {
+      assetsDir: '/userdata',
+      hlaeDir: '/userdata/hlae',
+      ffmpegPath: '/resources/ffmpeg/ffmpeg',
+      asset: 'ffmpeg'
+    });
+    assert.deepEqual(calls.update[0], {
+      assetsDir: '/userdata',
+      hlaeDir: '/userdata/hlae',
+      ffmpegPath: '/resources/ffmpeg/ffmpeg',
+      asset: 'ffmpeg',
+      force: true
+    });
+    const main = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
+    assert.match(main, /handle\('assets:check', params => assetsBridge\.check\(normalizeAssetInput\(params\)\)\)/);
+    assert.match(main, /handle\('assets:update', params => assetsBridge\.update\(normalizeAssetInput\(params, \{ allowForce: true \}\)\)\)/);
+    assert.doesNotMatch(main, /assetsBridge\.(check|update)\(params \|\| \{\}\)/);
+  })();
+});
+
+test('bundled FFmpeg layout is classified as bundled and reports pinned version metadata', async () => {
+  const temp = tempDir('demolab-bundled-ffmpeg-');
+  try {
+    const resources = path.join(temp, 'resources');
+    const ffmpegDir = path.join(resources, 'ffmpeg');
+    fs.mkdirSync(ffmpegDir, { recursive: true });
+    const exe = path.join(ffmpegDir, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+    fs.writeFileSync(exe, 'fake bundled ffmpeg');
+    const { writeVersionMetadata, VERSION_FILE, PIN } = require('../scripts/ffmpeg-vendor');
+    writeVersionMetadata(ffmpegDir);
+    assert.equal(fs.readFileSync(path.join(ffmpegDir, VERSION_FILE), 'utf8'), PIN.commit);
+
+    const bridge = createAssetBridge({
+      getUserData: () => path.join(temp, 'userdata'),
+      getResourcesPath: () => resources,
+      getPlatform: () => process.platform,
+      repoRoot: path.join(temp, 'repo'),
+      getHlaeDir: () => path.join(resources, 'hlae'),
+      getFfmpegFound: () => exe,
+      assetOps: {
+        async status(params) {
+          const version = fs.readFileSync(path.join(path.dirname(params.ffmpegPath), VERSION_FILE), 'utf8').trim();
+          return {
+            assetsDir: params.assetsDir,
+            hlae: { dir: params.hlaeDir, path: path.join(params.hlaeDir, 'HLAE.exe'), installed: false, version: null, source: 'custom', usable: false },
+            ffmpeg: { path: params.ffmpegPath, installed: true, version, source: 'custom', usable: true },
+            pov: { available: false, path: null }
+          };
+        },
+        async check(params) {
+          const version = fs.readFileSync(path.join(path.dirname(params.ffmpegPath), VERSION_FILE), 'utf8').trim();
+          return { ffmpeg: { current: version, latest: PIN.commit, updateAvailable: version !== PIN.commit } };
+        }
+      }
+    });
+    const status = await bridge.status();
+    assert.equal(status.ffmpeg.version, PIN.commit);
+    assert.equal(status.ffmpeg.source, 'bundled', 'resolved bundled resources path is not shown as custom');
+    const check = await bridge.check({ asset: 'ffmpeg' });
+    assert.equal(check.ffmpeg.updateAvailable, false, 'bundled version metadata matches the pinned manifest');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 });
 
 test('legacy HLAE channels fall back to the bundled pinned baseline when the sidecar is missing/unsupported', async () => {
@@ -424,7 +542,7 @@ test('legacy HLAE channels fall back to the bundled pinned baseline when the sid
   ]) {
     emitted.length = 0;
     const bridge = makeBridge(failure);
-    const check = await bridge.hlaeCheck(true);
+    const check = await bridge.hlaeCheck();
     assert.deepEqual(check, {
       installed: '2.193.1',
       latest: '2.193.2',
@@ -444,7 +562,7 @@ test('legacy HLAE channels fall back to the bundled pinned baseline when the sid
 
   const networkFailure = new Error('network down');
   const bridge = makeBridge(networkFailure);
-  await assert.rejects(bridge.hlaeCheck(true), /network down/);
+  await assert.rejects(bridge.hlaeCheck(), /network down/);
   await assert.rejects(bridge.hlaeUpdate(), /network down/);
 });
 
@@ -545,10 +663,6 @@ function mountRecordingAssetsUi(overrides = {}) {
   const api = {
     onAssetsUpdate: fn => {
       listeners.assets = fn;
-      return () => {};
-    },
-    onHlaeUpdate: fn => {
-      listeners.hlae = fn;
       return () => {};
     },
     async assetsStatus() {
@@ -709,15 +823,24 @@ test('recording asset UI renders sidecar status, check/update flows, progress an
   listeners.assets({
     type: 'progress',
     asset: 'hlae',
-    step: 'Downloading HLAE…',
+    step: 'download',
     done: 1,
     total: 4,
     progress: 0.5
   });
   listeners.assets({ type: 'log', asset: 'hlae', message: 'sha ok' });
-  const progressText = text(ui.progressNode('hlae'));
-  assert.match(progressText, /Downloading HLAE… \(50%\)/);
-  assert.match(progressText, /Napló: sha ok/);
+  let progressText = text(ui.progressNode('hlae'));
+  assert.match(progressText, /Letöltés… \(50%\)/, 'known sidecar step enum is localized');
+  assert.match(progressText, /Nyers sidecar napló: sha ok/);
+  listeners.assets({ type: 'progress', asset: 'hlae', step: 'unknown_step', progress: 0.75 });
+  progressText = text(ui.progressNode('hlae'));
+  assert.match(progressText, /unknown_step \(75%\)/, 'unknown step keeps raw fallback');
+  listeners.assets({ type: 'log', asset: 'hlae', message: 'updating asset(s): hlae (assetsDir=C:\\data)' });
+  progressText = text(ui.progressNode('hlae'));
+  assert.match(progressText, /Eszközök frissítése: hlae \(kezelt mappa: C:\\data\)/);
+  listeners.assets({ type: 'log', asset: 'hlae', message: 'update failed: checksum mismatch' });
+  progressText = text(ui.progressNode('hlae'));
+  assert.match(progressText, /Sidecar frissítés sikertelen: checksum mismatch/);
   assert.equal(ui.progressNode('ffmpeg'), null, 'progress is scoped to the updated asset');
   await pending;
   assert.equal(calls.hlaeUpdate, 1);
@@ -876,4 +999,13 @@ test('all recording-assets locale keys used by the UI exist with EN/HU text and 
   // Main-process errors routed through trMain keep a localized template.
   assert.ok(entries['recordingAssets.sidecar_missing_template']);
   assert.ok(entries['recordingAssets.sidecar_unsupported_features_template']);
+  for (const step of ['check', 'download', 'verify', 'extract', 'verify_executable', 'install', 'complete', 'error']) {
+    const key = `recordingAssets.step_${step}`;
+    assert.ok(entries[key], `sidecar asset step key ${key} exists`);
+    assert.match(entries[key].hu, /[a-záéíóöőúüű]/i, `${key} has Hungarian copy`);
+  }
+  const assetsUi = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-assets.js'), 'utf8');
+  assert.doesNotMatch(assetsUi, /onHlaeUpdate|handleHlaeUpdate/);
+  const preload = fs.readFileSync(path.join(root, 'src', 'preload.js'), 'utf8');
+  assert.doesNotMatch(preload, /onHlaeUpdate|hlae:update-available/);
 });

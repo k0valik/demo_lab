@@ -4,6 +4,7 @@
 //    renderer on the `assets:update` channel.
 //  - legacy `hlae:check` / `hlae:update` keep working by delegating to the sidecar when it supports
 //    asset management, and falling back to DemoLab's bundled pinned HLAE baseline for offline/repair.
+const path = require('path');
 const {
   runAssetStatus,
   runAssetCheck,
@@ -12,6 +13,16 @@ const {
   normalizeAsset,
   assetEventPayload
 } = require('./recordingAssets');
+
+// IPC/bridge input whitelist: renderer callers may only choose the asset and (for updates) force.
+// Path resolution stays main-side in assetParams().
+function normalizeAssetInput(input, { allowForce = false } = {}) {
+  const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const out = {};
+  if (source.asset !== undefined) out.asset = source.asset;
+  if (allowForce && typeof source.force === 'boolean') out.force = source.force;
+  return out;
+}
 
 function createAssetBridge({
   getSettings = () => ({}),
@@ -61,7 +72,39 @@ function createAssetBridge({
     if (hlaeDir) out.hlaeDir = hlaeDir;
     const ffmpegPath = getFfmpegFound();
     if (ffmpegPath) out.ffmpegPath = ffmpegPath;
-    return { ...out, ...extra };
+    return { ...out, ...normalizeAssetInput(extra, { allowForce: true }) };
+  }
+
+  function samePath(a, b) {
+    const norm = value => path.resolve(String(value || '')).replace(/\\/g, '/');
+    const left = norm(a);
+    const right = norm(b);
+    return getPlatform() === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+  }
+
+  // The sidecar contract classifies any path outside its managed <assetsDir> root as `custom`.
+  // DemoLab's bundled resources are pinned offline baselines, so classify those resolved bundled
+  // paths as `bundled` for the UI without changing the sidecar request/response contract.
+  function normalizeStatusSources(result) {
+    if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
+    const resourcesPath = getResourcesPath();
+    const platform = getPlatform();
+    const exe = platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+    const bundledFfmpeg = [resourcesPath && path.join(resourcesPath, 'ffmpeg', exe), repoRoot && path.join(repoRoot, 'build', 'ffmpeg', exe)].filter(Boolean);
+    const bundledHlae = [resourcesPath && path.join(resourcesPath, 'hlae'), repoRoot && path.join(repoRoot, 'tools', 'hlae'), repoRoot && path.join(repoRoot, 'build', 'hlae')].filter(Boolean);
+    const out = { ...result };
+    if (out.ffmpeg && typeof out.ffmpeg === 'object' && out.ffmpeg.source === 'custom') {
+      if (bundledFfmpeg.some(candidate => samePath(candidate, out.ffmpeg.path))) {
+        out.ffmpeg = { ...out.ffmpeg, source: 'bundled' };
+      }
+    }
+    if (out.hlae && typeof out.hlae === 'object' && out.hlae.source === 'custom') {
+      const dir = out.hlae.dir || (out.hlae.path ? path.dirname(out.hlae.path) : '');
+      if (bundledHlae.some(candidate => samePath(candidate, dir))) {
+        out.hlae = { ...out.hlae, source: 'bundled' };
+      }
+    }
+    return out;
   }
 
   function assertUpdateAllowed() {
@@ -83,16 +126,15 @@ function createAssetBridge({
     emit('assets:update', payload);
   }
 
-  async function status(params = {}) {
-    const result = await ops.status(assetParams(params), engineOptions());
+  async function status() {
+    const result = normalizeStatusSources(await ops.status(assetParams(), engineOptions()));
     cachedStatus = result;
     return result;
   }
 
   async function check(input = {}) {
     const asset = normalizeAsset(input?.asset);
-    const { asset: _asset, ...rest } = input || {};
-    const result = await ops.check(assetParams({ ...rest, asset }), engineOptions());
+    const result = await ops.check(assetParams({ asset }), engineOptions());
     cachedCheck = { ...(cachedCheck || {}), ...result };
     return result;
   }
@@ -107,15 +149,17 @@ function createAssetBridge({
   }
 
   async function update(input = {}) {
-    const asset = normalizeAsset(input?.asset);
+    const clean = normalizeAssetInput(input, { allowForce: true });
+    const asset = normalizeAsset(clean.asset);
     assertUpdateAllowed();
     const release = claimUpdateOwner();
-    const request = { ...input, asset };
+    const request = { ...clean, asset };
     try {
-      const result = await ops.update(
+      const rawResult = await ops.update(
         assetParams(request),
         engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
       );
+      const result = normalizeStatusSources(rawResult);
       refreshFfmpeg();
       const refreshed = await status().catch(error => {
         log('asset status refresh failed:', error.message);
@@ -131,11 +175,11 @@ function createAssetBridge({
     }
   }
 
-  async function hlaeCheckFallback(manual) {
+  async function hlaeCheckFallback() {
     hlaeLatest = await hlae.latestRelease();
     const installed = hlae.hlaeVersion(getHlaeDir());
     const updateAvailable = !installed || hlae.cmpVersion(hlaeLatest.version, installed) > 0;
-    const result = {
+    return {
       installed,
       latest: hlaeLatest.version,
       published: hlaeLatest.published ?? null,
@@ -143,12 +187,10 @@ function createAssetBridge({
       updateAvailable,
       source: 'bundled'
     };
-    if (!manual && updateAvailable) emit('hlae:update-available', result);
-    return result;
   }
 
   // Legacy HLAE check: sidecar assets.check when available, else the bundled pinned release.
-  async function hlaeCheck(manual = true) {
+  async function hlaeCheck() {
     try {
       const result = await check({ asset: 'hlae' });
       const info = result?.hlae || {};
@@ -168,7 +210,7 @@ function createAssetBridge({
     } catch (error) {
       if (!isAssetFallbackError(error)) throw error;
       log('HLAE check fallback to bundled pin:', error.message);
-      return hlaeCheckFallback(manual);
+      return hlaeCheckFallback();
     }
   }
 
@@ -209,10 +251,11 @@ function createAssetBridge({
     const release = claimUpdateOwner();
     try {
       try {
-        const result = await ops.update(
+        const rawUpdate = await ops.update(
           assetParams({ asset: 'hlae' }),
           engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
         );
+        const result = normalizeStatusSources(rawUpdate);
         const { status: finalStatus, version: rawVersion } = extractVersion(result);
         refreshFfmpeg();
         let refreshed = null;
@@ -256,4 +299,4 @@ function createAssetBridge({
   };
 }
 
-module.exports = { createAssetBridge };
+module.exports = { createAssetBridge, normalizeAssetInput };

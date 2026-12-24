@@ -10,6 +10,16 @@ const { resolveJobPreset, cameraOfPreset } = require('./recordingPresets');
 const { needsCameraAnchors, normalizeCameraAnchors } = require('./recordingAnchors');
 
 const ENGINE_NAME = 'fraglight-engine';
+const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
+const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
+  hello: 15000,
+  'record.start': 120000,
+  'record.cancel': 5000,
+  shutdown: 5000,
+  'assets.status': 30000,
+  'assets.check': 30000,
+  'assets.update': 600000
+});
 
 function engineName(platform = process.platform) {
   return platform === 'win32' ? `${ENGINE_NAME}.exe` : ENGINE_NAME;
@@ -335,6 +345,13 @@ class RecordingEngineClient {
     this.exited = false;
     this.exitInfo = null;
     this.ending = false;
+    this.abortedError = null;
+    this.requestTimeoutMs =
+      Number.isFinite(opts.requestTimeoutMs) && opts.requestTimeoutMs > 0 ? Number(opts.requestTimeoutMs) : null;
+    this.requestTimeouts = {
+      ...DEFAULT_REQUEST_TIMEOUTS,
+      ...(opts.requestTimeouts && typeof opts.requestTimeouts === 'object' ? opts.requestTimeouts : {})
+    };
     this.closed = new Promise(resolve => {
       this._resolveClosed = resolve;
     });
@@ -441,6 +458,7 @@ class RecordingEngineClient {
         return;
       }
       this.pending.delete(message.id);
+      if (pending.timer) clearTimeout(pending.timer);
       if (message.ok === true) {
         pending.resolve(message.result ?? {});
       } else {
@@ -486,6 +504,7 @@ class RecordingEngineClient {
       ? error.message
       : `Recording engine exited${code !== null && code !== undefined ? ` with code ${code}` : signal ? ` (${signal})` : ''}.`;
     for (const pending of this.pending.values()) {
+      if (pending.timer) clearTimeout(pending.timer);
       const err = new Error(`${reason.replace(/\.$/, '')} while waiting for ${pending.method}.`);
       if (error?.code) err.code = error.code;
       pending.reject(err);
@@ -494,25 +513,79 @@ class RecordingEngineClient {
     this._resolveClosed(this.exitInfo);
   }
 
-  request(method, params = {}) {
+  _timeoutFor(method, options = {}) {
+    if (Number.isFinite(options.timeoutMs) && options.timeoutMs > 0) return Number(options.timeoutMs);
+    if (this.requestTimeoutMs) return this.requestTimeoutMs;
+    const configured = this.requestTimeouts[method];
+    if (Number.isFinite(configured) && configured > 0) return configured;
+    const fallback = this.requestTimeouts.default;
+    return Number.isFinite(fallback) && fallback > 0 ? fallback : DEFAULT_REQUEST_TIMEOUT_MS;
+  }
+
+  _onRequestTimeout(id, method, timeoutMs) {
+    const timedOut = this.pending.get(id);
+    if (!timedOut) return;
+    const base = `Recording engine request "${method}" timed out after ${timeoutMs} ms.`;
+    const error = new Error(base);
+    error.code = 'REQUEST_TIMEOUT';
+    error.method = method;
+    error.timeoutMs = timeoutMs;
+    this.abortedError = error;
+    const entries = [...this.pending.entries()];
+    this.pending.clear();
+    for (const [pendingId, pending] of entries) {
+      if (pending.timer) clearTimeout(pending.timer);
+      if (pendingId === id) {
+        pending.reject(error);
+      } else {
+        const aborted = new Error(`${base} Aborted pending ${pending.method} request.`);
+        aborted.code = 'REQUEST_TIMEOUT';
+        aborted.method = pending.method;
+        aborted.timeoutMs = timeoutMs;
+        pending.reject(aborted);
+      }
+    }
+    this.ending = true;
+    try {
+      this.child.stdin.end();
+    } catch {}
+    try {
+      this.child.kill();
+    } catch {}
+  }
+
+  request(method, params = {}, options = {}) {
     return new Promise((resolve, reject) => {
       if (this.exited) {
         reject(new Error(`Recording engine has exited; cannot send ${method}.`));
         return;
       }
+      if (this.abortedError) {
+        const error = new Error(`Recording engine stopped after request timeout; cannot send ${method}.`);
+        error.code = this.abortedError.code;
+        reject(error);
+        return;
+      }
       const id = ++this.nextId;
-      this.pending.set(id, { resolve, reject, method });
+      const pending = { resolve, reject, method };
+      const timeoutMs = this._timeoutFor(method, options);
+      if (timeoutMs > 0) {
+        pending.timer = setTimeout(() => this._onRequestTimeout(id, method, timeoutMs), timeoutMs);
+      }
+      this.pending.set(id, pending);
       const line = `${JSON.stringify({ id, method, params })}\n`;
       try {
         this.child.stdin.write(line, error => {
           if (!error) return;
-          const pending = this.pending.get(id);
-          if (!pending) return;
+          const entry = this.pending.get(id);
+          if (!entry) return;
           this.pending.delete(id);
-          pending.reject(error);
+          if (entry.timer) clearTimeout(entry.timer);
+          entry.reject(error);
         });
       } catch (error) {
         this.pending.delete(id);
+        if (pending.timer) clearTimeout(pending.timer);
         reject(error);
       }
     });
@@ -557,6 +630,8 @@ class RecordingEngineClient {
 }
 
 module.exports = {
+  DEFAULT_REQUEST_TIMEOUT_MS,
+  DEFAULT_REQUEST_TIMEOUTS,
   RecordingEngineClient,
   resolveEnginePath,
   resolveEnginePathInfo,

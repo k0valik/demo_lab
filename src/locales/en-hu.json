@@ -12739,10 +12739,6 @@
       "en": "Chase",
       "hu": "Követés"
     },
-    "value_camera_mode_post_zoom": {
-      "en": "Post zoom",
-      "hu": "Utólagos zoom"
-    },
     "value_camera_anchor_last_kill": {
       "en": "Last kill",
       "hu": "Utolsó kill"
@@ -12891,8 +12887,8 @@
       "hu": "{step} ({percent}%)"
     },
     "log_line": {
-      "en": "Log: {message}",
-      "hu": "Napló: {message}"
+      "en": "Raw sidecar log: {message}",
+      "hu": "Nyers sidecar napló: {message}"
     },
     "updating": {
       "en": "Updating…",
@@ -12985,6 +12981,46 @@
     "ffmpeg_up_to_date": {
       "en": "ffmpeg is already up to date",
       "hu": "Az ffmpeg már naprakész"
+    },
+    "log_updating_assets": {
+      "en": "Updating assets: {asset} (managed folder: {dir})",
+      "hu": "Eszközök frissítése: {asset} (kezelt mappa: {dir})"
+    },
+    "log_update_failed": {
+      "en": "Sidecar update failed: {error}",
+      "hu": "Sidecar frissítés sikertelen: {error}"
+    },
+    "step_check": {
+      "en": "Checking asset…",
+      "hu": "Eszköz ellenőrzése…"
+    },
+    "step_download": {
+      "en": "Downloading…",
+      "hu": "Letöltés…"
+    },
+    "step_verify": {
+      "en": "Verifying archive…",
+      "hu": "Archívum ellenőrzése…"
+    },
+    "step_extract": {
+      "en": "Extracting archive…",
+      "hu": "Archívum kicsomagolása…"
+    },
+    "step_verify_executable": {
+      "en": "Checking executable…",
+      "hu": "Futtatható fájl ellenőrzése…"
+    },
+    "step_install": {
+      "en": "Installing…",
+      "hu": "Telepítés…"
+    },
+    "step_complete": {
+      "en": "Complete",
+      "hu": "Kész"
+    },
+    "step_error": {
+      "en": "Error",
+      "hu": "Hiba"
     }
   }
 }

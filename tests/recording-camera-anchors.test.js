@@ -128,7 +128,11 @@ test('needsCameraAnchors only asks for camera modes that need demo sample data',
   assert.equal(needsCameraAnchors(getBuiltinPreset('pov-only')), false);
   assert.equal(needsCameraAnchors(getBuiltinPreset('frag-pop')), false);
   assert.equal(needsCameraAnchors({ id: 'x', effects: { slowmo: true } }), false);
-  assert.equal(needsCameraAnchors({ id: 'x', camera: { mode: 'post-zoom', fovStart: 80, fovEnd: 80 } }), false);
+  assert.equal(
+    needsCameraAnchors({ id: 'x', camera: { mode: 'post-zoom', fovStart: 80, fovEnd: 80 } }),
+    false,
+    'removed post-zoom drops the camera bag'
+  );
   for (const id of ['death-orbit', 'death-pan', 'kill-zoom', 'static-angle', 'killer-chase']) {
     assert.equal(needsCameraAnchors(getBuiltinPreset(id)), true, id);
   }
@@ -355,7 +359,7 @@ test('extractCameraAnchors retries without game_time and tolerates parser failur
   });
   assert.deepEqual(failed, [null]);
 
-  // POV-only/effects-only and post-zoom clips never invoke the parser.
+  // POV-only/effects-only and removed post-zoom clips never invoke the parser.
   let called = false;
   const spy = {
     parseTicks() {
@@ -443,6 +447,138 @@ test('extractCameraAnchors resolves non-kill anchors and target-death behavior p
     clipEnd.players.map(entry => entry.role),
     ['pov']
   );
+});
+
+test('selectAnchor resolves target-death identity/role matrix including pov-player and core deaths', () => {
+  const { core, highlight, player } = fixture();
+  core.kills.push(
+    {
+      tick: 1260,
+      round: 1,
+      attacker: V1,
+      attackerName: 'Victim',
+      victim: P1,
+      victimName: 'POV Player',
+      weapon: 'ak47'
+    },
+    {
+      tick: 1400,
+      round: 1,
+      attacker: V1,
+      attackerName: 'Victim',
+      victim: P1,
+      victimName: 'POV Player',
+      weapon: 'ak47'
+    }
+  );
+  const expectedRoles = {
+    victim: ['pov', 'victim'],
+    killer: ['pov', 'killer'],
+    'pov-player': ['pov'],
+    world: ['pov', 'victim', 'killer']
+  };
+  const anchorTicks = {
+    'last-kill': 1200,
+    'victim-death': 1200,
+    'clip-end': 1300,
+    'round-end': 2600,
+    respawn: 3000
+  };
+  const killContextTicks = {
+    'last-kill': 1200,
+    'victim-death': 1200,
+    'clip-end': 1200,
+    'round-end': 1200,
+    respawn: 1200
+  };
+  const rolesFor = (anchor, target) => {
+    const roles = new Set(expectedRoles[target]);
+    if (anchor === 'victim-death') roles.add('victim');
+    return ['pov', 'victim', 'killer'].filter(role => roles.has(role));
+  };
+  const cameras = [];
+  for (const anchor of ['last-kill', 'victim-death', 'clip-end', 'round-end', 'respawn']) {
+    for (const target of ['victim', 'killer', 'pov-player', 'world']) {
+      cameras.push({
+        anchor,
+        target,
+        expectedKillTick: killContextTicks[anchor],
+        expectedAnchorTick: anchorTicks[anchor],
+        expectedRoles: rolesFor(anchor, target),
+        mode: 'static'
+      });
+    }
+  }
+  cameras.push(
+    { anchor: 'target-death', target: 'victim', expectedKillTick: 1200, expectedAnchorTick: 1200, expectedRoles: ['pov', 'victim'], mode: 'static' },
+    { anchor: 'target-death', target: 'killer', expectedKillTick: 1260, expectedAnchorTick: 1260, expectedRoles: ['pov', 'killer'], mode: 'static' },
+    { anchor: 'target-death', target: 'pov-player', expectedKillTick: 1260, expectedAnchorTick: 1260, expectedRoles: ['pov'], mode: 'static' }
+  );
+  for (const item of cameras) {
+    const parser = makeParser();
+    const out = extractCameraAnchors({
+      file: '/demos/match.dem',
+      core,
+      highlight,
+      player,
+      camera: { mode: item.mode, anchor: item.anchor, target: item.target },
+      parser,
+      tickrate: 64
+    })[0];
+    const label = `${item.anchor}+${item.target}`;
+    assert(out, `${label} resolves anchors`);
+    assert.equal(out.anchor.killTick, item.expectedKillTick, `${label} killTick context`);
+    assert.equal(parser.calls[0].ticks.includes(item.expectedAnchorTick), true, `${label} samples around anchor tick`);
+    assert.deepEqual(
+      out.players.map(entry => entry.role),
+      item.expectedRoles,
+      `${label} roles`
+    );
+  }
+
+  // target-death + pov-player uses the POV identity, not the last kill victim, and reports the
+  // core death kill metadata (index -1 because it is not one of the request clip kills).
+  const povDeath = extractCameraAnchors({
+    file: '/demos/match.dem',
+    core,
+    highlight,
+    player,
+    camera: { mode: 'static', anchor: 'target-death', target: 'pov-player' },
+    parser: makeParser(),
+    tickrate: 64
+  })[0];
+  assert.equal(povDeath.anchor.killTick, 1260);
+  assert.equal(povDeath.anchor.victimSteamid, P1);
+  assert.equal(povDeath.anchor.attackerSteamid, V1);
+  assert.equal(povDeath.anchor.killIndex, -1);
+  assert.deepEqual(
+    povDeath.players.map(entry => [entry.role, entry.steamid]),
+    [['pov', P1]]
+  );
+
+  // target-death + world has no single target identity and overall fallback stays null.
+  const world = extractCameraAnchors({
+    file: '/demos/match.dem',
+    core,
+    highlight,
+    player,
+    camera: { mode: 'static', anchor: 'target-death', target: 'world' },
+    parser: makeParser(),
+    tickrate: 64
+  });
+  assert.deepEqual(world, [null]);
+
+  // A death outside the clip/kill window is not used as the anchor.
+  const outside = extractCameraAnchors({
+    file: '/demos/match.dem',
+    core,
+    highlight: { ...highlight, segments: [{ start: 1000, end: 1250 }], kills: [] },
+    player,
+    camera: { mode: 'static', anchor: 'target-death', target: 'pov-player' },
+    parser: makeParser(),
+    tickrate: 64
+  });
+  assert.deepEqual(outside, [null]);
 });
 
 test('normalizeCameraAnchors validates/clones request metadata and rejects unusable data', () => {

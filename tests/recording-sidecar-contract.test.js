@@ -13,7 +13,7 @@ const {
   BUILTIN_PRESETS
 } = require('../src/lib/recordingPresets');
 
-// Mirrors the Slice 3B sidecar contract at FragLight commit 19da4b1:
+// Mirrors the Slice 3B sidecar contract at FragLight pinned commit 1252634:
 // sidecar/src/preset.rs `PresetEffects` + `parse_effects` and sidecar/README.md clip-presets table.
 const SIDECAR_EFFECT_FIELDS = {
   slowmo: { type: 'boolean' },
@@ -69,11 +69,11 @@ test('built-in preset effects stay inside the sidecar whitelist', () => {
   }
 });
 
-// Expected Slice 4 camera contract from fork_docs/clip-camera-presets.md (refined Slice 4 plan).
-// The sidecar 4B camera parser/planner is implemented in a parallel branch; this locks DemoLab's
-// sent whitelist to the agreed field names/bounds/enums so both sides cannot drift.
+// Expected Slice 4 camera contract from fork_docs/clip-camera-presets.md and the pinned sidecar
+// `camera.rs` at FragLight 1252634. `post-zoom` is intentionally removed/deferred until an actual
+// ffmpeg post effect exists on both sides (FragLight pin bump will align the sidecar whitelist).
 const SLICE_4_CAMERA_FIELDS = {
-  mode: { type: 'enum', values: ['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom'] },
+  mode: { type: 'enum', values: ['orbit', 'pan', 'zoom', 'static', 'chase'] },
   anchor: { type: 'enum', values: ['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn'] },
   target: { type: 'enum', values: ['victim', 'killer', 'pov-player', 'world'] },
   startDelaySec: { type: 'number', min: 0, max: 1 },

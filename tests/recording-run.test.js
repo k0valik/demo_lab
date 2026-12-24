@@ -11,13 +11,18 @@ function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function fakeFfmpeg({ encodeError = false, probeResult = { duration: 12.5, width: 1280, height: 720, fps: 30 } } = {}) {
+function fakeFfmpeg({
+  encodeError = false,
+  concatFailOn = null,
+  probeResult = { duration: 12.5, width: 1280, height: 720, fps: 30 }
+} = {}) {
   const calls = { concat: [], encode: [], thumb: [], probe: [] };
   return {
     calls,
     path: 'fake-ffmpeg',
     async concat(inputs, output) {
       calls.concat.push({ inputs: [...inputs], output });
+      if (typeof concatFailOn === 'function' && concatFailOn(inputs)) throw new Error('concat failed');
       fs.writeFileSync(
         output,
         inputs.map(file => fs.readFileSync(file, 'utf8')).join('+')
@@ -179,7 +184,7 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
     assert.equal(setup.ffmpeg.calls.thumb.length, 2);
 
     assert(emits.some(u => u.step && /Recording 1\/1/.test(u.step)));
-    assert(emits.some(u => u.progress === 0.4));
+    assert(emits.some(u => u.progress === 0.4 && u.clipIndex === 0 && /Recording 1\/1/.test(u.step)));
     assert(emits.some(u => u.log === 'POV target: test'));
     assert(emits.some(u => u.log === 'Warning: test warning'));
     assert(emits.some(u => u.step === 'Processing clip 1/2…'));
@@ -393,12 +398,11 @@ test('runRecording keeps raw files when keepRaw is enabled and cleans workDir ot
   }
 });
 
-test('runRecording maps sidecar errors, cancelled terminals and missing files', async () => {
+test('runRecording maps sidecar errors and cancelled terminals and cleans full-failure workDir', async () => {
   for (const [scenario, check] of [
     ['error', error => !(error instanceof Cancelled) && /render failed/.test(error.message)],
     ['cancelled-error', error => error instanceof Cancelled],
     ['start-error', error => !(error instanceof Cancelled) && /bad request/.test(error.message)],
-    ['missing-file', error => /missing file|produced no file/.test(error.message)],
     ['exit-after-start', error => /Recording engine exited before finishing/.test(error.message)]
   ]) {
     const setup = setupEnv(scenario);
@@ -422,6 +426,156 @@ test('runRecording maps sidecar errors, cancelled terminals and missing files', 
     } finally {
       setup.cleanup();
     }
+  }
+});
+
+test('runRecording preserves workDir when every clip output is missing and explicit discard removes it', async () => {
+  const setup = setupEnv('missing-file');
+  try {
+    const controller = runRecording({
+      jobs: [makeJob({ highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] } })],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    await assert.rejects(controller.done, error => {
+      assert.match(error.message, /missing file|produced no file/);
+      assert.equal(error.failures.length, 1);
+      assert.equal(error.failures[0].jobId, 'job-1');
+      assert.equal(error.failures[0].clipId, 'clip-1');
+      return true;
+    });
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.equal(fs.existsSync(request.workDir), true, 'failed output keeps workDir for inspection/retry');
+    assert.equal(controller.preservedWorkDir, request.workDir);
+    assert.equal(controller.discard(), true);
+    assert.equal(fs.existsSync(request.workDir), false);
+    assert.equal(controller.preservedWorkDir, null);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording finalizes valid clips and reports distinct failures on partial missing multi-clip output', async () => {
+  for (const scenario of ['partial-missing', 'partial-missing-path']) {
+    const setup = setupEnv(scenario);
+    try {
+      const emits = [];
+      const job2 = makeJob({
+        demoPath: path.join('/demos', 'match two.dem'),
+        demoId: 'demo-2',
+        map: 'de_inferno',
+        highlight: {
+          ...makeJob().highlight,
+          id: 'cand-2',
+          candidateId: 'cand-2',
+          title: 'Clutch',
+          round: 4,
+          segments: [{ start: 200, end: 400 }],
+          kills: [{ tick: 300, victim: 'Victim 2', weapon: 'AWP', headshot: false }]
+        }
+      });
+      const job1 = makeJob({ highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] } });
+      const controller = runRecording({
+        jobs: [job1, job2],
+        settings: setup.settings,
+        env: setup.env,
+        emit: update => emits.push(update),
+        paths: setup.paths,
+        ffmpegImpl: setup.ffmpeg
+      });
+      const clips = await controller.done;
+      assert.equal(clips.length, 1, `${scenario}: valid second job still finalizes`);
+      assert.equal(clips[0].demoId, 'demo-2');
+      assert.match(path.basename(clips[0].file), /^2026-01-02 inferno R4 Clutch\.mp4$/);
+      assert.equal(controller.failures.length, 1);
+      assert.equal(controller.failures[0].jobId, 'job-1');
+      assert.equal(controller.failures[0].clipId, 'clip-1');
+      assert.match(controller.failures[0].reason, /missing file|produced no file/);
+      assert(emits.some(u => u.log && /Failed clip job-1\/clip-1/.test(u.log)), `${scenario}: distinct failure log`);
+      const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+      assert.equal(fs.existsSync(request.workDir), true, `${scenario}: workDir preserved on partial failure`);
+      assert(fs.existsSync(path.join(request.workDir, 'parts', 'part_1.mp4')), `${scenario}: valid raw/part kept`);
+      assert.equal(controller.discard(), true);
+      assert.equal(fs.existsSync(request.workDir), false);
+    } finally {
+      setup.cleanup();
+    }
+  }
+});
+
+test('runRecording keeps valid finalized clips and preserves workDir on finalization failure', async () => {
+  const setup = setupEnv('happy', {
+    ffmpeg: fakeFfmpeg({
+      concatFailOn: inputs => inputs.some(file => fs.readFileSync(file, 'utf8').includes('job-2'))
+    })
+  });
+  try {
+    const emits = [];
+    const job1 = makeJob({ highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] } });
+    const job2 = makeJob({
+      demoPath: path.join('/demos', 'match two.dem'),
+      demoId: 'demo-2',
+      map: 'de_inferno',
+      highlight: {
+        ...makeJob().highlight,
+        id: 'cand-2',
+        candidateId: 'cand-2',
+        title: 'Clutch',
+        round: 4,
+        segments: [{ start: 200, end: 400 }],
+        kills: [{ tick: 300, victim: 'Victim 2', weapon: 'AWP', headshot: false }]
+      }
+    });
+    const controller = runRecording({
+      jobs: [job1, job2],
+      settings: setup.settings,
+      env: setup.env,
+      emit: update => emits.push(update),
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 1, 'first job finalizes despite second finalization failure');
+    assert.equal(clips[0].demoId, 'demo-1');
+    assert.equal(controller.failures.length, 1);
+    assert.equal(controller.failures[0].jobId, 'job-2');
+    assert.match(controller.failures[0].reason, /concat failed/);
+    assert(emits.some(u => u.log && /Failed clip job-2\/clip-2/.test(u.log)));
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.equal(fs.existsSync(request.workDir), true, 'finalization failure preserves workDir/raw parts');
+    assert(fs.existsSync(path.join(request.workDir, 'parts', 'part_0.mp4')));
+    assert(fs.existsSync(path.join(request.workDir, 'parts', 'part_1.mp4')));
+    assert.equal(controller.discard(), true);
+    assert.equal(fs.existsSync(request.workDir), false);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording deduplicates warnings emitted both as record.warning and record.done warnings', async () => {
+  const setup = setupEnv('duplicate-warning');
+  try {
+    const emits = [];
+    const controller = runRecording({
+      jobs: [makeJob({ highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] } })],
+      settings: setup.settings,
+      env: setup.env,
+      emit: update => emits.push(update),
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 1);
+    const warnings = emits.filter(u => u.log && u.log.startsWith('Warning:')).map(u => u.log);
+    assert.equal(warnings.filter(line => line === 'Warning: duplicate warning').length, 1);
+    assert.equal(warnings.filter(line => line === 'Warning: test warning').length, 1);
+    assert.equal(warnings.filter(line => line === 'Warning: tail skipped').length, 1);
+    assert.equal(warnings.filter(line => line === 'Warning: hud fallback').length, 1);
+  } finally {
+    setup.cleanup();
   }
 });
 

@@ -449,9 +449,15 @@ test('ensureStagedRecordingHelper reuses valid output, stages when available and
   try {
     const opts = stageOptions(temp);
     assert.equal(parseCli(['--verify', '--platform=win32']).mode, 'verify');
+    assert.equal(parseCli(['--verify', '--platform', 'win32']).platform, 'win32');
     assert.equal(parseCli(['--ensure']).mode, 'ensure');
     assert.equal(parseCli(['--stage', '--platform=linux']).platform, 'linux');
     assert.equal(parseCli(['--stage', '--platform', 'win32']).platform, 'win32');
+    assert.throws(() => parseCli(['--stage', '--platform']), /requires a platform value/);
+    assert.throws(() => parseCli(['--stage', '--platform=']), /requires a platform value/);
+    assert.throws(() => parseCli(['--stage', '--platform', '--verify']), /requires a platform value/);
+    assert.throws(() => parseCli(['--stage', '--platform', 'win32', '--platform=linux']), /Conflicting --platform values/);
+    assert.throws(() => parseCli(['--stage', '--platform', 'darwin']), /Unsupported platform/);
 
     await assert.rejects(
       ensureStagedRecordingHelper({

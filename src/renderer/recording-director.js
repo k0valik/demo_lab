@@ -30,7 +30,7 @@ const RecordingDirector = (() => {
 
   // Mirror of `CAMERA_FIELDS` in lib/recordingPresets.js. Tests assert exact parity with main.
   const FALLBACK_CAMERA_FIELDS = Object.freeze({
-    mode: Object.freeze({ type: 'enum', values: Object.freeze(['orbit', 'pan', 'zoom', 'static', 'chase', 'post-zoom']) }),
+    mode: Object.freeze({ type: 'enum', values: Object.freeze(['orbit', 'pan', 'zoom', 'static', 'chase']) }),
     anchor: Object.freeze({
       type: 'enum',
       values: Object.freeze(['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn'])
@@ -74,8 +74,7 @@ const RecordingDirector = (() => {
       pan: 'recordingDirector.value_camera_mode_pan',
       zoom: 'recordingDirector.value_camera_mode_zoom',
       static: 'recordingDirector.value_camera_mode_static',
-      chase: 'recordingDirector.value_camera_mode_chase',
-      'post-zoom': 'recordingDirector.value_camera_mode_post_zoom'
+      chase: 'recordingDirector.value_camera_mode_chase'
     }),
     anchor: Object.freeze({
       'last-kill': 'recordingDirector.value_camera_anchor_last_kill',

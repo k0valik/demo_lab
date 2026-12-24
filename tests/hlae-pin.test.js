@@ -51,7 +51,7 @@ test('hlae.js keeps only install/version/pinned helpers; session driver lives in
   assert.equal(helpers.HlaeSession, undefined);
   assert.equal(typeof helpers.hlaeFiles, 'function');
   assert.equal(typeof helpers.cs2Pids, 'function');
-  assert.equal(typeof helpers.FFMPEG_OPTS, 'object');
+  assert.equal(helpers.FFMPEG_OPTS, undefined);
   assert.doesNotMatch(source, /HlaeSession|netconport|net\.connect|require\(['"]net['"]\)|require\(['"]child_process['"]\).*spawn/);
   assert.deepEqual(hlaeFiles('C:\\hlae'), {
     exe: path.join('C:\\hlae', 'HLAE.exe'),

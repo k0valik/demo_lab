@@ -141,7 +141,13 @@ test('resolveForkDir prefers explicit forkDir, FRAGLIGHT_DIR and the sibling che
     assert.equal(resolveStageDir({ repoRoot }), path.join(repoRoot, 'build', 'recording-engine'));
     assert.equal(resolveStageDir({ repoRoot, stageDir: path.join(temp, 'custom-stage') }), path.resolve(temp, 'custom-stage'));
     assert.deepEqual(parseCli(['--verify', '--platform=win32']), { mode: 'verify', platform: 'win32' });
+    assert.deepEqual(parseCli(['--verify', '--platform', 'win32']), { mode: 'verify', platform: 'win32' });
     assert.deepEqual(parseCli(['--stage']), { mode: 'stage', platform: process.platform });
+    assert.throws(() => parseCli(['--stage', '--platform']), /requires a platform value/);
+    assert.throws(() => parseCli(['--stage', '--platform=']), /requires a platform value/);
+    assert.throws(() => parseCli(['--stage', '--platform', '--verify']), /requires a platform value/);
+    assert.throws(() => parseCli(['--stage', '--platform=win32', '--platform', 'linux']), /Conflicting --platform values/);
+    assert.throws(() => parseCli(['--stage', '--platform=darwin']), /No pinned FragLight sidecar target/);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
@@ -227,10 +233,15 @@ test('stageRecordingEngine copies the pinned binary/license and verifyStagedReco
     assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /expected pinned commit/);
 
     fs.rmSync(path.join(stageDir, 'manifest.json'));
-    const unmanifested = verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' });
-    assert.equal(unmanifested.commit, null);
-    assert.equal(unmanifested.path, staged.path);
-
+    assert.throws(
+      () => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }),
+      /manifest is missing/
+    );
+    fs.writeFileSync(path.join(stageDir, 'manifest.json'), JSON.stringify({ ...manifest, version: '9.9.9' }));
+    assert.throws(
+      () => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }),
+      /manifest version 9\.9\.9 does not match pinned version/
+    );
     fs.writeFileSync(path.join(stageDir, 'manifest.json'), JSON.stringify({ ...manifest, pov: undefined }));
     assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /missing pov hook checksums/);
     fs.writeFileSync(
@@ -395,6 +406,17 @@ test('ensureStagedRecordingEngine reuses staged output, stages from fork and hon
     });
     assert.equal(reused.path, path.join(stageDir, 'fraglight-engine.exe'));
     assert.equal(reused.sha256, staged.sha256);
+    fs.rmSync(path.join(stageDir, 'manifest.json'));
+    const restaged = ensureStagedRecordingEngine({
+      repoRoot,
+      forkDir,
+      stageDir,
+      platform: 'win32',
+      requireBinary: true,
+      runGit: gitStub()
+    });
+    assert.equal(restaged.commit, PIN.commit);
+    assert(fs.existsSync(path.join(stageDir, 'manifest.json')));
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
