@@ -11,6 +11,7 @@ const DEFAULTS = {
   encoder: 'auto',
   keepRaw: false,
   hlae: { path: '', width: 1920, height: 1080, fps: 60, port: 2121 }, // path empty = <app data>/hlae
+  recordingEnginePath: '', // empty = bundled/resources or dev fallback sidecar
   timing: {
     startupWait: 35 // seconds to wait after CS2's console answers before sending commands
   },

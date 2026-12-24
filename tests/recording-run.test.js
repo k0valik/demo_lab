@@ -1,0 +1,392 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { runRecording, RecordingRun, Cancelled, finalizeJob, safeName } = require('../src/lib/recordingRun');
+
+const fixture = path.join(__dirname, 'fixtures', 'fake-recording-engine.js');
+
+function tempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function fakeFfmpeg({ encodeError = false, probeResult = { duration: 12.5, width: 1280, height: 720, fps: 30 } } = {}) {
+  const calls = { concat: [], encode: [], thumb: [], probe: [] };
+  return {
+    calls,
+    path: 'fake-ffmpeg',
+    async concat(inputs, output) {
+      calls.concat.push({ inputs: [...inputs], output });
+      fs.writeFileSync(
+        output,
+        inputs.map(file => fs.readFileSync(file, 'utf8')).join('+')
+      );
+    },
+    async encodeClip(input, output, opts) {
+      calls.encode.push({ input, output, opts });
+      if (encodeError) throw new Error('encode failed');
+      fs.copyFileSync(input, output);
+      return { width: 1280, height: 720, fps: 30, videoKbps: 5000, bytes: 123456, kept: false };
+    },
+    async probe(file) {
+      calls.probe.push(file);
+      return probeResult;
+    },
+    async thumbnail(input, output, at) {
+      calls.thumb.push({ input, output, at });
+      fs.mkdirSync(path.dirname(output), { recursive: true });
+      fs.writeFileSync(output, 'thumb');
+    }
+  };
+}
+
+function makeJob(overrides = {}) {
+  return {
+    demoPath: path.join('/demos', 'match one.dem'),
+    demoId: 'demo-1',
+    demoDate: Date.UTC(2026, 0, 2, 12, 0, 0),
+    map: 'de_mirage',
+    player: { steamid: '76561197991925227', name: 'KÁZSÉ♿', slot: 3, accountId: 31659499 },
+    highlight: {
+      id: 'cand-1',
+      candidateId: 'cand-1',
+      title: '3K',
+      round: 7,
+      side: 'T',
+      score: 80,
+      duration: 4.5,
+      tags: [{ label: '3K' }, { label: 'headshot' }],
+      weapons: ['AK-47'],
+      segments: [
+        { start: 1000, end: 1300 },
+        { start: 1400, end: 1700 }
+      ],
+      kills: [
+        { tick: 1100, victim: 'Victim', weapon: 'AK-47', headshot: true },
+        { tick: 1500, victim: 'Victim 2', weapon: 'M4A4', headshot: false }
+      ]
+    },
+    ...overrides
+  };
+}
+
+function setupEnv(scenario, extra = {}) {
+  const root = tempDir('demolab-run-');
+  const outputDir = path.join(root, 'clips');
+  const workRoot = path.join(root, 'work');
+  const dumpFile = path.join(root, 'request.json');
+  const ffmpeg = extra.ffmpeg || fakeFfmpeg(extra.ffmpegOpts);
+  const settings = {
+    outputDir,
+    hlae: { width: 1920, height: 1080, fps: 60, path: '/hlae' },
+    commands: { setup: 'cl_drawhud 1; cl_draw_only_deathnotices 0' },
+    keepRaw: false,
+    targetMB: 0,
+    videoSize: { minHeight: 360, minFps: 30 },
+    ...(extra.settings || {})
+  };
+  const env = { cs2Dir: '/CS2', csgoDir: '/CS2/game/csgo' };
+  const paths = {
+    ffmpegPath: '/ffmpeg/ffmpeg',
+    hlaeDir: '/hlae',
+    workRoot,
+    enginePath: process.execPath,
+    engineArgs: [fixture, scenario],
+    engineEnv: { FAKE_ENGINE_DUMP: dumpFile },
+    ...(extra.paths || {})
+  };
+  const cleanup = () => fs.rmSync(root, { recursive: true, force: true });
+  return { root, outputDir, workRoot, dumpFile, ffmpeg, settings, env, paths, cleanup };
+}
+
+test('runRecording maps request, forwards events and finalizes multi-segment clips', async () => {
+  const setup = setupEnv('happy');
+  const emits = [];
+  try {
+    const jobs = [
+      makeJob({ video: { height: 720, fps: 30 } }),
+      makeJob({
+        demoPath: path.join('/demos', 'match two.dem'),
+        demoId: 'demo-2',
+        map: 'de_inferno',
+        player: { steamid: '76561198000000000', name: 'Second "Player";', slot: null, accountId: 39734272 },
+        highlight: {
+          id: 'cand-2',
+          candidateId: 'cand-2',
+          title: 'Clutch',
+          round: 4,
+          side: 'CT',
+          score: 60,
+          duration: 2,
+          tags: [{ label: 'clutch' }],
+          weapons: ['AWP'],
+          segments: [{ start: 200, end: 400 }],
+          kills: [{ tick: 300, victim: 'Victim 3', weapon: 'AWP', headshot: false }]
+        }
+      })
+    ];
+    const controller = runRecording({
+      jobs,
+      settings: setup.settings,
+      env: setup.env,
+      emit: update => emits.push(update),
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.equal(request.options.autoStart, true);
+    assert.deepEqual(request.options.setupCommands, ['cl_drawhud 1', 'cl_draw_only_deathnotices 0']);
+    assert.equal(request.hlae.width, 1920);
+    assert.equal(request.jobs[0].player.slot, 3);
+    assert.equal(request.jobs[1].player.slot, 0);
+    assert.equal(request.jobs[0].clips.length, 2);
+    assert.equal(request.jobs[1].clips.length, 1);
+
+    assert.equal(clips.length, 2);
+    for (const clip of clips) {
+      assert.equal(clip.kind, 'clip');
+      assert(fs.existsSync(clip.file));
+      assert(fs.existsSync(clip.thumb));
+      assert.equal(clip.width, 1280);
+      assert.equal(clip.height, 720);
+      assert.equal(clip.fps, 30);
+    }
+    assert.equal(fs.readFileSync(clips[0].file, 'utf8'), 'part:job-1:clip-1-1+part:job-1:clip-1-2');
+    assert.equal(fs.readFileSync(clips[1].file, 'utf8'), 'part:job-2:clip-2');
+    assert.match(path.basename(clips[0].file), /^2026-01-02 mirage R7 3K\.mp4$/);
+    assert.equal(clips[0].candidateId, 'cand-1');
+    assert.equal(clips[0].player, 'KÁZSÉ♿');
+    assert.equal(clips[0].demo, 'match one.dem');
+    assert.deepEqual(clips[0].tags, ['3K', 'headshot']);
+    assert.deepEqual(clips[0].killWeapons, ['AK-47', 'M4A4']);
+    assert.equal(clips[0].kills.length, 2);
+    assert.deepEqual(clips[0].kills[0], { t: 1.56, victim: 'Victim', weapon: 'AK-47', headshot: true });
+    assert.equal(clips[1].player, 'Second "Player";'); // metadata preserves the job player, no request mutation
+
+    assert.equal(setup.ffmpeg.calls.concat.length, 2);
+    assert.equal(setup.ffmpeg.calls.concat[0].inputs.length, 2);
+    assert.equal(setup.ffmpeg.calls.concat[1].inputs.length, 1);
+    assert.equal(setup.ffmpeg.calls.encode.length, 1, 'only the job with a manual video override encodes');
+    assert.equal(setup.ffmpeg.calls.encode[0].opts.height, 720);
+    assert.equal(setup.ffmpeg.calls.thumb.length, 2);
+
+    assert(emits.some(u => u.step && /Recording 1\/1/.test(u.step)));
+    assert(emits.some(u => u.progress === 0.4));
+    assert(emits.some(u => u.log === 'POV target: test'));
+    assert(emits.some(u => u.log === 'Warning: test warning'));
+    assert(emits.some(u => u.step === 'Processing clip 1/2…'));
+    assert(emits.some(u => u.step && u.step.startsWith('Encoding "3K"')));
+    assert(emits.some(u => u.log && /^All done in/.test(u.log)));
+
+    assert.equal(fs.existsSync(setup.workRoot) && fs.readdirSync(setup.workRoot).length > 0, false);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording keeps raw files when keepRaw is enabled and cleans workDir otherwise', async () => {
+  const setup = setupEnv('happy', { settings: { keepRaw: true } });
+  try {
+    const controller = runRecording({
+      jobs: [makeJob()],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 1);
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.equal(request.options.keepRaw, true);
+    const retained = path.join(setup.outputDir, '_raw', request.runId, 'take_00', 'take.txt');
+    assert.equal(fs.readFileSync(retained, 'utf8'), 'raw take');
+    assert.equal(fs.existsSync(request.workDir), false);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording maps sidecar errors, cancelled terminals and missing files', async () => {
+  for (const [scenario, check] of [
+    ['error', error => !(error instanceof Cancelled) && /render failed/.test(error.message)],
+    ['cancelled-error', error => error instanceof Cancelled],
+    ['start-error', error => !(error instanceof Cancelled) && /bad request/.test(error.message)],
+    ['missing-file', error => /missing file|produced no file/.test(error.message)],
+    ['exit-after-start', error => /Recording engine exited before finishing/.test(error.message)]
+  ]) {
+    const setup = setupEnv(scenario);
+    try {
+      const controller = runRecording({
+        jobs: [makeJob()],
+        settings: setup.settings,
+        env: setup.env,
+        emit: () => {},
+        paths: setup.paths,
+        ffmpegImpl: setup.ffmpeg
+      });
+      await assert.rejects(controller.done, error => {
+        assert(check(error), `${scenario}: ${error.message}`);
+        return true;
+      });
+      if (fs.existsSync(setup.dumpFile)) {
+        const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+        assert.equal(fs.existsSync(request.workDir), false, `${scenario} cleans workDir`);
+      }
+    } finally {
+      setup.cleanup();
+    }
+  }
+});
+
+test('runRecording cancel calls the sidecar and rejects with Cancelled', async () => {
+  const setup = setupEnv('cancel');
+  try {
+    let cancelCalled = false;
+    const controller = runRecording({
+      jobs: [makeJob()],
+      settings: setup.settings,
+      env: setup.env,
+      emit: update => {
+        if (!cancelCalled && update.step && update.step.startsWith('Recording')) {
+          cancelCalled = true;
+          controller.cancel();
+        }
+      },
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    await assert.rejects(controller.done, error => error instanceof Cancelled);
+    assert.equal(cancelCalled, true);
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.equal(fs.existsSync(request.workDir), false);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording reports a missing recording engine clearly', async () => {
+  const setup = setupEnv('happy');
+  const saved = process.env.DEMOLAB_RECORDING_ENGINE;
+  delete process.env.DEMOLAB_RECORDING_ENGINE;
+  try {
+    const empty = path.join(setup.root, 'empty');
+    fs.mkdirSync(empty, { recursive: true });
+    const controller = runRecording({
+      jobs: [makeJob()],
+      settings: { ...setup.settings, recordingEnginePath: '' },
+      env: setup.env,
+      emit: () => {},
+      paths: {
+        ffmpegPath: '/ffmpeg/ffmpeg',
+        hlaeDir: '/hlae',
+        workRoot: setup.workRoot,
+        resourcesPath: empty,
+        repoRoot: empty
+      },
+      ffmpegImpl: setup.ffmpeg
+    });
+    await assert.rejects(controller.done, /Recording engine \(fraglight-engine\) was not found/);
+    assert.equal(fs.existsSync(setup.workRoot) && fs.readdirSync(setup.workRoot).length > 0, false);
+  } finally {
+    if (saved !== undefined) process.env.DEMOLAB_RECORDING_ENGINE = saved;
+    setup.cleanup();
+  }
+});
+
+test('runRecording can reuse an injected client without closing it', async () => {
+  const { RecordingEngineClient } = require('../src/lib/recordingEngine');
+  const setup = setupEnv('happy');
+  const client = new RecordingEngineClient(process.execPath, {
+    args: [fixture, 'happy'],
+    env: { FAKE_ENGINE_DUMP: setup.dumpFile }
+  });
+  try {
+    const controller = runRecording({
+      jobs: [makeJob({ highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] } })],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      client,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 1);
+    assert.equal(client.exited, false, 'injected client stays alive for reuse');
+    await client.shutdown().catch(() => {});
+  } finally {
+    client.close();
+    setup.cleanup();
+  }
+});
+
+test('finalizeJob fits into target MB, falls back to settings dimensions and survives encode failure', async () => {
+  const root = tempDir('demolab-finalize-');
+  try {
+    const part = path.join(root, 'part.mp4');
+    fs.writeFileSync(part, 'part');
+    const settings = {
+      outputDir: path.join(root, 'clips'),
+      hlae: { width: 1920, height: 1080, fps: 60 },
+      targetMB: 5,
+      videoSize: { minHeight: 360, minFps: 30 }
+    };
+    const job = makeJob({
+      highlight: {
+        ...makeJob().highlight,
+        segments: [{ start: 1000, end: 1300 }],
+        duration: 2,
+        kills: [makeJob().highlight.kills[0]]
+      }
+    });
+    const ffmpeg = fakeFfmpeg({ probeResult: { duration: 2.5 } });
+    const emits = [];
+    const clip = await finalizeJob({
+      job,
+      partFiles: [part],
+      settings,
+      emit: update => emits.push(update),
+      ffmpeg
+    });
+    assert.equal(ffmpeg.calls.encode.length, 1);
+    assert.equal(ffmpeg.calls.encode[0].opts.mb, 5);
+    assert.equal(ffmpeg.calls.encode[0].opts.height, undefined);
+    assert.equal(clip.width, 1280);
+    assert.equal(clip.height, 720);
+    assert.equal(clip.fps, 30);
+    assert.equal(clip.duration, 2.5);
+    assert(emits.some(u => u.step === 'Fitting "3K" into 5 MB…'));
+
+    const failing = fakeFfmpeg({ encodeError: true, probeResult: { duration: 2 } });
+    const fallbackClip = await finalizeJob({
+      job,
+      partFiles: [part],
+      settings: { ...settings, targetMB: 5, hlae: { width: 1600, height: 900, fps: 50 } },
+      emit: update => emits.push(update),
+      ffmpeg: failing
+    });
+    assert(fallbackClip.width === 1600 && fallbackClip.height === 900 && fallbackClip.fps === 50);
+    assert(emits.some(u => u.log && /kept full quality: encode failed/.test(u.log)));
+    assert.equal(safeName('a/b:c*?"<>|'), 'abc');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('main record:start uses the sidecar orchestrator and demoRef helper', () => {
+  const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+  assert.match(main, /require\('\.\/lib\/recordingRun'\)/);
+  assert.match(main, /require\('\.\/lib\/demoRef'\)/);
+  assert.doesNotMatch(main, /require\('\.\/lib\/recorder'\)/);
+  const start = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
+  assert.match(start, /runRecording\(/);
+  assert.doesNotMatch(start, /new Recorder/);
+  assert.doesNotMatch(start, /r\.s\./);
+  const cancel = main.slice(main.indexOf("handle('record:cancel'"), main.indexOf("handle('demo:watch'"));
+  assert.match(cancel, /recorder\?\.cancel\(\)/);
+  assert.equal(fs.existsSync(path.join(__dirname, '../src/lib/recorder.js')), false);
+});

@@ -1,0 +1,399 @@
+// Orchestrates one highlight recording run through the FragLight fork sidecar:
+// build RecordingRequest -> handshake -> record.start -> map events/terminal -> finalize clips.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const ffmpegDefault = require('./ffmpeg');
+const { clipKills } = require('./share');
+const { RecordingEngineClient, buildRecordingRequest, resolveEnginePathInfo } = require('./recordingEngine');
+
+class Cancelled extends Error {
+  constructor(message = 'Cancelled') {
+    super(message);
+    this.name = 'Cancelled';
+  }
+}
+
+const secs = since => `${((Date.now() - since) / 1000).toFixed(1)} s`;
+
+function safeName(s) {
+  return String(s)
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+function movePath(src, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  try {
+    fs.renameSync(src, dest);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    fs.cpSync(src, dest, { recursive: true });
+    fs.rmSync(src, { recursive: true, force: true });
+  }
+}
+
+async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffmpeg = ffmpegDefault }) {
+  const out = settings.outputDir;
+  if (!out) throw new Error('Output folder is not set.');
+  if (!Array.isArray(partFiles) || !partFiles.length) throw new Error('No rendered clip parts were provided.');
+  fs.mkdirSync(out, { recursive: true });
+  const h = job.highlight || {};
+  const date = new Date(job.demoDate).toISOString().slice(0, 10);
+  const base = safeName(`${date} ${String(job.map || '').replace(/^de_/, '')} R${h.round} ${h.title || ''}`);
+  let file = path.join(out, `${base}.mp4`);
+  for (let n = 2; fs.existsSync(file); n++) file = path.join(out, `${base} (${n}).mp4`);
+
+  try {
+    await ffmpeg.concat(partFiles, file);
+  } catch (error) {
+    fs.rmSync(file, { force: true });
+    throw error;
+  }
+
+  const video = job.video && typeof job.video === 'object' ? job.video : {};
+  const mb = video.mb !== undefined ? video.mb : settings.targetMB || 0;
+  const manual = video.height > 0 || video.fps > 0 || video.videoKbps > 0;
+  let encoded;
+  if (mb > 0 || manual) {
+    const tmp = `${file}.fit.mp4`;
+    emit({ step: manual ? `Encoding "${h.title}"…` : `Fitting "${h.title}" into ${mb} MB…` });
+    try {
+      const result = await ffmpeg.encodeClip(file, tmp, {
+        mb,
+        height: video.height,
+        fps: video.fps,
+        videoKbps: video.videoKbps,
+        floor: { minHeight: settings.videoSize?.minHeight, minFps: settings.videoSize?.minFps }
+      });
+      fs.renameSync(tmp, file);
+      encoded = result;
+      if (result && !result.kept)
+        emit({
+          log:
+            `${path.basename(file)}: ${(result.bytes / 1048576).toFixed(1)} MB at ${result.width}×${result.height} ` +
+            `${result.fps} fps, ${(result.videoKbps / 1000).toFixed(1)} Mbps`
+        });
+    } catch (error) {
+      fs.rmSync(tmp, { force: true });
+      emit({ log: `Could not encode ${path.basename(file)}, kept full quality: ${error.message}` });
+    }
+  }
+
+  const thumbDir = path.join(out, '.thumbs');
+  fs.mkdirSync(thumbDir, { recursive: true });
+  const thumb = path.join(thumbDir, `${path.basename(file, '.mp4')}.jpg`);
+  const thumbAt = Math.min(2, Math.max(0, (Number.isFinite(h.duration) ? h.duration : 0) / 2));
+  await Promise.resolve(ffmpeg.thumbnail(file, thumb, thumbAt)).catch(() => {});
+  const probeResult = await Promise.resolve(ffmpeg.probe(file)).catch(() => ({ duration: h.duration }));
+  const info = probeResult || {};
+  const hlae = settings.hlae || {};
+  const hlaeWidth = Number(hlae.width) || 1920;
+  const hlaeHeight = Number(hlae.height) || 1080;
+  const hlaeFps = Number(hlae.fps) || 60;
+  const segments = Array.isArray(h.segments) ? h.segments : [];
+  const highlightKills = Array.isArray(h.kills) ? h.kills : [];
+  const kills = clipKills({ segments, kills: highlightKills }).map(k => ({
+    t: Math.round(k.t * 100) / 100,
+    victim: k.victim,
+    weapon: k.weapon,
+    headshot: k.headshot
+  }));
+
+  return {
+    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    kind: 'clip',
+    file,
+    thumb: fs.existsSync(thumb) ? thumb : null,
+    title: h.title || '',
+    tags: (Array.isArray(h.tags) ? h.tags : []).map(t => (typeof t === 'string' ? t : t?.label)).filter(Boolean),
+    score: h.score,
+    round: h.round,
+    side: h.side,
+    weapons: Array.isArray(h.weapons) ? h.weapons : [],
+    killWeapons: highlightKills.map(k => k.weapon),
+    map: job.map,
+    player: job.player?.name || '',
+    demo: job.demoPath ? path.basename(job.demoPath) : '',
+    // which highlight this is, so the match view can mark it as already clipped
+    demoId: job.demoId,
+    steamid: job.player?.steamid || '',
+    candidateId: h.id ?? h.candidateId ?? null,
+    matchDate: job.demoDate,
+    duration: info.duration ?? h.duration,
+    createdAt: Date.now(),
+    width: info.width || encoded?.width || hlaeWidth,
+    height: info.height || encoded?.height || hlaeHeight,
+    fps: info.fps || encoded?.fps || hlaeFps,
+    // kills with their time in the clip, for slow motion and the kill feed when exporting for sharing
+    kills
+  };
+}
+
+class RecordingRun {
+  constructor({ settings, env, emit = () => {}, paths = {}, client = null, ffmpegImpl = null } = {}) {
+    this.settings = settings || {};
+    this.env = env || {};
+    this.emit = typeof emit === 'function' ? emit : () => {};
+    this.paths = paths || {};
+    this.providedClient = client || null;
+    this.ffmpeg = ffmpegImpl || ffmpegDefault;
+    this.client = null;
+    this.clientClosed = false;
+    this.cancelled = false;
+    this.runId = null;
+    this.workDir = null;
+  }
+
+  cancel() {
+    this.cancelled = true;
+    this._sendCancel();
+  }
+
+  _sendCancel() {
+    if (!this.client || !this.runId || this.client.exited) return;
+    Promise.resolve(this.client.cancel(this.runId)).catch(() => {});
+  }
+
+  async _closeClient(client = this.client) {
+    if (!client || this.clientClosed) return;
+    this.clientClosed = true;
+    // A client injected by the caller stays alive so it can be reused for the next run.
+    if (client === this.providedClient) return;
+    let shutdown;
+    try {
+      shutdown = Promise.resolve(client.shutdown()).catch(() => {});
+    } catch {
+      shutdown = Promise.resolve();
+    }
+    try {
+      client.close();
+    } catch {}
+    await shutdown;
+  }
+
+  _preserveRaw(workDir) {
+    const out = this.settings.outputDir;
+    if (!out || !workDir) return;
+    const retain = path.join(out, '_raw', this.runId);
+    const rawDir = path.join(workDir, 'raw');
+    if (fs.existsSync(rawDir)) {
+      movePath(rawDir, retain);
+    } else if (fs.existsSync(workDir)) {
+      movePath(workDir, retain);
+    }
+  }
+
+  _cleanupWorkDir(workDir, keepRaw) {
+    if (!workDir) return;
+    try {
+      if (keepRaw) this._preserveRaw(workDir);
+    } catch (error) {
+      this.emit({ log: `Could not keep raw recording files: ${error.message}` });
+    }
+    try {
+      fs.rmSync(workDir, { recursive: true, force: true });
+    } catch {}
+    if (this.ownWorkRoot && this.workRoot) {
+      try {
+        fs.rmdirSync(this.workRoot);
+      } catch {}
+    }
+  }
+
+  _mapDoneClips(request, jobs, params) {
+    const results = Array.isArray(params?.clips) ? params.clips : [];
+    let flatIndex = 0;
+    return request.jobs.map((requestJob, jobIndex) => {
+      const parts = requestJob.clips.map(clip => {
+        const index = flatIndex++;
+        let found = results.find(r => r && r.jobId === requestJob.id && r.clipId === clip.id);
+        if (!found)
+          found = results.find(
+            r =>
+              r &&
+              r.clipId === clip.id &&
+              (r.jobId === undefined || r.jobId === null || r.jobId === requestJob.id)
+          );
+        if (!found) found = results.find(r => r && r.index === index);
+        if (!found) throw new Error(`Recording engine did not return ${requestJob.id}/${clip.id}.`);
+        if (!found.file) throw new Error(`Recording engine produced no file for ${requestJob.id}/${clip.id}.`);
+        if (!fs.existsSync(found.file))
+          throw new Error(`Recording engine reported a missing file for ${requestJob.id}/${clip.id}: ${found.file}`);
+        return { ...found, clip };
+      });
+      return { job: jobs[jobIndex], parts };
+    });
+  }
+
+  async run(jobs) {
+    if (!Array.isArray(jobs) || !jobs.length) throw new Error('Nothing to record.');
+    const started = Date.now();
+    let success = false;
+    let workDir = null;
+    let client = null;
+    let unsubscribe = null;
+    try {
+      this.runId = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const workRoot = this.paths.workRoot || path.join(this.settings.outputDir || os.tmpdir(), '.fraglight-work');
+      this.workRoot = workRoot;
+      this.ownWorkRoot = !this.paths.workRoot;
+      fs.mkdirSync(workRoot, { recursive: true });
+      workDir = this.workDir = fs.mkdtempSync(path.join(workRoot, 'run-'));
+
+      const ffmpegPath = this.paths.ffmpegPath || (this.ffmpeg.path && this.ffmpeg.path !== 'ffmpeg' ? this.ffmpeg.path : '');
+      const hlaeDir = this.paths.hlaeDir || this.settings.hlae?.path || '';
+      const hlaeExe = this.paths.hlaeExe || (hlaeDir ? path.join(hlaeDir, 'HLAE.exe') : '');
+      const cs2Dir = this.paths.cs2Dir || this.env.cs2Dir;
+      const csgoDir = this.paths.csgoDir || this.env.csgoDir;
+      const request = buildRecordingRequest({
+        jobs,
+        settings: {
+          ...this.settings,
+          hlae: { ...(this.settings.hlae || {}), path: hlaeDir }
+        },
+        ctx: {
+          runId: this.runId,
+          workDir,
+          hlaeDir,
+          hlaeExe,
+          cs2Dir,
+          csgoDir,
+          ffmpegPath,
+          node: this.paths.node,
+          options: this.paths.options
+        }
+      });
+
+      if (this.providedClient) {
+        client = this.providedClient;
+      } else {
+        const engineInfo = this.paths.enginePath
+          ? { path: this.paths.enginePath, source: 'paths.enginePath' }
+          : resolveEnginePathInfo({
+              settings: this.settings,
+              env: this.env,
+              resourcesPath: this.paths.resourcesPath,
+              repoRoot: this.paths.repoRoot
+            });
+        if (!engineInfo.path) throw new Error(engineInfo.error || 'Recording engine was not found.');
+        client = new RecordingEngineClient(engineInfo.path, {
+          args: this.paths.engineArgs || [],
+          env: this.paths.engineEnv,
+          spawnImpl: this.paths.spawnImpl,
+          log: message => this.emit({ log: message })
+        });
+      }
+      this.client = client;
+
+      let resolveTerminal;
+      const terminal = new Promise(resolve => {
+        resolveTerminal = resolve;
+      });
+      unsubscribe = client.onEvent(message => {
+        const params = message.params || {};
+        const runId = params.runId ?? message.runId;
+        if (runId && runId !== this.runId) return;
+        if (message.event === 'record.progress') {
+          const update = {};
+          if (params.step !== undefined) update.step = params.step;
+          if (params.progress !== undefined) update.progress = params.progress;
+          if (Object.keys(update).length) this.emit(update);
+        } else if (message.event === 'record.log') {
+          if (params.message !== undefined) this.emit({ log: String(params.message) });
+        } else if (message.event === 'record.warning') {
+          this.emit({ log: `Warning: ${params.message ?? ''}` });
+        } else if (
+          message.event === 'record.done' ||
+          message.event === 'record.error' ||
+          message.event === 'record.cancelled'
+        ) {
+          resolveTerminal({ event: message.event, params });
+        }
+      });
+
+      const closed = client.closed && typeof client.closed.then === 'function'
+        ? client.closed.then(info => ({ closed: true, info }))
+        : new Promise(() => {});
+
+      let outcome;
+      try {
+        if (this.cancelled) throw new Cancelled('Cancelled');
+        const hello = await client.hello();
+        if (hello && hello.protocol !== undefined && Number(hello.protocol) !== 1)
+          throw new Error(`Unsupported recording engine protocol: ${hello.protocol}`);
+        if (this.cancelled) throw new Cancelled('Cancelled');
+        const startedResult = await client.recordStart(request);
+        if (startedResult?.runId) this.runId = String(startedResult.runId);
+        if (this.cancelled) this._sendCancel();
+        outcome = await Promise.race([terminal, closed]);
+      } finally {
+        if (unsubscribe) {
+          unsubscribe();
+          unsubscribe = null;
+        }
+        await this._closeClient(client);
+      }
+
+      if (outcome.closed) {
+        const info = outcome.info || {};
+        if (this.cancelled) throw new Cancelled('Cancelled');
+        const detail = info.error?.message
+          ? info.error.message
+          : info.code !== null && info.code !== undefined
+            ? `exit code ${info.code}`
+            : info.signal
+              ? `signal ${info.signal}`
+              : 'process closed';
+        throw new Error(`Recording engine exited before finishing (${detail}).`);
+      }
+
+      const { event, params } = outcome;
+      if (event === 'record.cancelled') throw new Cancelled(params.message || 'Cancelled');
+      if (event === 'record.error') {
+        if (params.cancelled) throw new Cancelled(params.message || 'Cancelled');
+        throw new Error(params.message || 'Recording engine failed.');
+      }
+
+      for (const warning of Array.isArray(params.warnings) ? params.warnings : []) {
+        const text = typeof warning === 'string' ? warning : warning?.message || JSON.stringify(warning);
+        this.emit({ log: `Warning: ${text}` });
+      }
+      const mapped = this._mapDoneClips(request, jobs, params);
+      const clips = [];
+      for (let i = 0; i < mapped.length; i++) {
+        if (this.cancelled) throw new Cancelled('Cancelled');
+        const { job, parts } = mapped[i];
+        this.emit({ step: `Processing clip ${i + 1}/${mapped.length}…`, progress: 0.99 });
+        clips.push(
+          await finalizeJob({
+            job,
+            partFiles: parts.map(part => part.file),
+            settings: this.settings,
+            emit: update => this.emit(update),
+            ffmpeg: this.ffmpeg
+          })
+        );
+      }
+      success = true;
+      this.emit({ log: `All done in ${secs(started)}` });
+      return clips;
+    } finally {
+      if (unsubscribe) unsubscribe();
+      if (client && this.client) await this._closeClient(client).catch(() => {});
+      this._cleanupWorkDir(workDir, success && !!this.settings.keepRaw);
+      this.client = null;
+      this.workDir = null;
+    }
+  }
+}
+
+function runRecording(options = {}) {
+  const controller = new RecordingRun(options);
+  controller.done = controller.run(options.jobs);
+  return controller;
+}
+
+module.exports = { RecordingRun, runRecording, Cancelled, finalizeJob, safeName };

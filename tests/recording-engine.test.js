@@ -1,0 +1,377 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {
+  RecordingEngineClient,
+  buildRecordingRequest,
+  resolveEnginePath,
+  resolveEnginePathInfo
+} = require('../src/lib/recordingEngine');
+
+const fixture = path.join(__dirname, 'fixtures', 'fake-recording-engine.js');
+const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+
+function baseJob(overrides = {}) {
+  const job = {
+    demoPath: path.join('/demos', 'match one.dem'),
+    demoId: 'demo-1',
+    demoDate: Date.UTC(2026, 0, 2, 12, 0, 0),
+    map: 'de_mirage',
+    player: { steamid: '76561197991925227', name: 'KÁZSÉ♿', slot: 3, accountId: 31659499 },
+    highlight: {
+      id: 'cand-1',
+      candidateId: 'cand-1',
+      tickrate: 64,
+      round: 7,
+      side: 'T',
+      title: '3K',
+      duration: 4.5,
+      segments: [{ start: 1000, end: 1300 }],
+      kills: [
+        { tick: 1100, victim: 'Victim', victimSteamid: '76561198000000000', weapon: 'AK-47', headshot: true },
+        { tick: 1600, victim: 'Late', weapon: 'M4A4', headshot: false }
+      ]
+    },
+    ...overrides
+  };
+  return job;
+}
+
+function baseCtx(overrides = {}) {
+  return {
+    runId: 'run-abc',
+    workDir: 'C:\\Temp\\demolab-record-run',
+    hlaeDir: 'C:\\DemoLab\\hlae',
+    cs2Dir: 'C:\\CS2',
+    csgoDir: 'C:\\CS2\\game\\csgo',
+    ffmpegPath: 'C:\\DemoLab\\ffmpeg\\ffmpeg.exe',
+    ...overrides
+  };
+}
+
+function baseSettings(overrides = {}) {
+  return {
+    hlae: { width: 1920, height: 1080, fps: 60 },
+    keepRaw: false,
+    commands: { setup: ' cl_drawhud 1 ; cl_draw_only_deathnotices 0 ; ' },
+    ...overrides
+  };
+}
+
+test('buildRecordingRequest maps options, paths, players, segments and kill metadata', () => {
+  const multi = baseJob({
+    highlight: {
+      ...baseJob().highlight,
+      segments: [
+        { start: 1000, end: 1300 },
+        { start: 1400, end: 1750 }
+      ],
+      kills: [
+        { tick: 1100, victim: 'Victim', victimSteamid: '76561198000000000', weapon: 'AK-47', headshot: true },
+        { tick: 1500, victim: 'Victim 2', weapon: 'M4A4', headshot: false },
+        { tick: 1600, victim: 'Outside', weapon: 'AWP', headshot: false }
+      ]
+    }
+  });
+  const single = baseJob({
+    demoId: 'demo-2',
+    map: 'de_inferno',
+    player: { steamid: '76561198000000000', name: ' Second "Player"; ', slot: null, accountId: 39734272 },
+    highlight: {
+      id: 'cand-2',
+      candidateId: 'cand-2',
+      round: 4,
+      title: 'Clutch',
+      duration: 2,
+      tickrate: 128,
+      segments: [{ start: 200, end: 400 }],
+      kills: [{ tick: 300, victim: 'Victim 3', weapon: 'AWP', headshot: false }]
+    }
+  });
+
+  const request = buildRecordingRequest({
+    jobs: [multi, single],
+    settings: baseSettings(),
+    ctx: { ...baseCtx(), node: { path: 'C:\\node.exe', parserDir: 'C:\\parser' } }
+  });
+
+  assert.equal(request.runId, 'run-abc');
+  assert.equal(request.workDir, 'C:\\Temp\\demolab-record-run');
+  assert.deepEqual(request.hlae, {
+    exe: path.join('C:\\DemoLab\\hlae', 'HLAE.exe'),
+    dir: 'C:\\DemoLab\\hlae',
+    width: 1920,
+    height: 1080,
+    fps: 60
+  });
+  assert.deepEqual(request.ffmpeg, { path: 'C:\\DemoLab\\ffmpeg\\ffmpeg.exe' });
+  assert.deepEqual(request.cs2, { dir: 'C:\\CS2', csgoDir: 'C:\\CS2\\game\\csgo' });
+  assert.deepEqual(request.node, { path: 'C:\\node.exe', parserDir: 'C:\\parser' });
+  assert.deepEqual(request.options, {
+    autoStart: true,
+    closeRunningCs2: true,
+    keepRaw: false,
+    hud: 'full',
+    xray: false,
+    fov: 90,
+    setupCommands: ['cl_drawhud 1', 'cl_draw_only_deathnotices 0']
+  });
+
+  assert.equal(request.jobs.length, 2);
+  const [jobA, jobB] = request.jobs;
+  assert.equal(jobA.id, 'job-1');
+  assert.equal(jobA.demoPath, multi.demoPath);
+  assert.equal(jobA.demoId, 'demo-1');
+  assert.equal(jobA.map, 'de_mirage');
+  assert.equal(jobA.tickrate, 64);
+  assert.deepEqual(jobA.player, { steamid: '76561197991925227', name: 'KÁZSÉ♿', slot: 3, accountId: 31659499 });
+  assert.equal(jobA.clips.length, 2, 'multi-segment highlights become separate request clips');
+  assert.deepEqual(
+    jobA.clips.map(c => c.id),
+    ['clip-1-1', 'clip-1-2']
+  );
+  assert.deepEqual(
+    jobA.clips.map(c => [c.candidateId, c.round, c.startTick, c.endTick]),
+    [
+      ['cand-1', 7, 1000, 1300],
+      ['cand-1', 7, 1400, 1750]
+    ]
+  );
+  assert.deepEqual(jobA.clips[0].killTicks, [1100]);
+  assert.equal(jobA.clips[0].kills.length, 1, 'kills outside the clip window are not included');
+  assert.deepEqual(jobA.clips[0].kills[0], {
+    tick: 1100,
+    victim: 'Victim',
+    victimSteamid: '76561198000000000',
+    weapon: 'AK-47',
+    headshot: true
+  });
+  assert.deepEqual(jobA.clips[1].killTicks, [1500, 1600]);
+  assert.equal(jobA.clips[1].kills[1].victimSteamid, undefined);
+  for (const clip of jobA.clips) assert.deepEqual(clip.preset, { id: 'pov-only', effects: {} });
+
+  assert.equal(jobB.id, 'job-2');
+  assert.equal(jobB.tickrate, 128);
+  assert.deepEqual(jobB.player, {
+    steamid: '76561198000000000',
+    name: 'Second Player',
+    slot: 0,
+    accountId: 39734272
+  });
+  assert.equal(jobB.clips.length, 1);
+  assert.equal(jobB.clips[0].id, 'clip-2');
+  assert.deepEqual(jobB.clips[0].killTicks, [300]);
+});
+
+test('buildRecordingRequest honors explicit keepRaw and omits optional node', () => {
+  const request = buildRecordingRequest({
+    jobs: [baseJob()],
+    settings: baseSettings({ keepRaw: true, commands: { setup: '' } }),
+    ctx: baseCtx()
+  });
+  assert.equal(request.options.keepRaw, true);
+  assert.deepEqual(request.options.setupCommands, []);
+  assert.equal('node' in request, false);
+  assert.equal(request.jobs[0].clips[0].id, 'clip-1');
+});
+
+test('buildRecordingRequest rejects missing segments and invalid timing', () => {
+  const job = baseJob();
+  job.highlight = { ...job.highlight, segments: [] };
+  assert.throws(
+    () => buildRecordingRequest({ jobs: [job], settings: baseSettings(), ctx: baseCtx() }),
+    /no recording segment/
+  );
+  const bad = baseJob();
+  bad.highlight = { ...bad.highlight, segments: [{ start: 100, end: 100 }] };
+  assert.throws(() => buildRecordingRequest({ jobs: [bad], settings: baseSettings(), ctx: baseCtx() }), /ends before/);
+  assert.throws(
+    () => buildRecordingRequest({ jobs: [], settings: baseSettings(), ctx: baseCtx() }),
+    /Nothing to record/
+  );
+});
+
+test('resolveEnginePath checks settings, env, packaged resources and dev fallback before missing', () => {
+  const root = tempDir('demolab-engine-resolve-');
+  try {
+    const repo = path.join(root, 'repo');
+    const dev = path.join(repo, 'build', 'recording-engine');
+    fs.mkdirSync(dev, { recursive: true });
+    fs.writeFileSync(path.join(dev, 'fraglight-engine.exe'), 'bin');
+
+    assert.equal(
+      resolveEnginePath({ settings: {}, env: {}, resourcesPath: path.join(root, 'none'), repoRoot: repo, platform: 'win32' }),
+      path.join(dev, 'fraglight-engine.exe')
+    );
+
+    const packaged = path.join(root, 'resources', 'recording-engine', 'fraglight-engine');
+    fs.mkdirSync(path.dirname(packaged), { recursive: true });
+    fs.writeFileSync(packaged, 'bin');
+    assert.equal(
+      resolveEnginePath({ settings: {}, env: {}, resourcesPath: path.join(root, 'resources'), repoRoot: repo, platform: 'linux' }),
+      packaged
+    );
+
+    const explicit = path.join(root, 'custom-engine');
+    fs.writeFileSync(explicit, 'bin');
+    assert.equal(
+      resolveEnginePath({
+        settings: { recordingEnginePath: explicit },
+        env: { DEMOLAB_RECORDING_ENGINE: packaged },
+        resourcesPath: path.join(root, 'resources'),
+        repoRoot: repo,
+        platform: 'linux'
+      }),
+      explicit
+    );
+    assert.equal(
+      resolveEnginePath({
+        settings: { recordingEnginePath: path.join(root, 'missing') },
+        env: { DEMOLAB_RECORDING_ENGINE: explicit },
+        resourcesPath: path.join(root, 'resources'),
+        repoRoot: repo,
+        platform: 'linux'
+      }),
+      explicit
+    );
+    const missing = resolveEnginePathInfo({
+      settings: {},
+      env: {},
+      resourcesPath: path.join(root, 'none'),
+      repoRoot: path.join(root, 'empty-repo'),
+      platform: 'linux'
+    });
+    assert.equal(missing.path, null);
+    assert.match(missing.error, /Recording engine \(fraglight-engine\) was not found/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function spawnClient(scenario, opts = {}) {
+  const logs = [];
+  const client = new RecordingEngineClient(process.execPath, {
+    args: [fixture, scenario],
+    log: message => logs.push(message),
+    env: opts.env
+  });
+  return { client, logs };
+}
+
+function waitForEvent(client, event, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    let timer;
+    const off = client.onEvent(message => {
+      if (message.event === event) {
+        clearTimeout(timer);
+        off();
+        resolve(message);
+      }
+    });
+    timer = setTimeout(() => {
+      off();
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, timeoutMs);
+  });
+}
+
+test('client handshake, events, progress/log/warning forwarding, stderr and shutdown', async () => {
+  const { client, logs } = spawnClient('happy', { env: { FAKE_ENGINE_STDERR: '1' } });
+  try {
+    const hello = await client.hello();
+    assert.equal(hello.protocol, 1);
+    assert.equal(hello.engine, 'fraglight-sidecar');
+    const events = [];
+    const terminal = waitForEvent(client, 'record.done');
+    client.onEvent(message => events.push(message));
+    const started = await client.recordStart({ runId: 'r1', jobs: [] });
+    assert.equal(started.runId, 'r1');
+    const done = await terminal;
+    assert.equal(done.params.runId, 'r1');
+    assert(events.some(m => m.event === 'record.progress'));
+    assert(events.some(m => m.event === 'record.log'));
+    assert(events.some(m => m.event === 'record.warning'));
+    assert(logs.some(line => line.includes('fake engine stderr line')));
+    await client.shutdown();
+    client.close();
+    await client.closed;
+  } finally {
+    client.close();
+  }
+});
+
+test('client rejects unknown methods and ignores malformed stdout lines', async () => {
+  const { client, logs } = spawnClient('malformed');
+  try {
+    const hello = await client.hello();
+    assert.equal(hello.protocol, 1);
+    assert(logs.some(line => /malformed stdout line/.test(line)));
+    await assert.rejects(client.request('bogus', {}), error => {
+      assert.match(error.message, /Unknown method/);
+      assert.equal(error.code, 'unknown_method');
+      return true;
+    });
+    await client.shutdown().catch(() => {});
+  } finally {
+    client.close();
+  }
+});
+
+test('client buffers stdout lines split across chunks', async () => {
+  const { client } = spawnClient('chunked');
+  try {
+    assert.equal((await client.hello()).protocol, 1);
+    await client.shutdown().catch(() => {});
+  } finally {
+    client.close();
+  }
+});
+
+test('client handles cancel and cancelled error terminals', async () => {
+  const cancel = spawnClient('cancel');
+  try {
+    const cancelled = waitForEvent(cancel.client, 'record.cancelled');
+    await cancel.client.hello();
+    await cancel.client.recordStart({ runId: 'r-cancel', jobs: [] });
+    await cancel.client.cancel('r-cancel');
+    const event = await cancelled;
+    assert.equal(event.params.runId, 'r-cancel');
+    await cancel.client.shutdown().catch(() => {});
+  } finally {
+    cancel.client.close();
+  }
+
+  const cancelledError = spawnClient('cancelled-error');
+  try {
+    const terminal = waitForEvent(cancelledError.client, 'record.error');
+    await cancelledError.client.hello();
+    await cancelledError.client.recordStart({ runId: 'r-err', jobs: [] });
+    const event = await terminal;
+    assert.equal(event.params.cancelled, true);
+    await cancelledError.client.shutdown().catch(() => {});
+  } finally {
+    cancelledError.client.close();
+  }
+});
+
+test('client rejects pending requests when the sidecar exits', async () => {
+  const hello = spawnClient('exit-on-hello');
+  try {
+    await assert.rejects(hello.client.hello(), /Recording engine exited.*while waiting for hello/);
+    await assert.rejects(hello.client.hello(), /has exited/);
+  } finally {
+    hello.client.close();
+  }
+  const record = spawnClient('exit-on-record');
+  try {
+    await record.client.hello();
+    await assert.rejects(
+      record.client.recordStart({ runId: 'r-exit', jobs: [] }),
+      /Recording engine exited.*while waiting for record\.start/
+    );
+  } finally {
+    record.client.close();
+  }
+});

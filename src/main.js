@@ -26,7 +26,8 @@ const { capabilities } = require('./lib/capabilities');
 const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
-const { Recorder, Cancelled, demoRef } = require('./lib/recorder');
+const { runRecording, Cancelled } = require('./lib/recordingRun');
+const { demoRef } = require('./lib/demoRef');
 const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
@@ -2500,32 +2501,19 @@ function registerIpc() {
     }
     if (!jobs.length) throw new Error('Nothing to record.');
 
-    recorder = new Recorder({
+    recorder = runRecording({
+      jobs,
       settings: { ...s(), outputDir: outputDir(), hlae: { ...s().hlae, path: hlaeDir() }, targetMB: +opts.mb || 0 },
       env,
-      emit: u => send('record:update', u)
+      emit: u => send('record:update', u),
+      paths: { ffmpegPath: ffmpegFound, hlaeDir: hlaeDir(), resourcesPath: process.resourcesPath }
     });
     const r = recorder;
     send('record:update', { state: 'running', total: jobs.length, step: 'Starting…', progress: 0 });
-    r.run(jobs)
-      .then(async clips => {
+    r.done
+      .then(clips => {
         const lib = library();
-        const saved = await Promise.all(
-          clips.map(async (c, i) => {
-            // A fitted clip may have been scaled; save its output size rather than the recording size.
-            const info =
-              (r.s.targetMB > 0 || jobs[i]?.video) && (!c.width || !c.height || !c.fps)
-                ? await ffmpeg.probe(c.file).catch(() => null)
-                : null;
-            return {
-              ...c,
-              width: c.width || info?.width || r.s.hlae.width,
-              height: c.height || info?.height || r.s.hlae.height,
-              fps: c.fps || info?.fps || r.s.hlae.fps
-            };
-          })
-        );
-        saved.forEach(c => lib.add(c));
+        clips.forEach(c => lib.add(c));
         send('record:update', {
           state: 'done',
           clips: clips.length,

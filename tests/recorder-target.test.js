@@ -1,39 +1,74 @@
+// Target/player mapping at the RecordingRequest contract boundary: DemoLab passes the resolved
+// numeric slot and sanitized name fallback to the sidecar; HLAE spec ordering/lock lives in the
+// FragLight fork sidecar tests.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { segmentSpecCommands, playerTarget } = require('../src/lib/recorder');
+const { buildRecordingRequest } = require('../src/lib/recordingEngine');
 
 const SPECIAL_NAME = 'KÁZSÉ♿♿';
 const STEAMID = '76561197991925227';
 
+function requestFor(player, slot = null) {
+  return buildRecordingRequest({
+    jobs: [
+      {
+        demoPath: '/demos/match.dem',
+        demoId: 'demo-1',
+        demoDate: Date.UTC(2026, 0, 1),
+        map: 'de_mirage',
+        player: { steamid: STEAMID, accountId: 31659499, ...player, ...(slot === null ? {} : { slot }) },
+        highlight: {
+          id: 'cand-1',
+          round: 7,
+          title: '3K',
+          segments: [{ start: 1000, end: 1200 }],
+          kills: [{ tick: 1100, victim: 'Victim', weapon: 'ak47', headshot: true }]
+        }
+      }
+    ],
+    settings: {
+      hlae: { width: 1920, height: 1080, fps: 60 },
+      commands: { setup: 'cl_drawhud 1' }
+    },
+    ctx: {
+      runId: 'run-1',
+      workDir: '/tmp/work',
+      hlaeDir: '/hlae',
+      cs2Dir: '/CS2',
+      csgoDir: '/CS2/game/csgo',
+      ffmpegPath: '/ffmpeg/ffmpeg'
+    }
+  });
+}
+
 test('recording targets the numeric player slot instead of the display name', () => {
-  const commands = segmentSpecCommands({ name: SPECIAL_NAME, steamid: STEAMID, slot: 3 }, { start: 1000, end: 1200 });
-  assert.equal(commands.join('\n').includes(SPECIAL_NAME), false, 'the display name must not reach spec_player');
-  assert(commands.includes('mirv_cmd addAtTick 936 mirv_script_spec_lock 0'));
-  assert(commands.includes('mirv_cmd addAtTick 936 spec_mode 2'));
-  assert(commands.includes('mirv_cmd addAtTick 940 spec_player 3'));
-  assert(commands.includes('mirv_cmd addAtTick 940 mirv_script_spec_lock 3'));
-  assert(commands.indexOf('mirv_cmd addAtTick 936 spec_mode 2') < commands.indexOf('mirv_cmd addAtTick 940 spec_player 3'));
-  assert(
-    commands.indexOf('mirv_cmd addAtTick 936 mirv_script_spec_lock 0') < commands.indexOf('mirv_cmd addAtTick 940 mirv_script_spec_lock 3')
-  );
+  const request = requestFor({ name: SPECIAL_NAME, slot: 3 });
+  const player = request.jobs[0].player;
+  assert.equal(player.slot, 3);
+  assert.equal(typeof player.slot, 'number');
+  assert.equal(player.steamid, STEAMID);
+  assert.equal(player.accountId, 31659499);
+  assert.equal(player.name, SPECIAL_NAME, 'the sidecar receives the sanitized fallback name, never console command text');
+  assert.equal(request.jobs[0].clips[0].preset.id, 'pov-only');
 });
 
 test('slot may arrive as a numeric string and is validated to 1..64', () => {
-  assert.equal(playerTarget({ name: SPECIAL_NAME, slot: '3' }).slot, 3);
-  assert.equal(playerTarget({ name: SPECIAL_NAME, slot: 0 }).slot, null);
-  assert.equal(playerTarget({ name: SPECIAL_NAME, slot: 65 }).slot, null);
-  const fallback = segmentSpecCommands({ name: SPECIAL_NAME, steamid: STEAMID, slot: 65 }, { start: 1000, end: 1200 });
-  assert(fallback.some(cmd => cmd.endsWith(`spec_player "${SPECIAL_NAME}"`)));
-  assert(!fallback.some(cmd => cmd.includes('mirv_script_spec_lock 65')));
+  assert.equal(requestFor({ name: SPECIAL_NAME, slot: '3' }).jobs[0].player.slot, 3);
+  assert.equal(requestFor({ name: SPECIAL_NAME, slot: 0 }).jobs[0].player.slot, 0);
+  assert.equal(requestFor({ name: SPECIAL_NAME, slot: 65 }).jobs[0].player.slot, 0);
+  assert.equal(requestFor({ name: SPECIAL_NAME, slot: null }).jobs[0].player.slot, 0);
 });
 
-test('name fallback sanitizes console-breaking characters and never locks without a slot', () => {
-  const commands = segmentSpecCommands({ name: '  KÁZSÉ"; quit\r\n♿  ', steamid: STEAMID, slot: null }, { start: 1000, end: 1200 });
-  assert(commands.includes('mirv_cmd addAtTick 940 spec_player "KÁZSÉ quit ♿"'));
-  assert(!commands.some(cmd => /[\r\n;]/.test(cmd)));
-  assert(!commands.some(cmd => /mirv_script_spec_lock \d+$/.test(cmd) && !cmd.endsWith('mirv_script_spec_lock 0')));
+test('name fallback sanitizes console-breaking characters and keeps Unicode', () => {
+  const request = requestFor({ name: '  KÁZSÉ"; quit\r\n♿  ', slot: null });
+  const player = request.jobs[0].player;
+  assert.equal(player.slot, 0);
+  assert.equal(player.name, 'KÁZSÉ quit ♿');
+  assert.equal(player.name.includes('"'), false);
+  assert.equal(/[;\r\n]/.test(player.name), false);
 });
 
 test('a target without a slot or usable name is rejected', () => {
-  assert.throws(() => segmentSpecCommands({ name: '"";', steamid: STEAMID }, { start: 1000, end: 1200 }), /no recording slot/);
+  assert.throws(() => requestFor({ name: '"";', slot: null }), /no recording slot/);
+  assert.throws(() => requestFor({ name: '', slot: 0 }), /no recording slot/);
 });

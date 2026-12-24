@@ -1,0 +1,402 @@
+// Client and request builder for the FragLight fork headless sidecar (`fraglight-engine`).
+// The sidecar speaks newline-delimited JSON over stdio: requests carry an `id`, responses echo it
+// with `ok`/`result` or `ok:false`/`error`, and async events carry `event` + `params`.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const { StringDecoder } = require('string_decoder');
+const { normalizeSlot, safeConsoleName, accountIdOf } = require('./playerIdentity');
+
+const ENGINE_NAME = 'fraglight-engine';
+
+function engineName(platform = process.platform) {
+  return platform === 'win32' ? `${ENGINE_NAME}.exe` : ENGINE_NAME;
+}
+
+function resolveEnginePathInfo({
+  settings = {},
+  env = {},
+  resourcesPath = process.resourcesPath,
+  platform = process.platform,
+  repoRoot = path.join(__dirname, '..', '..'),
+  exists = fs.existsSync
+} = {}) {
+  const name = engineName(platform);
+  const candidates = [];
+  const add = (candidate, source) => {
+    if (!candidate) return;
+    const resolved = path.resolve(String(candidate));
+    if (!candidates.some(c => c.path === resolved)) candidates.push({ path: resolved, source });
+  };
+  add(settings?.recordingEnginePath, 'settings.recordingEnginePath');
+  add(env?.DEMOLAB_RECORDING_ENGINE, 'DEMOLAB_RECORDING_ENGINE');
+  if (env !== process.env) add(process.env.DEMOLAB_RECORDING_ENGINE, 'DEMOLAB_RECORDING_ENGINE');
+  add(resourcesPath && path.join(resourcesPath, 'recording-engine', name), 'packaged resources');
+  add(path.join(repoRoot, 'build', 'recording-engine', name), 'dev build');
+  add(path.join(repoRoot, 'tools', 'recording-engine', name), 'dev tools');
+  for (const candidate of candidates) {
+    try {
+      if (exists(candidate.path)) return { path: candidate.path, source: candidate.source, checked: candidates };
+    } catch {}
+  }
+  const checkedText = candidates.map(c => c.path).join(', ');
+  return {
+    path: null,
+    source: null,
+    checked: candidates,
+    error: `Recording engine (${name}) was not found. Checked: ${checkedText || '(no candidates)'}. Build/stage the FragLight sidecar or set settings.recordingEnginePath / DEMOLAB_RECORDING_ENGINE.`
+  };
+}
+
+function resolveEnginePath(options = {}) {
+  return resolveEnginePathInfo(options).path;
+}
+
+function splitSetupCommands(value) {
+  if (typeof value !== 'string') return [];
+  return value
+    .split(';')
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function positiveNumber(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function killMetadata(kill) {
+  const out = {
+    tick: kill.tick,
+    victim: kill.victim ?? kill.victimName ?? '',
+    weapon: kill.weapon ?? kill.weaponName ?? '',
+    headshot: !!kill.headshot
+  };
+  const victimSteamid = kill.victimSteamid ?? kill.victimSteamId;
+  if (victimSteamid !== undefined && victimSteamid !== null && victimSteamid !== '') out.victimSteamid = String(victimSteamid);
+  return out;
+}
+
+// Pure mapping from DemoLab record jobs to the sidecar `RecordingRequest` contract. Paths and run
+// directories are resolved by the caller (recordingRun.js) and passed through `ctx`.
+function buildRecordingRequest({ jobs, settings = {}, ctx = {} } = {}) {
+  if (!Array.isArray(jobs) || !jobs.length) throw new Error('Nothing to record.');
+  const runId = ctx.runId;
+  const workDir = ctx.workDir;
+  if (!runId) throw new Error('Recording request is missing runId.');
+  if (!workDir) throw new Error('Recording request is missing workDir.');
+
+  const hlaeSettings = settings.hlae || {};
+  const hlaeCtx = ctx.hlae && typeof ctx.hlae === 'object' ? ctx.hlae : {};
+  const hlaeDir = String(hlaeCtx.dir ?? ctx.hlaeDir ?? hlaeSettings.path ?? '').trim();
+  if (!hlaeDir) throw new Error('HLAE folder is not configured.');
+  const hlaeExe = String(hlaeCtx.exe ?? ctx.hlaeExe ?? path.join(hlaeDir, 'HLAE.exe')).trim();
+  const hlae = {
+    exe: hlaeExe,
+    dir: hlaeDir,
+    width: positiveNumber(hlaeCtx.width ?? hlaeSettings.width, 1920),
+    height: positiveNumber(hlaeCtx.height ?? hlaeSettings.height, 1080),
+    fps: positiveNumber(hlaeCtx.fps ?? hlaeSettings.fps, 60)
+  };
+
+  const ffmpegPath = String(
+    (typeof ctx.ffmpeg === 'string' ? ctx.ffmpeg : ctx.ffmpeg?.path) ?? ctx.ffmpegPath ?? ''
+  ).trim();
+  if (!ffmpegPath) throw new Error('ffmpeg path is not configured.');
+
+  const cs2Ctx = ctx.cs2 && typeof ctx.cs2 === 'object' ? ctx.cs2 : {};
+  const csgoDir = String(cs2Ctx.csgoDir ?? ctx.csgoDir ?? '').trim();
+  let cs2Dir = String(cs2Ctx.dir ?? ctx.cs2Dir ?? '').trim();
+  if (!csgoDir) throw new Error('CS2 game/csgo folder is not configured.');
+  if (!cs2Dir) cs2Dir = path.resolve(csgoDir, '..', '..');
+  const cs2 = { dir: cs2Dir, csgoDir };
+
+  let node;
+  if (ctx.node && typeof ctx.node === 'object' && (ctx.node.path || ctx.node.parserDir)) {
+    node = {};
+    if (ctx.node.path) node.path = String(ctx.node.path);
+    if (ctx.node.parserDir) node.parserDir = String(ctx.node.parserDir);
+  }
+
+  const options = {
+    autoStart: true,
+    closeRunningCs2: true,
+    keepRaw: !!settings.keepRaw,
+    hud: 'full',
+    xray: false,
+    fov: 90,
+    setupCommands: splitSetupCommands(settings.commands?.setup),
+    ...(ctx.options || {})
+  };
+
+  const requestJobs = jobs.map((job, jobIndex) => {
+    const highlight = job.highlight || {};
+    const segments = Array.isArray(highlight.segments) ? highlight.segments : [];
+    if (!segments.length) throw new Error(`Highlight job ${jobIndex + 1} has no recording segment.`);
+    const player = job.player || {};
+    const slot = normalizeSlot(player.slot);
+    const name = safeConsoleName(player.name);
+    if (!slot && !name) throw new Error('The highlighted player has no recording slot or usable name.');
+    const steamid = String(player.steamid || '');
+    const accountId = player.accountId !== undefined && player.accountId !== null ? player.accountId : accountIdOf(steamid);
+    const tickrate = positiveNumber(job.tickrate ?? highlight.tickrate, 64);
+    const hKills = Array.isArray(highlight.kills) ? highlight.kills.filter(k => k && Number.isFinite(k.tick)) : [];
+    const multi = segments.length > 1;
+    const clips = segments.map((seg, segIndex) => {
+      const startTick = Number(seg?.start);
+      const endTick = Number(seg?.end);
+      if (!Number.isFinite(startTick) || !Number.isFinite(endTick)) {
+        throw new Error(`Highlight job ${jobIndex + 1} segment ${segIndex + 1} is missing start/end ticks.`);
+      }
+      if (endTick <= startTick) {
+        throw new Error(`Highlight job ${jobIndex + 1} segment ${segIndex + 1} ends before it starts.`);
+      }
+      const segKills = hKills.filter(k => k.tick >= startTick && k.tick <= endTick);
+      const killTicks = [...new Set(segKills.map(k => k.tick))].sort((a, b) => a - b);
+      const clipId = multi ? `clip-${jobIndex + 1}-${segIndex + 1}` : `clip-${jobIndex + 1}`;
+      return {
+        id: clipId,
+        candidateId: highlight.candidateId ?? highlight.id ?? null,
+        round: highlight.round,
+        startTick,
+        endTick,
+        killTicks,
+        kills: segKills.map(killMetadata),
+        preset: { id: 'pov-only', effects: {} }
+      };
+    });
+    return {
+      id: `job-${jobIndex + 1}`,
+      demoPath: job.demoPath || '',
+      demoId: job.demoId ?? highlight.demoId ?? '',
+      map: job.map || '',
+      tickrate,
+      player: { steamid, name, slot: slot || 0, accountId },
+      clips
+    };
+  });
+
+  return {
+    runId,
+    workDir,
+    hlae,
+    ffmpeg: { path: ffmpegPath },
+    cs2,
+    ...(node ? { node } : {}),
+    options,
+    jobs: requestJobs
+  };
+}
+
+class RecordingEngineClient {
+  constructor(command, opts = {}) {
+    if (!command) throw new Error('Recording engine command is required.');
+    this.command = command;
+    this.args = Array.isArray(opts.args) ? opts.args : [];
+    this.log = typeof opts.log === 'function' ? opts.log : () => {};
+    this.spawnImpl = opts.spawnImpl || spawn;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.listeners = new Set();
+    this.stdoutBuffer = '';
+    this.stdoutDecoder = new StringDecoder('utf8');
+    this.stderrBuffer = '';
+    this.exited = false;
+    this.exitInfo = null;
+    this.ending = false;
+    this.closed = new Promise(resolve => {
+      this._resolveClosed = resolve;
+    });
+
+    const spawnOpts = {
+      shell: false,
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe']
+    };
+    if (opts.cwd) spawnOpts.cwd = opts.cwd;
+    if (opts.env) spawnOpts.env = { ...process.env, ...opts.env };
+    try {
+      this.child = this.spawnImpl(command, this.args, spawnOpts);
+    } catch (error) {
+      this._finishExit(null, null, error);
+      throw error;
+    }
+    if (!this.child?.stdin || !this.child?.stdout || !this.child?.stderr) {
+      throw new Error('Recording engine process did not expose stdio pipes.');
+    }
+    this.child.stdout.on('data', chunk => this._onStdout(chunk));
+    this.child.stdout.on('end', () => this._flushStdout());
+    this.child.stderr.on('data', chunk => this._onStderr(chunk));
+    this.child.stderr.on('end', () => this._flushStderr());
+    this.child.stdin.on('error', error => this._log(`recording engine stdin error: ${error.message}`));
+    this.child.on('error', error => this._finishExit(null, null, error));
+    this.child.on('exit', (code, signal) => this._finishExit(code, signal));
+    this.child.on('close', (code, signal) => this._finishExit(code, signal));
+  }
+
+  _log(message) {
+    try {
+      this.log(message);
+    } catch {}
+  }
+
+  onEvent(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  _onStdout(chunk) {
+    this.stdoutBuffer += this.stdoutDecoder.write(chunk);
+    let index;
+    while ((index = this.stdoutBuffer.indexOf('\n')) >= 0) {
+      let line = this.stdoutBuffer.slice(0, index);
+      this.stdoutBuffer = this.stdoutBuffer.slice(index + 1);
+      if (line.endsWith('\r')) line = line.slice(0, -1);
+      if (line.trim()) this._handleLine(line);
+    }
+  }
+
+  _flushStdout() {
+    this.stdoutBuffer += this.stdoutDecoder.end();
+    if (this.stdoutBuffer.trim()) this._handleLine(this.stdoutBuffer.replace(/\r$/, ''));
+    this.stdoutBuffer = '';
+  }
+
+  _onStderr(chunk) {
+    this.stderrBuffer += chunk.toString('utf8');
+    this._flushStderrLines();
+  }
+
+  _flushStderrLines() {
+    let index;
+    while ((index = this.stderrBuffer.indexOf('\n')) >= 0) {
+      let line = this.stderrBuffer.slice(0, index);
+      this.stderrBuffer = this.stderrBuffer.slice(index + 1);
+      if (line.endsWith('\r')) line = line.slice(0, -1);
+      if (line.trim()) this._log(line);
+    }
+  }
+
+  _flushStderr() {
+    if (this.stderrBuffer.trim()) this._log(this.stderrBuffer.replace(/\r$/, ''));
+    this.stderrBuffer = '';
+  }
+
+  _handleLine(line) {
+    let message;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      this._log(`recording engine: ignoring malformed stdout line: ${line.slice(0, 200)}`);
+      return;
+    }
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      this._log(`recording engine: ignoring invalid stdout message: ${line.slice(0, 200)}`);
+      return;
+    }
+    if (message.id !== undefined && message.id !== null) {
+      const pending = this.pending.get(message.id);
+      if (!pending) {
+        this._log(`recording engine: ignoring response for unknown request id ${message.id}`);
+        return;
+      }
+      this.pending.delete(message.id);
+      if (message.ok === true) {
+        pending.resolve(message.result ?? {});
+      } else {
+        const error = message.error && typeof message.error === 'object' ? message.error : { message: String(message.error || '') };
+        const err = new Error(error.message || error.code || `${pending.method} failed`);
+        if (error.code) err.code = error.code;
+        pending.reject(err);
+      }
+      return;
+    }
+    if (typeof message.event === 'string') {
+      for (const listener of [...this.listeners]) {
+        try {
+          listener(message);
+        } catch (error) {
+          this._log(`recording engine event listener error: ${error.message}`);
+        }
+      }
+      return;
+    }
+    this._log(`recording engine: ignoring unknown stdout message: ${line.slice(0, 200)}`);
+  }
+
+  _finishExit(code, signal, error) {
+    if (this.exited) return;
+    this.exited = true;
+    this._flushStderr();
+    this.exitInfo = { code, signal, error: error || null };
+    const reason = error
+      ? error.message
+      : `Recording engine exited${code !== null && code !== undefined ? ` with code ${code}` : signal ? ` (${signal})` : ''}.`;
+    for (const pending of this.pending.values()) {
+      const err = new Error(`${reason.replace(/\.$/, '')} while waiting for ${pending.method}.`);
+      if (error?.code) err.code = error.code;
+      pending.reject(err);
+    }
+    this.pending.clear();
+    this._resolveClosed(this.exitInfo);
+  }
+
+  request(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      if (this.exited) {
+        reject(new Error(`Recording engine has exited; cannot send ${method}.`));
+        return;
+      }
+      const id = ++this.nextId;
+      this.pending.set(id, { resolve, reject, method });
+      const line = `${JSON.stringify({ id, method, params })}\n`;
+      try {
+        this.child.stdin.write(line, error => {
+          if (!error) return;
+          const pending = this.pending.get(id);
+          if (!pending) return;
+          this.pending.delete(id);
+          pending.reject(error);
+        });
+      } catch (error) {
+        this.pending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  hello() {
+    return this.request('hello', {});
+  }
+
+  recordStart(request) {
+    return this.request('record.start', request);
+  }
+
+  cancel(runId) {
+    return this.request('record.cancel', { runId });
+  }
+
+  shutdown() {
+    if (this.exited) return Promise.resolve({});
+    return this.request('shutdown', {});
+  }
+
+  close() {
+    if (this.ending) return;
+    this.ending = true;
+    try {
+      this.child.stdin.end();
+    } catch {}
+  }
+}
+
+module.exports = {
+  RecordingEngineClient,
+  resolveEnginePath,
+  resolveEnginePathInfo,
+  buildRecordingRequest,
+  engineName,
+  splitSetupCommands
+};

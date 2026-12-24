@@ -22,6 +22,20 @@ are included in the repository and, where applicable, in the built installer (`r
   also contains upstream third-party license files under `LICENSES/`)
 - **Pin:** `PINNED_RELEASE` in `src/lib/hlae.js`; verified at build/install time.
 
+## FragLight fork (`fraglight-engine` sidecar)
+
+- **Component:** FragLight fork (`k0vaclanker/FragLight`) headless recording sidecar
+  (`fraglight-engine`), forked from `BeanDx/FragLight` v0.28.0 commit
+  `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`
+- **Source:** https://github.com/k0vaclanker/FragLight (fork of
+  https://github.com/BeanDx/FragLight)
+- **License:** MIT (see `vendor/fraglight/LICENSE`; upstream copyright BeanDx, fork modifications
+  by k0valik)
+- **Notes:** DemoLab delegates highlight recording to this sidecar over stdio. The sidecar binary is
+  not committed to this repository; its pinned fork revision, build and SHA-256 are recorded when
+  packaged. FragLight's inherited self-update/network behaviour is not used; DemoLab supplies
+  pinned HLAE/FFmpeg paths.
+
 ## demoparser
 
 - **Component:** Rust NAPI parser built from `LaihoE/demoparser` commit
