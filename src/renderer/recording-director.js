@@ -1,4 +1,4 @@
-/* global api, state, h, icon, ICONS, toast, spinner, modal, closeModal, mapThumb, avatar, mapName, fmtShort, trKey, renderHighlights, navBatch */
+/* global api, state, h, icon, ICONS, toast, spinner, modal, closeModal, mapThumb, avatar, mapName, fmtShort, trKey, renderHighlights, navBatch, ClipPreviewUI */
 'use strict';
 
 // Highlight studio "Recording director" subpage: assigns declarative camera/effect presets to queued
@@ -158,7 +158,8 @@ const RecordingDirector = (() => {
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
     camera:
       '<path d="M4 7h11v10H4zM15 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
-    edit: '<path d="M4 20h4l10-10-4-4L4 16zM13 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
+    edit: '<path d="M4 20h4l10-10-4-4L4 16zM13 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+    play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>'
   });
 
   function translateKey(key, vars) {
@@ -766,6 +767,27 @@ const RecordingDirector = (() => {
           { class: 'director-queue-preset' },
           h('span', { class: 'director-field-label' }, trKey('recordingDirector.clip_preset')),
           select
+        ),
+        h(
+          'button',
+          {
+            class: 'btn director-queue-preview',
+            type: 'button',
+            title: trKey('recordingDirector.preview_title'),
+            'aria-label': trKey('recordingDirector.preview_title'),
+            onclick: () =>
+              ClipPreviewUI.open({
+                item,
+                presetId: selected,
+                catalog,
+                onApply: id => {
+                  assignQueuedPreset(item, id);
+                  repaint();
+                }
+              })
+          },
+          icon(DIRECTOR_ICONS.play),
+          trKey('recordingDirector.preview')
         ),
         h(
           'button',

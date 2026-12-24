@@ -12794,6 +12794,208 @@
     "value_camera_easing_ease_in_out": {
       "en": "Ease in-out",
       "hu": "Ease in-out"
+    },
+    "preview": {
+      "en": "Preview",
+      "hu": "Előnézet"
+    },
+    "preview_title": {
+      "en": "Open the animated blockout preview for this queued clip",
+      "hu": "Animált blockout előnézet megnyitása ehhez a sorba állított kliphez"
+    }
+  },
+  "clipPreview": {
+    "kicker": {
+      "en": "Clip preview",
+      "hu": "Klip előnézet"
+    },
+    "title": {
+      "en": "Animated blockout look-ahead",
+      "hu": "Animált blockout előnézet"
+    },
+    "subtitle": {
+      "en": "Approximate 3D blockout of how this clip plays under the selected preset. Preview only; actual HLAE/CS2 framing still needs Windows validation.",
+      "hu": "Hozzávetőleges 3D blockout arról, hogyan játszódik le a klip a kiválasztott presettel. Csak előnézet; a valódi HLAE/CS2 kamerázás Windows validációt igényel."
+    },
+    "open": {
+      "en": "Preview",
+      "hu": "Előnézet"
+    },
+    "open_title": {
+      "en": "Open the animated blockout preview",
+      "hu": "Animált blockout előnézet megnyitása"
+    },
+    "close": {
+      "en": "Close",
+      "hu": "Bezárás"
+    },
+    "loading": {
+      "en": "Building preview…",
+      "hu": "Előnézet készítése…"
+    },
+    "load_error": {
+      "en": "Could not build the preview: {message}",
+      "hu": "Nem sikerült elkészíteni az előnézetet: {message}"
+    },
+    "apply": {
+      "en": "Apply to queue",
+      "hu": "Alkalmazás a sorra"
+    },
+    "applied": {
+      "en": "Applied \"{name}\" to the queued clip.",
+      "hu": "„{name}” alkalmazva a sorba állított klipre."
+    },
+    "play": {
+      "en": "Play",
+      "hu": "Lejátszás"
+    },
+    "pause": {
+      "en": "Pause",
+      "hu": "Szünet"
+    },
+    "restart": {
+      "en": "Restart",
+      "hu": "Újraindítás"
+    },
+    "timeline_label": {
+      "en": "Preview frame",
+      "hu": "Előnézeti képkocka"
+    },
+    "frame_status": {
+      "en": "Frame {frame} / {total} · {time} s / {duration} s",
+      "hu": "Képkocka {frame} / {total} · {time} s / {duration} s"
+    },
+    "preset_label": {
+      "en": "Preset",
+      "hu": "Preset"
+    },
+    "preset_hint": {
+      "en": "Changing the preset regenerates the preview. Apply to queue saves it for recording.",
+      "hu": "A preset váltása újragenerálja az előnézetet. Az Alkalmazás a sorra gomb menti a felvételhez."
+    },
+    "summary_title": {
+      "en": "Preset summary",
+      "hu": "Preset összefoglaló"
+    },
+    "camera_mode": {
+      "en": "Camera mode: {mode}",
+      "hu": "Kamera mód: {mode}"
+    },
+    "camera_window": {
+      "en": "Camera window: {start}–{end} ticks ({startSec}–{endSec} s)",
+      "hu": "Kameraablak: {start}–{end} tick ({startSec}–{endSec} s)"
+    },
+    "camera_fov": {
+      "en": "FOV: {start}° → {end}°",
+      "hu": "Látómező: {start}° → {end}°"
+    },
+    "camera_pov": {
+      "en": "POV baseline",
+      "hu": "POV alapnézet"
+    },
+    "camera_preset": {
+      "en": "Preset camera ({mode})",
+      "hu": "Preset kamera ({mode})"
+    },
+    "camera_fallback": {
+      "en": "POV fallback",
+      "hu": "POV tartalék"
+    },
+    "warnings_title": {
+      "en": "Warnings & fallback",
+      "hu": "Figyelmeztetések és tartalék"
+    },
+    "notices_title": {
+      "en": "Blockout notes",
+      "hu": "Blockout megjegyzések"
+    },
+    "warnings_count": {
+      "en": "{n} warning(s)",
+      "hu": "{n} figyelmeztetés"
+    },
+    "no_warnings": {
+      "en": "No camera fallback warnings.",
+      "hu": "Nincs kameratartalék figyelmeztetés."
+    },
+    "approx_badge": {
+      "en": "Approximate blockout",
+      "hu": "Hozzávetőleges blockout"
+    },
+    "read_only_note": {
+      "en": "Preview only — does not start recording, CS2 or HLAE.",
+      "hu": "Csak előnézet — nem indít felvételt, CS2-t vagy HLAE-t."
+    },
+    "stats": {
+      "en": "{frames} frames · {players} players · {kills} kills · {shots} shots · {nades} grenades",
+      "hu": "{frames} képkocka · {players} játékos · {kills} kill · {shots} lövés · {nades} gránát"
+    },
+    "warn_anchors_missing": {
+      "en": "Camera anchors are missing — preview falls back to POV.",
+      "hu": "Hiányoznak a kamera anchorok — az előnézet POV-ra esik vissza."
+    },
+    "warn_anchors_invalid": {
+      "en": "Camera anchors are invalid — preview falls back to POV.",
+      "hu": "A kamera anchorok érvénytelenek — az előnézet POV-ra esik vissza."
+    },
+    "warn_missing_game_time_offset": {
+      "en": "Camera gameTimeOffset is missing — preview falls back to POV.",
+      "hu": "Hiányzik a kamera gameTimeOffset — az előnézet POV-ra esik vissza."
+    },
+    "warn_focus_missing": {
+      "en": "The camera target role is missing from the anchors — preview falls back to POV.",
+      "hu": "A kameracél szerep hiányzik az anchorokból — az előnézet POV-ra esik vissza."
+    },
+    "warn_anchor_tick_missing": {
+      "en": "The camera anchor tick could not be resolved — preview falls back to POV.",
+      "hu": "A kamera anchor tick nem oldható fel — az előnézet POV-ra esik vissza."
+    },
+    "warn_window_empty": {
+      "en": "The camera window is empty after clamping — preview falls back to POV.",
+      "hu": "A kameraablak üres a levágás után — az előnézet POV-ra esik vissza."
+    },
+    "warn_window_short": {
+      "en": "The camera window is too short ({secs}s) — preview falls back to POV.",
+      "hu": "A kameraablak túl rövid ({secs} s) — az előnézet POV-ra esik vissza."
+    },
+    "warn_coverage_gap": {
+      "en": "Anchor samples do not cover the camera window — preview falls back to POV.",
+      "hu": "Az anchor minták nem fedik le a kameraablakot — az előnézet POV-ra esik vissza."
+    },
+    "warn_path_failed": {
+      "en": "Camera path planning failed — preview falls back to POV.",
+      "hu": "A kamerapálya tervezése nem sikerült — az előnézet POV-ra esik vissza."
+    },
+    "warn_camera_fallback_pov": {
+      "en": "The selected camera preset falls back to POV for this clip.",
+      "hu": "A kiválasztott kamerapreset ehhez a kliphez POV-ra esik vissza."
+    },
+    "warn_map_missing": {
+      "en": "Map name is missing — using the synthetic blockout map.",
+      "hu": "Hiányzik a térkép neve — a szintetikus blockout térkép lesz használva."
+    },
+    "warn_track_missing": {
+      "en": "Player position track is missing — using anchors/fallback poses.",
+      "hu": "Hiányzik a játékos pozíció sáv — anchorokra/tartalék pózokra váltás."
+    },
+    "warn_no_pov_track": {
+      "en": "The POV player track is missing — using a fallback POV pose.",
+      "hu": "Hiányzik a POV játékos sávja — tartalék POV póz használva."
+    },
+    "warn_clip_window_approximate": {
+      "en": "The clip window was missing or invalid — using a fallback window.",
+      "hu": "A klipablak hiányzott vagy érvénytelen volt — tartalék ablak használva."
+    },
+    "warn_synthetic_map": {
+      "en": "Synthetic 3D blockout map (no CS2 map mesh loaded).",
+      "hu": "Szintetikus 3D blockout térkép (nincs CS2 térkép mesh betöltve)."
+    },
+    "warn_preview_approximation": {
+      "en": "Preview-only camera math mirrors the sidecar preset fields but is approximate and not the authoritative recording plan.",
+      "hu": "A csak előnézetes kameramatek a sidecar preset mezőit követi, de hozzávetőleges, és nem a hivatalos felvételi terv."
+    },
+    "warn_geometry_cached": {
+      "en": "Cached map geometry is present; the local preview still uses the synthetic blockout map.",
+      "hu": "Van gyorsítótárazott térkép geometria; a helyi előnézet mégis a szintetikus blockout térképet használja."
     }
   },
   "recordingAssets": {

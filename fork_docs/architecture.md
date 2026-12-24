@@ -36,6 +36,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 - `hlae.js` — local HLAE file layout/version/missing-file and CS2 PID helpers only; HLAE/FFmpeg install/update is performed by the FragLight sidecar from vetted targets (`vendor/recording-assets/PIN.json`). Watch/Practice/scenario/training sessions live in `hlaeSession.js` (`-insecure`, localhost TCP console, kills CS2 on quit). Highlight recording no longer uses its session driver.
 - `recordingEngine.js` / `recordingRun.js` — DemoLab side of the FragLight-fork recording sidecar (ADR-0020): builds the declarative `RecordingRequest` (jobs, player slot/name fallback, clip windows/kills, presets, paths/options), spawns `fraglight-engine` over newline-delimited JSON stdio, forwards progress/log events, maps terminal results/cancel, then finalizes rendered parts into `outputDir` (naming, target-MB/height/fps fit via `ffmpeg.encodeClip`, thumbnail, probe, library metadata including `candidateId`/`presetId`). The sidecar owns HLAE/CS2 launch, `mirv_cmd`/`mirv_streams`/camera config, POV targeting/locking, recording and ffmpeg effects; `src/lib/recorder.js` was removed. `recordingPresets.js` holds declarative built-in/custom look presets (`<userData>/camera-presets.json`). `demoRef.js` remains for Watch's `playdemo` path prep.
+- `clipPreview.js`, `clipPreviewRender.js`, `replayData.js` — local advisory clip-preview look-ahead: pure preview camera-pose/event timeline from cached replay track + recording job/anchors (`preview:plan` IPC, preview-only approximation), deterministic software-projected SVG 3D blockout frames (synthetic map fallback, team proxies, tracers/kills/grenades, minimap/frustum); no CS2/HLAE/recording launch or asset downloads. UI in `renderer/clip-preview.js`.
 - `ffmpeg.js`, `share.js` — ffmpeg wrappers, clip sizing, local export/re-encoding; resolution prefers sidecar-managed `<userData>/ffmpeg/bin` (dev/PATH fallback only; no packaged resources/ffmpeg, legacy path settings ignored with warning); inherited gallery/share paths remain.
 - `library.js` — clip/montage library JSON in the output folder.
 
@@ -65,7 +66,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads the GitHub release installer from `k0valik/demo_lab`, requires the GitHub asset `sha256:` digest, verifies it, and runs the installer silently on quit/restart.
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
-- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
+- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `recording-director.js`, `clip-preview.js` (animated 3D blockout preview modal), `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
 
 ## Intended analysis/review pipeline
 
@@ -96,7 +97,7 @@ Key implications:
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
-- `tests/` — 238 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
+- `tests/` — 433 `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
 - `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`); separate `Start 3D Replay.bat`; inherited/frozen feature.
 
 ## Network surface

@@ -33,9 +33,9 @@ const { resolveHlaeDir, overrideWarning: hlaeOverrideWarning } = require('./lib/
 const { loadManifest, pinsSummary } = require('./lib/recordingAssetPins');
 const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
-const { readCustomPresets } = require('./lib/recordingPresets');
+const { readCustomPresets, resolvePreset } = require('./lib/recordingPresets');
+const { buildReplayPayload } = require('./lib/replayData');
 const { demoRef } = require('./lib/demoRef');
-const { weaponName } = require('./lib/weaponNames');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
 const ClipTiming = require('./lib/clipTiming');
@@ -745,6 +745,13 @@ async function demoData(file) {
     events = store.readEvents(store.idOf(file));
   }
   return { core, events };
+}
+
+// Cached replay/preview payload: parsed facts + events + packed position track.
+async function replayPayload(file) {
+  const { core, events } = await demoData(file);
+  const track = await demoTrack(file);
+  return buildReplayPayload({ core, events, track });
 }
 
 // Heatmap points per demo and player (null = everyone), kept in memory: the "all matches on this map"
@@ -2334,41 +2341,7 @@ function registerIpc() {
   });
   // Everything the 2D replay needs: sampled positions, grenade paths, shots and bomb events from the
   // track file, plus kills, damage, flashes and grenade effects from the stored events.
-  handle('demo:replay', async file => {
-    const { core, events } = await demoData(file);
-    const track = await demoTrack(file);
-    const { extra, ...header } = track.header;
-    return {
-      map: core.map,
-      tickrate: core.tickrate,
-      players: core.players,
-      rounds: core.rounds.map(({ roster, ...r }) => r),
-      kills: core.kills.map(k => ({
-        tick: k.tick,
-        round: k.round,
-        attacker: k.attacker,
-        victim: k.victim,
-        attackerTeam: k.attackerTeam,
-        victimTeam: k.victimTeam,
-        weapon: weaponName(k.weapon),
-        headshot: k.headshot,
-        wallbang: k.wallbang,
-        smoke: k.smoke,
-        victimPos: k.victimPos
-      })),
-      // [tick, attacker, victim, damage, hitgroup, weapon, victim x, victim y]
-      damage: events.damage
-        .filter(d => d.victimPos)
-        .map(d => [d.tick, d.attacker, d.victim, d.dmg, d.hitgroup, d.weapon || '', d.victimPos[0], d.victimPos[1]]),
-      blinds: events.blinds.map(b => [b.tick, b.victim, b.duration, b.attacker]),
-      grenades: events.grenades,
-      nades: extra.nades,
-      shots: extra.shots,
-      timers: extra.timers,
-      bomb: [...events.bomb, ...extra.bomb].sort((a, b) => a.tick - b.tick),
-      track: { header, data: new Uint8Array(track.data.buffer, track.data.byteOffset, track.data.byteLength) }
-    };
-  });
+  handle('demo:replay', async file => replayPayload(file));
   // Integrity tab: per player, how unusual their aim and game sense look, and the moments behind it.
   handle('demo:integrity', async file => {
     const { core, facts, aim } = await demoIntegrity(file);
@@ -2638,6 +2611,46 @@ function registerIpc() {
   handle('presets:list', () => presetCatalog.listCatalog({ dir: app.getPath('userData') }));
   handle('presets:save', preset => presetCatalog.savePreset(preset, { dir: app.getPath('userData') }));
   handle('presets:delete', id => presetCatalog.deletePreset(id, { dir: app.getPath('userData') }));
+
+  // Local animated clip-preview look-ahead. Read-only: builds the same recording job/anchor metadata
+  // the recorder would send, plus the cached replay track, and never launches CS2/HLAE or recording.
+  handle('preview:plan', async ({ item, preset, clipTiming } = {}) => {
+    if (!item || typeof item !== 'object') throw new Error('A queued highlight is required.');
+    const demoPath = typeof item.demoPath === 'string' && item.demoPath ? item.demoPath : item.demo?.path;
+    if (typeof demoPath !== 'string' || !demoPath) throw new Error('This highlight has no demo file.');
+    const { core: data, events } = await demoData(demoPath);
+    const pool = await candidatePoolOf(demoPath, data);
+    const candidateId = item.candidateId ?? item.highlight?.candidateId ?? item.highlight?.id;
+    const raw = pool.find(c => c.id === candidateId);
+    if (!raw) throw new Error('A queued highlight changed or is no longer available. Refresh Highlights and select it again.');
+    const demoId = store.idOf(demoPath);
+    const customPresets = readCustomPresets({ dir: app.getPath('userData') });
+    const presetRef =
+      preset !== undefined && preset !== null
+        ? preset
+        : item.preset !== undefined && item.preset !== null
+          ? item.preset
+          : item.presetId !== undefined && item.presetId !== null
+            ? item.presetId
+            : item.highlight?.preset !== undefined && item.highlight?.preset !== null
+              ? item.highlight.preset
+              : item.highlight?.presetId;
+    const resolvedPreset = resolvePreset(presetRef, { customPresets });
+    const { player, highlight, recordingMetadata } = buildRecordingJob({
+      item: { ...item, demoPath },
+      data,
+      events,
+      raw,
+      clipTiming: ClipTiming.normalize(clipTiming ?? s().clipTiming),
+      preset: resolvedPreset,
+      demoId,
+      demoDate: matchDate(demoPath, fs.statSync(demoPath)),
+      customPresets,
+      geometryDir: path.join(app.getPath('userData'), 'geometry')
+    });
+    const replay = await replayPayload(demoPath);
+    return { replay, highlight, player, recordingMetadata, preset: resolvedPreset, demoPath };
+  });
 
   // "View demo" / "Watch in CS2": opens the demo in CS2 through HLAE, as for recording, and jumps to
   // a moment in one player's eyes.

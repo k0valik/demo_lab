@@ -1,6 +1,6 @@
 # Clip preview / 3D look-ahead for preset selection
 
-Status: **design note + local MVP scope (2026-12-24).** This is a planning aid for choosing a camera/effect preset for a queued highlight clip; it is **not** an interactive 3D editor and it is not recording/HLAE/CS2 runtime validation.
+Status: **local MVP implemented (2026-12-24).** Animated 3D blockout look-ahead is available from the Recording director and Highlight studio queue; real CS2 map export/mesh fidelity, authoritative sidecar `planHash` parity, video-file export and Windows/HLAE runtime validation remain deferred. This is a planning/look-ahead aid for choosing a camera/effect preset for a queued highlight clip; it is **not** an interactive 3D editor and it is not recording/HLAE/CS2 runtime validation.
 
 ## Scope clarification (2026-12-24)
 
@@ -10,6 +10,16 @@ The preview does **not** need free-camera navigation, full editing controls or l
 - Preset selection happens in the existing director/queue controls; changing preset regenerates the preview.
 - Existing primitives (parser tracks, `recordingAnchors`, `track.js`, radar replay, preset camera fields/planner, renderer modal/UI, `ffmpeg.js`) can be reused or adapted as needed.
 - Preview is advisory only; actual HLAE/CS2 camera playback/FOV/easing/inserts still need real Windows validation.
+
+## Implemented local MVP (2026-12-24)
+
+- **Preview plan + camera timeline:** `src/lib/clipPreview.js` (pure browser/Node module) consumes the same `highlight`, `player`, `recordingMetadata`/`cameraAnchors` and preset objects as recording, decodes the cached packed replay track (`lib/track.js` v2 via `lib/replayData.js`), and emits a deterministic frame timeline across the full clip window. It includes POV baseline poses, preset camera poses for `orbit`/`pan`/`zoom`/`static`/`chase` using preview-only math mirroring `sidecar/src/camera.rs` (defaults/clamps, anchor/window clamping, easing, push-in, FOV ramp, look-at), player transforms/teams/alive/health/names, kill/shot/tracer/grenade markers, and fallback warnings for missing/invalid anchors, gameTimeOffset, coverage gaps, empty/short windows, missing track/map. Preview plans are explicitly labelled `authority: 'preview-approximation'`, `previewOnly: true`, with synthetic-map/preview-approximation notices; they are not the authoritative recording plan or `planHash`.
+- **Main/preload seam:** `preview:plan` / `api.previewPlan` builds the existing `buildRecordingJob`/`extractCameraAnchors` metadata (cached parsed facts/candidate pool/track, no new parsing pipeline, no network/asset downloads) and returns the replay payload + job metadata. It never claims the CS2 owner, requires Windows capabilities, launches HLAE/CS2, or starts recording.
+- **Animated 3D blockout renderer:** `src/lib/clipPreviewRender.js` is a deterministic software-projection SVG frame generator (perspective camera view, synthetic floor grid/walls, team-colored player proxies with names/health/POV ring, tracers, grenade flights/effects, kill markers, camera path/frustum cone + 2D radar minimap inset, HUD/time/frame/APPROX BLOCKOUT overlay). `renderFrames` produces 8–48 frames spanning the clip (default ~12 fps target, capped); no GPU/Canvas/WebGL or new npm dependencies required, works in Electron and Node tests. Map/mesh input is isolated behind `syntheticMapProvider`/`resolveMapBlockout` and the `options.mapProvider` seam (accepts custom `stats`, `walls`, optional `triangles`); the default remains the synthetic fallback so no Valve assets or downloads are involved. No preview files are committed; a short video/GIF export remains optional/deferred.
+- **UI look-ahead:** `src/renderer/clip-preview.js` opens a wide modal from **Preview** buttons in the Recording director queue and Highlight studio queue. It auto-plays/loops the rendered frames, provides play/pause, restart and a simple frame-index range slider (seek bar only; no free camera/editing timeline), a preset selector that regenerates the preview, preset summary chips, camera plan/window/FOV info, localized fallback warnings/notes, and Apply to queue / Close actions. Fully localized EN/HU (`clipPreview.*` keys), 1100×680-friendly layout, read-only (no recording/job execution).
+- **Tests/validation:** `tests/clip-preview.test.js` covers camera spec parity/clamping, POV and all built-in camera modes, deterministic multi-frame plans, motion/static assertions, marker coverage, missing-anchor/track/map fallbacks, deterministic SVG output, locale keys and read-only wiring; opt-in real-demo test + `scripts/validate-clip-preview.js --local-demos` validated 48-frame deterministic plans/rendered SVGs for the local three-demo corpus across `pov-only`, `death-orbit`, `death-pan`, `kill-zoom`, `static-angle`, `killer-chase`.
+- **Still deferred:** authoritative shared sidecar camera planner / `planHash` integration and shared golden parity; real CS2/FragLight `map.bin` or awpy-data mesh/texture/model rendering (synthetic blockout + cached-geometry notice only); optional ffmpeg preview video/GIF caching/export; full video-editing/free-camera UI; Windows/HLAE runtime validation of actual camera framing/easing/FOV/inserts.
+- **Local real-map export follow-up (not part of this MVP):** the user has cloned ValveResourceFormat at `prior-art/ValveResourceFormat` (commit `549c84106`, read-only prior art) and is downloading CS2 on this PC. Later a local map provider can export the installed game's map assets (e.g. `world.vwrld_c` → glb via Source2Viewer/VRF → FragLight `slim-map.cjs` `map.bin` S3D2, or direct `.vpk` reading by `feat/linux-3d-replay`) and plug into `ClipPreviewRender`'s `options.mapProvider` hook. No VRF/S2V/download integration, no bundled/committed map assets and no network asset fetches were added for this local MVP.
 
 ## What already exists
 
@@ -39,14 +49,14 @@ Blockout fidelity is sufficient: simple player proxies + simplified/colored map 
 
 ## Recommended architecture (phased)
 
-### Phase 1 — Preview plan builder (low effort, high value)
+### Phase 1 — Preview plan builder (implemented as local preview-only approximation)
 Build a deterministic preview plan for a selected clip + preset without starting CS2/HLAE/recording:
 - Reuse DemoLab’s existing extraction/metadata primitives: candidate/clip window, parser `parseTicks` / `recordingAnchors` / `track.js` data, kills/shots/grenades from cached events/facts, roster/player slots.
 - Resolve the preset camera fields (`recordingPresets.js`) and compute/prepare preview camera poses for `pov-only`, effects-only and camera modes over the clip window; include anchor/window/fallback warnings and a preset summary.
 - Ideally consume the sidecar’s pure camera planner (`sidecar/src/camera.rs` via a local-only `preview.plan`/camera-plan method or shared pure math) so preview framing matches the recording plan (`planHash`, FOV ramp, fallback). For the local Linux MVP, where the Windows sidecar binary cannot run, a clearly-labelled preview-only approximation built from the same preset fields/anchors is acceptable if regression-tested; it must not be presented as the authoritative recording plan.
 - Output compact preview data: timeline of camera poses (position/look-at/FOV), player transforms, event markers, clip duration and warnings.
 
-### Phase 2 — Rendered 3D blockout look-ahead / playback (local MVP)
+### Phase 2 — Rendered 3D blockout look-ahead / playback (local MVP — implemented, see status above)
 Show a rendered, animated preview inside Highlight studio / Recording director:
 - Render a short 3D blockout sequence / miniature preview clip from the preview plan: simplified map mesh or synthetic floor/walls/radar plane, team-colored player proxies, tracers/kill markers, grenade arcs/effects, camera path/frustum as needed.
 - Display it in a preview modal/drawer as an animated rendered view (auto-playing/looping frames or a short preview video/GIF), with optional simple timeline scrubber/play-pause. Do not fall back to a static screenshot as the only preview. User selects a preset (existing controls), clicks **Preview** / changes preset, preview regenerates; show camera fallback warnings and a short preset summary; buttons to apply/queue or close.

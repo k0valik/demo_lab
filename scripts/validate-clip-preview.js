@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// Opt-in real-demo validation for the local clip-preview look-ahead. Reads user-provided demos only;
+// never commits/downloads demos or map assets and never launches CS2/HLAE/recording. Exercises the
+// same parsed facts/track/recordingJob/anchor path as the app and verifies deterministic multi-frame
+// plans + rendered SVG frames for representative presets.
+//
+// Usage:
+//   node scripts/validate-clip-preview.js --local-demos
+//   node scripts/validate-clip-preview.js demos/m1.dem
+//   DEMOLAB_REAL_DEMOS=local node scripts/validate-clip-preview.js
+const path = require('path');
+const { extractDemo } = require('../src/lib/demo');
+const { extractSnapshots } = require('../src/lib/highlightSnapshots');
+const { extractKillMoves } = require('../src/lib/killMoves');
+const { buildDemoCandidatePool, rankForStack } = require('../src/lib/highlightAnalysis');
+const { buildRecordingJob } = require('../src/lib/recordingJob');
+const { extractTrack } = require('../src/lib/track');
+const { buildReplayPayload } = require('../src/lib/replayData');
+const { getBuiltinPreset } = require('../src/lib/recordingPresets');
+const ClipPreview = require('../src/lib/clipPreview');
+const ClipPreviewRender = require('../src/lib/clipPreviewRender');
+const { resolveDemoPaths } = require('../src/lib/realDemoValidation');
+
+const USAGE =
+  'Usage: node scripts/validate-clip-preview.js [--local-demos] [--json] [files...]\n' +
+  'Env: DEMOLAB_REAL_DEMO=<file> | DEMOLAB_REAL_DEMOS=local|<files separated by ,/newline/path delimiter>';
+const PRESETS = ['pov-only', 'death-orbit', 'death-pan', 'kill-zoom', 'static-angle', 'killer-chase'];
+
+function validateDemo(file, { presets = PRESETS } = {}) {
+  const started = Date.now();
+  const { core, events } = extractDemo(file);
+  const snapshots = extractSnapshots(file, core);
+  const moves = extractKillMoves(file, core, events.shots);
+  const pool = buildDemoCandidatePool({ demoId: file, demoFile: file, core, events, snapshots, moves });
+  const ranked = rankForStack(pool, null);
+  if (!ranked.length) throw new Error('No ranked candidates produced');
+  const top = ranked[0];
+  const track = extractTrack(file, core);
+  const replay = buildReplayPayload({ core, events, track });
+  const results = [];
+  for (const presetId of presets) {
+    const preset = getBuiltinPreset(presetId);
+    if (!preset) throw new Error(`Unknown builtin preset: ${presetId}`);
+    const { player, highlight, recordingMetadata } = buildRecordingJob({
+      item: { demoPath: file, demoId: file, demoDate: null, preset: presetId },
+      data: core,
+      events,
+      raw: top,
+      preset: presetId,
+      demoId: file,
+      demoDate: null,
+      customPresets: [],
+      geometryDir: null
+    });
+    const plan = ClipPreview.buildPreviewPlan({
+      replay,
+      highlight,
+      player,
+      recordingMetadata,
+      preset
+    });
+    const again = ClipPreview.buildPreviewPlan({
+      replay,
+      highlight,
+      player,
+      recordingMetadata,
+      preset
+    });
+    if (JSON.stringify(plan) !== JSON.stringify(again)) throw new Error(`${presetId}: preview plan is not deterministic`);
+    const frames = ClipPreviewRender.renderFrames(plan, { width: 480, height: 270 });
+    if (frames.length !== plan.frames.length) throw new Error(`${presetId}: frame count mismatch`);
+    if (frames.length < ClipPreview.MIN_FRAMES) throw new Error(`${presetId}: too few frames (${frames.length})`);
+    if (plan.frames[0].tick !== plan.clip.startTick || plan.frames.at(-1).tick !== plan.clip.endTick) {
+      throw new Error(`${presetId}: frames do not span the clip window`);
+    }
+    if (!frames.every(frame => frame.svg.startsWith('<svg ') && frame.svg.includes('</svg>'))) {
+      throw new Error(`${presetId}: invalid SVG frame output`);
+    }
+    if (new Set(frames.map(frame => frame.svg)).size < 2) throw new Error(`${presetId}: preview frames are not animated`);
+    results.push({
+      preset: presetId,
+      frames: frames.length,
+      cameraMode: plan.cameraPlan.mode,
+      cameraUsed: !!plan.cameraPlan.used,
+      cameraFallback: !!plan.cameraPlan.fallback,
+      warnings: plan.warnings.map(w => w.code),
+      notices: plan.notices.map(n => n.code),
+      kills: plan.summary.kills,
+      shots: plan.summary.shots,
+      nades: plan.summary.nades,
+      svgBytes: frames.reduce((sum, frame) => sum + frame.svg.length, 0)
+    });
+  }
+  return {
+    file,
+    map: core.map,
+    candidates: {
+      pool: pool.length,
+      ranked: ranked.length,
+      top: { id: top.id, player: top.player.name || top.player.steamid, score: top.score }
+    },
+    presets: results,
+    elapsedMs: Date.now() - started
+  };
+}
+
+function formatSummary(result) {
+  const presets = result.presets
+    .map(p => `${p.preset}:${p.frames}f/${p.cameraMode}${p.cameraFallback ? '(pov-fallback)' : ''}`)
+    .join(' ');
+  const elapsed = (result.elapsedMs / 1000).toFixed(1);
+  return `${path.basename(result.file)}: ${result.map} · top ${result.candidates?.top?.id || '?'} · ${presets} · ${elapsed}s`;
+}
+
+function main(argv = process.argv.slice(2), env = process.env) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(USAGE);
+    return 0;
+  }
+  const json = argv.includes('--json');
+  const args = argv.filter(arg => arg !== '--json');
+  let files;
+  try {
+    files = resolveDemoPaths({ argv: args, env });
+  } catch (error) {
+    console.error(error.message);
+    return 2;
+  }
+  if (!files.length) {
+    console.log(
+      'No real demos supplied; skipping. Pass --local-demos, --demo/--demo-dir or set DEMOLAB_REAL_DEMO/DEMOLAB_REAL_DEMOS=local.'
+    );
+    return 0;
+  }
+  console.log(`Validating clip preview on ${files.length} real demo(s): ${files.map(file => path.basename(file)).join(', ')}`);
+  const results = [];
+  let failed = 0;
+  for (const file of files) {
+    try {
+      const result = validateDemo(file);
+      results.push(result);
+      if (!json) console.log(formatSummary(result));
+    } catch (error) {
+      failed++;
+      if (json) results.push({ file, error: error.message });
+      else console.error(`FAIL ${path.basename(file)}: ${error.message}`);
+    }
+  }
+  if (json) console.log(JSON.stringify({ demos: results, failed }, null, 2));
+  console.log(`${files.length - failed}/${files.length} demo(s) passed`);
+  return failed ? 1 : 0;
+}
+
+if (require.main === module) process.exit(main());
+
+module.exports = { main, validateDemo, PRESETS };

@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, trKey */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, ClipPreviewUI, trKey */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -710,6 +710,18 @@ function hlQueueBar() {
                     {},
                     `${fmtShort(item.demo.date)}${item.score ? ` · ${item.score.mine}:${item.score.enemy}` : ''}${item.demo.customName ? ` · ${item.demo.customName}` : ''}`
                   )
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'btn hl-queue-preview',
+                    type: 'button',
+                    title: trKey('recordingDirector.preview_title'),
+                    'aria-label': `${trKey('recordingDirector.preview_title')}: ${mapName(item.map)} · R${item.highlight.round}`,
+                    onclick: () => ClipPreviewUI.open({ item, presetId: hlPresetFor(item) })
+                  },
+                  icon(ICONS.play),
+                  trKey('recordingDirector.preview')
                 ),
                 h(
                   'button',

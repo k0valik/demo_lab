@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('api', {
   artKillIcon: name => call('art:killIcon', name),
   artMapIcon: map => call('art:mapIcon', map),
   replay: file => call('demo:replay', file),
+  previewPlan: payload => call('preview:plan', payload),
   integrity: file => call('demo:integrity', file),
   integrityCached: file => call('demo:integrityCached', file),
   aim: file => call('demo:aim', file),
