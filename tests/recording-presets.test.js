@@ -13,6 +13,7 @@ const {
   HUD_MODES,
   FLASH_COLORS,
   VOICE_MODES,
+  MOTION_BLUR_MODES,
   CAMERA_MODES,
   CAMERA_ANCHORS,
   CAMERA_TARGETS,
@@ -38,7 +39,7 @@ const { loadCatalog, flattenCatalog } = require('../src/lib/i18n');
 const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
 test('built-in presets cover the default POV-only look, FragLight looks and Slice 4 camera looks', () => {
-  assert.equal(PRESET_VERSION, 2);
+  assert.equal(PRESET_VERSION, 3);
   assert.equal(DEFAULT_PRESET_ID, 'pov-only');
   assert.equal(PRESET_FILENAME, 'camera-presets.json');
   const ids = BUILTIN_PRESETS.map(preset => preset.id);
@@ -48,6 +49,8 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
     'frag-pop',
     'clean-killfeed',
     'match-hud',
+    'cinematic-pop',
+    'potato-pop',
     'death-orbit',
     'death-pan',
     'kill-zoom',
@@ -73,7 +76,7 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
   }
   assert.deepEqual(getBuiltinPreset('pov-only'), {
     id: 'pov-only',
-    version: 2,
+    version: 3,
     nameKey: 'recordingPresets.pov_only_name',
     descriptionKey: 'recordingPresets.pov_only_desc',
     effects: {}
@@ -88,10 +91,20 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
   });
   assert.deepEqual(getBuiltinPreset('clean-killfeed').effects, { hud: 'killfeed' });
   assert.deepEqual(getBuiltinPreset('match-hud').effects, { damage: true, hud: 'match', keys: true });
+  assert.deepEqual(getBuiltinPreset('cinematic-pop').effects, {
+    slowmo: true,
+    killFlash: true,
+    motionBlur: 'cinematic',
+    viewmodelFov: 60
+  });
+  assert.deepEqual(getBuiltinPreset('potato-pop').effects, { potato: true });
+  assert.equal('camera' in getBuiltinPreset('cinematic-pop'), false, 'Slice 5 look preset has no camera bag');
+  assert.equal('camera' in getBuiltinPreset('potato-pop'), false, 'Slice 5 look preset has no camera bag');
   assert.equal(getBuiltinPreset('missing'), null);
   assert.deepEqual(HUD_MODES, ['full', 'killfeed', 'match', 'game']);
   assert.deepEqual(FLASH_COLORS, ['pink', 'white', 'gold']);
   assert.deepEqual(VOICE_MODES, ['none', 'all', 'team', 'enemy']);
+  assert.deepEqual(MOTION_BLUR_MODES, ['off', 'smooth', 'cinematic']);
   assert.deepEqual(CAMERA_MODES, ['orbit', 'pan', 'zoom', 'static', 'chase']);
   assert.deepEqual(CAMERA_ANCHORS, ['last-kill', 'victim-death', 'target-death', 'clip-end', 'round-end', 'respawn']);
   assert.deepEqual(CAMERA_TARGETS, ['victim', 'killer', 'pov-player', 'world']);
@@ -142,6 +155,36 @@ test('normalizeEffects strips unknown/invalid fields and clamps bounded values',
   assert.deepEqual(normalizeEffects({ fov: 91.6 }), { fov: 92 });
   assert.deepEqual(normalizeEffects({ fov: 'not a number' }), {});
   assert.deepEqual(normalizeEffects({ fov: Infinity }), {});
+});
+
+test('normalizeEffects sanitizes Slice 5 potato/motionBlur/viewmodelFov fields', () => {
+  assert.deepEqual(
+    normalizeEffects({
+      potato: true,
+      motionBlur: ' CINEMATIC ',
+      viewmodelFov: 60,
+      unknown: true
+    }),
+    { potato: true, motionBlur: 'cinematic', viewmodelFov: 60 }
+  );
+  assert.deepEqual(normalizeEffects({ potato: false, motionBlur: 'OFF', viewmodelFov: 68 }), {
+    potato: false,
+    motionBlur: 'off',
+    viewmodelFov: 68
+  });
+  assert.deepEqual(normalizeEffects({ potato: true, motionBlur: 'smooth', viewmodelFov: '59' }), {
+    potato: true,
+    motionBlur: 'smooth',
+    viewmodelFov: 59
+  });
+  assert.deepEqual(normalizeEffects({ viewmodelFov: 10 }), { viewmodelFov: 54 });
+  assert.deepEqual(normalizeEffects({ viewmodelFov: 100 }), { viewmodelFov: 68 });
+  assert.deepEqual(normalizeEffects({ viewmodelFov: 60.5 }), { viewmodelFov: 61 });
+  assert.deepEqual(normalizeEffects({ viewmodelFov: 54.4 }), { viewmodelFov: 54 });
+  assert.deepEqual(normalizeEffects({ viewmodelFov: 'not a number' }), {});
+  assert.deepEqual(normalizeEffects({ viewmodelFov: Infinity }), {});
+  assert.deepEqual(normalizeEffects({ potato: 'yes', motionBlur: 'ultra', viewmodelFov: true }), {});
+  assert.deepEqual(normalizeEffects({ potato: null, motionBlur: 3, viewmodelFov: null }), {});
 });
 
 test('normalizeCamera validates modes, clamps bounds, lowercases enums and strips raw commands/XML', () => {
@@ -214,20 +257,26 @@ test('normalizePreset and resolvePreset are deterministic, serializable and clon
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   assert.deepEqual(a, {
     id: 'my-look',
-    version: 2,
+    version: 3,
     name: 'My Look',
     description: 'Custom',
     effects: { killFlash: true, flashColor: 'white' }
   });
   assert.deepEqual(normalizePreset({ id: 'old-v1', version: 1, effects: { slowmo: true } }), {
     id: 'old-v1',
-    version: 2,
+    version: 3,
     effects: { slowmo: true }
+  });
+  // Stored v2 presets normalize to v3 with missing Slice 5 fields left absent (defaults apply).
+  assert.deepEqual(normalizePreset({ id: 'old-v2', version: 2, effects: { hud: 'match' } }), {
+    id: 'old-v2',
+    version: 3,
+    effects: { hud: 'match' }
   });
   assert.equal('camera' in normalizePreset({ id: 'old-v1', version: 1, effects: { slowmo: true } }), false);
   assert.deepEqual(normalizePreset({ id: 'cam', version: 1, effects: {}, camera: { mode: 'STATIC', fovEnd: 500, xml: '<x/>' } }), {
     id: 'cam',
-    version: 2,
+    version: 3,
     effects: {},
     camera: { mode: 'static', fovEnd: 110 }
   });
@@ -290,14 +339,14 @@ test('custom preset storage saves, lists and deletes validated presets in camera
     );
     assert.deepEqual(saved, {
       id: 'my-custom',
-      version: 2,
+      version: 3,
       name: 'My Custom',
       effects: { slowmo: true, flashColor: 'gold', fov: 120 }
     });
     const file = path.join(dir, PRESET_FILENAME);
     assert(fs.existsSync(file));
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.deepEqual(raw, { version: 2, presets: [saved] });
+    assert.deepEqual(raw, { version: 3, presets: [saved] });
 
     saveCustomPreset({ id: 'alpha', name: 'Alpha', effects: { hud: 'game' } }, { file });
     assert.deepEqual(
@@ -305,7 +354,7 @@ test('custom preset storage saves, lists and deletes validated presets in camera
       [...BUILTIN_PRESETS.map(preset => preset.id), 'alpha', 'my-custom']
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'alpha', version: 2, name: 'Alpha', effects: { hud: 'game' } },
+      { id: 'alpha', version: 3, name: 'Alpha', effects: { hud: 'game' } },
       saved
     ]);
 
@@ -363,15 +412,15 @@ test('custom preset storage ignores corrupt files and filters invalid/built-in e
       })
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'clean', version: 2, name: 'Clean', effects: { hud: 'full' } },
-      { id: 'dup', version: 2, effects: { hud: 'game' } }
+      { id: 'clean', version: 3, name: 'Clean', effects: { hud: 'full' } },
+      { id: 'dup', version: 3, effects: { hud: 'game' } }
     ]);
     // A write through the normal helper repairs the file to validated presets.
     const repaired = writeCustomPresets(
       [{ id: 'only', effects: { slowmo: true } }, { id: 'pov-only', effects: {} }],
       { dir }
     );
-    assert.deepEqual(repaired, [{ id: 'only', version: 2, effects: { slowmo: true } }]);
+    assert.deepEqual(repaired, [{ id: 'only', version: 3, effects: { slowmo: true } }]);
     assert.deepEqual(readCustomPresets({ dir }), repaired);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -402,7 +451,7 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
     );
     assert.deepEqual(saved, {
       id: 'my-orbit',
-      version: 2,
+      version: 3,
       name: 'My orbit',
       effects: { slowmo: true },
       camera: {
@@ -418,10 +467,10 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
     assert.deepEqual(readCustomPresets({ dir }), [saved]);
     assert.deepEqual(resolvePreset('my-orbit', { customPresets: readCustomPresets({ dir }) }), saved);
     const raw = JSON.parse(fs.readFileSync(path.join(dir, PRESET_FILENAME), 'utf8'));
-    assert.equal(raw.version, 2);
+    assert.equal(raw.version, 3);
     assert.equal(JSON.stringify(raw).includes('rawXml'), false);
 
-    // A stored legacy v1 effects-only document loads as version 2 with no camera.
+    // A stored legacy v1 effects-only document loads as version 3 with no camera.
     fs.writeFileSync(
       path.join(dir, PRESET_FILENAME),
       JSON.stringify({
@@ -430,7 +479,7 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
       })
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'legacy', version: 2, name: 'Legacy', effects: { slowmo: true } }
+      { id: 'legacy', version: 3, name: 'Legacy', effects: { slowmo: true } }
     ]);
 
     // A camera bag without a valid mode is discarded (POV-only).
@@ -439,7 +488,7 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
       { dir }
     );
     assert.equal('camera' in noCamera, false);
-    assert.deepEqual(noCamera, { id: 'no-camera', version: 2, name: 'No camera', effects: {} });
+    assert.deepEqual(noCamera, { id: 'no-camera', version: 3, name: 'No camera', effects: {} });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

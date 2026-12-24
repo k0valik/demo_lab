@@ -7,7 +7,11 @@ const {
   RecordingEngineClient,
   buildRecordingRequest,
   resolveEnginePath,
-  resolveEnginePathInfo
+  resolveEnginePathInfo,
+  EFFECTS_V2_FEATURE,
+  effectsNeedV2,
+  requestNeedsEffectsV2,
+  assertEffectsV2Supported
 } = require('../src/lib/recordingEngine');
 
 const fixture = path.join(__dirname, 'fixtures', 'fake-recording-engine.js');
@@ -224,6 +228,97 @@ test('buildRecordingRequest passes resolved per-clip presets and defaults to pov
   });
   assert.deepEqual(request.jobs[3].clips[0].preset, { id: 'pov-only', effects: {} });
   assert.deepEqual(request.jobs[4].clips[0].preset, { id: 'stored-look', effects: { keys: true } });
+});
+
+test('buildRecordingRequest maps Slice 5 preset effects into clip.preset.effects and keeps defaults absent', () => {
+  const cinematic = baseJob({ preset: 'cinematic-pop' });
+  const potato = baseJob({
+    demoId: 'demo-2',
+    highlight: { ...baseJob().highlight, id: 'cand-2', candidateId: 'cand-2', preset: 'potato-pop' }
+  });
+  const custom = baseJob({
+    preset: {
+      id: 'custom-slice5',
+      effects: {
+        potato: false,
+        motionBlur: ' SMOOTH ',
+        viewmodelFov: 68.6,
+        unknown: true
+      }
+    }
+  });
+  const invalid = baseJob({
+    preset: {
+      id: 'invalid-slice5',
+      effects: { potato: 'yes', motionBlur: 'ultra', viewmodelFov: true }
+    }
+  });
+  const pov = baseJob();
+  const request = buildRecordingRequest({
+    jobs: [cinematic, potato, custom, invalid, pov],
+    settings: baseSettings(),
+    ctx: baseCtx()
+  });
+  assert.deepEqual(request.jobs[0].clips[0].preset, {
+    id: 'cinematic-pop',
+    effects: { slowmo: true, killFlash: true, motionBlur: 'cinematic', viewmodelFov: 60 }
+  });
+  assert.deepEqual(request.jobs[1].clips[0].preset, { id: 'potato-pop', effects: { potato: true } });
+  assert.deepEqual(request.jobs[2].clips[0].preset, {
+    id: 'custom-slice5',
+    effects: { potato: false, motionBlur: 'smooth', viewmodelFov: 68 }
+  });
+  assert.deepEqual(request.jobs[3].clips[0].preset, { id: 'invalid-slice5', effects: {} });
+  assert.deepEqual(request.jobs[4].clips[0].preset, { id: 'pov-only', effects: {} });
+  // Old/effects-only clips keep the exact request shape without new metadata.
+  assert.deepEqual(Object.keys(request.jobs[4].clips[0]), [
+    'id',
+    'candidateId',
+    'round',
+    'startTick',
+    'endTick',
+    'killTicks',
+    'kills',
+    'preset'
+  ]);
+});
+
+test('Slice 5 effects capability check requires effects.v2 only for active new fields', () => {
+  assert.equal(EFFECTS_V2_FEATURE, 'effects.v2');
+  assert.equal(effectsNeedV2(null), false);
+  assert.equal(effectsNeedV2({}), false);
+  assert.equal(effectsNeedV2({ potato: false, motionBlur: 'off' }), false);
+  assert.equal(effectsNeedV2({ potato: true }), true);
+  assert.equal(effectsNeedV2({ motionBlur: 'smooth' }), true);
+  assert.equal(effectsNeedV2({ motionBlur: 'cinematic' }), true);
+  assert.equal(effectsNeedV2({ viewmodelFov: 54 }), true);
+  assert.equal(effectsNeedV2({ viewmodelFov: 68 }), true);
+  assert.equal(effectsNeedV2({ viewmodelFov: '60' }), false);
+  const request = {
+    jobs: [
+      { clips: [{ preset: { id: 'pov-only', effects: {} } }] },
+      { clips: [{ preset: { id: 'custom', effects: { motionBlur: 'cinematic' } } }] }
+    ]
+  };
+  assert.equal(requestNeedsEffectsV2(request), true);
+  assert.equal(requestNeedsEffectsV2({ jobs: [{ clips: [{ preset: { effects: { potato: false } } }] }] }), false);
+  assert.doesNotThrow(() => assertEffectsV2Supported(request, { features: ['record', 'effects.v2'] }));
+  assert.throws(
+    () => assertEffectsV2Supported(request, { features: ['record', 'assets'] }),
+    error => {
+      assert.equal(error.code, 'EFFECTS_V2_UNSUPPORTED');
+      assert.equal(error.requiredFeature, 'effects.v2');
+      assert.match(error.message, /does not support Slice 5 effects/);
+      assert.match(error.message, /features: record, assets/);
+      return true;
+    }
+  );
+  assert.throws(
+    () => assertEffectsV2Supported(request, { features: undefined }),
+    error => error.code === 'EFFECTS_V2_UNSUPPORTED' && /features: none/.test(error.message)
+  );
+  const oldOnly = { jobs: [{ clips: [{ preset: { id: 'pov-only', effects: {} } }] }] };
+  assert.doesNotThrow(() => assertEffectsV2Supported(oldOnly, { features: ['record'] }));
 });
 
 function sampleAnchors(overrides = {}) {
@@ -472,6 +567,8 @@ test('client handshake, events, progress/log/warning forwarding, stderr and shut
     const hello = await client.hello();
     assert.equal(hello.protocol, 1);
     assert.equal(hello.engine, 'fraglight-sidecar');
+    assert(hello.features.includes('assets'));
+    assert(hello.features.includes('effects.v2'));
     const events = [];
     const terminal = waitForEvent(client, 'record.done');
     client.onEvent(message => events.push(message));

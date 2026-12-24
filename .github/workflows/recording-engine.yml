@@ -166,8 +166,10 @@ jobs:
           if (!hello?.ok || hello.result?.protocol !== 1 || hello.result?.engine !== 'fraglight-sidecar') {
             throw new Error(`unexpected hello response: ${JSON.stringify(hello)}`);
           }
-          if (!Array.isArray(hello.result.features) || !hello.result.features.includes('assets')) {
-            throw new Error(`sidecar hello is missing the assets feature: ${JSON.stringify(hello.result.features)}`);
+          for (const feature of ['assets', 'effects.v2']) {
+            if (!Array.isArray(hello.result.features) || !hello.result.features.includes(feature)) {
+              throw new Error(`sidecar hello is missing the ${feature} feature: ${JSON.stringify(hello.result.features)}`);
+            }
           }
           const shutdown = messages.find(message => message.id === 2);
           if (shutdown?.ok !== true) throw new Error(`unexpected shutdown response: ${JSON.stringify(shutdown)}`);

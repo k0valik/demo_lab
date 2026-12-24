@@ -2585,9 +2585,10 @@ function registerIpc() {
           });
         })
         .catch(err => {
+          const message = err && err.code === 'EFFECTS_V2_UNSUPPORTED' ? trMain(err.message) : err?.message || String(err);
           send(
             'record:update',
-            err instanceof Cancelled ? { state: 'cancelled', step: 'Cancelled' } : { state: 'error', error: err.message, step: 'Failed' }
+            err instanceof Cancelled ? { state: 'cancelled', step: 'Cancelled' } : { state: 'error', error: message, step: 'Failed' }
           );
         })
         .finally(() => {

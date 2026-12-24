@@ -12197,6 +12197,24 @@
       "en": "Match-style player HUD with damage numbers and the pressed-keys/speed overlay.",
       "hu": "Meccs stílusú játékos HUD sebzésszámokkal és billentyű-/sebességkijelzővel."
     },
+    "cinematic_pop_name": {
+      "en": "Cinematic pop",
+      "hu": "Cinematic pop",
+      "note": "Slow motion + kill flash + cinematic motion blur with a closer viewmodel FOV"
+    },
+    "cinematic_pop_desc": {
+      "en": "Slow-motion kills with kill flash, cinematic motion blur and a 60 viewmodel FOV.",
+      "hu": "Slow-mo killek kill flash-sel, cinematic motion blurral és 60-as viewmodel FOV-val."
+    },
+    "potato_pop_name": {
+      "en": "Potato mode",
+      "hu": "Potato mód",
+      "note": "Low-detail potato look with boosted contrast and saturation"
+    },
+    "potato_pop_desc": {
+      "en": "Low-detail potato look with boosted contrast and saturation for a crunchy retro style.",
+      "hu": "Alacsony részletességű potato kinézet fokozott kontraszttal és telítettséggel, retro „krumplis” stílusban."
+    },
     "death_orbit_name": {
       "en": "Death orbit",
       "hu": "Death orbit"
@@ -12475,9 +12493,29 @@
       "en": "Default (90)",
       "hu": "Alapértelmezett (90)"
     },
+    "editor_potato_hint": {
+      "en": "Low-detail potato look. Applied per clip; mixed jobs restore normal visuals for the following clips.",
+      "hu": "Alacsony részletességű potato kinézet. Klippenként kerül alkalmazásra; vegyes felvételnél a következő klipek visszakapják a normál látványt."
+    },
+    "editor_motionBlur_hint": {
+      "en": "Off is the default. Smooth and cinematic record extra subframes (capped at 960 FPS); cinematic uses 12 samples and costs the most render time and disk space.",
+      "hu": "Alapértelmezésben kikapcsolva. A Smooth és a Cinematic extra részidőpontokat rögzít (legfeljebb 960 FPS); a Cinematic 12 mintát használ, és ez igényli a legtöbb renderelési időt és lemezterületet."
+    },
+    "editor_viewmodelFov_hint": {
+      "en": "First-person viewmodel FOV in degrees, clamped to 54–68. Default is 68.",
+      "hu": "Első személyű viewmodel FOV fokban, 54–68 közé vágva. Az alapértelmezett érték a 68."
+    },
+    "editor_viewmodelFov_placeholder": {
+      "en": "Default (68)",
+      "hu": "Alapértelmezett (68)"
+    },
     "option_default": {
       "en": "Default",
       "hu": "Alapértelmezett"
+    },
+    "option_default_off": {
+      "en": "Default (off)",
+      "hu": "Alapértelmezett (kikapcsolva)"
     },
     "save": {
       "en": "Save preset",
@@ -12583,6 +12621,18 @@
       "en": "Field of view",
       "hu": "Látómező"
     },
+    "effect_potato": {
+      "en": "Potato look",
+      "hu": "Potato kinézet"
+    },
+    "effect_motionBlur": {
+      "en": "Motion blur",
+      "hu": "Mozgásmosás"
+    },
+    "effect_viewmodelFov": {
+      "en": "Viewmodel FOV",
+      "hu": "Viewmodel FOV"
+    },
     "value_hud_full": {
       "en": "Full HUD",
       "hu": "Teljes HUD"
@@ -12626,6 +12676,18 @@
     "value_voice_enemy": {
       "en": "Enemy only",
       "hu": "Csak ellenfél"
+    },
+    "value_motionBlur_off": {
+      "en": "Off",
+      "hu": "Kikapcsolva"
+    },
+    "value_motionBlur_smooth": {
+      "en": "Smooth",
+      "hu": "Sima"
+    },
+    "value_motionBlur_cinematic": {
+      "en": "Cinematic",
+      "hu": "Filmszerű"
     },
     "camera_mode": {
       "en": "Camera mode",
@@ -12802,6 +12864,12 @@
     "preview_title": {
       "en": "Open the animated blockout preview for this queued clip",
       "hu": "Animált blockout előnézet megnyitása ehhez a sorba állított kliphez"
+    }
+  },
+  "recordingEngine": {
+    "effects_v2_unsupported": {
+      "en": "The recording engine sidecar does not support Slice 5 effects (potato, motionBlur, viewmodelFov) (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja a Slice 5 effekteket (potato, motionBlur, viewmodelFov) (funkciók: {features}). Frissítsd a FragLight sidecarját."
     }
   },
   "clipPreview": {

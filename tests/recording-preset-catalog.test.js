@@ -23,13 +23,28 @@ test('preset catalog lists normalized built-ins, custom ids and whitelist metada
     );
     assert.deepEqual(
       catalog.builtinIds,
-      ['pov-only', 'victim-pov', 'frag-pop', 'clean-killfeed', 'match-hud', 'death-orbit', 'death-pan', 'kill-zoom', 'static-angle', 'killer-chase']
+      [
+        'pov-only',
+        'victim-pov',
+        'frag-pop',
+        'clean-killfeed',
+        'match-hud',
+        'cinematic-pop',
+        'potato-pop',
+        'death-orbit',
+        'death-pan',
+        'kill-zoom',
+        'static-angle',
+        'killer-chase'
+      ]
     );
     assert.deepEqual(catalog.customIds, []);
     assert.equal(catalog.defaultPresetId, 'pov-only');
     assert.deepEqual(Object.keys(catalog.effectFields), Object.keys(presets.EFFECT_FIELDS));
     assert.deepEqual(Object.keys(catalog.cameraFields), Object.keys(presets.CAMERA_FIELDS));
     assert.deepEqual(catalog.effectFields.hud.values, presets.HUD_MODES);
+    assert.deepEqual(catalog.effectFields.motionBlur.values, presets.MOTION_BLUR_MODES);
+    assert.deepEqual(catalog.effectFields.viewmodelFov, { type: 'number', min: 54, max: 68, integer: true });
     assert.deepEqual(catalog.cameraFields.mode.values, presets.CAMERA_MODES);
     assert.deepEqual(catalog.cameraFields.anchor.values, presets.CAMERA_ANCHORS);
     assert.deepEqual(catalog.cameraFields.target.values, presets.CAMERA_TARGETS);
@@ -53,17 +68,26 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
         id: ' My Look! ',
         name: ' My Look ',
         description: ' Custom description ',
-        effects: { slowmo: true, flashColor: 'GOLD', fov: 999, unknown: 'ignored', consoleCommands: ['quit'] },
+        effects: {
+          slowmo: true,
+          flashColor: 'GOLD',
+          fov: 999,
+          potato: true,
+          motionBlur: ' CINEMATIC ',
+          viewmodelFov: 999,
+          unknown: 'ignored',
+          consoleCommands: ['quit']
+        },
         camera: { mode: 'ORBIT', anchor: 'victim-death', target: 'victim', distance: 999, rawXml: '<x/>' }
       },
       { dir }
     );
     assert.deepEqual(saved, {
       id: 'my-look',
-      version: 2,
+      version: 3,
       name: 'My Look',
       description: 'Custom description',
-      effects: { slowmo: true, flashColor: 'gold', fov: 120 },
+      effects: { slowmo: true, flashColor: 'gold', fov: 120, potato: true, motionBlur: 'cinematic', viewmodelFov: 68 },
       camera: { mode: 'orbit', anchor: 'victim-death', target: 'victim', distance: 250 }
     });
     assert.deepEqual(presets.readCustomPresets({ dir }), [saved]);
@@ -78,7 +102,7 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
     );
     assert.deepEqual(updated, {
       id: 'my-look',
-      version: 2,
+      version: 3,
       name: 'Renamed',
       effects: { slowmo: false, hud: 'killfeed', fov: 60 }
     });
@@ -189,6 +213,8 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
       'frag-pop',
       'clean-killfeed',
       'match-hud',
+      'cinematic-pop',
+      'potato-pop',
       'death-orbit',
       'death-pan',
       'kill-zoom',
@@ -200,14 +226,14 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
     const saved = await ipc['presets:save'](null, {
       id: 'ipc-look',
       name: 'IPC Look',
-      effects: { damage: true, hud: 'match', fov: 200 }
+      effects: { damage: true, hud: 'match', fov: 200, motionBlur: 'SMOOTH', viewmodelFov: 1 }
     });
     assert.equal(saved.ok, true);
     assert.deepEqual(saved.value, {
       id: 'ipc-look',
-      version: 2,
+      version: 3,
       name: 'IPC Look',
-      effects: { damage: true, hud: 'match', fov: 120 }
+      effects: { damage: true, hud: 'match', fov: 120, motionBlur: 'smooth', viewmodelFov: 54 }
     });
 
     const rejected = await ipc['presets:save'](null, { id: 'pov-only', name: 'Nope', effects: {} });

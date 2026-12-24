@@ -60,6 +60,9 @@ test('all recordingDirector keys used by the renderer exist with EN and HU text'
   for (const values of Object.values(RecordingDirector.CAMERA_VALUE_KEYS)) {
     for (const key of Object.values(values)) assert.ok(entries[key], `camera value key ${key} exists`);
   }
+  for (const key of Object.values(RecordingDirector.EFFECT_HINT_KEYS)) {
+    assert.ok(entries[key], `effect hint key ${key} exists`);
+  }
 });
 
 test('preset names, descriptions and effect summaries are localized', () => {
@@ -85,6 +88,14 @@ test('preset names, descriptions and effect summaries are localized', () => {
     'Headshot zoom'
   ]);
   assert.deepEqual(
+    RecordingDirector.effectSummary(presets.getBuiltinPreset('cinematic-pop'), presets.EFFECT_FIELDS, tr),
+    ['Slow motion', 'Kill flash', 'Motion blur: Cinematic', 'Viewmodel FOV: 60']
+  );
+  assert.deepEqual(
+    RecordingDirector.effectSummary(presets.getBuiltinPreset('potato-pop'), presets.EFFECT_FIELDS, tr),
+    ['Potato look']
+  );
+  assert.deepEqual(
     RecordingDirector.effectSummary(
       {
         id: 'custom',
@@ -94,13 +105,24 @@ test('preset names, descriptions and effect summaries are localized', () => {
           hud: 'killfeed',
           voice: 'team',
           fov: 100,
+          potato: true,
+          motionBlur: 'smooth',
+          viewmodelFov: 60,
           unknown: true
         }
       },
       presets.EFFECT_FIELDS,
       tr
     ),
-    ['Damage numbers', 'HUD: Killfeed only', 'Voice: Team only', 'Field of view: 100']
+    [
+      'Damage numbers',
+      'HUD: Killfeed only',
+      'Voice: Team only',
+      'Field of view: 100',
+      'Potato look',
+      'Motion blur: Smooth',
+      'Viewmodel FOV: 60'
+    ]
   );
   assert.deepEqual(RecordingDirector.cameraSummary(presets.getBuiltinPreset('pov-only'), presets.CAMERA_FIELDS, tr), []);
   assert.deepEqual(
@@ -178,6 +200,9 @@ test('validateDraft normalizes ids, clamps effects, strips unknown fields and re
         flashColor: 'gold',
         voice: 'nobody',
         fov: 999,
+        potato: true,
+        motionBlur: ' CINEMATIC ',
+        viewmodelFov: 999,
         consoleCommands: ['quit'],
         injected: true
       }
@@ -190,7 +215,15 @@ test('validateDraft normalizes ids, clamps effects, strips unknown fields and re
       id: 'my-custom-look',
       name: 'My Custom Look',
       description: 'A nice look',
-      effects: { slowmo: true, hud: 'killfeed', flashColor: 'gold', fov: 120 }
+      effects: {
+        slowmo: true,
+        hud: 'killfeed',
+        flashColor: 'gold',
+        fov: 120,
+        potato: true,
+        motionBlur: 'cinematic',
+        viewmodelFov: 68
+      }
     }
   });
 
@@ -201,6 +234,23 @@ test('validateDraft normalizes ids, clamps effects, strips unknown fields and re
   assert.equal(clamped.ok, true);
   assert.deepEqual(clamped.payload.effects, { fov: 60 });
   assert.equal('description' in clamped.payload, false);
+
+  const slice5 = RecordingDirector.validateDraft(
+    {
+      id: 'low-vm',
+      name: 'Low VM',
+      effects: { potato: false, motionBlur: 'off', viewmodelFov: 10, unknown: 1 }
+    },
+    { catalog }
+  );
+  assert.equal(slice5.ok, true);
+  assert.deepEqual(slice5.payload.effects, { motionBlur: 'off', viewmodelFov: 54 });
+  const invalidSlice5 = RecordingDirector.validateDraft(
+    { id: 'bad-slice5', name: 'Bad', effects: { potato: 'yes', motionBlur: 'ultra', viewmodelFov: '60' } },
+    { catalog }
+  );
+  assert.equal(invalidSlice5.ok, true);
+  assert.deepEqual(invalidSlice5.payload.effects, { viewmodelFov: 60 });
 
   const edited = RecordingDirector.validateDraft(
     { id: 'changed-id-ignored', name: 'Edited', effects: { fov: '75' } },
@@ -283,7 +333,26 @@ test('validateDraft normalizes camera drafts, strips unknown keys and omits empt
 });
 
 function fakeH(tag, attrs = {}, ...children) {
-  return { tag, attrs: attrs || {}, children: children.flat(Infinity).filter(child => child != null && child !== false) };
+  const node = {
+    tag,
+    attrs: { ...(attrs || {}) },
+    children: children.flat(Infinity).filter(child => child != null && child !== false)
+  };
+  node.getAttribute = name => (name in node.attrs ? String(node.attrs[name]) : null);
+  node.setAttribute = (name, value) => {
+    node.attrs[name] = String(value);
+  };
+  node.classList = {
+    toggle: (name, force) => {
+      const classes = new Set(String(node.attrs.class || '').split(/\s+/).filter(Boolean));
+      const add = force === undefined ? !classes.has(name) : !!force;
+      if (add) classes.add(name);
+      else classes.delete(name);
+      node.attrs.class = [...classes].join(' ');
+      return add;
+    }
+  };
+  return node;
 }
 
 function renderWithContext(mutate) {
@@ -499,6 +568,70 @@ test('director page renders loading/error/empty states and the custom preset edi
     0,
     'no camera numeric inputs render until a camera mode is chosen'
   );
+});
+
+test('custom preset editor renders Slice 5 effect controls, defaults and performance hints', () => {
+  const editing = renderWithContext(st => {
+    st.hl.directorEditing = {
+      mode: 'edit',
+      originalId: 'my-look',
+      id: 'my-look',
+      name: 'My Look',
+      description: '',
+      effects: { potato: true, motionBlur: 'cinematic', viewmodelFov: 60 }
+    };
+  });
+  const translator = editing.translator;
+  const editor = findBy(editing.tree, node => node.tag === 'section' && String(node.attrs.class).includes('director-editor'))[0];
+  assert.ok(editor, 'editor section renders');
+  const motionSelect = findBy(
+    editor,
+    node => node.tag === 'select' && node.attrs['aria-label'] === translator.t('recordingDirector.effect_motionBlur')
+  )[0];
+  assert.ok(motionSelect, 'motionBlur enum select renders');
+  assert.deepEqual(
+    motionSelect.children.map(option => option.attrs.value),
+    ['', 'off', 'smooth', 'cinematic']
+  );
+  assert.equal(motionSelect.value, 'cinematic');
+  assert.equal(
+    allText(motionSelect.children[0]).join(''),
+    translator.t('recordingDirector.option_default_off'),
+    'default motion blur option explains it is off'
+  );
+  const vmInput = findBy(
+    editor,
+    node => node.tag === 'input' && node.attrs['aria-label'] === translator.t('recordingDirector.effect_viewmodelFov')
+  )[0];
+  assert.ok(vmInput, 'viewmodelFov numeric input renders');
+  assert.equal(vmInput.attrs.min, 54);
+  assert.equal(vmInput.attrs.max, 68);
+  assert.equal(vmInput.attrs.step, 1);
+  assert.equal(vmInput.attrs.value, 60);
+  assert.equal(vmInput.attrs.placeholder, translator.t('recordingDirector.editor_viewmodelFov_placeholder'));
+  const potatoBtn = findBy(
+    editor,
+    node => node.tag === 'button' && allText(node).join('').includes(translator.t('recordingDirector.effect_potato'))
+  )[0];
+  assert.ok(potatoBtn, 'potato boolean toggle renders');
+  assert.equal(potatoBtn.attrs['aria-pressed'], 'true');
+  assert.match(potatoBtn.attrs.title, new RegExp(translator.t('recordingDirector.editor_potato_hint')));
+  const editorText = allText(editor).join('\n');
+  assert.ok(editorText.includes(translator.t('recordingDirector.editor_motionBlur_hint')));
+  assert.ok(editorText.includes(translator.t('recordingDirector.editor_viewmodelFov_hint')));
+  for (const value of ['off', 'smooth', 'cinematic']) {
+    assert.ok(editorText.includes(translator.t(`recordingDirector.value_motionBlur_${value}`)));
+  }
+
+  // Editing clamps/clears fields through the same whitelist as the main model.
+  const vmTarget = { value: '999' };
+  vmInput.attrs.onchange({ target: vmTarget });
+  assert.equal(editing.state.hl.directorEditing.effects.viewmodelFov, 68);
+  assert.equal(vmTarget.value, '68');
+  motionSelect.attrs.onchange({ target: { value: '' } });
+  assert.equal('motionBlur' in editing.state.hl.directorEditing.effects, false);
+  potatoBtn.attrs.onclick();
+  assert.equal('potato' in editing.state.hl.directorEditing.effects, false);
 });
 
 test('camera editor exposes bounded controls and POV-only/none handling', () => {

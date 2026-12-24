@@ -5,6 +5,7 @@ const {
   HUD_MODES,
   FLASH_COLORS,
   VOICE_MODES,
+  MOTION_BLUR_MODES,
   CAMERA_FIELDS,
   CAMERA_MODES,
   CAMERA_ANCHORS,
@@ -13,8 +14,9 @@ const {
   BUILTIN_PRESETS
 } = require('../src/lib/recordingPresets');
 
-// Mirrors the Slice 3B sidecar contract at FragLight pinned commit 727a0b1:
-// sidecar/src/preset.rs `PresetEffects` + `parse_effects` and sidecar/README.md clip-presets table.
+// Mirrors the FragLight sidecar contract at pinned commit ff313ee (Slice 3B effects + Slice 5
+// `effects.v2` look effects): sidecar/src/preset.rs `PresetEffects` + `parse_effects` and
+// sidecar/README.md clip-presets table.
 const SIDECAR_EFFECT_FIELDS = {
   slowmo: { type: 'boolean' },
   damage: { type: 'boolean' },
@@ -30,10 +32,13 @@ const SIDECAR_EFFECT_FIELDS = {
   hsZoom: { type: 'boolean' },
   editFx: { type: 'boolean' },
   voice: { type: 'enum', values: ['none', 'all', 'team', 'enemy'] },
-  fov: { type: 'number', min: 60, max: 120, integer: true }
+  fov: { type: 'number', min: 60, max: 120, integer: true },
+  potato: { type: 'boolean' },
+  motionBlur: { type: 'enum', values: ['off', 'smooth', 'cinematic'] },
+  viewmodelFov: { type: 'number', min: 54, max: 68, integer: true }
 };
 
-test('DemoLab preset effect whitelist and enums match the FragLight Slice 3B sidecar contract', () => {
+test('DemoLab preset effect whitelist and enums match the FragLight sidecar contract', () => {
   assert.deepEqual(Object.keys(EFFECT_FIELDS), Object.keys(SIDECAR_EFFECT_FIELDS));
   for (const [key, expected] of Object.entries(SIDECAR_EFFECT_FIELDS)) {
     const actual = EFFECT_FIELDS[key];
@@ -51,6 +56,7 @@ test('DemoLab preset effect whitelist and enums match the FragLight Slice 3B sid
   assert.deepEqual(HUD_MODES, SIDECAR_EFFECT_FIELDS.hud.values);
   assert.deepEqual(FLASH_COLORS, SIDECAR_EFFECT_FIELDS.flashColor.values);
   assert.deepEqual(VOICE_MODES, SIDECAR_EFFECT_FIELDS.voice.values);
+  assert.deepEqual(MOTION_BLUR_MODES, SIDECAR_EFFECT_FIELDS.motionBlur.values);
 });
 
 test('built-in preset effects stay inside the sidecar whitelist', () => {

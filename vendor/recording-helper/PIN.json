@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "fraglightRepository": "k0vaclanker/FragLight",
-  "fraglightCommit": "376b16c476c010e2a1f5ff265f19bcb16c54da0a",
+  "fraglightCommit": "ff313ee2a5d8bd6001d293951bf3a5ceb4420367",
   "hudSource": "scripts/hud.cjs",
   "hudLicense": "MIT",
   "hudSha256": "6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff",

@@ -5,7 +5,12 @@ const os = require('os');
 const path = require('path');
 const ffmpegDefault = require('./ffmpeg');
 const { clipKills } = require('./share');
-const { RecordingEngineClient, buildRecordingRequest, resolveEnginePathInfo } = require('./recordingEngine');
+const {
+  RecordingEngineClient,
+  buildRecordingRequest,
+  resolveEnginePathInfo,
+  assertEffectsV2Supported
+} = require('./recordingEngine');
 const { resolveJobPreset, readCustomPresets, cameraOfPreset } = require('./recordingPresets');
 
 class Cancelled extends Error {
@@ -393,6 +398,7 @@ class RecordingRun {
         const hello = await client.hello();
         if (hello && hello.protocol !== undefined && Number(hello.protocol) !== 1)
           throw new Error(`Unsupported recording engine protocol: ${hello.protocol}`);
+        assertEffectsV2Supported(request, hello);
         if (this.cancelled) throw new Cancelled('Cancelled');
         const startedResult = await client.recordStart(request);
         if (startedResult?.runId) this.runId = String(startedResult.runId);

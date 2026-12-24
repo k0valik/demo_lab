@@ -25,7 +25,10 @@ const RecordingDirector = (() => {
     hsZoom: Object.freeze({ type: 'boolean' }),
     editFx: Object.freeze({ type: 'boolean' }),
     voice: Object.freeze({ type: 'enum', values: Object.freeze(['none', 'all', 'team', 'enemy']) }),
-    fov: Object.freeze({ type: 'number', min: 60, max: 120, integer: true })
+    fov: Object.freeze({ type: 'number', min: 60, max: 120, integer: true }),
+    potato: Object.freeze({ type: 'boolean' }),
+    motionBlur: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'smooth', 'cinematic']) }),
+    viewmodelFov: Object.freeze({ type: 'number', min: 54, max: 68, integer: true })
   });
 
   // Mirror of `CAMERA_FIELDS` in lib/recordingPresets.js. Tests assert exact parity with main.
@@ -127,7 +130,17 @@ const RecordingDirector = (() => {
     hsZoom: 'recordingDirector.effect_hsZoom',
     editFx: 'recordingDirector.effect_editFx',
     voice: 'recordingDirector.effect_voice',
-    fov: 'recordingDirector.effect_fov'
+    fov: 'recordingDirector.effect_fov',
+    potato: 'recordingDirector.effect_potato',
+    motionBlur: 'recordingDirector.effect_motionBlur',
+    viewmodelFov: 'recordingDirector.effect_viewmodelFov'
+  });
+
+  const EFFECT_HINT_KEYS = Object.freeze({
+    fov: 'recordingDirector.editor_fov_hint',
+    potato: 'recordingDirector.editor_potato_hint',
+    motionBlur: 'recordingDirector.editor_motionBlur_hint',
+    viewmodelFov: 'recordingDirector.editor_viewmodelFov_hint'
   });
 
   const EFFECT_VALUE_KEYS = Object.freeze({
@@ -147,6 +160,11 @@ const RecordingDirector = (() => {
       all: 'recordingDirector.value_voice_all',
       team: 'recordingDirector.value_voice_team',
       enemy: 'recordingDirector.value_voice_enemy'
+    }),
+    motionBlur: Object.freeze({
+      off: 'recordingDirector.value_motionBlur_off',
+      smooth: 'recordingDirector.value_motionBlur_smooth',
+      cinematic: 'recordingDirector.value_motionBlur_cinematic'
     })
   });
 
@@ -893,6 +911,7 @@ const RecordingDirector = (() => {
     descInput.value = draft.description || '';
     const effectNodes = Object.entries(fields).map(([key, spec]) => {
       const label = trKey(EFFECT_LABEL_KEYS[key] || `recordingDirector.effect_${key}`);
+      const hintKey = EFFECT_HINT_KEYS[key];
       if (!spec || !spec.type) return null;
       if (spec.type === 'boolean') {
         const on = draft.effects[key] === true;
@@ -902,7 +921,7 @@ const RecordingDirector = (() => {
             class: `chip-toggle director-effect-toggle${on ? ' on' : ''}`,
             type: 'button',
             'aria-pressed': String(on),
-            title: label,
+            title: hintKey ? `${label}: ${trKey(hintKey)}` : label,
             onclick: () => {
               const next = btn.getAttribute('aria-pressed') !== 'true';
               btn.setAttribute('aria-pressed', String(next));
@@ -918,7 +937,11 @@ const RecordingDirector = (() => {
       if (spec.type === 'enum') {
         const values = Array.isArray(spec.values) ? spec.values : [];
         const options = [
-          h('option', { value: '' }, trKey('recordingDirector.option_default')),
+          h(
+            'option',
+            { value: '' },
+            trKey(key === 'motionBlur' ? 'recordingDirector.option_default_off' : 'recordingDirector.option_default')
+          ),
           ...values.map(value => {
             const valueKey = EFFECT_VALUE_KEYS[key] && EFFECT_VALUE_KEYS[key][value];
             return h('option', { value }, valueKey ? trKey(valueKey) : value);
@@ -937,7 +960,8 @@ const RecordingDirector = (() => {
           'label',
           { class: 'director-field' },
           h('span', { class: 'director-field-label' }, label),
-          select
+          select,
+          hintKey ? h('span', { class: 'director-field-hint' }, trKey(hintKey)) : null
         );
       }
       if (spec.type === 'number') {
@@ -952,7 +976,9 @@ const RecordingDirector = (() => {
           placeholder:
             key === 'fov'
               ? trKey('recordingDirector.editor_fov_placeholder')
-              : trKey('recordingDirector.option_default'),
+              : key === 'viewmodelFov'
+                ? trKey('recordingDirector.editor_viewmodelFov_placeholder')
+                : trKey('recordingDirector.option_default'),
           value: Number.isFinite(Number(draft.effects[key])) ? Number(draft.effects[key]) : '',
           oninput: e => {
             const raw = e.target.value.trim();
@@ -989,7 +1015,7 @@ const RecordingDirector = (() => {
           { class: 'director-field' },
           h('span', { class: 'director-field-label' }, label),
           input,
-          key === 'fov' ? h('span', { class: 'director-field-hint' }, trKey('recordingDirector.editor_fov_hint')) : null
+          hintKey ? h('span', { class: 'director-field-hint' }, trKey(hintKey)) : null
         );
       }
       return null;
@@ -1391,6 +1417,7 @@ const RecordingDirector = (() => {
     FALLBACK_CAMERA_FIELDS,
     EFFECT_LABEL_KEYS,
     EFFECT_VALUE_KEYS,
+    EFFECT_HINT_KEYS,
     CAMERA_LABEL_KEYS,
     CAMERA_VALUE_KEYS,
     CAMERA_STEPS,

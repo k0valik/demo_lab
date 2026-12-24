@@ -161,7 +161,7 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
       assert.equal(clip.height, 720);
       assert.equal(clip.fps, 30);
       assert.equal(clip.presetId, 'pov-only');
-      assert.equal(clip.presetVersion, 2);
+      assert.equal(clip.presetVersion, 3);
       assert.deepEqual(clip.presetEffects, {});
     }
     assert.equal(fs.readFileSync(clips[0].file, 'utf8'), 'part:job-1:clip-1-1+part:job-1:clip-1-2');
@@ -234,10 +234,118 @@ test('runRecording passes presets to the sidecar request and keeps them in clip 
       effects: { slowmo: true, flashColor: 'gold' }
     });
     assert.equal(clips[0].presetId, 'frag-pop');
-    assert.equal(clips[0].presetVersion, 2);
+    assert.equal(clips[0].presetVersion, 3);
     assert.deepEqual(clips[0].presetEffects, { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true });
     assert.equal(clips[1].presetId, 'my-look');
     assert.deepEqual(clips[1].presetEffects, { slowmo: true, flashColor: 'gold' });
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording forwards Slice 5 preset effects and keeps presetVersion 3 in clip metadata', async () => {
+  const setup = setupEnv('happy');
+  try {
+    const jobs = [
+      makeJob({ preset: 'cinematic-pop' }),
+      makeJob({
+        demoId: 'demo-2',
+        highlight: { ...makeJob().highlight, id: 'cand-2', candidateId: 'cand-2', preset: 'potato-pop' }
+      })
+    ];
+    const controller = runRecording({
+      jobs,
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    const cinematicEffects = { slowmo: true, killFlash: true, motionBlur: 'cinematic', viewmodelFov: 60 };
+    assert.deepEqual(
+      request.jobs[0].clips.map(clip => clip.preset),
+      [
+        { id: 'cinematic-pop', effects: cinematicEffects },
+        { id: 'cinematic-pop', effects: cinematicEffects }
+      ]
+    );
+    assert.deepEqual(request.jobs[1].clips[0].preset, { id: 'potato-pop', effects: { potato: true } });
+    assert.equal(clips[0].presetId, 'cinematic-pop');
+    assert.equal(clips[0].presetVersion, 3);
+    assert.deepEqual(clips[0].presetEffects, cinematicEffects);
+    assert.equal(clips[1].presetId, 'potato-pop');
+    assert.equal(clips[1].presetVersion, 3);
+    assert.deepEqual(clips[1].presetEffects, { potato: true });
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording fails early for Slice 5 effects when the sidecar lacks effects.v2', async () => {
+  const setup = setupEnv('happy');
+  setup.paths.engineEnv = { ...setup.paths.engineEnv, FAKE_ENGINE_NO_EFFECTS_V2: '1' };
+  try {
+    const jobs = [
+      makeJob({
+        preset: {
+          id: 'slice5-custom',
+          effects: { potato: true, motionBlur: 'smooth', viewmodelFov: 54 }
+        }
+      })
+    ];
+    const controller = runRecording({
+      jobs,
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    await assert.rejects(controller.done, error => {
+      assert.equal(error.code, 'EFFECTS_V2_UNSUPPORTED');
+      assert.match(error.message, /does not support Slice 5 effects/);
+      assert.match(error.message, /potato, motionBlur, viewmodelFov/);
+      assert.match(error.message, /features: record, autoStart, pov-target, assets/);
+      assert.match(error.message, /Update the FragLight sidecar/);
+      return true;
+    });
+    assert.equal(fs.existsSync(setup.dumpFile), false, 'record.start is not sent to an incompatible sidecar');
+    assert.equal(fs.existsSync(setup.workRoot) && fs.readdirSync(setup.workRoot).length > 0, false);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording keeps basic and default/off Slice 5 presets working without effects.v2', async () => {
+  const setup = setupEnv('happy');
+  setup.paths.engineEnv = { ...setup.paths.engineEnv, FAKE_ENGINE_NO_EFFECTS_V2: '1' };
+  try {
+    const jobs = [
+      makeJob({ preset: 'frag-pop' }),
+      makeJob({
+        demoId: 'demo-2',
+        preset: { id: 'default-slice5', effects: { potato: false, motionBlur: 'off' } }
+      })
+    ];
+    const controller = runRecording({
+      jobs,
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 2);
+    assert.equal(clips[0].presetVersion, 3);
+    assert.deepEqual(clips[1].presetEffects, { potato: false, motionBlur: 'off' });
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.deepEqual(request.jobs[1].clips[0].preset, {
+      id: 'default-slice5',
+      effects: { potato: false, motionBlur: 'off' }
+    });
   } finally {
     setup.cleanup();
   }
@@ -282,7 +390,7 @@ test('runRecording persists presetCamera and sidecar camera metadata as cameraPl
     assert.equal('cameraAnchors' in request.jobs[0].clips[0], false);
     assert.equal(clips.length, 1);
     assert.equal(clips[0].presetId, 'death-orbit');
-    assert.equal(clips[0].presetVersion, 2);
+    assert.equal(clips[0].presetVersion, 3);
     assert.equal(clips[0].presetCamera.mode, 'orbit');
     assert.equal(clips[0].presetCamera.anchor, 'victim-death');
     assert.deepEqual(clips[0].cameraPlan, cameraPlan);

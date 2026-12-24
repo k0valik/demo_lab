@@ -10,6 +10,8 @@ const { resolveJobPreset, cameraOfPreset } = require('./recordingPresets');
 const { needsCameraAnchors, normalizeCameraAnchors } = require('./recordingAnchors');
 
 const ENGINE_NAME = 'fraglight-engine';
+const EFFECTS_V2_FEATURE = 'effects.v2';
+const SLICE5_EFFECT_FIELDS = Object.freeze(['potato', 'motionBlur', 'viewmodelFov']);
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
   hello: 15000,
@@ -23,6 +25,43 @@ const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
 
 function engineName(platform = process.platform) {
   return platform === 'win32' ? `${ENGINE_NAME}.exe` : ENGINE_NAME;
+}
+
+// Slice 5 look effects are gated by the sidecar `effects.v2` hello feature. Requests that use
+// them fail early against an older sidecar instead of being silently stripped. Default/off values
+// (`potato: false`, `motionBlur: "off"`) keep old behavior and do not require the feature.
+function effectsNeedV2(effects) {
+  if (!effects || typeof effects !== 'object' || Array.isArray(effects)) return false;
+  if (effects.potato === true) return true;
+  if (effects.motionBlur === 'smooth' || effects.motionBlur === 'cinematic') return true;
+  return typeof effects.viewmodelFov === 'number' && Number.isFinite(effects.viewmodelFov);
+}
+
+function requestNeedsEffectsV2(request) {
+  if (!request || !Array.isArray(request.jobs)) return false;
+  for (const job of request.jobs) {
+    if (!job || !Array.isArray(job.clips)) continue;
+    for (const clip of job.clips) {
+      if (effectsNeedV2(clip?.preset?.effects)) return true;
+    }
+  }
+  return false;
+}
+
+function missingEffectsV2Error(hello) {
+  const features = Array.isArray(hello?.features) ? hello.features.join(', ') : '';
+  const error = new Error(
+    `The recording engine sidecar does not support Slice 5 effects (potato, motionBlur, viewmodelFov) (features: ${features || 'none'}). Update the FragLight sidecar.`
+  );
+  error.code = 'EFFECTS_V2_UNSUPPORTED';
+  error.requiredFeature = EFFECTS_V2_FEATURE;
+  return error;
+}
+
+function assertEffectsV2Supported(request, hello) {
+  if (!requestNeedsEffectsV2(request)) return;
+  const features = Array.isArray(hello?.features) ? hello.features : [];
+  if (!features.includes(EFFECTS_V2_FEATURE)) throw missingEffectsV2Error(hello);
 }
 
 function resolveEnginePathInfo({
@@ -630,6 +669,12 @@ class RecordingEngineClient {
 }
 
 module.exports = {
+  EFFECTS_V2_FEATURE,
+  SLICE5_EFFECT_FIELDS,
+  effectsNeedV2,
+  requestNeedsEffectsV2,
+  missingEffectsV2Error,
+  assertEffectsV2Supported,
   DEFAULT_REQUEST_TIMEOUT_MS,
   DEFAULT_REQUEST_TIMEOUTS,
   RecordingEngineClient,

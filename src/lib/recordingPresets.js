@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const PRESET_VERSION = 2;
+const PRESET_VERSION = 3;
 const DEFAULT_PRESET_ID = 'pov-only';
 const PRESET_FILENAME = 'camera-presets.json';
 const MAX_ID_LENGTH = 64;
@@ -14,8 +14,9 @@ const MAX_NAME_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 240;
 const MAX_LOCALE_KEY_LENGTH = 160;
 
-// Ordered whitelist. Field names follow FragLight's JSON contract (`job.rs` / `clip.rs`) and are
-// intentionally limited to options the sidecar supports for Slice 3B. Unknown keys are stripped.
+// Ordered whitelist. Field names follow FragLight's JSON contract (`sidecar/src/preset.rs` /
+// `request.rs`) and cover Slice 3B effects plus Slice 5 look effects (`effects.v2`). Unknown keys
+// are stripped and values are sanitized/clamped deterministically.
 const EFFECT_FIELDS = Object.freeze({
   slowmo: Object.freeze({ type: 'boolean' }),
   damage: Object.freeze({ type: 'boolean' }),
@@ -31,7 +32,10 @@ const EFFECT_FIELDS = Object.freeze({
   hsZoom: Object.freeze({ type: 'boolean' }),
   editFx: Object.freeze({ type: 'boolean' }),
   voice: Object.freeze({ type: 'enum', values: Object.freeze(['none', 'all', 'team', 'enemy']) }),
-  fov: Object.freeze({ type: 'number', min: 60, max: 120, integer: true })
+  fov: Object.freeze({ type: 'number', min: 60, max: 120, integer: true }),
+  potato: Object.freeze({ type: 'boolean' }),
+  motionBlur: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'smooth', 'cinematic']) }),
+  viewmodelFov: Object.freeze({ type: 'number', min: 54, max: 68, integer: true })
 });
 
 // Slice 4A declarative camera whitelist (bounds/enums match the refined Slice 4 plan). A camera bag
@@ -62,6 +66,7 @@ const CAMERA_KEYS = Object.freeze(Object.keys(CAMERA_FIELDS));
 const HUD_MODES = EFFECT_FIELDS.hud.values;
 const FLASH_COLORS = EFFECT_FIELDS.flashColor.values;
 const VOICE_MODES = EFFECT_FIELDS.voice.values;
+const MOTION_BLUR_MODES = EFFECT_FIELDS.motionBlur.values;
 const CAMERA_MODES = CAMERA_FIELDS.mode.values;
 const CAMERA_ANCHORS = CAMERA_FIELDS.anchor.values;
 const CAMERA_TARGETS = CAMERA_FIELDS.target.values;
@@ -166,6 +171,20 @@ const BUILTIN_DEFS = [
     'recordingPresets.match_hud_name',
     'recordingPresets.match_hud_desc',
     { damage: true, hud: 'match', keys: true },
+    null
+  ],
+  [
+    'cinematic-pop',
+    'recordingPresets.cinematic_pop_name',
+    'recordingPresets.cinematic_pop_desc',
+    { slowmo: true, killFlash: true, motionBlur: 'cinematic', viewmodelFov: 60 },
+    null
+  ],
+  [
+    'potato-pop',
+    'recordingPresets.potato_pop_name',
+    'recordingPresets.potato_pop_desc',
+    { potato: true },
     null
   ],
   [
@@ -338,8 +357,8 @@ function normalizePreset(input, { customPresets = [] } = {}) {
   const effects = normalizeEffects(input.effects !== undefined ? input.effects : catalog?.effects);
   const camera = normalizeCamera(input.camera !== undefined ? input.camera : catalog?.camera);
 
-  // Normalized presets are always the current schema version; version-1 effects-only documents are
-  // accepted as input and normalize to version 2 without a migration layer (ADR-0002).
+  // Normalized presets are always the current schema version; version-1 effects-only and version-2
+  // documents are accepted as input and normalize to version 3 without a migration layer (ADR-0002).
   const preset = { id, version: PRESET_VERSION };
   if (nameKey) preset.nameKey = nameKey;
   if (descriptionKey) preset.descriptionKey = descriptionKey;
@@ -499,6 +518,7 @@ module.exports = {
   HUD_MODES,
   FLASH_COLORS,
   VOICE_MODES,
+  MOTION_BLUR_MODES,
   CAMERA_MODES,
   CAMERA_ANCHORS,
   CAMERA_TARGETS,

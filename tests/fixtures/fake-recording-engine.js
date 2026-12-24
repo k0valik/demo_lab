@@ -255,6 +255,7 @@ function handleLine(line) {
     if (scenario === 'stderr' || process.env.FAKE_ENGINE_STDERR === '1') process.stderr.write('fake engine stderr line\n');
     const features = ['record', 'autoStart', 'pov-target'];
     if (process.env.FAKE_ENGINE_NO_ASSETS !== '1') features.push('assets');
+    if (process.env.FAKE_ENGINE_NO_EFFECTS_V2 !== '1') features.push('effects.v2');
     const result = {
       protocol: 1,
       engine: 'fraglight-sidecar',

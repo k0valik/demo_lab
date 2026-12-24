@@ -37,12 +37,19 @@ function rustNumberConst(source, name) {
 function parsePresetContract(source) {
   const keys = [...source.matchAll(/bag\.get\("([^"]+)"\)/g)].map(match => match[1]);
   const fovBlock = /fn as_fov[\s\S]*?\((\d+)\.\.=(\d+)\)/.exec(source);
+  const viewmodelMin = rustNumberConst(source, 'VIEWMODEL_FOV_MIN');
+  const viewmodelMax = rustNumberConst(source, 'VIEWMODEL_FOV_MAX');
   return {
     keys: [...new Set(keys)],
     hud: rustStringArray(source, 'HUD_MODES'),
     flashColors: rustStringArray(source, 'FLASH_COLORS'),
     voice: rustStringArray(source, 'VOICE_MODES'),
-    fov: fovBlock ? { min: Number(fovBlock[1]), max: Number(fovBlock[2]) } : null
+    motionBlur: rustStringArray(source, 'MOTION_BLUR_MODES'),
+    fov: fovBlock ? { min: Number(fovBlock[1]), max: Number(fovBlock[2]) } : null,
+    viewmodelFov:
+      viewmodelMin !== null && viewmodelMax !== null
+        ? { min: viewmodelMin, max: viewmodelMax }
+        : null
   };
 }
 
@@ -87,7 +94,13 @@ function compareContract({ pin = PIN, presetSource, cameraSource, protocolSource
   diff('hud enum', presets.HUD_MODES, sidePreset.hud);
   diff('flashColor enum', presets.FLASH_COLORS, sidePreset.flashColors);
   diff('voice enum', presets.VOICE_MODES, sidePreset.voice);
+  diff('motionBlur enum', presets.MOTION_BLUR_MODES, sidePreset.motionBlur);
   diff('fov bounds', { min: presets.EFFECT_FIELDS.fov.min, max: presets.EFFECT_FIELDS.fov.max }, sidePreset.fov);
+  diff(
+    'viewmodelFov bounds',
+    { min: presets.EFFECT_FIELDS.viewmodelFov.min, max: presets.EFFECT_FIELDS.viewmodelFov.max },
+    sidePreset.viewmodelFov
+  );
 
   const sideCamera = parseCameraContract(cameraSource);
   const demoCameraNumbers = {};

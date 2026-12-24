@@ -6,6 +6,7 @@ const {
   HUD_MODES,
   FLASH_COLORS,
   VOICE_MODES,
+  MOTION_BLUR_MODES,
   CAMERA_FIELDS,
   CAMERA_MODES,
   CAMERA_ANCHORS,
@@ -24,6 +25,9 @@ function syntheticSidecar() {
     rustArray('HUD_MODES', HUD_MODES),
     rustArray('FLASH_COLORS', FLASH_COLORS),
     rustArray('VOICE_MODES', VOICE_MODES),
+    rustArray('MOTION_BLUR_MODES', MOTION_BLUR_MODES),
+    `pub const VIEWMODEL_FOV_MIN: u32 = ${EFFECT_FIELDS.viewmodelFov.min};`,
+    `pub const VIEWMODEL_FOV_MAX: u32 = ${EFFECT_FIELDS.viewmodelFov.max};`,
     `fn as_fov(v: u64) -> Option<u32> { (${EFFECT_FIELDS.fov.min}..=${EFFECT_FIELDS.fov.max}).contains(&v).then_some(v as u32) }`,
     ...EFFECT_KEYS.map(key => `if let Some(v) = bag.get("${key}") { let _ = v; }`)
   ].join('\n');
@@ -69,6 +73,20 @@ test('cross-repo contract parser accepts matching sidecar source and reports dri
     protocolSource: source.protocolSource.replace('"assets"', '"other"')
   });
   assert(badFeatures.differences.some(item => item.startsWith('features:')));
+
+  const badMotionBlur = compareContract({
+    pin: PIN,
+    ...source,
+    presetSource: source.presetSource.replace('"cinematic"', '"ultra"')
+  });
+  assert(badMotionBlur.differences.some(item => item.startsWith('motionBlur enum:')));
+
+  const badViewmodelBounds = compareContract({
+    pin: PIN,
+    ...source,
+    presetSource: source.presetSource.replace('VIEWMODEL_FOV_MAX: u32 = 68', 'VIEWMODEL_FOV_MAX: u32 = 70')
+  });
+  assert(badViewmodelBounds.differences.some(item => item.startsWith('viewmodelFov bounds:')));
 
   const missingDispatch = compareContract({
     pin: PIN,
