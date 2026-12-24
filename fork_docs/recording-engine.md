@@ -9,7 +9,7 @@ Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate
 - One place implements highlight recording: HLAE/CS2 launch, demo playback/seeking, `mirv_cmd`/`mirv_streams` config generation, POV targeting, camera paths, recording, and ffmpeg effects/assembly.
 - DemoLab's existing queue/handoff keeps all capabilities it has today (parity checklist below) and gains richer recording/direction options from the fork.
 - Clean boundary: DemoLab sends declarative recording jobs/presets and receives progress/events + rendered clip files; it never sends raw HLAE console scripts from the renderer.
-- Sidecar has no hidden network/self-update behaviour and uses only paths/assets supplied by DemoLab.
+- Sidecar has no hidden network/self-update behaviour during recording and uses only paths/assets supplied by DemoLab for `record.start`; only explicit `assets.check`/`assets.update` requests may contact official upstream sources.
 
 ## Non-goals (for the handoff)
 
