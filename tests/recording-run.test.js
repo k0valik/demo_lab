@@ -388,7 +388,7 @@ test('runRecording reports a missing recording engine clearly', async () => {
       },
       ffmpegImpl: setup.ffmpeg
     });
-    await assert.rejects(controller.done, /Recording engine \(fraglight-engine\) was not found/);
+    await assert.rejects(controller.done, /Recording engine \(fraglight-engine(?:\.exe)?\) was not found/);
     assert.equal(fs.existsSync(setup.workRoot) && fs.readdirSync(setup.workRoot).length > 0, false);
   } finally {
     if (saved !== undefined) process.env.DEMOLAB_RECORDING_ENGINE = saved;
