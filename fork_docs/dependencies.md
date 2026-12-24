@@ -1,5 +1,7 @@
 # Dependencies and version bumps
 
+> Authoritative dependency/release/recording-asset chain, including what ships vs downloads and the maintainer bump workflow: [`dependency-maintenance.md`](dependency-maintenance.md). This file focuses on npm/Rust pins and security remediation.
+
 Status: see ADR-0003 (automation) and ADR-0009 (exact pinning).
 
 ## Policy

@@ -1,5 +1,7 @@
 # Packaging, tagged Windows releases and GitHub OIDC verified builds
 
+> Authoritative dependency/asset-ownership and pin-bump workflow: [`dependency-maintenance.md`](dependency-maintenance.md). Release/packaging details below must stay consistent with it.
+
 Status: implemented in `.github/workflows/release.yml` (tag-driven + build-only dry run); first release **v1.0.0** was published on 2026-12-22 from run [51031800366](https://github.com/k0valik/demo_lab/actions/runs/51031800366). Goal: the friend can download a tagged GitHub Release installer (and companion artifacts) built on GitHub's Windows runners from the repo checkout/commit/tag, with GitHub OIDC build provenance/attestation.
 
 ## What "GitHub OIDC verified build" means here
