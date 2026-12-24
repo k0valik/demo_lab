@@ -27,6 +27,12 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`packaging-release.md`](packaging-release.md) — planned Windows build CI, tagged GitHub releases, GitHub OIDC verified build provenance/attestations and release artifacts.
 - [`linux-support.md`](linux-support.md) — dual-OS design: Linux validation target, path discovery, capability gating and Linux build plan (design only; execute after compaction).
 
+## Audit reports
+
+- [`reviews/2026-12-24-local-ci-validation-feasibility.md`](reviews/2026-12-24-local-ci-validation-feasibility.md) — what was validated locally with the three real ESL Pro League demos (cache/inferno/dust2) and what CI can/cannot cover without Windows/CS2/HLAE.
+- [`reviews/2026-12-24-fork-audit.md`](reviews/2026-12-24-fork-audit.md) — FragLight fork (`b2541b2..1252634`) handoff audit: verified claims, divergences/risks, test gaps.
+- [`reviews/2026-12-24-feature-audit.md`](reviews/2026-12-24-feature-audit.md) — DemoLab feature branch (`12ae248..7c29652`) handoff audit: verified claims, divergences/risks, test gaps.
+
 ## ADRs
 
 - [`adr/0001-fork-detachment-and-rebranding.md`](adr/0001-fork-detachment-and-rebranding.md) — accepted

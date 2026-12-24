@@ -21,7 +21,7 @@ All files are read-only real CS2 demos in `/home/k0valik/projects/demo_lab/demos
 | `vitality-vs-mouz-m2-inferno.dem` | 354,013,156 | 2026-10-11 18:49:49 | `9da916c73bb5ff938c63eeb592aac05fa3a61e56c025d672ab6a50c86117d6db` |
 | `vitality-vs-mouz-m3-dust2.dem` | 463,801,607 | 2026-10-11 20:11:16 | `5c8743102c5a1e28f8eeb23a838b949d70d9c561435cb2a01394d157f2f4f142` |
 
-The source archive is still present at `/home/k0valik/Downloads/esl-pro-league-season-24-vitality-vs-mouz-bo5-HHVdkDbJrwRclevPphxD2-.rar` (746,498,352 bytes; RAR5 method `v6:32M:m3`). Local `7z 26.00` could list but not extract that method (`Unsupported Method`); no `unrar`/`unar` is installed and no network install was attempted. The user extracted the three files above. These are pro match demos (useful real parser/analysis data), not the friend group's own stack demos; they cover `de_cache`, `de_inferno`, `de_dust2` only.
+The source archive is still present at `/home/k0valik/Downloads/esl-pro-league-season-24-vitality-vs-mouz-bo5-HHVdkDbJrwRclevPphxD2-.rar` (746,498,352 bytes; RAR5 method `v6:32M:m3`). Local `7z 26.00` could list but not extract that method (`Unsupported Method`); the three files were extracted into gitignored `demos/` with `unrar-nonfree 7.2.4` (temporary `.deb` unpacked under `/tmp/unrar-local`, no system install). These are pro match demos (useful real parser/analysis data), not the friend group's own stack demos; they cover `de_cache`, `de_inferno`, `de_dust2` only.
 
 ## Real-demo local checks (worktree modules, vendored Linux parser)
 
