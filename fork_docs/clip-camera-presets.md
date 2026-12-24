@@ -1,6 +1,6 @@
 # Clip camera presets and post-kill cinematics
 
-Status: **refined Slice 4 plan (2026-12-24); camera direction presets not implemented yet.** The earlier effect-only per-clip presets (Slice 3: victim POV replay, HUD, slow-mo, kill flash, headshot zoom, voice/tail, FOV) are implemented through the FragLight-fork sidecar (`recordingPresets.js` + Recording director). This document records the friend request, the proposed camera design, and the HLAE/mirv-script constraints learned while fixing clip POV targeting. Static-first per ADR-0017: Windows CS2/HLAE behavior below must be validated before relying on it.
+Status: **Slice 4A/4B implemented (2026-12-24); 4C pass planner and 4D Windows/HLAE validation pending.** The earlier effect-only per-clip presets (Slice 3: victim POV replay, HUD, slow-mo, kill flash, headshot zoom, voice/tail, FOV) are implemented through the FragLight-fork sidecar (`recordingPresets.js` + Recording director). This document records the friend request, the proposed camera design, and the HLAE/mirv-script constraints learned while fixing clip POV targeting. Static-first per ADR-0017: Windows CS2/HLAE behavior below must be validated before relying on it.
 
 ## Refined Slice 4 plan (2026-12-24)
 

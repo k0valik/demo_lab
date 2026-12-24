@@ -71,7 +71,7 @@ Live status and router for the fork. Check items off as they land; keep it short
     - [ ] Slice 3 follow-up prerequisites: package/configure the optional Node/parser helper for `hud: "match"` + `keys` (currently warns/falls back), and ship the pinned patched `res/pov` hook for `hud: "game"` (currently warns/falls back). `voiceTail` skips with a warning on non-ending/last-round clips or missing round facts.
   - [ ] Slice 4 — camera direction presets via pinned HLAE `mirv_campath`/`mirv_cmd` + pass planner (refined plan in [`clip-camera-presets.md`](clip-camera-presets.md); stay on upstream HLAE `v2.193.2`, no custom hook for v1).
     - [x] 4A — DemoLab preset schema v2 camera whitelist + director camera editor (EN/HU) + optional per-tick anchor extraction (`recordingAnchors.js`) and request/library `cameraPlan` metadata.
-    - [ ] 4B — Sidecar camera parser/planner + `mirv_campath` XML generation mapped into existing `Insert`/`Cine`; core FOV restore + `rec_mult` for inserts; golden cfg/XML tests.
+    - [x] 4B — Sidecar camera parser/planner + `mirv_campath` XML generation mapped into existing `Insert`/`Cine`; core FOV restore + `rec_mult` for inserts; golden cfg/XML tests (FragLight `db9b2f3`/`81e1f4e`/`c5eadb5`/`461323c`/`108215a`; CI green).
     - [ ] 4C — Forward-only pass planner for overlapping clips/pass reloads, `part_NN` ordering, cleanup/cancel tests.
     - [ ] 4D — Windows/HLAE runtime validation checklist (orbit/pan/zoom/chase, seek behavior, geometry clearance, HUD/spec-lock restore).
   - [ ] Slice 5 — migrate remaining Watch/Practice/training HLAE lifecycle to sidecar and finalize sidecar packaging/CI + licence notices.

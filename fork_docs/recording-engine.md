@@ -2,7 +2,7 @@
 
 Status: **slices 1, 2, 3A, 3B and 4A implemented (2026-12-24); 4B+ pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
-Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue) and `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC) and the `feature/request-metadata` request-metadata enrichment (victim slots, roster, hits, shot ticks, round tail metadata).
+Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings) and `db9b2f3`/`461323c`/`108215a` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata) and `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata).
 
 ## Goals
 
