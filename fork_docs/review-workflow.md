@@ -15,7 +15,7 @@ Status: intended end-to-end workflow for the fork. See ADR-0005, ADR-0011, ADR-0
 Play match(es)
   → record/download .dem in CS2
   → demo lands in CS2 replays folder (or configured local folder)
-  → app scans local folders, fingerprints, archives
+  → app scans local folders, fingerprints
   → parse once + lazy analysis passes
   → derived signals + moment/sequence candidates for ALL tracked roster players
   → friend reviews ranked team-wide queue (filters, evidence, replay/timestamp)
@@ -25,11 +25,11 @@ Play match(es)
   → DaVinci Resolve final edit
 ```
 
-## Ingestion and archive
+## Ingestion
 
 - Local `.dem` files are the primary input: CS2's `game/csgo/replays` folder plus user-configured folders.
 - Manual download through CS2 is acceptable; automatic Steam GC/Community match downloading and Steam storage-unit login remain available as inherited features (ADR-0013/0015).
-- Keep an archive folder/copy step so demos survive Valve replay expiry and can be re-parsed/re-recorded. Content fingerprinting avoids re-parsing copied/renamed demos.
+- A local demo archive workflow is **out of scope**: users delete/archive/manage their demos externally (including external demo-manager tools); the app only scans configured local folders. Content fingerprinting avoids re-parsing copied/renamed demos.
 - Show parse status/failures in the library; a CS2 update can break parsing until the pinned parser is rebuilt (ADR-0006).
 - No hidden uploads or credential collection; demo review/analysis stays local-first. Retained Steam/marketplace features stay explicit and local.
 
@@ -38,7 +38,7 @@ Play match(es)
 Existing pages already cover much of this: Overview/matches, match review/scoreboard, rounds/economy, 2D Replay, Aim, Integrity, and Highlights & clips. The fork should reshape these around the friend workflow rather than add a separate tool.
 
 1. **Match library**
-   - Recent local/archived demos, map/date/result, tracked roster players present, parse status; summaries reflect roster highlights, not only the logged-in user.
+   - Recent local demos, map/date/result, tracked roster players present, parse status; summaries reflect roster highlights, not only the logged-in user.
    - Roster filter for the regular group; all players remain available for context.
 2. **Match review**
    - Scoreboard/stats, round timeline, kills/deaths, 2D radar replay; aim/integrity views optional for deeper inspection.
@@ -46,7 +46,7 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
 3. **Moments / highlight queue**
    - Cross-match, **team-wide** candidate queue: every parsed match has a saved per-match stack selection (defaulting to the single logged-in/selected player when unset), chosen through the match participant picker in Highlight studio; the Party size heuristic offers a one-click suggested stack. Candidates are ranked from one shared pool per demo; filters cover map, side, tags, weapons, rating, not-yet-clipped. Matches with no candidate for the selected stack still appear so the stack picker stays reachable.
    - Candidate detail: match/map, round, player + team/side, weapon/victims, tags, evidence reasons, confidence, candidate summary, tick + demo time, suggested clip window. The match page Highlights & clips tab shows the same candidate views for the selected point-of-view player.
-   - Implemented actions: select/queue, open match, inspect candidate evidence/reasons; recording jobs carry candidate IDs and clip windows. Open: local `keep` / `maybe` / `skip` / `duplicate` / `bad_detection` feedback and direct jump-to-replay/CS2 from a candidate.
+   - Implemented actions: select/queue, open match, inspect candidate evidence/reasons; recording jobs carry candidate IDs and clip windows. Deferred until review access: local `keep` / `maybe` / `skip` / `duplicate` / `bad_detection` feedback (and calibration). Open: direct jump-to-replay/CS2 from a candidate.
    - A round can show multiple candidates; clip duplicate matching uses candidate IDs, not round/player.
 4. **Recording queue and clip library**
    - Queue groups jobs by demo; supports multiple players' clips in one run; shows progress/cancel; output folder and clip library list.
@@ -59,25 +59,24 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
 - The app does not become a video editor: final cutting, color, audio, music, titles and pacing happen in DaVinci.
 - Optional existing clip/montage/export helpers can stay if they help; inherited gallery/sharing/short-link features remain available as-is and are not expanded as part of the core workflow.
 
-## DaVinci handoff
+## Editor handoff
 
 - Recorded clips go to a local output folder with deterministic, readable names.
-- Export a manifest (JSON or CSV initially) containing clip path, demo/match id, map, date, player SteamID64/name, round, tick/demo time, tags, score/evidence summary, clip in/out and duration.
+- Export an **editor-oriented handoff manifest** (JSON + CSV and a human-readable Markdown/HTML edit sheet; no specific NLE requirement). It should reduce the work of assembling 20–50 clips in an external editor, not just dump raw extracted fields: at-a-glance clip identity/path/duration/map/date/player/round/result, kills/weapons/tags/score/evidence/reasons, kill timeline/key moments and slow-mo markers, preset/camera/look summary, warnings/fallbacks, sample quality notes, duplicate/overlap flags, plus suggested sequencing/grouping (opener/build-up/climax/closer, by match/player/weapon/sequence) and cut/trim/focus guidance.
 - Optional later: EDL/FCPXML/XML export if it saves manual timeline assembly. No cloud/account dependency.
 - Sharing with the group can remain local folder sync initially; hosted review page is a later investigation (ADR-0008), not a dependency.
 
 ## MVP vs later
 
-**MVP:** local folders + archive, parse-once cache, tracked roster by SteamID64, team-wide generation for all tracked players in each demo, individual moment candidates + sequences, review queue with evidence/timestamps and player filters, manual selection, multi-player recording queue, clip library + local manifest for DaVinci. Inherited Steam/login/inventory/comparison features remain available untouched.
+**MVP:** local folder scanning, parse-once cache, tracked roster by SteamID64, team-wide generation for all tracked players in each demo, individual moment candidates + sequences, review queue with evidence/timestamps and player filters, manual selection, multi-player recording queue, clip library + editor-oriented handoff manifest. Inherited Steam/login/inventory/comparison features remain available untouched.
 
-**Later:** feedback-driven tuning, richer aim/utility/team signals, optional web/LAN review, optional NLE timeline export, map/geometry refinements.
+**Later / deferred:** feedback-driven tuning once review access is available, richer aim/utility/team signals, optional web/LAN review, optional NLE timeline export, map/geometry refinements.
 
 ## Open questions
 
 - Final app/display name and rebranding (ADR-0001).
 - Final CS.Money/FACEIT removal diff (keep Steam login/download, inventory/investments, comparison and other inherited features; ADR-0004/0015).
 - Per-match saved stack selection is implemented (participant picker + Party size estimate suggestion, default single-player fallback); whether a separate global roster/default list is useful remains open.
-- Archive folder UX and whether importing copies or references originals by default.
-- Exact manifest schema and whether DaVinci import via EDL/FCPXML is needed.
+- Editor handoff manifest schema/details and whether NLE import via EDL/FCPXML is worth adding later.
 - Whether recording happens only on the friend's PC or the developer also pre-generates clips.
 - How clips are shared with the group (local folder sync vs a later hosted page).

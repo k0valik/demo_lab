@@ -38,8 +38,8 @@ Keep as-is; do not actively iterate unless they block core demo work or have a s
 - Stats/review/analysis: `stats`, `profile`, `weapons`, `economy`, `rounds`, `deaths`, `heat`, `utilityStats`, `highlights`, `killMoves`, `playerMeta`, `crosshair`, `aim`, `integrity`, `track`, `sight`, `geometry`.
 - Standard 2D radar replay (`src/renderer/radar/`, `scripts/extract-radars.js`, replay renderer).
 - HLAE + recorder + ffmpeg + local clip library for clip generation (Windows-specific).
-- Local demo folder scanning + archive; basic settings/output handling.
-- Local DaVinci handoff manifest/export (new; ADR-0014).
+- Local demo folder scanning (app-managed demo archive is out of scope; users manage demos externally); basic settings/output handling.
+- Editor-oriented local handoff manifest/export (new; ADR-0014).
 
 ## Removal checklist per removed feature
 

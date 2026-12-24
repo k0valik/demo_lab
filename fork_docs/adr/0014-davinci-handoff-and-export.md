@@ -2,7 +2,7 @@
 
 - **Status:** accepted direction
 - **Date:** 2026-12-22
-- **Updated:** 2026-12-22 — no specific NLE is required; clip library is the product boundary, metadata export is optional
+- **Updated:** 2026-12-24 — no specific NLE is required; clip library is the product boundary; handoff export should be editor-oriented (at-a-glance edit sheet + structured metadata), not just a raw field dump. Updated 2026-12-22: metadata export optional.
 
 ## Context
 
@@ -14,7 +14,7 @@ The app remains a centralized "my CS2" app; inherited gallery/sharing/export fea
 
 - **The app ends at recorded clips plus review metadata.** Demo ingestion, analysis, candidate review, manual selection/queue, HLAE/CS2 + ffmpeg recording, and local clip library belong in the app. Final cutting, color, audio, music, titles and pacing stay outside the app if the friend wants them.
 - **Recording queue consumes candidates/segments** (ADR-0011), not only round highlights. Manual selection remains required; recording can group jobs by demo and show progress/cancel.
-- **Optional local handoff manifest** alongside clips. At minimum: clip file path, demo/match id, map, date, player SteamID64/name, round, tick and demo time, tags, score/evidence summary, clip in/out and duration. A JSON/CSV manifest is enough initially; NLE-specific exports are not required.
+- **Optional local editor-oriented handoff manifest** alongside clips for batches of roughly 20–50 clips. At minimum: clip file path, demo/match id, map, date, player SteamID64/name, round, tick and demo time, tags, score/evidence summary, clip in/out and duration. Beyond raw fields, it should give an editor at-a-glance signals: deterministic readable names, per-clip cards/table with kills/weapons/timeline/slow-mo markers, preset/camera/look summary, confidence/warnings/fallbacks, duplicate/overlap flags, and suggested sequencing/grouping (opener/build-up/climax/closer, by match/player/weapon/sequence) plus cut/trim/focus guidance so assembling a fragmovie does not require guessing from filenames. Offer human-readable (Markdown/HTML) plus JSON/CSV initially; NLE-specific EDL/FCPXML export is not required initially and remains optional later.
 - **Deterministic, readable clip names** (date/map/round/player/tag summary) and an output folder/library. No cloud upload or account required.
 - **Keep inherited gallery/sharing/export features as-is.** Do not expand or iterate on public gallery/short-link publishing as part of the demo workflow; existing local clip export can remain available.
 - Post-processing advice for the friend (pacing, sound, color, titles) can live in docs/notes, not as app requirements.
@@ -23,7 +23,7 @@ The app remains a centralized "my CS2" app; inherited gallery/sharing/export fea
 
 - Scope stays focused on discovery and recording rather than NLE features.
 - The recorder/library data model must carry candidate metadata and segments so exported clips can be matched back to review evidence.
-- No specific external editor is required; the clip library is usable on its own, with optional simple manifest export.
+- No specific external editor is required; the clip library is usable on its own, with optional editor-oriented manifest export.
 - Existing sharing/gallery features remain untouched; web/hosted review stays deferred (ADR-0008).
 
 ## See also

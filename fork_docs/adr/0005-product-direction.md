@@ -10,13 +10,13 @@ The app should remain a local Windows "my Counter-Strike 2" utility for the frie
 
 The friend plays competitive matches in a 3–5 stack and records demos. A session produces roughly 8–15 demos; he downloads them in CS2 after games, takes manual notes and edits compilations/fragmovies in DaVinci Resolve. Manually sifting every round for interesting kills is the bottleneck. Multikill-only heuristics miss great single kills (flick/smoke/wallbang headshots, fast reactions, etc.), and round-level scoring hides which individual moment was good.
 
-The fork's active development direction is **demo creation/parsing/demo intelligence**: ingestion/archive, parser integration, raw facts, derived signals, highlight candidates, review/recording and clip handoff. Inherited upstream features should not be iterated on unless they block this work or have a security issue (ADR-0015).
+The fork's active development direction is **demo creation/parsing/demo intelligence**: local demo ingestion, parser integration, raw facts, derived signals, highlight candidates, review/recording and clip handoff. (The app-managed archive workflow was dropped 2026-12-24; users manage demos externally.) Inherited upstream features should not be iterated on unless they block this work or have a security issue (ADR-0015).
 
 ## Decision
 
 Active focus:
 
-1. **Local demo ingestion/archive:** scan CS2's replays folder and configured folders; fingerprint and archive demos because Valve replays expire. Steam GC/Community download remains available as an inherited feature; local folders/archive are the friend-workflow path.
+1. **Local demo ingestion:** scan CS2's replays folder and configured folders; content fingerprinting avoids duplicate parsing. Steam GC/Community download remains available as an inherited feature; local folders are the friend-workflow path. App-managed demo archiving is out of scope (users archive/manage demos externally).
 2. **Parse once, recompute cheaply:** keep raw demo facts separate from derived signals and candidates; changing scoring must not require re-parsing demos (ADR-0010).
 3. **Moment + sequence candidates:** surface individual epic moments independently from multikills/clutches; allow multiple candidates per round and group them into clip suggestions (ADR-0011).
 4. **Team-wide roster and configurable ranking:** identify the regular 3–5 player group by SteamID64; generate candidates for all tracked roster players present in each demo (not only the logged-in user); explicit configurable weights/thresholds; evidence/confidence shown; local feedback (good/not interesting/missed).

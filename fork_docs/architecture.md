@@ -43,7 +43,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 ### Ingestion / downloads (retained; CS.Money/FACEIT removal only)
 
 - `main.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
-- `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folders/archive are the friend workflow path).
+- `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folder scanning is the friend workflow path; app-managed demo archive is out of scope).
 - `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. **Retained**; remove only FACEIT/CS.Money capture paths.
 
 - `steamClient.js` — optional Steam username/password/Guard login via `steam-session`; encrypted refresh token via Electron `safeStorage`; reads storage units via `steam-user` + `globaloffensive`; **retained** (real login/storage smoke test pending).

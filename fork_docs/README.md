@@ -15,7 +15,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`mirv-transplant-plan.md`](mirv-transplant-plan.md) — `mirv_*`/HLAE capability inventory (sidecar-used, FragLight GUI-only, SourceMVM/prior-art custom-hook), porting architecture/passes/tests/pin workflow, declarative DemoLab preset/UI mapping, phased roadmap (Slice 5 first) and Windows/HLAE validation checklist.
 - [`prior-art-moviemaking-features.md`](prior-art-moviemaking-features.md) — clean-room matrix of moviemaking/highlight ideas from SourceMVM (MIT concepts only), CS2-insight-agent (reference-only), takesense (AGPL reference-only) and FragLight: feature evidence, semantic value, feasibility (preset-only / clean-room pinned HLAE / custom-hook / never), risk and phase.
 - [`windows-runtime-validation.md`](windows-runtime-validation.md) — pending manual Windows/CS2/HLAE validation checklist for packed/unpacked launch, recording queue, POV/spec lock, effects/camera presets (4D), keepRaw/failure preservation, cancel/shutdown, explicit asset updates and helper staging.
-- [`review-workflow.md`](review-workflow.md) — end-to-end friend workflow: local ingestion/archive, review UI, clip queue, DaVinci handoff.
+- [`review-workflow.md`](review-workflow.md) — end-to-end friend workflow: local demo ingestion, review UI, clip queue, editor-oriented handoff.
 - [`replay-and-maps.md`](replay-and-maps.md) — 2D radar replay/map coverage, inherited 3D viewer status, geometry/visibility caveats.
 - [`architecture.md`](architecture.md) — brief map of the current codebase and runtime architecture.
 - [`rebranding.md`](rebranding.md) — detaching from upstream and k0valik naming.
@@ -52,7 +52,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0010-analysis-pipeline-and-data-model.md`](adr/0010-analysis-pipeline-and-data-model.md) — accepted direction: recomputation-first pipeline
 - [`adr/0011-highlight-candidates-and-ranking.md`](adr/0011-highlight-candidates-and-ranking.md) — accepted direction; scoring details open
 - [`adr/0012-2d-replay-and-map-strategy.md`](adr/0012-2d-replay-and-map-strategy.md) — accepted: keep 2D radar replay; 3D viewer inherited/frozen
-- [`adr/0013-local-demo-ingestion-and-archive.md`](adr/0013-local-demo-ingestion-and-archive.md) — accepted: local folders/archive added; Steam download/login retained
+- [`adr/0013-local-demo-ingestion-and-archive.md`](adr/0013-local-demo-ingestion-and-archive.md) — accepted: local folder scanning + Steam download/login retained; app-managed archive workflow dropped (2026-12-24)
 - [`adr/0014-davinci-handoff-and-export.md`](adr/0014-davinci-handoff-and-export.md) — accepted: clips + metadata for DaVinci; inherited sharing stays
 - [`adr/0015-active-development-focus.md`](adr/0015-active-development-focus.md) — accepted: centralized app, demo-intelligence focus, inherited-feature freeze
 - [`adr/0016-team-wide-highlight-generation.md`](adr/0016-team-wide-highlight-generation.md) — accepted direction: generate/review/record highlights for all tracked team players, not only logged-in user
