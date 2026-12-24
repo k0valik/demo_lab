@@ -327,6 +327,8 @@ class RecordingEngineClient {
     this.nextId = 0;
     this.pending = new Map();
     this.listeners = new Set();
+    this.assetListeners = new Set();
+    if (typeof opts.onAssetEvent === 'function') this.assetListeners.add(opts.onAssetEvent);
     this.stdoutBuffer = '';
     this.stdoutDecoder = new StringDecoder('utf8');
     this.stderrBuffer = '';
@@ -373,6 +375,14 @@ class RecordingEngineClient {
     if (typeof listener !== 'function') return () => {};
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  // Asset progress/log events stay on their own channel so a recording run listener never treats
+  // them as record events (and vice versa).
+  onAssetEvent(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this.assetListeners.add(listener);
+    return () => this.assetListeners.delete(listener);
   }
 
   _onStdout(chunk) {
@@ -442,6 +452,19 @@ class RecordingEngineClient {
       return;
     }
     if (typeof message.event === 'string') {
+      if (message.event === 'assets.progress' || message.event === 'assets.log') {
+        if (message.event === 'assets.log' && message.params && message.params.message !== undefined) {
+          this._log(String(message.params.message));
+        }
+        for (const listener of [...this.assetListeners]) {
+          try {
+            listener(message);
+          } catch (error) {
+            this._log(`recording engine asset event listener error: ${error.message}`);
+          }
+        }
+        return;
+      }
       for (const listener of [...this.listeners]) {
         try {
           listener(message);
@@ -505,6 +528,18 @@ class RecordingEngineClient {
 
   cancel(runId) {
     return this.request('record.cancel', { runId });
+  }
+
+  assetsStatus(params = {}) {
+    return this.request('assets.status', params);
+  }
+
+  assetsCheck(params = {}) {
+    return this.request('assets.check', params);
+  }
+
+  assetsUpdate(params = {}) {
+    return this.request('assets.update', params);
   }
 
   shutdown() {

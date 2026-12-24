@@ -1,11 +1,14 @@
 // Stages the pinned FragLight fork headless sidecar (`fraglight-engine`) into
-// build/recording-engine for electron-builder extraResources.
+// build/recording-engine for electron-builder extraResources, including the patched
+// `res/pov/` HLAE hook (AfxHookSource2.dll with mirv_pov + LICENSE-HLAE.txt) used
+// for the "As in game" HUD mode.
 //
 // There is no runtime (or build-time) download: the binary is built from the
 // k0vaclanker/FragLight checkout at the exact commit recorded in
 // vendor/fraglight/PIN.json (`FRAGLIGHT_DIR` or a sibling ../FragLight checkout),
-// verified against that commit, copied next to a manifest with its SHA-256, and
-// checked before packaging. The MIT license is staged alongside it.
+// verified against that commit, copied next to a manifest with its SHA-256 (plus
+// per-file pov hook hashes), and checked before packaging. The MIT license is
+// staged alongside it.
 //
 //   node scripts/recording-engine.js --stage    # stage from the pinned fork build
 //   node scripts/recording-engine.js --verify   # verify the staged binary/manifest
@@ -20,6 +23,10 @@ const PIN = require('../vendor/fraglight/PIN.json');
 const MANIFEST_NAME = 'manifest.json';
 const LICENSE_NAME = 'LICENSE';
 const STAGE_DIR_NAME = path.join('build', 'recording-engine');
+const POV_DIR_NAME = 'pov';
+const POV_REQUIRED_FILES = ['AfxHookSource2.dll', 'LICENSE-HLAE.txt'];
+const POV_OPTIONAL_FILES = ['README.md', 'clipforge-parts.patch'];
+const PINS_RELATIVE_PATH = path.join('assets', 'PINS.json');
 
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -133,6 +140,101 @@ function verifyForkCheckout({ forkDir, pin = PIN, runGit = defaultRunGit } = {})
   return { forkDir: dir, commit: head };
 }
 
+function resolvePovSource({ forkDir, pin = PIN }) {
+  const dir = path.join(forkDir, 'res', POV_DIR_NAME);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(
+      `FragLight patched pov hook directory not found: ${dir}. Check out ${pin.repository}@${pin.commit} or update vendor/fraglight/PIN.json.`
+    );
+  }
+  for (const name of POV_REQUIRED_FILES) {
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || fs.statSync(file).size === 0) {
+      throw new Error(`FragLight patched pov hook is missing or empty: ${file} (expected res/${POV_DIR_NAME}/${name}).`);
+    }
+  }
+  const names = [...POV_REQUIRED_FILES];
+  for (const name of POV_OPTIONAL_FILES) {
+    const file = path.join(dir, name);
+    if (fs.existsSync(file) && fs.statSync(file).isFile() && fs.statSync(file).size > 0) names.push(name);
+  }
+  const hookPath = path.join(dir, POV_REQUIRED_FILES[0]);
+  const hookSha256 = sha256(hookPath);
+  const pinsPath = path.join(forkDir, PINS_RELATIVE_PATH);
+  if (!fs.existsSync(pinsPath) || !fs.statSync(pinsPath).isFile()) {
+    throw new Error(
+      `FragLight asset pins file not found: ${pinsPath}. Check out ${pin.repository}@${pin.commit} (assets/PINS.json pins the patched pov hook SHA-256).`
+    );
+  }
+  let pins;
+  try {
+    pins = JSON.parse(fs.readFileSync(pinsPath, 'utf8'));
+  } catch {
+    throw new Error(`FragLight asset pins file is unreadable: ${pinsPath}.`);
+  }
+  const pinnedSha256 = pins?.pov?.sha256;
+  if (typeof pinnedSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pinnedSha256)) {
+    throw new Error(`FragLight asset pins file is missing pov.sha256: ${pinsPath}.`);
+  }
+  if (pinnedSha256 !== hookSha256) {
+    throw new Error(
+      `FragLight patched pov hook checksum mismatch: res/${POV_DIR_NAME}/${POV_REQUIRED_FILES[0]} is ${hookSha256}, expected assets/PINS.json pov.sha256 ${pinnedSha256}.`
+    );
+  }
+  return { dir, names, pinnedSha256 };
+}
+
+function povManifestFiles(dir, names) {
+  const files = {};
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const stat = fs.statSync(file);
+    files[name] = { size: stat.size, sha256: sha256(file) };
+  }
+  return files;
+}
+
+function verifyPovFiles({ povDir, expectedFiles } = {}) {
+  const dir = path.resolve(String(povDir || ''));
+  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`Staged recording engine pov hook directory is missing: ${povDir || '(empty)'}.`);
+  }
+  const hookName = POV_REQUIRED_FILES[0];
+  const hookPath = path.join(dir, hookName);
+  if (!fs.existsSync(hookPath) || !fs.statSync(hookPath).isFile() || fs.statSync(hookPath).size === 0) {
+    throw new Error(`Staged recording engine pov hook is missing or empty: ${hookPath}.`);
+  }
+  for (const name of POV_REQUIRED_FILES) {
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || fs.statSync(file).size === 0) {
+      throw new Error(`Staged recording engine pov file is missing or empty: ${file}.`);
+    }
+  }
+  if (expectedFiles && typeof expectedFiles === 'object') {
+    for (const name of POV_REQUIRED_FILES) {
+      if (!expectedFiles[name]) {
+        throw new Error(`Staged recording engine manifest is missing pov file ${name}. Re-run node scripts/recording-engine.js --stage.`);
+      }
+    }
+    for (const [name, expected] of Object.entries(expectedFiles)) {
+      const file = path.join(dir, name);
+      const actualSha = sha256(file);
+      const actualSize = fs.statSync(file).size;
+      if (expected.size !== actualSize || expected.sha256 !== actualSha) {
+        throw new Error(
+          `Staged recording engine pov checksum mismatch for ${file}: expected sha256 ${expected.sha256} (size ${expected.size}), got ${actualSha} (size ${actualSize}). Re-run node scripts/recording-engine.js --stage.`
+        );
+      }
+    }
+  }
+  return {
+    dir,
+    hook: path.join(dir, hookName),
+    sha256: sha256(hookPath),
+    files: povManifestFiles(dir, Object.keys(expectedFiles || Object.fromEntries(POV_REQUIRED_FILES.map(name => [name, true]))))
+  };
+}
+
 function stageRecordingEngine({
   repoRoot = path.join(__dirname, '..'),
   stageDir,
@@ -162,6 +264,7 @@ function stageRecordingEngine({
   if (!fs.existsSync(licenseSource)) {
     throw new Error(`FragLight license is missing: ${licenseSource}`);
   }
+  const povSource = resolvePovSource({ forkDir: fork, pin });
   const destDir = resolveStageDir({ repoRoot: root, stageDir });
   fs.rmSync(destDir, { recursive: true, force: true });
   fs.mkdirSync(destDir, { recursive: true });
@@ -169,6 +272,11 @@ function stageRecordingEngine({
   fs.copyFileSync(source, dest);
   if (platform !== 'win32') fs.chmodSync(dest, sourceStat.mode | 0o755);
   fs.copyFileSync(licenseSource, path.join(destDir, LICENSE_NAME));
+  const povDest = path.join(destDir, POV_DIR_NAME);
+  fs.mkdirSync(povDest, { recursive: true });
+  for (const name of povSource.names) fs.copyFileSync(path.join(povSource.dir, name), path.join(povDest, name));
+  const povFiles = povManifestFiles(povDest, povSource.names);
+  const povHookName = POV_REQUIRED_FILES[0];
   const size = fs.statSync(dest).size;
   const digest = sha256(dest);
   const manifest = {
@@ -182,12 +290,28 @@ function stageRecordingEngine({
     binary: target.fileName,
     rustToolchain: pin.rustToolchain,
     size,
-    sha256: digest
+    sha256: digest,
+    pov: {
+      dir: POV_DIR_NAME,
+      hook: `${POV_DIR_NAME}/${povHookName}`,
+      sha256: povFiles[povHookName].sha256,
+      pinnedSha256: povSource.pinnedSha256,
+      files: povFiles
+    }
   };
   const manifestPath = path.join(destDir, MANIFEST_NAME);
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  log(`staged ${target.fileName} from ${pin.repository}@${pin.commit.slice(0, 12)} (sha256 ${digest.slice(0, 12)}…)`);
-  return { ...manifest, path: dest, sourcePath: source, manifestPath, licensePath: path.join(destDir, LICENSE_NAME) };
+  log(
+    `staged ${target.fileName} from ${pin.repository}@${pin.commit.slice(0, 12)} (sha256 ${digest.slice(0, 12)}…) and ${POV_DIR_NAME}/${povHookName} (sha256 ${povFiles[povHookName].sha256.slice(0, 12)}…)`
+  );
+  return {
+    ...manifest,
+    path: dest,
+    sourcePath: source,
+    manifestPath,
+    licensePath: path.join(destDir, LICENSE_NAME),
+    povDir: povDest
+  };
 }
 
 function verifyStagedRecordingEngine({
@@ -213,6 +337,13 @@ function verifyStagedRecordingEngine({
   if (!fs.existsSync(licensePath) || fs.statSync(licensePath).size === 0) {
     throw new Error(`Staged recording engine license is missing: ${licensePath}. ${hint}`);
   }
+  const povDir = path.join(destDir, POV_DIR_NAME);
+  let povSummary;
+  try {
+    povSummary = verifyPovFiles({ povDir });
+  } catch (error) {
+    throw new Error(`${error.message} ${hint}`);
+  }
   const digest = sha256(dest);
   const manifestPath = path.join(destDir, MANIFEST_NAME);
   if (!fs.existsSync(manifestPath)) {
@@ -221,6 +352,8 @@ function verifyStagedRecordingEngine({
       path: dest,
       manifestPath: null,
       licensePath,
+      povDir,
+      pov: { dir: POV_DIR_NAME, hook: `${POV_DIR_NAME}/${POV_REQUIRED_FILES[0]}`, sha256: povSummary.sha256, files: povSummary.files },
       binary: target.fileName,
       platform,
       size: stat.size,
@@ -253,12 +386,37 @@ function verifyStagedRecordingEngine({
       `Staged recording engine checksum mismatch for ${dest}: expected sha256 ${manifest.sha256} (size ${manifest.size}), got ${digest} (size ${stat.size}). Re-run node scripts/recording-engine.js --stage.`
     );
   }
-  log(`verified ${target.fileName} from ${pin.repository}@${pin.commit.slice(0, 12)} (sha256 ${digest.slice(0, 12)}…)`);
+  if (!manifest.pov || typeof manifest.pov !== 'object' || !manifest.pov.files) {
+    throw new Error(`Staged recording engine manifest is missing pov hook checksums: ${manifestPath}. Re-run node scripts/recording-engine.js --stage.`);
+  }
+  if (manifest.pov.hook !== `${POV_DIR_NAME}/${POV_REQUIRED_FILES[0]}` || manifest.pov.dir !== POV_DIR_NAME) {
+    throw new Error(`Staged recording engine manifest has invalid pov hook metadata: ${manifestPath}. Re-run node scripts/recording-engine.js --stage.`);
+  }
+  let verifiedPov;
+  try {
+    verifiedPov = verifyPovFiles({ povDir, expectedFiles: manifest.pov.files });
+  } catch (error) {
+    throw new Error(`${error.message} ${hint}`);
+  }
+  if (manifest.pov.sha256 !== verifiedPov.sha256) {
+    throw new Error(
+      `Staged recording engine pov hook checksum mismatch in manifest: expected ${manifest.pov.sha256}, got ${verifiedPov.sha256}. Re-run node scripts/recording-engine.js --stage.`
+    );
+  }
+  if (manifest.pov.pinnedSha256 !== verifiedPov.sha256) {
+    throw new Error(
+      `Staged recording engine pov hook does not match the FragLight assets/PINS.json pin (manifest ${manifest.pov.pinnedSha256 || '(missing)'}, staged ${verifiedPov.sha256}). Re-run node scripts/recording-engine.js --stage.`
+    );
+  }
+  log(
+    `verified ${target.fileName} from ${pin.repository}@${pin.commit.slice(0, 12)} (sha256 ${digest.slice(0, 12)}…) and ${POV_DIR_NAME}/${POV_REQUIRED_FILES[0]} (sha256 ${verifiedPov.sha256.slice(0, 12)}…)`
+  );
   return {
     ...manifest,
     path: dest,
     manifestPath,
-    licensePath
+    licensePath,
+    povDir
   };
 }
 
@@ -334,6 +492,10 @@ module.exports = {
   MANIFEST_NAME,
   LICENSE_NAME,
   STAGE_DIR_NAME,
+  POV_DIR_NAME,
+  POV_REQUIRED_FILES,
+  POV_OPTIONAL_FILES,
+  PINS_RELATIVE_PATH,
   sha256,
   verifyPin,
   platformTarget,
@@ -341,6 +503,8 @@ module.exports = {
   resolveForkDir,
   resolveStageDir,
   verifyForkCheckout,
+  resolvePovSource,
+  verifyPovFiles,
   stageRecordingEngine,
   verifyStagedRecordingEngine,
   ensureStagedRecordingEngine,

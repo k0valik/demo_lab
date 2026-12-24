@@ -5,23 +5,37 @@ const path = require('path');
 
 let ffmpegPath = 'ffmpeg';
 
-function resolve(custom) {
-  const windows = process.platform === 'win32';
+// Resolution order: explicit settings override, the sidecar-managed <userData>/ffmpeg/ffmpeg(.exe)
+// when present/usable, then the bundled resources/ffmpeg (installer extraResources), the dev
+// build/ffmpeg extraction and finally PATH/known locations as a last resort.
+function resolve(custom, opts = {}) {
+  const windows = (opts.platform || process.platform) === 'win32';
   const candidates = [];
   if (custom) candidates.push(custom);
+  if (opts.userData) {
+    // Sidecar-managed FFmpeg uses the upstream FFmpeg-Builds layout (<root>/ffmpeg/bin/ffmpeg.exe);
+    // keep the legacy flattened path as a fallback for older installs.
+    candidates.push(path.join(opts.userData, 'ffmpeg', 'bin', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+    candidates.push(path.join(opts.userData, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+  }
+  const resourcesPath = 'resourcesPath' in opts ? opts.resourcesPath : process.resourcesPath;
   // The installer ships ffmpeg in resources/ffmpeg (package.json → build.extraResources).
-  if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+  if (resourcesPath) candidates.push(path.join(resourcesPath, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+  const repoRoot = opts.repoRoot || path.join(__dirname, '..', '..');
   // Source runs can use the extracted build from scripts/dist.js without installing ffmpeg globally.
-  candidates.push(path.join(__dirname, '..', '..', 'build', 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
+  candidates.push(path.join(repoRoot, 'build', 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
   if (windows) {
-    try {
-      const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
-      candidates.push(...out.split(/\r?\n/).filter(Boolean));
-    } catch {}
+    if (!opts.skipPath) {
+      try {
+        const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
+        candidates.push(...out.split(/\r?\n/).filter(Boolean));
+      } catch {}
+    }
     candidates.push('C:\\ffmpeg\\ffmpeg.exe', 'C:\\ffmpeg\\bin\\ffmpeg.exe');
   } else {
     const names = ['ffmpeg'];
-    for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+    const envPath = opts.pathEnv !== undefined ? opts.pathEnv : process.env.PATH || '';
+    for (const dir of String(envPath).split(path.delimiter)) {
       if (!dir) continue;
       for (const name of names) candidates.push(path.join(dir, name));
     }

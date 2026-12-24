@@ -27,6 +27,8 @@ const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
+const { createAssetBridge } = require('./lib/recordingAssetBridge');
+const { resolveHlaeDir } = require('./lib/recordingAssets');
 const { buildRecordingJob } = require('./lib/recordingJob');
 const presetCatalog = require('./lib/presetCatalog');
 const { readCustomPresets } = require('./lib/recordingPresets');
@@ -114,6 +116,7 @@ let recorder = null;
 let viewer = null; // HLAE session left open by "Watch in CS2": { session, demo }
 let watching = null; // the "Watch in CS2" request being opened
 let ffmpegFound = null;
+let assetsBridge = null;
 let encoderReady = Promise.resolve();
 const sizeProbeCache = new Map();
 let downloader;
@@ -193,12 +196,17 @@ function currentCapabilities() {
 function requireCapability(name, message) {
   if (!currentCapabilities()[name]) throw new Error(message);
 }
-// HLAE location: the folder set in Settings, else the first complete install among the app data folder
-// and the project's tools/hlae; a fresh install goes to the app data folder.
+// HLAE location: the folder set in Settings, else the first usable install among the sidecar-managed
+// app data folder (<userData>/hlae), bundled resources/hlae and the project's tools/hlae; a fresh
+// install/update goes to the managed app data folder (assetsDir passed to the FragLight sidecar).
 function hlaeDir() {
-  if (s().hlae.path) return s().hlae.path;
-  const candidates = [path.join(app.getPath('userData'), 'hlae'), path.join(__dirname, '..', 'tools', 'hlae')];
-  return candidates.find(d => hlae.isInstalled(d)) || candidates[0];
+  return resolveHlaeDir({
+    userData: app.getPath('userData'),
+    settings: s(),
+    resourcesPath: process.resourcesPath,
+    repoRoot: path.join(__dirname, '..'),
+    isInstalled: dir => hlae.isInstalled(dir)
+  });
 }
 function outputDir() {
   return s().outputDir || path.join(app.getPath('videos'), 'CS2 Clips');
@@ -1872,6 +1880,7 @@ function registerIpc() {
         mySteamId: mySteamId(),
         cs2Running: hlae.cs2Pids().length > 0,
         hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
+        assets: assetsBridge?.getCachedStatus() || null,
         capabilities: currentCapabilities()
       }
     )
@@ -1887,7 +1896,10 @@ function registerIpc() {
     const old = s();
     const next = settings.update(patch);
     if (patch.language !== undefined) syncMainLanguage();
-    if (patch.ffmpegPath !== undefined) ffmpegFound = ffmpeg.resolve(next.ffmpegPath);
+    if (patch.ffmpegPath !== undefined)
+      ffmpegFound = ffmpeg.resolve(next.ffmpegPath, { userData: app.getPath('userData') });
+    if (patch.ffmpegPath !== undefined || patch.hlae?.path !== undefined)
+      assetsBridge?.refreshStatusCache().catch(e => log('assets refresh:', e.message));
     if (patch.cs2Dir !== undefined) refreshEnv();
     if (patch.encoder !== undefined && patch.encoder !== old.encoder) encoderReady = ffmpeg.pickEncoder(next.encoder);
     if (patch.lowEnd !== undefined) parserThreads(next.lowEnd);
@@ -2384,19 +2396,20 @@ function registerIpc() {
     return store.name(id);
   });
 
+  // Explicit recording-asset management (Slice 5): the FragLight sidecar owns pulling/updating HLAE
+  // and FFmpeg; DemoLab verifies/shows status and keeps its bundled pinned baseline for offline/repair.
+  handle('assets:status', () => assetsBridge.status());
+  handle('assets:check', params => assetsBridge.check(params || {}));
+  handle('assets:update', params => assetsBridge.update(params || {}));
+  // Legacy HLAE channels stay for renderer compatibility; the bridge delegates to the sidecar asset
+  // manager when available and falls back to the bundled pinned HLAE release when it is not.
   handle('hlae:check', () => {
     requireCapability('hlae', 'HLAE is only supported on Windows.');
-    return checkHlaeUpdate(true);
+    return assetsBridge.hlaeCheck(true);
   });
-  handle('hlae:update', async () => {
+  handle('hlae:update', () => {
     requireCapability('hlae', 'HLAE is only supported on Windows.');
-    if (recorder) throw new Error('Wait until the recording is finished.');
-    if (hlae.cs2Pids().length) throw new Error('Close CS2 before updating HLAE.');
-    const latest = hlaeLatest || (await hlae.latestRelease());
-    const version = await hlae.installRelease(latest, hlaeDir(), ffmpegFound || 'ffmpeg');
-    log('HLAE updated to', version);
-    hlaeLatest = latest;
-    return { version };
+    return assetsBridge.hlaeUpdate();
   });
 
   handle('update:state', () => updater.state());
@@ -3375,24 +3388,9 @@ async function checkMatches(manual) {
   if (!manual && r.newCount) send('downloads:update', { found: r.newCount });
   return { ...r, community: communityState };
 }
-// HLAE has to keep up with CS2 updates: compare the installed copy with the pinned release at startup
-// and every 6 hours, and let the user install that verified release.
-let hlaeLatest = null;
-async function checkHlaeUpdate(manual) {
-  hlaeLatest = await hlae.latestRelease();
-  const installed = hlae.hlaeVersion(hlaeDir());
-  const updateAvailable = !installed || hlae.cmpVersion(hlaeLatest.version, installed) > 0;
-  const r = { installed, latest: hlaeLatest.version, published: hlaeLatest.published, size: hlaeLatest.size, updateAvailable };
-  if (!manual && updateAvailable) send('hlae:update-available', r);
-  return r;
-}
-
+// Recording assets (HLAE/FFmpeg) are checked/updated only on explicit user action through the
+// FragLight sidecar asset manager; DemoLab keeps the bundled pinned baseline for offline/repair.
 function scheduleAutoCheck() {
-  if (currentCapabilities().hlae) {
-    const hlaeTick = () => checkHlaeUpdate(false).catch(e => log('HLAE update check failed:', e.message));
-    setTimeout(hlaeTick, 8000);
-    setInterval(hlaeTick, 6 * 3600 * 1000);
-  }
   // DemoLab itself: found releases are downloaded right away, installed on "Restart to update" or on quit.
   if (currentCapabilities().updater) {
     const updateTick = async () => {
@@ -3508,7 +3506,26 @@ app.whenReady().then(() => {
     onChange: v => send('update:state', v)
   });
   refreshEnv();
-  ffmpegFound = ffmpeg.resolve(settings.get().ffmpegPath);
+  ffmpegFound = ffmpeg.resolve(settings.get().ffmpegPath, { userData: app.getPath('userData') });
+  assetsBridge = createAssetBridge({
+    getSettings: () => s(),
+    getEnv: () => env,
+    getUserData: () => app.getPath('userData'),
+    getResourcesPath: () => process.resourcesPath,
+    getPlatform: () => process.platform,
+    repoRoot: path.join(__dirname, '..'),
+    hlae,
+    getHlaeDir: () => hlaeDir(),
+    getFfmpegFound: () => ffmpegFound,
+    refreshFfmpeg: () => {
+      ffmpegFound = ffmpeg.resolve(s().ffmpegPath, { userData: app.getPath('userData') });
+      encoderReady = ffmpeg.pickEncoder(s().encoder);
+    },
+    getRecordingActive: () => !!recorder,
+    getCs2Running: () => hlae.cs2Pids().length > 0 || !!watching || !!training,
+    log: (...parts) => log(...parts),
+    emit: (channel, payload) => send(channel, payload)
+  });
   encoderReady = ffmpeg.pickEncoder(settings.get().encoder);
   downloader = new MatchDownloader({
     getEnv: () => env,
@@ -3533,6 +3550,10 @@ app.whenReady().then(() => {
   createWindow();
   scheduleAutoCheck();
   startAutoProcessing();
+  // Local-only status refresh so Settings has data without an automatic network check.
+  setTimeout(() => {
+    if (currentCapabilities().hlae) assetsBridge.refreshStatusCache().catch(e => log('assets status:', e.message));
+  }, 1500);
 });
 
 app.on('window-all-closed', () => {

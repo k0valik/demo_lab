@@ -12799,5 +12799,192 @@
       "en": "Ease in-out",
       "hu": "Ease in-out"
     }
+  },
+  "recordingAssets": {
+    "pov_row_label": {
+      "en": "Game HUD hook",
+      "hu": "Játék HUD hook",
+      "note": "Patched HLAE mirv_pov hook status row in Settings → Recording"
+    },
+    "pov_row_hint": {
+      "en": "Patched HLAE hook (mirv_pov) for the As in game HUD. Bundled with the recording sidecar; no separate download.",
+      "hu": "Patchelt HLAE hook (mirv_pov) az „Ahogy a játékban” HUD-hoz. A felvételi sidecarral együtt érkezik; nincs külön letöltés."
+    },
+    "label_hlae": {
+      "en": "HLAE",
+      "hu": "HLAE"
+    },
+    "label_ffmpeg": {
+      "en": "FFmpeg",
+      "hu": "FFmpeg"
+    },
+    "not_found": {
+      "en": "Not found",
+      "hu": "Nem található"
+    },
+    "not_usable": {
+      "en": "Not usable",
+      "hu": "Nem használható"
+    },
+    "source_managed": {
+      "en": "Sidecar-managed",
+      "hu": "Sidecar-kezelt"
+    },
+    "source_bundled": {
+      "en": "Bundled",
+      "hu": "Csomagolt"
+    },
+    "source_system": {
+      "en": "System",
+      "hu": "Rendszer"
+    },
+    "source_override": {
+      "en": "Settings override",
+      "hu": "Beállítás felülírás"
+    },
+    "status_loading": {
+      "en": "Loading asset status…",
+      "hu": "Eszközállapot betöltése…"
+    },
+    "status_unavailable_plain": {
+      "en": "Status unavailable",
+      "hu": "Az állapot nem érhető el"
+    },
+    "status_unavailable": {
+      "en": "Asset status unavailable: {message}",
+      "hu": "Az eszközállapot nem érhető el: {message}"
+    },
+    "fallback_note": {
+      "en": "Using the bundled pinned assets until the recording sidecar is available.",
+      "hu": "Amíg a felvételi sidecar nem érhető el, a csomagolt rögzített eszközök vannak használatban."
+    },
+    "check_failed_var": {
+      "en": "Update check failed: {error}",
+      "hu": "Frissítésellenőrzés sikertelen: {error}"
+    },
+    "update_state_unchecked": {
+      "en": "Update state not checked yet",
+      "hu": "A frissítés állapota még nincs ellenőrizve"
+    },
+    "update_available_var": {
+      "en": "Update available: {latest}",
+      "hu": "Frissítés elérhető: {latest}"
+    },
+    "up_to_date_var": {
+      "en": "Up to date ({current})",
+      "hu": "Naprakész ({current})"
+    },
+    "update_failed_var": {
+      "en": "Update failed: {error}",
+      "hu": "Frissítés sikertelen: {error}"
+    },
+    "update_in_progress": {
+      "en": "Updating {asset}…",
+      "hu": "{asset} frissítése…"
+    },
+    "starting_update": {
+      "en": "Starting update…",
+      "hu": "Frissítés indítása…"
+    },
+    "progress_with_percent": {
+      "en": "{step} ({percent}%)",
+      "hu": "{step} ({percent}%)"
+    },
+    "log_line": {
+      "en": "Log: {message}",
+      "hu": "Napló: {message}"
+    },
+    "updating": {
+      "en": "Updating…",
+      "hu": "Frissítés…"
+    },
+    "update_asset": {
+      "en": "Update to {version}",
+      "hu": "Frissítés: {version}"
+    },
+    "install_asset": {
+      "en": "Install {version}",
+      "hu": "Telepítés: {version}"
+    },
+    "refreshing_status": {
+      "en": "Refreshing…",
+      "hu": "Frissítés…"
+    },
+    "refresh_status": {
+      "en": "Refresh status",
+      "hu": "Állapot frissítése"
+    },
+    "checking_updates": {
+      "en": "Checking for updates…",
+      "hu": "Frissítések keresése…"
+    },
+    "check_updates": {
+      "en": "Check for updates",
+      "hu": "Frissítések keresése"
+    },
+    "browse": {
+      "en": "Browse",
+      "hu": "Tallózás"
+    },
+    "pov_unknown": {
+      "en": "Status unavailable",
+      "hu": "Az állapot nem érhető el"
+    },
+    "pov_available": {
+      "en": "Available",
+      "hu": "Elérhető"
+    },
+    "pov_missing": {
+      "en": "Missing",
+      "hu": "Hiányzik"
+    },
+    "hlae_updated_to_var": {
+      "en": "HLAE updated to {version}",
+      "hu": "HLAE frissítve: {version}"
+    },
+    "hlae_updated": {
+      "en": "HLAE updated",
+      "hu": "HLAE frissítve"
+    },
+    "ffmpeg_updated_to_var": {
+      "en": "ffmpeg updated to {version}",
+      "hu": "ffmpeg frissítve: {version}"
+    },
+    "ffmpeg_updated": {
+      "en": "ffmpeg updated",
+      "hu": "ffmpeg frissítve"
+    },
+    "close_cs2_before_updating_recording_assets": {
+      "en": "Close CS2 before updating recording assets.",
+      "hu": "A felvételi eszközök frissítése előtt zárd be a CS2-t."
+    },
+    "sidecar_missing_template": {
+      "en": "Recording engine sidecar is required for asset management: {detail}",
+      "hu": "A felvételi motor sidecarja szükséges az eszközkezeléshez: {detail}"
+    },
+    "sidecar_unsupported_features_template": {
+      "en": "The recording engine sidecar does not support asset management (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja az eszközkezelést (funkciók: {features}). Frissítsd a FragLight sidecarját."
+    },
+    "sidecar_unsupported_method_template": {
+      "en": "The recording engine sidecar does not support asset management ({method} is unavailable). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja az eszközkezelést ({method} nem érhető el). Frissítsd a FragLight sidecarját."
+    },
+    "source_custom": {
+      "en": "Custom path",
+      "hu": "Egyéni útvonal"
+    },
+    "managed_update_hint": {
+      "en": "Updates install into DemoLab's managed app-data folder; custom paths are left untouched.",
+      "hu": "A frissítések a DemoLab kezelt alkalmazásadatok mappájába települnek; az egyéni útvonalak érintetlenek maradnak."
+    },
+    "hlae_up_to_date": {
+      "en": "HLAE is already up to date",
+      "hu": "A HLAE már naprakész"
+    },
+    "ffmpeg_up_to_date": {
+      "en": "ffmpeg is already up to date",
+      "hu": "Az ffmpeg már naprakész"
+    }
   }
 }

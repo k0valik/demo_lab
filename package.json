@@ -105,7 +105,8 @@
           "filter": [
             "fraglight-engine.exe",
             "manifest.json",
-            "LICENSE"
+            "LICENSE",
+            "pov/**"
           ]
         }
       ]
@@ -137,7 +138,8 @@
           "filter": [
             "fraglight-engine",
             "manifest.json",
-            "LICENSE"
+            "LICENSE",
+            "pov/**"
           ]
         }
       ]

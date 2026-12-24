@@ -1,0 +1,435 @@
+/* global api, state, h, trKey, trText, toast, save, refreshEnv, renderSettings */
+'use strict';
+
+// Settings → Recording/Output asset controls for HLAE, FFmpeg and the patched pov hook.
+// The FragLight sidecar owns local status (assets.status), explicit network checks (assets.check)
+// and explicit updates (assets.update); DemoLab shows status/progress/errors and keeps the legacy
+// bundled pinned HLAE fallback wired through the main process.
+const RecordingAssets = (() => {
+  state.assets = state.assets || null;
+  state.assetCheck = state.assetCheck || null;
+  state.assetBusy = state.assetBusy || {};
+  state.assetProgress = state.assetProgress || null;
+  state.assetLog = state.assetLog || [];
+  state.assetStatusError = state.assetStatusError || '';
+  state.assetCheckError = state.assetCheckError || '';
+  state.assetUpdateError = state.assetUpdateError || '';
+  state.assetUpdateErrorAsset = state.assetUpdateErrorAsset || '';
+  state.assetStatusTried = state.assetStatusTried || false;
+
+  const ASSET_LABEL_KEYS = { hlae: 'recordingAssets.label_hlae', ffmpeg: 'recordingAssets.label_ffmpeg' };
+  const SOURCE_KEYS = {
+    managed: 'recordingAssets.source_managed',
+    sidecar: 'recordingAssets.source_managed',
+    bundled: 'recordingAssets.source_bundled',
+    resources: 'recordingAssets.source_bundled',
+    system: 'recordingAssets.source_system',
+    path: 'recordingAssets.source_system',
+    settings: 'recordingAssets.source_override',
+    override: 'recordingAssets.source_override',
+    custom: 'recordingAssets.source_custom'
+  };
+
+  const tr = (key, vars) => (typeof trKey === 'function' ? trKey(key, vars) : key);
+  const rerender = () => {
+    if (state.view === 'settings' && typeof renderSettings === 'function') renderSettings();
+  };
+
+  function assetStatus(asset) {
+    const status = state.assets && state.assets[asset];
+    return status && typeof status === 'object' ? status : null;
+  }
+
+  function fallbackStatus(asset) {
+    if (asset === 'hlae' && state.env?.hlae) {
+      const hinfo = state.env.hlae;
+      return {
+        dir: hinfo.dir || '',
+        path: hinfo.dir || '',
+        installed: !!hinfo.installed,
+        version: hinfo.version || '',
+        source: 'bundled',
+        usable: !!hinfo.installed
+      };
+    }
+    if (asset === 'ffmpeg' && state.env?.ffmpeg) {
+      return {
+        path: state.env.ffmpeg,
+        installed: true,
+        source: 'bundled',
+        usable: true
+      };
+    }
+    return null;
+  }
+
+  function statusInfo(asset) {
+    const fromSidecar = assetStatus(asset);
+    if (fromSidecar) return { info: fromSidecar, sidecar: true };
+    const local = fallbackStatus(asset);
+    if (local) return { info: local, sidecar: false };
+    return null;
+  }
+
+  function statusPillText(asset, info) {
+    const label = asset === 'hlae' ? 'HLAE' : 'FFmpeg';
+    if (!info) return tr('recordingAssets.not_found');
+    if (info.installed && info.usable !== false) {
+      return info.version ? `${label} ${info.version}` : label;
+    }
+    if (info.installed && info.usable === false) return tr('recordingAssets.not_usable');
+    return tr('recordingAssets.not_found');
+  }
+
+  function statusLine(asset) {
+    const resolved = statusInfo(asset);
+    if (!resolved) {
+      if (state.assetBusy.status) return h('span', { class: 'hint' }, tr('recordingAssets.status_loading'));
+      return h('span', { class: 'hint' }, tr('recordingAssets.status_unavailable_plain'));
+    }
+    const { info, sidecar } = resolved;
+    const ok = !!info.installed && info.usable !== false;
+    const pill = h('span', { class: `pill ${ok ? 'ok' : 'bad'}` }, statusPillText(asset, info));
+    const sourceKey = SOURCE_KEYS[String(info.source || '').toLowerCase()];
+    const pathText = info.path || info.dir || '';
+    return h(
+      'div',
+      { class: 'ctl' },
+      pill,
+      sidecar
+        ? sourceKey
+          ? h('span', { class: 'hint' }, tr(sourceKey))
+          : null
+        : h('span', { class: 'pill' }, tr('recordingAssets.source_bundled')),
+      pathText
+        ? h(
+            'span',
+            { class: 'mono', style: { flex: '1 1 100%', minWidth: '0', overflowWrap: 'anywhere' } },
+            String(pathText)
+          )
+        : null
+    );
+  }
+
+  function checkNode(asset) {
+    if (state.assetCheckError) {
+      return h('div', { class: 'hint' }, tr('recordingAssets.check_failed_var', { error: state.assetCheckError }));
+    }
+    const check = state.assetCheck && state.assetCheck[asset];
+    if (!check) return h('div', { class: 'hint' }, tr('recordingAssets.update_state_unchecked'));
+    if (check.error) {
+      return h('div', { class: 'hint' }, tr('recordingAssets.check_failed_var', { error: check.error }));
+    }
+    if (check.updateAvailable) {
+      return h(
+        'div',
+        { class: 'hint' },
+        tr('recordingAssets.update_available_var', { latest: check.latest || '?' })
+      );
+    }
+    const info = assetStatus(asset) || fallbackStatus(asset) || {};
+    const current = check.current || info.version || check.latest || '?';
+    return h('div', { class: 'hint' }, tr('recordingAssets.up_to_date_var', { current }));
+  }
+
+  function updateErrorNode(asset) {
+    if (!state.assetUpdateError) return null;
+    if (state.assetUpdateErrorAsset && state.assetUpdateErrorAsset !== asset) return null;
+    return h('div', { class: 'hint' }, tr('recordingAssets.update_failed_var', { error: state.assetUpdateError }));
+  }
+
+  function statusErrorNode() {
+    if (!state.assetStatusError) return null;
+    return h(
+      'div',
+      { class: 'hint' },
+      tr('recordingAssets.status_unavailable', { message: state.assetStatusError }),
+      ' ',
+      tr('recordingAssets.fallback_note')
+    );
+  }
+
+  function progressNode(asset) {
+    const progress = state.assetProgress;
+    if (!progress) return null;
+    if (progress.asset && progress.asset !== asset && progress.asset !== 'all') return null;
+    const step = progress.step ? trText(String(progress.step), progress) : tr('recordingAssets.update_in_progress', { asset });
+    const raw = Number(progress.progress);
+    const percent = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw * 100))) : null;
+    const text = percent === null ? step : tr('recordingAssets.progress_with_percent', { step, percent });
+    const lastLog = state.assetLog && state.assetLog.length ? state.assetLog[state.assetLog.length - 1] : '';
+    return h(
+      'div',
+      { class: 'hint' },
+      text,
+      lastLog ? ` · ${tr('recordingAssets.log_line', { message: lastLog })}` : ''
+    );
+  }
+
+  function button(label, attrs, onclick) {
+    return h('button', { class: 'btn', ...attrs, onclick }, label);
+  }
+
+  function updateButton(asset) {
+    const check = state.assetCheck && state.assetCheck[asset];
+    if (!check || !check.updateAvailable) return null;
+    if (state.assetBusy[asset]) {
+      return h('button', { class: 'btn primary', disabled: true }, tr('recordingAssets.updating'));
+    }
+    const info = assetStatus(asset) || fallbackStatus(asset) || {};
+    const current = check.current || info.version;
+    const latest = check.latest || '?';
+    const label = current
+      ? tr('recordingAssets.update_asset', { version: latest })
+      : tr('recordingAssets.install_asset', { version: latest });
+    return button(label, { class: 'btn primary' }, () => update(asset));
+  }
+
+  function assetControl(asset, extraButtons = []) {
+    const checking = !!state.assetBusy.check;
+    const busy = !!state.assetBusy[asset];
+    const refreshBtn = button(
+      state.assetBusy.status ? tr('recordingAssets.refreshing_status') : tr('recordingAssets.refresh_status'),
+      { disabled: !!state.assetBusy.status || checking || busy },
+      () => refreshStatus()
+    );
+    const checkBtn = button(
+      checking ? tr('recordingAssets.checking_updates') : tr('recordingAssets.check_updates'),
+      { disabled: checking || busy || state.assetBusy.status },
+      () => check(asset)
+    );
+    return h(
+      'div',
+      { class: 'ctl' },
+      statusLine(asset),
+      h('div', { class: 'ctl' }, refreshBtn, checkBtn, updateButton(asset), ...extraButtons),
+      checkNode(asset),
+      progressNode(asset),
+      updateErrorNode(asset),
+      statusErrorNode(),
+      h('div', { class: 'hint' }, tr('recordingAssets.managed_update_hint'))
+    );
+  }
+
+  async function browseFfmpeg() {
+    if (!api || typeof api.pickFile !== 'function') return;
+    const windows = state.env?.capabilities?.platform === 'win32';
+    const picked = await api.pickFile(windows ? 'ffmpeg.exe' : 'ffmpeg', windows ? [{ name: 'ffmpeg', extensions: ['exe'] }] : []);
+    if (!picked) return;
+    if (typeof save === 'function') await save({ ffmpegPath: picked });
+    if (typeof refreshEnv === 'function') await refreshEnv();
+    await refreshStatus({ silent: true });
+    rerender();
+  }
+
+  function hlaeUpdateCtl() {
+    return assetControl('hlae');
+  }
+
+  function ffmpegAssetCtl() {
+    return assetControl('ffmpeg', [
+      button(tr('recordingAssets.browse'), { class: 'btn' }, () => browseFfmpeg())
+    ]);
+  }
+
+  function povHookCtl() {
+    const pov = state.assets && state.assets.pov && typeof state.assets.pov === 'object' ? state.assets.pov : null;
+    if (!pov) {
+      if (state.assetBusy.status) return h('div', { class: 'ctl' }, h('span', { class: 'hint' }, tr('recordingAssets.status_loading')));
+      return h('div', { class: 'ctl' }, h('span', { class: 'pill' }, tr('recordingAssets.pov_unknown')));
+    }
+    const available = !!pov.available;
+    return h(
+      'div',
+      { class: 'ctl' },
+      h('span', { class: `pill ${available ? 'ok' : 'bad'}` }, tr(available ? 'recordingAssets.pov_available' : 'recordingAssets.pov_missing')),
+      pov.path
+        ? h('span', { class: 'mono', style: { flex: '1 1 100%', minWidth: '0', overflowWrap: 'anywhere' } }, String(pov.path))
+        : null
+    );
+  }
+
+  function handleAssetEvent(ev) {
+    if (!ev || typeof ev !== 'object') return;
+    if (ev.type === 'progress') {
+      state.assetProgress = ev;
+    } else if (ev.type === 'log') {
+      if (ev.message !== undefined && ev.message !== null && String(ev.message)) {
+        state.assetLog = [...(state.assetLog || []).slice(-4), String(ev.message)];
+      }
+    } else if (ev.type === 'status' || ev.type === 'result') {
+      if (ev.status) {
+        state.assets = ev.status;
+        state.assetStatusError = '';
+      }
+      if (ev.type === 'result') state.assetProgress = null;
+    } else if (ev.type === 'error') {
+      state.assetUpdateErrorAsset = ev.asset || '';
+      state.assetUpdateError = ev.message || '';
+      state.assetProgress = null;
+    }
+    rerender();
+  }
+
+  function handleHlaeUpdate(u) {
+    state.hlaeUpdate = u;
+    state.assetCheck = {
+      ...(state.assetCheck || {}),
+      hlae: { current: u.installed ?? null, latest: u.latest ?? null, updateAvailable: !!u.updateAvailable }
+    };
+    toast(tr('settings.pinned_hlae_var_is_available_install_it_in_settings_', { version: u.latest || '?' }), 'ok');
+    rerender();
+  }
+
+  async function refreshStatus({ silent = false } = {}) {
+    if (!api || typeof api.assetsStatus !== 'function') return null;
+    if (state.assetBusy.status) return state.assets;
+    state.assetBusy = { ...(state.assetBusy || {}), status: true };
+    if (!silent) rerender();
+    try {
+      const result = await api.assetsStatus();
+      state.assets = result;
+      state.assetStatusError = '';
+      return result;
+    } catch (error) {
+      state.assetStatusError = error.message || String(error);
+      return null;
+    } finally {
+      state.assetBusy = { ...(state.assetBusy || {}), status: false };
+      state.assetStatusTried = true;
+      rerender();
+    }
+  }
+
+  function maybeLoadAssetStatus() {
+    if (state.assetStatusTried || state.assetBusy?.status) return;
+    if (state.env?.capabilities?.recording === false) return;
+    if (!api || typeof api.assetsStatus !== 'function') return;
+    refreshStatus({ silent: true });
+  }
+
+  async function check(asset = 'all') {
+    if (!api || typeof api.assetsCheck !== 'function') return null;
+    if (state.assetBusy.check) return null;
+    state.assetBusy = { ...(state.assetBusy || {}), check: true };
+    state.assetCheckError = '';
+    rerender();
+    try {
+      const result = await api.assetsCheck({ asset });
+      state.assetCheck = { ...(state.assetCheck || {}), ...(result || {}) };
+      return result;
+    } catch (error) {
+      state.assetCheckError = error.message || String(error);
+      return null;
+    } finally {
+      state.assetBusy = { ...(state.assetBusy || {}), check: false };
+      rerender();
+    }
+  }
+
+  async function update(asset) {
+    if (!api) return null;
+    if (state.assetBusy[asset] || state.assetBusy.check) return null;
+    state.assetBusy = { ...(state.assetBusy || {}), [asset]: true };
+    state.assetUpdateError = '';
+    state.assetUpdateErrorAsset = '';
+    state.assetLog = [];
+    state.assetProgress = { asset, step: tr('recordingAssets.starting_update'), progress: 0 };
+    rerender();
+    try {
+      const result =
+        asset === 'hlae'
+          ? await api.hlaeUpdate()
+          : await api.assetsUpdate({ asset, force: false });
+      const version =
+        result?.version ||
+        result?.managed?.hlaeVersion ||
+        result?.managed?.ffmpegVersion ||
+        result?.status?.hlae?.version ||
+        result?.status?.ffmpeg?.version ||
+        result?.hlae?.version ||
+        result?.ffmpeg?.version ||
+        '';
+      const skipped = Array.isArray(result?.skipped) && result.skipped.includes(asset);
+      if (asset === 'hlae') {
+        toast(
+          skipped
+            ? tr('recordingAssets.hlae_up_to_date')
+            : version
+              ? tr('recordingAssets.hlae_updated_to_var', { version })
+              : tr('recordingAssets.hlae_updated'),
+          'ok'
+        );
+      } else {
+        toast(
+          skipped
+            ? tr('recordingAssets.ffmpeg_up_to_date')
+            : version
+              ? tr('recordingAssets.ffmpeg_updated_to_var', { version })
+              : tr('recordingAssets.ffmpeg_updated'),
+          'ok'
+        );
+      }
+      if (state.assetCheck && state.assetCheck[asset]) {
+        state.assetCheck = {
+          ...state.assetCheck,
+          [asset]: { ...state.assetCheck[asset], updateAvailable: false, current: version || state.assetCheck[asset].current }
+        };
+      }
+      if (typeof refreshEnv === 'function') await refreshEnv();
+      await refreshStatus({ silent: true });
+      return result;
+    } catch (error) {
+      state.assetUpdateErrorAsset = asset;
+      state.assetUpdateError = error.message || String(error);
+      toast(error.message || String(error), 'error');
+      return null;
+    } finally {
+      state.assetBusy = { ...(state.assetBusy || {}), [asset]: false };
+      state.assetProgress = null;
+      rerender();
+    }
+  }
+
+  if (typeof api !== 'undefined' && api) {
+    if (typeof api.onAssetsUpdate === 'function') api.onAssetsUpdate(handleAssetEvent);
+    if (typeof api.onHlaeUpdate === 'function') api.onHlaeUpdate(handleHlaeUpdate);
+  }
+
+  return {
+    ASSET_LABEL_KEYS,
+    SOURCE_KEYS,
+    assetStatus,
+    fallbackStatus,
+    statusInfo,
+    statusPillText,
+    statusLine,
+    checkNode,
+    progressNode,
+    hlaeUpdateCtl,
+    ffmpegAssetCtl,
+    povHookCtl,
+    handleAssetEvent,
+    handleHlaeUpdate,
+    refreshStatus,
+    maybeLoadAssetStatus,
+    check,
+    update,
+    browseFfmpeg
+  };
+})();
+
+function hlaeUpdateCtl() {
+  return RecordingAssets.hlaeUpdateCtl();
+}
+function ffmpegAssetCtl() {
+  return RecordingAssets.ffmpegAssetCtl();
+}
+function povHookCtl() {
+  return RecordingAssets.povHookCtl();
+}
+function maybeLoadAssetStatus() {
+  return RecordingAssets.maybeLoadAssetStatus();
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = RecordingAssets;

@@ -25,7 +25,7 @@ are included in the repository and, where applicable, in the built installer (`r
 ## FragLight fork (`fraglight-engine` sidecar)
 
 - **Component:** FragLight fork (`k0vaclanker/FragLight`) commit
-  `108215a66a490fdb848d67732d5eacdedc552f0a` (v0.28.0, headless recording sidecar
+  `12526347d4fc9c71725a3a9d3912dfcd71b94a3e` (v0.28.0, headless recording sidecar
   `fraglight-engine`, workspace member `sidecar`; forked from `BeanDx/FragLight` v0.28.0 commit
   `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`)
 - **Source:** https://github.com/k0vaclanker/FragLight (fork of
@@ -34,13 +34,44 @@ are included in the repository and, where applicable, in the built installer (`r
   `resources/recording-engine/LICENSE`; upstream copyright BeanDx, fork modifications by k0valik)
 - **Pin/build:** `vendor/fraglight/PIN.json` records the exact fork commit, sidecar crate/binary,
   targets and Rust toolchain (`1.100.1`). CI builds the sidecar from that pinned commit, stages
-  it into `build/recording-engine` with a manifest recording commit/size/SHA-256, and bundles it
-  as `resources/recording-engine/fraglight-engine.exe` (+ `manifest.json`, `LICENSE`). The
-  binary is not committed or downloaded at runtime.
-- **Notes:** DemoLab delegates highlight recording to this sidecar over stdio. The sidecar binary
-  is not committed to this repository; its pinned fork revision, build and SHA-256 are recorded
-  in the staging manifest when packaged. FragLight's inherited self-update/network behaviour is
-  not used; DemoLab supplies pinned HLAE/FFmpeg paths.
+  it into `build/recording-engine` with a manifest recording commit/size/SHA-256 and the patched
+  pov hook hashes, and bundles it as `resources/recording-engine/fraglight-engine.exe`
+  (+ `manifest.json`, `LICENSE`, `pov/`). The binary is not committed or downloaded at runtime.
+- **Notes:** DemoLab delegates highlight recording and explicit recording-asset management to this
+  sidecar over stdio. **Explicit asset update model (model A):** the sidecar owns explicit network
+  checks and pulls/updates of HLAE and FFmpeg (legitimate upstream `advancedfx/advancedfx` HLAE
+  releases and `FFmpeg-Builds/FFmpeg-Builds` archives, verified against upstream SHA-256 digests);
+  DemoLab shows status/update UI and keeps its own pinned bundled HLAE/FFmpeg archives
+  (`src/lib/hlae.js`, `vendor/ffmpeg/PIN.json`) as the offline/repair baseline and build input. No
+  background asset downloads are performed; checks/updates run only on explicit user action.
+  DemoLab passes `assetsDir: <userData>` so the sidecar-managed `<userData>/hlae` and
+  `<userData>/ffmpeg/bin/ffmpeg(.exe)` folders align with DemoLab's path resolution; updates write
+  only under that managed root (custom/settings overrides are inspection-only there), while
+  bundled `resources/hlae` and `resources/ffmpeg` remain the DemoLab fallback. FragLight's
+  inherited self-update/network behaviour is not used. FragLight `assets/PINS.json` pins the
+  FFmpeg-Builds release and patched hook hashes used by the sidecar.
+
+## Patched HLAE hook (`mirv_pov` / `res/pov`)
+
+- **Component:** `AfxHookSource2.dll` built from HLAE `v2.193.2`
+  (https://github.com/advancedfx/advancedfx/releases/tag/v2.193.2, MIT license) with the
+  `mirv_pov` commits of https://github.com/advancedfx/advancedfx/pull/1174 applied, plus
+  FragLight's `clipforge-parts.patch` (see `README.md` and `clipforge-parts.patch` copied from
+  FragLight `res/pov/`).
+- **Source:** `k0vaclanker/FragLight` `res/pov/` at the pinned commit in `vendor/fraglight/PIN.json`
+  (upstream HLAE copyright AdvancedFX; patch provenance documented in the copied README).
+- **License:** MIT / HLAE upstream license (see `LICENSE-HLAE.txt`, shipped as
+  `resources/recording-engine/pov/LICENSE-HLAE.txt`).
+- **Pin:** FragLight `assets/PINS.json` pins the patched hook SHA-256
+  (`3f4bbbefcfb429608bf4fcaebd1e890a0ceb3833c202faf425078567db0f9a10`, also copied from
+  FragLight `res/pov/README.md`), alongside the pinned HLAE/FFmpeg release metadata.
+- **Packaging:** `scripts/recording-engine.js` copies `res/pov/` (`AfxHookSource2.dll`,
+  `LICENSE-HLAE.txt`, optional `README.md`/`clipforge-parts.patch`) into
+  `build/recording-engine/pov/`, verifies the hook SHA-256 against `assets/PINS.json`, records
+  per-file size/SHA-256 plus the pinned digest in `manifest.json`, and verifies them before
+  packaging; electron-builder bundles it as `resources/recording-engine/pov/` next to
+  `fraglight-engine.exe`. It is used only for the `hud: "game"` ("As in game") mode; the user's
+  HLAE install is left untouched. No third-party download is performed for this hook.
 
 ## demoparser
 

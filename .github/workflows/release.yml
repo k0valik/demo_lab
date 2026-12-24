@@ -94,6 +94,11 @@ jobs:
       - name: Verify staged recording engine
         shell: bash
         run: node scripts/recording-engine.js --verify --platform win32
+      - name: Verify staged pov hook
+        shell: bash
+        run: |
+          test -s build/recording-engine/pov/AfxHookSource2.dll
+          test -s build/recording-engine/pov/LICENSE-HLAE.txt
       - name: Build Windows installer
         run: pnpm run dist
       - name: Create SHA256SUMS

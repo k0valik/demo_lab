@@ -1,14 +1,19 @@
 {
   "repository": "k0vaclanker/FragLight",
   "source": "https://github.com/k0vaclanker/FragLight",
-  "commit": "108215a66a490fdb848d67732d5eacdedc552f0a",
+  "commit": "12526347d4fc9c71725a3a9d3912dfcd71b94a3e",
   "version": "0.28.0",
   "license": "MIT",
   "crate": "fraglight-engine",
   "workspaceMember": "sidecar",
   "binary": "fraglight-engine",
   "protocol": 1,
-  "features": ["record", "autoStart", "pov-target"],
+  "features": [
+    "record",
+    "autoStart",
+    "pov-target",
+    "assets"
+  ],
   "rustToolchain": "1.100.1",
   "buildCommand": "cargo build --release -p fraglight-engine",
   "targets": {

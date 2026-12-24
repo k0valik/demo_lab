@@ -1,6 +1,6 @@
 // Minimal fake FragLight sidecar used by tests: newline-delimited JSON over stdio.
 // Usage: node fake-recording-engine.js [happy|error|cancelled-error|cancel|malformed|chunked|
-//   exit-on-hello|exit-on-record|exit-after-start|missing-file|start-error|stderr]
+//   exit-on-hello|exit-on-record|exit-after-start|missing-file|start-error|stderr|assets]
 const fs = require('fs');
 const path = require('path');
 
@@ -52,6 +52,70 @@ function partsFor(request) {
     fs.writeFileSync(path.join(raw, 'take.txt'), 'raw take');
   }
   return clips;
+}
+
+function fakeAssetStatus(params = {}) {
+  const assetsDir = params.assetsDir || '/userdata/cs2-demolab';
+  const managedHlae = path.join(assetsDir, 'hlae');
+  const managedFfmpeg = path.join(assetsDir, 'ffmpeg', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  const hlaeDir = params.hlaeDir || managedHlae;
+  const ffmpegPath = params.ffmpegPath || managedFfmpeg;
+  const hlaeSource = params.hlaeDir && path.resolve(params.hlaeDir) !== path.resolve(managedHlae) ? 'custom' : 'managed';
+  const ffmpegSource = params.ffmpegPath && path.resolve(params.ffmpegPath) !== path.resolve(managedFfmpeg) ? 'custom' : 'managed';
+  return {
+    assetsDir,
+    hlae: {
+      dir: hlaeDir,
+      path: path.join(hlaeDir, 'HLAE.exe'),
+      installed: true,
+      version: 'v2.193.2',
+      source: hlaeSource,
+      usable: true
+    },
+    ffmpeg: {
+      path: ffmpegPath,
+      installed: true,
+      version: 'N-130505-g065ec55e1d',
+      source: ffmpegSource,
+      usable: true
+    },
+    pov: { available: true, path: path.join(assetsDir, 'pov', 'AfxHookSource2.dll') }
+  };
+}
+
+function fakeAssetCheck(params = {}) {
+  const hlae = {
+    current: 'v2.193.1',
+    latest: 'v2.193.2',
+    updateAvailable: true,
+    url: 'https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip',
+    sha256: '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86',
+    size: 9137061,
+    verifiedBy: 'github_digest'
+  };
+  const ffmpeg = {
+    current: 'N-130504-g0000000',
+    latest: 'N-130505-g065ec55e1d',
+    updateAvailable: true,
+    url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared.zip',
+    sha256: '81085b0f9ab1bebfa9cb4431d81a3843213ceac813d132cb05ac94510ae26117',
+    size: 92959975,
+    verifiedBy: 'pinned_manifest'
+  };
+  const asset = params.asset || 'all';
+  const result = {};
+  if (asset === 'all' || asset === 'hlae') result.hlae = hlae;
+  if (asset === 'all' || asset === 'ffmpeg') result.ffmpeg = ffmpeg;
+  return result;
+}
+
+function parseEnvJson(name, fallback) {
+  if (!process.env[name]) return fallback;
+  try {
+    return JSON.parse(process.env[name]);
+  } catch {
+    return fallback;
+  }
 }
 
 function emitCancelled() {
@@ -142,11 +206,13 @@ function handleLine(line) {
       process.stdout.write('this is not json\n');
     }
     if (scenario === 'stderr' || process.env.FAKE_ENGINE_STDERR === '1') process.stderr.write('fake engine stderr line\n');
+    const features = ['record', 'autoStart', 'pov-target'];
+    if (process.env.FAKE_ENGINE_NO_ASSETS !== '1') features.push('assets');
     const result = {
       protocol: 1,
       engine: 'fraglight-sidecar',
       version: '0.28.0',
-      features: ['record', 'autoStart', 'pov-target']
+      features
     };
     if (scenario === 'chunked') {
       const text = `${JSON.stringify({ id, ok: true, result })}\n`;
@@ -168,6 +234,71 @@ function handleLine(line) {
   if (method === 'record.cancel') {
     ok(id, {});
     if (scenario === 'cancel') setTimeout(emitCancelled, 5);
+    return;
+  }
+  if (method === 'assets.status' || method === 'assets.check' || method === 'assets.update') {
+    if (process.env.FAKE_ENGINE_ASSET_DUMP) {
+      fs.mkdirSync(path.dirname(process.env.FAKE_ENGINE_ASSET_DUMP), { recursive: true });
+      fs.writeFileSync(process.env.FAKE_ENGINE_ASSET_DUMP, JSON.stringify({ method, params }));
+    }
+  }
+  if (method === 'assets.status') {
+    if (process.env.FAKE_ENGINE_ASSETS_FAIL === 'status') {
+      fail(id, 'assets_failed', 'status failed');
+      return;
+    }
+    const result = parseEnvJson('FAKE_ENGINE_ASSETS_STATUS', fakeAssetStatus(params));
+    ok(id, result);
+    return;
+  }
+  if (method === 'assets.check') {
+    if (process.env.FAKE_ENGINE_ASSETS_FAIL === 'check') {
+      fail(id, 'assets_failed', 'check failed');
+      return;
+    }
+    const result = parseEnvJson('FAKE_ENGINE_ASSETS_CHECK', fakeAssetCheck(params));
+    ok(id, result);
+    return;
+  }
+  if (method === 'assets.update') {
+    if (process.env.FAKE_ENGINE_ASSETS_FAIL === 'update') {
+      send({ event: 'assets.log', params: { asset: params.asset || 'all', message: 'update failed: fake update error' } });
+      fail(id, 'asset_update_failed', 'fake update error');
+      return;
+    }
+    const asset = params.asset || 'all';
+    send({
+      event: 'assets.log',
+      params: {
+        asset,
+        message: `updating asset(s): ${asset} (assetsDir=${params.assetsDir || '<default>'})`
+      }
+    });
+    send({
+      event: 'assets.progress',
+      params: { asset, step: 'download', done: 1, total: 4, progress: 0.25 }
+    });
+    send({
+      event: 'assets.progress',
+      params: { asset, step: 'verify', done: 2, total: 4, progress: 0.5 }
+    });
+    const status = fakeAssetStatus(params);
+    const requested = asset === 'all' ? ['hlae', 'ffmpeg'] : [asset];
+    const skip = process.env.FAKE_ENGINE_ASSETS_UPDATE_SKIP === '1';
+    const managed = {
+      hlaeDir: path.join(status.assetsDir, 'hlae'),
+      hlaePath: path.join(status.assetsDir, 'hlae', 'HLAE.exe'),
+      hlaeVersion: 'v2.193.2',
+      ffmpegPath: path.join(status.assetsDir, 'ffmpeg', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'),
+      ffmpegVersion: 'N-130505-g065ec55e1d'
+    };
+    const result = parseEnvJson('FAKE_ENGINE_ASSETS_UPDATE_RESULT', {
+      ...status,
+      updated: skip ? [] : requested,
+      skipped: skip ? requested : [],
+      managed
+    });
+    ok(id, result);
     return;
   }
   if (method === 'shutdown') {

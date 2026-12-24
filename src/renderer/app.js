@@ -968,6 +968,7 @@ document.addEventListener('keydown', e => {
 
 async function refreshEnv() {
   state.env = await api.env();
+  if (state.env?.assets) state.assets = state.env.assets;
   renderStatus();
 }
 
@@ -10346,70 +10347,6 @@ function select(value, options, onchange, opts = {}) {
   return build(value);
 }
 
-// ---------- HLAE updates ----------
-state.hlaeUpdate = null; // { installed, latest, updateAvailable, ... } once checked
-
-function hlaeUpdateCtl() {
-  const u = state.hlaeUpdate;
-  const status = h(
-    'span',
-    { class: 'hint' },
-    !u
-      ? 'Not checked yet'
-      : u.updateAvailable
-        ? `Pinned HLAE ${u.latest} is available (${new Date(u.published).toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })})`
-        : `Installed (pinned release is HLAE ${u.latest})`
-  );
-  const checkBtn = h(
-    'button',
-    {
-      class: 'btn',
-      onclick: async () => {
-        status.textContent = trText('Checking…');
-        try {
-          state.hlaeUpdate = await api.hlaeCheck();
-        } catch (e) {
-          status.textContent = '✗ ' + trText(e.message);
-          return;
-        }
-        renderSettings();
-      }
-    },
-    'Check installed version'
-  );
-  const updateBtn = u?.updateAvailable
-    ? h(
-        'button',
-        {
-          class: 'btn primary',
-          onclick: async e => {
-            const btn = e.currentTarget;
-            btn.disabled = true;
-            status.textContent = trText(`Installing bundled HLAE ${u.latest}…`);
-            try {
-              const r = await api.hlaeUpdate();
-              toast(`HLAE updated to ${r.version}`, 'ok');
-              state.hlaeUpdate = { ...u, installed: r.version, updateAvailable: false };
-              await refreshEnv();
-              renderSettings();
-            } catch (err) {
-              status.textContent = '✗ ' + trText(err.message);
-              btn.disabled = false;
-            }
-          }
-        },
-        `${u.installed ? 'Update to' : 'Install'} HLAE ${u.latest}`
-      )
-    : null;
-  return h('div', { class: 'ctl' }, checkBtn, updateBtn, status);
-}
-
-api.onHlaeUpdate(u => {
-  state.hlaeUpdate = u;
-  toast(`Pinned HLAE ${u.latest} is available — install it in Settings → Recording.`, 'ok');
-  if (state.view === 'settings') renderSettings();
-});
-
 // Theme gallery (DemoLab, teams, maps) plus a custom theme. Previews use the same pictures as the
 // backdrop; a map theme also offers the other screenshots CS2 has of that map.
 const PATTERN_NAMES = [
@@ -10668,6 +10605,7 @@ function renderSettings() {
     e = state.env;
   const cap = e.capabilities || {};
   const sep = cap.platform === 'win32' ? '\\' : '/';
+  if (typeof maybeLoadAssetStatus === 'function') maybeLoadAssetStatus();
 
   const systemLang = I18n.resolveLanguage('', state.i18n?.systemLocale);
   const languageCard = h(
@@ -10725,6 +10663,7 @@ function renderSettings() {
             'HLAE must match your CS2 version. After a CS2 update, recording can fail until HLAE is updated.'
           ),
           row('HLAE updates', hlaeUpdateCtl()),
+          row(trKey('recordingAssets.pov_row_label'), povHookCtl(), trKey('recordingAssets.pov_row_hint')),
           row(
             'Resolution',
             select(
@@ -10968,32 +10907,7 @@ function renderSettings() {
             "Keeps HLAE's separate video and audio files in a _raw folder."
           )
         : null,
-      row(
-        'ffmpeg',
-        h(
-          'div',
-          { class: 'ctl' },
-          h('span', { class: 'mono', style: { flex: 1 } }, e.ffmpeg || 'not found'),
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: async () => {
-                const p = await api.pickFile(
-                  cap.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg',
-                  cap.platform === 'win32' ? [{ name: 'ffmpeg', extensions: ['exe'] }] : []
-                );
-                if (p) {
-                  await save({ ffmpegPath: p });
-                  await refreshEnv();
-                  renderSettings();
-                }
-              }
-            },
-            'Browse'
-          )
-        )
-      )
+      row('ffmpeg', ffmpegAssetCtl())
     ),
 
     h(

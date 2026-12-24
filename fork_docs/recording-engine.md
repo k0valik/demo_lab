@@ -1,8 +1,8 @@
 # Recording engine handoff (FragLight fork sidecar)
 
-Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI implemented (2026-12-24); 4C/4D and Watch/Practice/training lifecycle migration pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
+Status: **slices 1, 2, 3A, 3B, 4A, 4B and 5 sidecar packaging/CI + explicit asset status/update UI/IPC + patched `res/pov` hook packaging implemented (2026-12-24); pinned fork `12526347` includes Slice 4C + the sidecar asset manager; 4D Windows/HLAE runtime validation and Watch/Practice/training lifecycle migration pending.** See ADR-0020. This document is the contract between Electron (`demo_lab`) and the headless sidecar in the `k0vaclanker/FragLight` fork.
 
-Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings) and `db9b2f3`/`461323c`/`108215a` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata) and Slice 5 packaging/CI pinned to fork commit `108215a66a490fdb848d67732d5eacdedc552f0a` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
+Implemented in the fork (`k0vaclanker/FragLight` main): `38e333a` (sidecar crate + core bridge), `5de6bdd` (parity follow-up: `fixDemo:false`, per-demo spec-lock load, POV lock re-issue), `19da4b1` (Slice 3B per-clip preset effects/whitelist/warnings), `db9b2f3`/`461323c`/`108215a`/`48d8fb7` (Slice 4B camera parser/planner, `mirv_campath` insert mapping, core FOV restore/`rec_mult`, Slice 4C forward-only pass planner) and `b6aedf4`/`1252634` (Slice 5 explicit asset management protocol/updater + merge of Slice 4C). Implemented in DemoLab: `7b85545` (client/orchestrator/queue handoff), `8f16b29` (preset model + request plumbing), `3fd1401` (recording director UI/IPC), `23f40be` (request-metadata enrichment: victim slots, roster, hits, shot ticks, round tail metadata), `74277a1`/`51f9e82` (Slice 4A camera presets, director camera editor, anchor extraction, camera metadata) and Slice 5 packaging/CI + explicit asset status/update UI/IPC pinned to fork commit `12526347d4fc9c71725a3a9d3912dfcd71b94a3e` (see [Sidecar packaging and CI](#sidecar-packaging-and-ci-slice-5-implemented)).
 
 ## Goals
 
@@ -39,7 +39,8 @@ HLAE.exe → CS2.exe + ffmpeg  (recording + post effects/assembly)
 | --- | --- |
 | Candidate detection/scoring/review, queue construction, clip timing/preflight | DemoLab |
 | DemoLab settings, localization, output folder, library metadata, sharing | DemoLab |
-| Pinned HLAE/FFmpeg downloads, install/update checks, path discovery | DemoLab |
+| Explicit asset update model A: HLAE/FFmpeg pulling/updating (legitimate upstream builds, SHA-256 verified) | FragLight sidecar (`assets.status` / `assets.check` / `assets.update`) |
+| Bundled pinned HLAE/FFmpeg offline/repair baseline, build/vendor pins, asset status/update UI & path resolution | DemoLab |
 | Output file naming, target-MB fit encode, thumbnail, clip library entry | DemoLab |
 | Recording job/preset schema + lifecycle | Shared contract (below) |
 | HLAE/CS2 launch + lifecycle during recording, demo-path prep for `playdemo` | Sidecar |
@@ -55,10 +56,28 @@ Transport: newline-delimited JSON objects (UTF-8), one object per line, over the
 
 ```json
 {"id":1,"method":"hello","params":{}}
-{"id":1,"ok":true,"result":{"protocol":1,"engine":"fraglight-sidecar","version":"0.28.0","features":["record","autoStart","pov-target"]}}
+{"id":1,"ok":true,"result":{"protocol":1,"engine":"fraglight-sidecar","version":"0.28.0","features":["record","autoStart","pov-target","assets"]}}
 ```
 
-`capabilities`/`hello` also reports optional feature flags so DemoLab can version the UI (`record`, `autoStart`, `pov-target`, later `presets.camera`, `effects.*`).
+`capabilities`/`hello` also reports optional feature flags so DemoLab can version the UI (`record`, `autoStart`, `pov-target`, `assets`, later `presets.camera`, `effects.*`).
+
+### Explicit recording assets (Slice 5, model A)
+
+The sidecar owns pulling/updating HLAE and FFmpeg binaries (because it owns recording); DemoLab owns verification/status UI and keeps its pinned bundled binaries/build logic as the offline/repair baseline. Sidecar default managed root is `%LOCALAPPDATA%/clipforge`; DemoLab passes `assetsDir: app.getPath('userData')` so managed folders align with `<userData>/hlae` and `<userData>/ffmpeg`. Checks/updates are explicit user actions (no background asset downloads).
+
+```json
+{"id":3,"method":"assets.status","params":{"assetsDir":"/userData","hlaeDir":"/userData/hlae","ffmpegPath":"/userData/ffmpeg/bin/ffmpeg.exe"}}
+{"id":3,"ok":true,"result":{"assetsDir":"/userData","hlae":{"dir":"/userData/hlae","path":"/userData/hlae/HLAE.exe","installed":true,"version":"v2.193.2","source":"managed","usable":true},"ffmpeg":{"path":"/userData/ffmpeg/bin/ffmpeg.exe","installed":true,"version":"N-130505-g065ec55e1d","source":"managed","usable":true},"pov":{"available":true,"path":".../resources/recording-engine/pov/AfxHookSource2.dll"}}}
+```
+
+- `assets.status` params `{ assetsDir?, hlaeDir?, ffmpegPath? }` is local-only (no network). The result is `{ assetsDir, hlae: { dir, path, installed, version, source, usable }, ffmpeg: { path, installed, version, source, usable }, pov: { available, path } }`. Managed layout is `<assetsDir>/hlae` (`HLAE.exe`, `x64/AfxHookSource2.dll`, `clipforge_version.txt`, optional `ffmpeg/`) and `<assetsDir>/ffmpeg` (FFmpeg-Builds layout `bin/ffmpeg.exe` + DLLs + `LICENSE.txt`, plus `clipforge_version.txt`; legacy flattened `<root>/ffmpeg/ffmpeg.exe` is still detected). `source` is `managed`/`custom`/`unknown`; `installed` means the executable exists, `usable` means its required files (HLAE hook/FFmpeg executable) are present. `pov` is the patched hook next to the sidecar executable (`pov/AfxHookSource2.dll`) or dev `res/pov`; its SHA-256 `3f4bbbef...` is pinned in FragLight `assets/PINS.json` and never downloaded.
+- `assets.check` params `{ asset?: "hlae"|"ffmpeg"|"all", assetsDir?, hlaeDir?, ffmpegPath? }` performs an explicit check and returns per-requested-key `{ current, latest, updateAvailable, url, sha256, size, verifiedBy, error }` (`all` has both, a single asset has only that key). HLAE queries the official `advancedfx/advancedfx` latest release (GitHub asset digest or `assets/PINS.json` checksum; no verifiable digest disables update with `error`); FFmpeg compares local metadata against the pinned `assets/PINS.json` FFmpeg-Builds manifest without network. Per-asset failures are returned in the entry's `error` field rather than failing the whole check.
+- `assets.update` params `{ asset?: "hlae"|"ffmpeg"|"all", assetsDir?, hlaeDir?, ffmpegPath?, force? }` performs an explicit update. It **writes only under the managed root** (`<assetsDir>/hlae`, `<assetsDir>/ffmpeg`); `hlaeDir`/`ffmpegPath` are inspection overrides carried into the returned status and never overwritten. It emits `assets.log` `{ asset, message }` and `assets.progress` `{ asset, step, done, total, progress }` events before responding; success returns flattened `{ assetsDir, hlae, ffmpeg, pov, updated: [...], skipped: [...], managed: { hlaeDir, hlaePath, hlaeVersion, ffmpegPath, ffmpegVersion } }`; errors use `asset_update_failed` or `invalid_request`.
+- The sidecar accepts only legitimate upstream HLAE (`advancedfx/advancedfx`) and FFmpeg (`FFmpeg-Builds/FFmpeg-Builds`) builds with digest verification; the patched `res/pov` hook is never downloaded from third parties (packaged with the sidecar). DemoLab's pinned HLAE/FFmpeg vendor/build logic remains the offline/repair baseline.
+- DemoLab adapter: `RecordingEngineClient` exposes `assetsStatus`/`assetsCheck`/`assetsUpdate` and routes `assets.progress`/`assets.log` to asset listeners/log, never record listeners. `src/lib/recordingAssets.js` spawns a short-lived sidecar per operation via `resolveEnginePathInfo` (clear errors `SIDECAR_MISSING`/`ASSETS_UNSUPPORTED`); `src/lib/recordingAssetBridge.js` wires IPC/events and the legacy `hlae:check`/`hlae:update` fallback to DemoLab's bundled pinned HLAE baseline when the sidecar is unavailable or lacks the `assets` feature.
+- DemoLab IPC/preload: `assets:status`, `assets:check`, `assets:update`, event `assets:update` (`api.assetsStatus`, `api.assetsCheck`, `api.assetsUpdate`, `api.onAssetsUpdate`); legacy `hlae:check`, `hlae:update`, `hlae:update-available` (`api.hlaeCheck`, `api.hlaeUpdate`, `api.onHlaeUpdate`) stay compatible and delegate to the sidecar chain. Updates are refused while a recording is active or CS2 is running; after an update DemoLab re-resolves `ffmpeg`/`hlae` paths, refreshes status/encoder and emits the new status. `hlae:check`/`hlae:update` expose sidecar `verifiedBy`/`error`/`size` fields alongside the legacy compatibility fields.
+- Path resolution: explicit settings overrides (`settings.hlae.path`, `settings.ffmpegPath`) still win; then sidecar-managed `<userData>/hlae` and `<userData>/ffmpeg/bin/ffmpeg(.exe)` (plus legacy flattened `<userData>/ffmpeg/ffmpeg.exe`) when present/usable; then bundled `resources/hlae` / `resources/ffmpeg`, dev `build/`/`tools/` and PATH fallbacks. Resolved paths are passed to sidecar recording requests and used for finalization/thumbnails.
+- Settings → Recording/Output UI (EN/HU in `src/locales/en-hu.json` `recordingAssets` group, `src/renderer/recording-assets.js`): HLAE and FFmpeg status (installed/version/path/source/usable, including custom-path source), explicit check/update buttons, per-asset check error display, loading/progress/log/error states, skipped/already-up-to-date feedback, managed-folder update hint, FFmpeg Browse override, update controls wired to the sidecar chain with bundled fallback, and patched `res/pov` hook availability/path status.
 
 ### Record start
 
@@ -168,7 +187,7 @@ Terminal event is exactly one of `record.done`, `record.error`, `record.cancelle
 - **Shot shake:** `clip.shotTicks[]` is derived from `events.shots` tuples `[tick, round, steamid, ...]` filtered to the highlighted player and clip window, sorted and unique, as absolute demo ticks (the sidecar filters to the clip window again).
 - **Round tail (`voiceTail`) metadata:** `endsRound` is true when the clip end reaches the round end (`endTick >= round.endTick`); `respawn` is the next round's `round_start` tick (`round.nextStartTick` / next round `startTick`), matching FragLight's `respawn` semantics; `nextStart` is the next round's `freezeEndTick` (the sidecar clamps the tail to stop before the next round goes live). `respawn` is sent only when a next-round start tick exists (`round.nextStartTick` or the next round's `startTick`), and `nextStart` only when the next round's `freezeEndTick` is present; on the last round or missing round/next-round facts they are omitted, never invented, so the sidecar warns and skips the reaction tail. DemoLab does not send `tailSecs` (sidecar default 4 s, clamped 1–12).
 - **Account/team numeric types:** the sidecar expects numeric JSON integers for `player.accountId`/`roster[].accountId` and `roster[].team`; DemoLab converts its decimal identity strings to integers and omits invalid values. (A string `accountId` would fail sidecar deserialization.)
-- **Node helper:** DemoLab does not ship or configure the FragLight `node.path`/`parserDir` helper (no extra downloads/deps), so `node` is omitted. Clips requesting `hud: "match"` or `keys` warn and fall back/disable keys in the sidecar; `hud: "game"` needs the patched `res/pov` hook next to the sidecar and otherwise warns/falls back to `full`.
+- **Node helper:** DemoLab does not ship or configure the FragLight `node.path`/`parserDir` helper (no extra downloads/deps), so `node` is omitted. Clips requesting `hud: "match"` or `keys` warn and fall back/disable keys in the sidecar; `hud: "game"` uses the patched `res/pov` hook packaged under `resources/recording-engine/pov/` next to the sidecar and otherwise warns/falls back to `full`.
 
 ### Camera preset fields and optional `clip.cameraAnchors` (Slice 4A)
 
@@ -223,7 +242,7 @@ The full chain works end-to-end: Recording director UI selection -> Highlight st
 | `xray` | `clip.fx.xray` | Ready. |
 | `hud`: `full` / `killfeed` | `clip.fx.hud` (`cl_draw_only_deathnotices`) | Ready. |
 | `hud: match` | `clip.fx.hud` + `scripts/hud.cjs` frames | Degrades with warning to `full` HUD because DemoLab does not pass a Node/parser helper; functional once a helper is packaged/configured. |
-| `hud: game` | `clip.fx.hud` + patched `mirv_pov` hook | Degrades with warning to `full` HUD unless the sidecar ships the pinned `res/pov`/`pov/AfxHookSource2.dll` hook. |
+| `hud: game` | `clip.fx.hud` + patched `mirv_pov` hook | Ready statically: pinned patched `res/pov` hook is staged into `resources/recording-engine/pov/` and verified in the staging manifest; degrades with warning to `full` HUD if the hook is missing/mismatched (Windows runtime validation pending). |
 | `keys` | `clip.fx.keys` + `scripts/hud.cjs` frames | Same Node/parser helper prerequisite as `hud: match`; otherwise warns and disables keys. |
 | `camVictim` | `clip.cine` from `clip.kills[]` | Ready: `victimSlot` preferred (resolved per round); display-name fallback remains for missing/unknown victims (sidecar warns). |
 | `replayMark` | `clip.fx.replayMark` overlay on replay segment | Ready when `camVictim` produced a replay; no effect alone. |
@@ -315,7 +334,7 @@ Deliverables (in this repo):
 - Forward-only pass planner for second angles/overlapping takes; store resolved preset/camera plan in request/result and clip metadata.
 - Runtime Windows/HLAE validation checklist; fallback to `pov-only` when anchor/camera data unavailable.
 
-### Slice 5 — Sidecar packaging/CI (implemented) and remaining HLAE lifecycle migration (follow-up)
+### Slice 5 — Sidecar packaging/CI, explicit asset status/update UI/IPC + pov hook (implemented) and remaining HLAE lifecycle migration (follow-up)
 
 - [x] Final packaging/CI for the sidecar binary: pinned fork revision/toolchain in `vendor/fraglight/PIN.json`, local/CI staging script with SHA-256 manifest, electron-builder `extraResources` (`resources/recording-engine/fraglight-engine.exe`), release workflow build step and dedicated sidecar CI workflow; licence notices updated. No runtime download.
 - [ ] Migrate Watch/Practice/scenario/training sessions to the sidecar (or shared engine module) so only one process owns HLAE/CS2; retire `hlae.js` session driver except install/version helpers. This is a separate follow-up, not part of the packaging slice.
@@ -323,7 +342,7 @@ Deliverables (in this repo):
 ## Sidecar packaging and CI (Slice 5 implemented)
 
 - **Pin (`vendor/fraglight/PIN.json`):** repository `k0vaclanker/FragLight`, exact commit
-  `108215a66a490fdb848d67732d5eacdedc552f0a`, version `0.28.0`, crate/binary `fraglight-engine`
+  `12526347d4fc9c71725a3a9d3912dfcd71b94a3e`, version `0.28.0`, crate/binary `fraglight-engine`
   (workspace member `sidecar`, protocol `1`, features `record`/`autoStart`/`pov-target`), MIT,
   Rust toolchain `1.100.1`, build command `cargo build --release -p fraglight-engine`, Windows x64
   target `target/release/fraglight-engine.exe` and optional Linux target
@@ -339,11 +358,21 @@ Deliverables (in this repo):
   Missing checkout/build/binary or a mismatched revision fails with a clear error.
 - **Packaging (`package.json` / `scripts/dist.js`):** Windows and Linux `extraResources` map
   `build/recording-engine` → `resources/recording-engine` (`fraglight-engine.exe`/`fraglight-engine`,
-  `manifest.json`, `LICENSE`), matching `resolveEnginePathInfo`'s packaged path
-  `resources/recording-engine/fraglight-engine(.exe)`. `scripts/dist.js` runs
-  `ensureStagedRecordingEngine` before electron-builder: Windows packaging fails clearly when the
-  sidecar is missing, while Linux stays optional (recording capability is Windows-only) and keeps
-  the resource directory present.
+  `manifest.json`, `LICENSE`, `pov/**`), matching `resolveEnginePathInfo`'s packaged path
+  `resources/recording-engine/fraglight-engine(.exe)` and the sidecar's `pov/` lookup next to its
+  exe. `scripts/dist.js` runs `ensureStagedRecordingEngine` before electron-builder: Windows
+  packaging fails clearly when the sidecar is missing, while Linux stays optional (recording
+  capability is Windows-only) and keeps the resource directory present.
+- **Patched `res/pov` hook staging:** `scripts/recording-engine.js` copies the pinned FragLight
+  checkout's `res/pov/` (`AfxHookSource2.dll`, `LICENSE-HLAE.txt`, plus `README.md` and
+  `clipforge-parts.patch` when present) into `build/recording-engine/pov/`, verifies the hook
+  SHA-256 against FragLight `assets/PINS.json` (`3f4bbbef...`), records per-file size/SHA-256 plus
+  the hook digest and `pinnedSha256` in `manifest.json`, and verifies presence/checksums in
+  `--verify`. Both workflows run an explicit staged pov presence check after `--verify`; the
+  sidecar workflow smoke test also asserts `hello.features` includes `assets`. DemoLab keeps its
+  pinned HLAE/FFmpeg vendor/build logic (`src/lib/hlae.js`, `vendor/ffmpeg/PIN.json`,
+  `scripts/ffmpeg-vendor.js`, `scripts/hlae-vendor.js`, `scripts/dist.js`) as the bundled offline
+  baseline; the sidecar's explicit asset manager is the update path.
 - **CI workflows:** `.github/workflows/recording-engine.yml` builds the pinned fork sidecar on
   `windows-latest` for relevant path changes/`workflow_dispatch` (Rust `1.100.1`,
   `Swatinem/rust-cache`, stage/verify, `hello`/`shutdown` stdio smoke test, staged artifact) without
@@ -352,27 +381,32 @@ Deliverables (in this repo):
   stages/verifies `build/recording-engine` and only then runs `pnpm run dist`; existing OIDC
   attestation/publication steps are unchanged. `pnpm run check` covers the new packaging tests.
 - **Remaining prerequisites/risks:**
-  - `hud: "game"` still needs the patched `mirv_pov` HLAE hook (`res/pov/AfxHookSource2.dll` with
-    its upstream `LICENSE-HLAE.txt`, built from HLAE `v2.193.2` + `advancedfx#1174`); package it
-    under `resources/recording-engine/pov/` (the sidecar checks `pov/` next to its exe), pin its
-    hash/modified build, and document the patch provenance. Not shipped yet, so the sidecar warns
-    and falls back to `full` HUD.
-  - `hud: "match"` and `keys` need the optional Node/parser helper (`node.path`/`parserDir`,
+  - `hud: "game"` now has the patched `mirv_pov` HLAE hook (`res/pov/AfxHookSource2.dll` +
+    `LICENSE-HLAE.txt` + README/patch provenance from HLAE `v2.193.2` + `advancedfx#1174` +
+    `clipforge-parts.patch`) staged and packaged under `resources/recording-engine/pov/` with
+    manifest SHA-256 verification; runtime Windows CS2 validation of the game HUD hook is still
+    deferred (ADR-0017). If the hook is missing/mismatched, the sidecar warns and falls back to
+    `full` HUD.
+  - `hud: "match"` and `keys` still need the optional Node/parser helper (`node.path`/`parserDir`,
     `scripts/hud.cjs` + parser); not bundled/configured, so those options warn/fall back or disable
     keys. No runtime download is added for it.
+  - The FragLight pin (`vendor/fraglight/PIN.json`) now points at `12526347d4fc9c71725a3a9d3912dfcd71b94a3e`
+    (sidecar `assets` protocol/manager + Slice 4C + patched `res/pov` hook pinned in `assets/PINS.json`).
+    Future fork bumps follow the same PIN bump + re-stage/re-verify flow.
   - HLAE/CS2 injection with `-insecure` is the expected recording setup and not a blocker; never
     join VAC-protected servers with the injected session.
-  - Slice 4C forward-only pass planner and Slice 4D Windows/HLAE runtime validation remain pending.
-    If 4C lands on fork main, bump `vendor/fraglight/PIN.json` commit and rebuild/re-stage; the
-    built binary SHA-256 is recorded per build in the staging manifest (there is no committed
-    binary hash; reproducibility relies on pinned commit/toolchain/lockfile and runner provenance).
+  - Slice 4C forward-only pass planner is included in the pinned fork commit `1252634`; Slice 4D
+    Windows/HLAE runtime validation remains pending. The built binary SHA-256 is recorded per build
+    in the staging manifest (there is no committed binary hash; reproducibility relies on pinned
+    commit/toolchain/lockfile and runner provenance).
 
 ## Open questions / validation
 
 - Sidecar packaging strategy is resolved by Slice 5: DemoLab CI checks out the pinned fork source,
   builds it with the pinned Rust toolchain and stages the binary; no runtime download.
-- Custom HLAE hook build: still decide whether/when to ship the patched `res/pov` hook for
-  `hud: "game"` (upstream pinned HLAE `v2.193.2` covers POV-only/effects/camera paths).
+- Custom HLAE hook build: resolved for Slice 5 — ship the pinned patched `res/pov` hook (HLAE
+  `v2.193.2` + `advancedfx#1174` + `clipforge-parts.patch`) under
+  `resources/recording-engine/pov/` for `hud: "game"`; runtime validation remains deferred.
 - Exact fixed capture fps mapping: FragLight's blur/slow-mo recording multiplier vs DemoLab's fixed fps; parity slice disables multiplier until post effects are enabled.
 - How to treat `keepRaw` and raw-take metadata in library/DaVinci manifest.
 - `fix-demo.cjs`/HUD Node helper packaging: sidecar parity sets `fixDemo:false` so it never modifies original demos or requires Node; HUD/keys/fix-demo features need the helper packaged when exposed.

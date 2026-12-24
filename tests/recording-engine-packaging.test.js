@@ -10,11 +10,15 @@ const {
   resolveForkDir,
   resolveStageDir,
   verifyForkCheckout,
+  resolvePovSource,
   stageRecordingEngine,
   verifyStagedRecordingEngine,
   ensureStagedRecordingEngine,
   parseCli,
-  sha256
+  sha256,
+  POV_DIR_NAME,
+  POV_REQUIRED_FILES,
+  PINS_RELATIVE_PATH
 } = require('../scripts/recording-engine');
 const { resolveEnginePath } = require('../src/lib/recordingEngine');
 
@@ -34,6 +38,25 @@ function writeForkBinary(forkDir, platform = 'win32', content = 'fake sidecar bi
   return file;
 }
 
+function writeForkPov(
+  forkDir,
+  { hook = 'fake afx hook dll', license = 'HLAE MIT license', readme = '# pov hook', patch = 'patch diff', pins = true } = {}
+) {
+  const dir = path.join(forkDir, 'res', POV_DIR_NAME);
+  fs.mkdirSync(dir, { recursive: true });
+  if (hook !== null) fs.writeFileSync(path.join(dir, 'AfxHookSource2.dll'), hook);
+  if (license !== null) fs.writeFileSync(path.join(dir, 'LICENSE-HLAE.txt'), license);
+  if (readme !== null) fs.writeFileSync(path.join(dir, 'README.md'), readme);
+  if (patch !== null) fs.writeFileSync(path.join(dir, 'clipforge-parts.patch'), patch);
+  if (pins !== false) {
+    const pinsPath = path.join(forkDir, PINS_RELATIVE_PATH);
+    fs.mkdirSync(path.dirname(pinsPath), { recursive: true });
+    const hash = hook !== null ? require('node:crypto').createHash('sha256').update(hook).digest('hex') : '0'.repeat(64);
+    fs.writeFileSync(pinsPath, JSON.stringify({ schema: 1, pov: { sha256: hash } }, null, 2));
+  }
+  return dir;
+}
+
 function gitStub(commit = PIN.commit) {
   const calls = [];
   const runGit = args => {
@@ -44,11 +67,33 @@ function gitStub(commit = PIN.commit) {
   return runGit;
 }
 
+test('pov hook source requires AfxHookSource2.dll and LICENSE-HLAE.txt from the pinned checkout', () => {
+  const temp = tempDir('demolab-fraglight-pov-');
+  try {
+    const forkDir = path.join(temp, 'FragLight');
+    fs.mkdirSync(forkDir, { recursive: true });
+    assert.throws(() => resolvePovSource({ forkDir }), /patched pov hook directory not found/);
+    writeForkPov(forkDir, { license: null });
+    assert.throws(() => resolvePovSource({ forkDir }), /LICENSE-HLAE\.txt/);
+    writeForkPov(forkDir);
+    assert.deepEqual(resolvePovSource({ forkDir }).names.sort(), [
+      'AfxHookSource2.dll',
+      'LICENSE-HLAE.txt',
+      'README.md',
+      'clipforge-parts.patch'
+    ]);
+    assert(POV_REQUIRED_FILES.includes('AfxHookSource2.dll'));
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test('FragLight pin records exact fork revision, sidecar crate/binary, targets and build metadata', () => {
   assert.doesNotThrow(() => verifyPin(PIN));
   assert.equal(PIN.repository, 'k0vaclanker/FragLight');
   assert.equal(PIN.source, 'https://github.com/k0vaclanker/FragLight');
   assert.match(PIN.commit, /^[0-9a-f]{40}$/);
+  assert.equal(PIN.commit, '12526347d4fc9c71725a3a9d3912dfcd71b94a3e');
   assert.equal(PIN.version, '0.28.0');
   assert.equal(PIN.crate, 'fraglight-engine');
   assert.equal(PIN.workspaceMember, 'sidecar');
@@ -56,7 +101,7 @@ test('FragLight pin records exact fork revision, sidecar crate/binary, targets a
   assert.equal(PIN.license, 'MIT');
   assert.equal(PIN.rustToolchain, '1.100.1');
   assert.equal(PIN.buildCommand, 'cargo build --release -p fraglight-engine');
-  assert.deepEqual(PIN.features, ['record', 'autoStart', 'pov-target']);
+  assert.deepEqual(PIN.features, ['record', 'autoStart', 'pov-target', 'assets']);
   assert.equal(PIN.targets.win32.arch, 'x64');
   assert.equal(PIN.targets.win32.triple, 'x86_64-pc-windows-msvc');
   assert.equal(PIN.targets.win32.artifact, 'target/release/fraglight-engine.exe');
@@ -110,6 +155,7 @@ test('stageRecordingEngine copies the pinned binary/license and verifyStagedReco
     const stageDir = path.join(repoRoot, 'build', 'recording-engine');
     createLicense(repoRoot);
     const source = writeForkBinary(forkDir, 'win32', 'fake sidecar binary');
+    writeForkPov(forkDir);
     const runGit = gitStub();
     const logs = [];
     const staged = stageRecordingEngine({
@@ -133,21 +179,50 @@ test('stageRecordingEngine copies the pinned binary/license and verifyStagedReco
     assert.equal(staged.sha256, sha256(source));
     assert.equal(fs.readFileSync(staged.path, 'utf8'), 'fake sidecar binary');
     assert(fs.existsSync(path.join(stageDir, 'LICENSE')));
+    const povDir = path.join(stageDir, POV_DIR_NAME);
+    assert.deepEqual(fs.readdirSync(povDir).sort(), [
+      'AfxHookSource2.dll',
+      'LICENSE-HLAE.txt',
+      'README.md',
+      'clipforge-parts.patch'
+    ]);
+    assert.equal(fs.readFileSync(path.join(povDir, 'AfxHookSource2.dll'), 'utf8'), 'fake afx hook dll');
+    assert.equal(staged.povDir, povDir);
     const manifest = JSON.parse(fs.readFileSync(path.join(stageDir, 'manifest.json'), 'utf8'));
     assert.equal(manifest.commit, PIN.commit);
     assert.equal(manifest.rustToolchain, PIN.rustToolchain);
     assert.equal(manifest.sha256, staged.sha256);
+    assert.equal(manifest.pov.dir, POV_DIR_NAME);
+    assert.equal(manifest.pov.hook, `${POV_DIR_NAME}/AfxHookSource2.dll`);
+    assert.equal(manifest.pov.sha256, sha256(path.join(povDir, 'AfxHookSource2.dll')));
+    assert.equal(manifest.pov.pinnedSha256, manifest.pov.sha256);
+    assert.deepEqual(Object.keys(manifest.pov.files).sort(), [
+      'AfxHookSource2.dll',
+      'LICENSE-HLAE.txt',
+      'README.md',
+      'clipforge-parts.patch'
+    ]);
+    for (const name of Object.keys(manifest.pov.files)) {
+      assert.equal(manifest.pov.files[name].sha256, sha256(path.join(povDir, name)));
+      assert.equal(manifest.pov.files[name].size, fs.statSync(path.join(povDir, name)).size);
+    }
     assert(logs.some(line => /staged fraglight-engine\.exe/.test(line)));
+    assert(logs.some(line => /pov\/AfxHookSource2\.dll/.test(line)));
 
     const verified = verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' });
     assert.equal(verified.path, staged.path);
     assert.equal(verified.commit, PIN.commit);
     assert.equal(verified.sha256, staged.sha256);
+    assert.equal(verified.povDir, povDir);
+    assert.equal(verified.pov.sha256, manifest.pov.sha256);
 
     fs.writeFileSync(staged.path, 'tampered bytes');
     assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /checksum mismatch/);
 
     fs.writeFileSync(staged.path, 'fake sidecar binary');
+    fs.writeFileSync(path.join(povDir, 'AfxHookSource2.dll'), 'tampered hook');
+    assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /pov checksum mismatch/);
+    fs.writeFileSync(path.join(povDir, 'AfxHookSource2.dll'), 'fake afx hook dll');
     fs.writeFileSync(path.join(stageDir, 'manifest.json'), JSON.stringify({ ...manifest, commit: '0'.repeat(40) }));
     assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /expected pinned commit/);
 
@@ -155,6 +230,15 @@ test('stageRecordingEngine copies the pinned binary/license and verifyStagedReco
     const unmanifested = verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' });
     assert.equal(unmanifested.commit, null);
     assert.equal(unmanifested.path, staged.path);
+
+    fs.writeFileSync(path.join(stageDir, 'manifest.json'), JSON.stringify({ ...manifest, pov: undefined }));
+    assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /missing pov hook checksums/);
+    fs.writeFileSync(
+      path.join(stageDir, 'manifest.json'),
+      JSON.stringify({ ...manifest, pov: { ...manifest.pov, pinnedSha256: '0'.repeat(64) } })
+    );
+    assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /does not match the FragLight assets\/PINS\.json pin/);
+    fs.rmSync(path.join(stageDir, 'manifest.json'));
 
     fs.rmSync(path.join(stageDir, 'LICENSE'));
     assert.throws(() => verifyStagedRecordingEngine({ repoRoot, stageDir, platform: 'win32' }), /license is missing/);
@@ -171,6 +255,7 @@ test('stageRecordingEngine stages the optional Linux binary name', () => {
     const stageDir = path.join(repoRoot, 'build', 'recording-engine');
     createLicense(repoRoot);
     writeForkBinary(forkDir, 'linux', 'fake linux sidecar');
+    writeForkPov(forkDir);
     const staged = stageRecordingEngine({
       repoRoot,
       forkDir,
@@ -232,6 +317,12 @@ test('stageRecordingEngine rejects missing checkout/binary and mismatched fork c
       /empty or not a file/
     );
     writeForkBinary(forkDir, 'win32', 'fake binary');
+    writeForkPov(forkDir, { hook: null });
+    assert.throws(
+      () => stageRecordingEngine({ repoRoot, forkDir, stageDir, platform: 'win32', runGit: gitStub() }),
+      /patched pov hook is missing or empty/
+    );
+    writeForkPov(forkDir);
     fs.rmSync(path.join(repoRoot, 'vendor', 'fraglight', 'LICENSE'));
     assert.throws(
       () => stageRecordingEngine({ repoRoot, forkDir, stageDir, platform: 'win32', runGit: gitStub() }),
@@ -282,6 +373,7 @@ test('ensureStagedRecordingEngine reuses staged output, stages from fork and hon
       null
     );
     writeForkBinary(forkDir, 'win32', 'fake sidecar');
+    writeForkPov(forkDir);
     const staged = ensureStagedRecordingEngine({
       repoRoot,
       forkDir,
@@ -314,12 +406,12 @@ test('electron-builder extraResources and the engine resolver use resources/reco
   assert.deepEqual(findEntry(pkg.build.win.extraResources), {
     from: 'build/recording-engine',
     to: 'recording-engine',
-    filter: ['fraglight-engine.exe', 'manifest.json', 'LICENSE']
+    filter: ['fraglight-engine.exe', 'manifest.json', 'LICENSE', 'pov/**']
   });
   assert.deepEqual(findEntry(pkg.build.linux.extraResources), {
     from: 'build/recording-engine',
     to: 'recording-engine',
-    filter: ['fraglight-engine', 'manifest.json', 'LICENSE']
+    filter: ['fraglight-engine', 'manifest.json', 'LICENSE', 'pov/**']
   });
 
   const temp = tempDir('demolab-engine-resources-');
@@ -370,6 +462,15 @@ test('release and sidecar CI workflows build from PIN.json and stage before pack
     assert(!workflow.includes(PIN.commit), `${name} should not duplicate the pinned commit SHA`);
   }
   assert(release.indexOf('Stage recording engine sidecar') < release.indexOf('Build Windows installer'));
-  assert.match(sidecar, /method: 'hello'/);
+  assert(sidecar.indexOf('method: \'hello\'') > 0);
   assert.match(sidecar, /build\/recording-engine/);
+  for (const [name, workflow] of [
+    ['release', release],
+    ['recording-engine', sidecar]
+  ]) {
+    assert.match(workflow, /Verify staged pov hook/, `${name} verifies the staged pov hook`);
+    assert.match(workflow, /build\/recording-engine\/pov\/AfxHookSource2\.dll/, `${name} checks pov hook presence`);
+    assert.match(workflow, /build\/recording-engine\/pov\/LICENSE-HLAE\.txt/, `${name} checks pov license presence`);
+  }
+  assert.match(sidecar, /features\.includes\(['"]assets['"]\)/, 'sidecar smoke test checks the assets feature');
 });

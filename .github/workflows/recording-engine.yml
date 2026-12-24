@@ -10,6 +10,9 @@ on:
       - 'scripts/dist.js'
       - 'tests/recording-engine-packaging.test.js'
       - 'src/lib/recordingEngine.js'
+      - 'src/lib/recordingAssets.js'
+      - 'src/lib/recordingAssetBridge.js'
+      - 'tests/recording-assets.test.js'
       - 'package.json'
       - '.github/workflows/recording-engine.yml'
   pull_request:
@@ -19,6 +22,9 @@ on:
       - 'scripts/dist.js'
       - 'tests/recording-engine-packaging.test.js'
       - 'src/lib/recordingEngine.js'
+      - 'src/lib/recordingAssets.js'
+      - 'src/lib/recordingAssetBridge.js'
+      - 'tests/recording-assets.test.js'
       - 'package.json'
       - '.github/workflows/recording-engine.yml'
   workflow_dispatch:
@@ -82,6 +88,11 @@ jobs:
       - name: Verify staged sidecar
         shell: bash
         run: node scripts/recording-engine.js --verify --platform win32
+      - name: Verify staged pov hook
+        shell: bash
+        run: |
+          test -s build/recording-engine/pov/AfxHookSource2.dll
+          test -s build/recording-engine/pov/LICENSE-HLAE.txt
       - name: Smoke test staged sidecar protocol
         shell: bash
         run: |
@@ -105,6 +116,9 @@ jobs:
           const hello = messages.find(message => message.id === 1);
           if (!hello?.ok || hello.result?.protocol !== 1 || hello.result?.engine !== 'fraglight-sidecar') {
             throw new Error(`unexpected hello response: ${JSON.stringify(hello)}`);
+          }
+          if (!Array.isArray(hello.result.features) || !hello.result.features.includes('assets')) {
+            throw new Error(`sidecar hello is missing the assets feature: ${JSON.stringify(hello.result.features)}`);
           }
           const shutdown = messages.find(message => message.id === 2);
           if (shutdown?.ok !== true) throw new Error(`unexpected shutdown response: ${JSON.stringify(shutdown)}`);

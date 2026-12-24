@@ -61,6 +61,9 @@ function renderSettingsFor(capabilities) {
     loadDemos: async () => {},
     renderSettings: () => {},
     hlaeUpdateCtl: () => h('ctl', { id: 'hlae-updates' }),
+    povHookCtl: () => h('ctl', { id: 'pov-hook' }),
+    ffmpegAssetCtl: () => h('ctl', { id: 'ffmpeg-assets' }),
+    maybeLoadAssetStatus: () => {},
     appUpdateCard: () => h('card', { id: 'updates' }),
     autoProcessCard: () => h('card', { id: 'auto-process' }),
     console
@@ -104,6 +107,10 @@ test('Settings renders all Windows-only recording and update cards', () => {
   assert.ok(copy.includes('Clip timing'), 'renders Clip timing');
   assert.ok(copy.includes('Before') && copy.includes('After'), 'renders both clip timing fields');
   assert.match(JSON.stringify(page), /"min":1\.5/);
+  assert.match(JSON.stringify(page), /"id":"hlae-updates"/, 'renders the HLAE asset update control');
+  assert.match(JSON.stringify(page), /"id":"pov-hook"/, 'renders the patched game HUD hook status row');
+  assert.match(JSON.stringify(page), /"id":"ffmpeg-assets"/, 'renders the FFmpeg asset status/update control');
+  assert.match(JSON.stringify(page), /recordingAssets\.pov_row_label/, 'localized game HUD hook row label');
 });
 
 test('Settings still renders on Linux capability gating', () => {
