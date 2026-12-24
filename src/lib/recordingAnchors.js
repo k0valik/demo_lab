@@ -163,6 +163,10 @@ function roleSetForCamera(camera) {
   const mode = camera?.mode || '';
   if (target === 'victim' || anchor === 'victim-death') roles.add('victim');
   if (target === 'killer' || mode === 'chase') roles.add('killer');
+  if (target === 'world') {
+    roles.add('victim');
+    roles.add('killer');
+  }
   if (anchor === 'target-death') roles.add(target === 'killer' ? 'killer' : 'victim');
   if (mode === 'pan') roles.add('pov');
   return CAMERA_ROLES.filter(role => roles.has(role));
