@@ -65,8 +65,22 @@ const EconomyLive = (() => {
   function shapeInto(st, snapshot) {
     st.snapshot = snapshot || null;
     st.shaped = Shape && snapshot ? Shape.shapeSnapshot(snapshot, { warnings: st.status?.warnings }) : null;
-    if (st.shaped?.warnings?.length && st.status?.warnings) {
-      // status warnings are already rendered separately; snapshot warnings are additive
+    if (Shape && snapshot && snapshot.overrides && typeof snapshot.overrides === 'object' && !Array.isArray(snapshot.overrides)) {
+      const rawOverrides = snapshot.overrides;
+      const summary =
+        rawOverrides.summary && typeof rawOverrides.summary === 'object' && !Array.isArray(rawOverrides.summary)
+          ? rawOverrides.summary
+          : typeof rawOverrides.active === 'boolean'
+            ? {}
+            : rawOverrides;
+      if (summary && typeof summary === 'object' && !Array.isArray(summary)) {
+        const shapedOverrides = Shape.shapeOverrides(summary);
+        st.overrides = shapedOverrides;
+        if (!st.formDirty) {
+          const target = st.form?.target || 'local';
+          st.form = Shape.overridesToDraft(shapedOverrides, target);
+        }
+      }
     }
   }
 
@@ -654,6 +668,7 @@ const EconomyLive = (() => {
         kvRow('Defuse kit', local.kit === null ? '' : local.kit ? 'Yes' : 'No', local.fields.kit),
         kvRow('Alive', local.alive === null ? '' : local.alive ? 'Yes' : 'No', local.fields.alive)
       ),
+      local.notes ? h('div', { class: 'econ-notes' }, h('b', {}, 'Notes: '), local.notes) : null,
       shaped.gsi.connected === false
         ? h('div', { class: 'hint' }, 'GSI payload is stale or disconnected — the values above are the last known local state.')
         : null
@@ -707,7 +722,7 @@ const EconomyLive = (() => {
             ...team.assumptions.map(item => h('div', { class: 'econ-assumption' }, `Assumption: ${item}`))
           )
         : null,
-      team.notes ? h('div', { class: 'hint' }, team.notes) : null,
+      team.notes ? h('div', { class: 'econ-notes' }, h('b', {}, 'Notes: '), team.notes) : null,
       team.members?.length
         ? h(
             'div',
@@ -723,7 +738,8 @@ const EconomyLive = (() => {
                   member.money !== null ? Shape.formatMoney(member.money) : 'money unknown',
                   ' · ',
                   member.equipmentValue !== null ? Shape.formatMoney(member.equipmentValue) : 'equip unknown',
-                  member.buyTag ? ` · ${member.buyTag}` : ''
+                  member.buyTag ? ` · ${member.buyTag}` : '',
+                  member.notes ? ` · Notes: ${member.notes}` : ''
                 ),
                 badges(member.info)
               )
@@ -749,6 +765,7 @@ const EconomyLive = (() => {
         min: attrs.min,
         max: attrs.max,
         step: attrs.step,
+        list: attrs.list,
         disabled: !!st.busy,
         oninput: event => set(field, event.target.value)
       });
@@ -770,8 +787,15 @@ const EconomyLive = (() => {
       h(
         'div',
         { class: 'hint' },
-        'Use when team/enemy data is unavailable. GSI direct facts stay authoritative for the local player; differing manual input is shown as a conflict warning, never silently replacing GSI. Overrides are persisted by the sidecar, not in local storage.'
+        'Use when team/enemy data is unavailable. GSI direct facts stay authoritative for the local player; differing manual input is shown as a conflict warning, never silently replacing GSI. Overrides are persisted by the sidecar, not in browser storage.'
       ),
+      !st.shaped?.sessionId && !st.status?.sessionId
+        ? h(
+            'div',
+            { class: 'info-box' },
+            'No active session yet — manual overrides need an active session after the first GSI payload. Start CS2 with the GSI config installed and send a payload first.'
+          )
+        : null,
       h(
         'div',
         { class: 'econ-form-grid' },
@@ -806,15 +830,13 @@ const EconomyLive = (() => {
         h(
           'label',
           { class: 'econ-field' },
-          h('span', {}, 'Buy tag'),
-          choice('buyTag', [
-            ['', 'Unknown'],
-            ['eco', 'Eco'],
-            ['half', 'Half buy'],
-            ['force', 'Force buy'],
-            ['full', 'Full buy'],
-            ['pistol', 'Pistol']
-          ])
+          h('span', {}, 'Buy tag (lowercase, custom allowed)'),
+          input('buyTag', { placeholder: 'e.g. force, customtag', list: 'econ-buy-tags' }),
+          h(
+            'datalist',
+            { id: 'econ-buy-tags' },
+            ...['eco', 'half', 'force', 'full', 'pistol'].map(value => h('option', { value }, value))
+          )
         ),
         h('label', { class: 'econ-field' }, h('span', {}, 'Weapons (comma separated)'), input('weapons', { placeholder: 'ak47, flashbang' })),
         h('label', { class: 'econ-field' }, h('span', {}, 'Armor (0–100)'), input('armor', { type: 'number', min: '0', max: '100', step: '1', placeholder: 'e.g. 100' })),
@@ -1094,9 +1116,21 @@ const EconomyLive = (() => {
                   : h(
                       'div',
                       { class: 'econ-kv-grid' },
-                      kvRow('Money', item.money !== null ? Shape.formatMoney(item.money) : item.range ? `${item.range.min !== null ? Shape.formatMoney(item.range.min) : '?'} – ${item.range.max !== null ? Shape.formatMoney(item.range.max) : '?'}` : '', item.info),
-                      kvRow('Equipment', item.equipmentValue !== null ? Shape.formatMoney(item.equipmentValue) : '', item.info),
-                      kvRow('Buy tag', item.buyTag || '', item.info)
+                      kvRow(
+                        'Money',
+                        item.money !== null
+                          ? Shape.formatMoney(item.money)
+                          : item.range
+                            ? `${item.range.min !== null ? Shape.formatMoney(item.range.min) : '?'} – ${item.range.max !== null ? Shape.formatMoney(item.range.max) : '?'}`
+                            : '',
+                        item.fields?.money || item.info
+                      ),
+                      kvRow(
+                        'Equipment',
+                        item.equipmentValue !== null ? Shape.formatMoney(item.equipmentValue) : '',
+                        item.fields?.equipmentValue || item.info
+                      ),
+                      kvRow('Buy tag', item.buyTag || '', item.fields?.buyTag || item.info)
                     ),
                 item.assumptions.length
                   ? h(

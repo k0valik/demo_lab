@@ -371,6 +371,21 @@ function normalizeManualResult(result, fallbackSnapshot) {
   return { overrides: result, snapshot: fallbackSnapshot || null };
 }
 
+function overridesDocFromSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+  const overrides = snapshot.overrides;
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return null;
+  if (overrides.summary && typeof overrides.summary === 'object' && !Array.isArray(overrides.summary)) {
+    return overrides.summary;
+  }
+  if (typeof overrides.active === 'boolean') return {};
+  // Tolerate a direct override document in legacy/simplified snapshots.
+  if (overrides.localPlayer || overrides.enemyTeam || overrides.team || overrides.teammates || overrides.notes || overrides.assumptions) {
+    return overrides;
+  }
+  return null;
+}
+
 function normalizeWarning(raw, atMs = Date.now()) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'string') {
@@ -504,6 +519,7 @@ class GegenschlagService {
       hello: this.hello,
       engine: this.engineInfo,
       gsi: this.gsi,
+      overrides: this.overrides || {},
       warnings: this.warnings,
       restart: this.restartState,
       snapshotAtMs: this.snapshot?.atMs ?? null,
@@ -578,6 +594,8 @@ class GegenschlagService {
       return;
     }
     this.snapshot = snapshot;
+    const overrideDoc = overridesDocFromSnapshot(snapshot);
+    if (overrideDoc) this.overrides = sanitizeValue(overrideDoc);
     this._collectWarnings(snapshot.warnings, snapshot.atMs);
   }
 
@@ -913,9 +931,25 @@ class GegenschlagService {
     const options = normalizeSessionOptions(raw);
     const client = await this._ensureRunning();
     const result = await client.economyGetState(options.sessionId ? { sessionId: options.sessionId } : {});
+    if (options.sessionId) {
+      // Historical/replay lookups are read-only and must not replace live cached state.
+      return sanitizeValue(unwrapSnapshot(result));
+    }
     this._setSnapshot(result, 'refresh');
     this._emitUpdate('snapshot');
     return sanitizeValue(this.snapshot);
+  }
+
+  async sessionReplay(raw) {
+    const options = normalizeSessionOptions(raw);
+    if (!options.sessionId) {
+      const error = new Error('sessionId is required');
+      error.code = 'INVALID_REQUEST';
+      throw error;
+    }
+    const client = await this._ensureRunning();
+    const result = await client.sessionReplay({ sessionId: options.sessionId });
+    return sanitizeValue(result && typeof result === 'object' ? result : {});
   }
 
   async manualGet(raw) {
@@ -927,12 +961,16 @@ class GegenschlagService {
         ? result.overrides
         : {};
     const snapshotFromResult = result && result.snapshot !== undefined ? unwrapSnapshot(result.snapshot) : null;
+    let snapshot = snapshotFromResult;
+    if (!snapshot && options.sessionId) {
+      snapshot = unwrapSnapshot(await client.economyGetState({ sessionId: options.sessionId }).catch(() => null));
+    }
     if (snapshotFromResult) this._setSnapshot(snapshotFromResult, 'manual');
-    this.overrides = sanitizeValue(doc);
+    if (!options.sessionId) this.overrides = sanitizeValue(doc);
     this._emitUpdate('manual');
     return sanitizeValue({
-      overrides: this.overrides,
-      snapshot: this.snapshot || null,
+      overrides: sanitizeValue(doc),
+      snapshot: snapshot || (options.sessionId ? null : this.snapshot || null),
       sessionId: result?.sessionId ?? null,
       updatedAtMs: result?.updatedAtMs ?? null
     });
@@ -952,7 +990,8 @@ class GegenschlagService {
     }
     const snapshot = sanitizeValue(unwrapSnapshot(result));
     if (snapshot && typeof snapshot === 'object') this._setSnapshot(snapshot, 'manual');
-    this.overrides = sanitizeValue(input.overrides);
+    const overrideDoc = overridesDocFromSnapshot(snapshot);
+    this.overrides = sanitizeValue(overrideDoc || input.overrides);
     this._emitUpdate('manual');
     return sanitizeValue({ overrides: this.overrides, snapshot: this.snapshot || null });
   }
@@ -976,9 +1015,9 @@ class GegenschlagService {
     }
     const snapshot = sanitizeValue(unwrapSnapshot(result));
     if (snapshot && typeof snapshot === 'object') this._setSnapshot(snapshot, 'manual');
-    this.overrides = {};
+    this.overrides = sanitizeValue(overridesDocFromSnapshot(snapshot) || {});
     this._emitUpdate('manual');
-    return sanitizeValue({ overrides: {}, snapshot: this.snapshot || null });
+    return sanitizeValue({ overrides: this.overrides, snapshot: this.snapshot || null });
   }
 
   async sessionList() {
@@ -1044,5 +1083,6 @@ module.exports = {
   buildEngineArgs,
   unwrapSnapshot,
   normalizeManualResult,
+  overridesDocFromSnapshot,
   normalizeWarning
 };

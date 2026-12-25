@@ -1,12 +1,15 @@
 // Scripted fake Gegenschlag sidecar for client/service/UI tests: newline-delimited JSON over stdio.
-// Shapes mirror the Gegenschlag protocol v0 contract (docs/protocol.md + fixtures/protocol/slice1.jsonl).
+// Shapes mirror the Gegenschlag protocol v0 contract (engine commit 326452b: TrackedValue snapshot,
+// additive team/enemy fields, manual override schema, no-session/historical-session edge behavior).
 // Usage: node fake-gegenschlag-engine.js [scenario] [--data-dir <dir>] [--cs2-dir <dir>] [--csgo-dir <dir>] [--port <n>]
-// Scenarios: happy (default), events, crash-after-hello, crash-on-start, exit-on-hello, hello-error,
-// hello-timeout, slow-hello, malformed-hello, oversized-hello, chunked, silent-after-hello, warning
-// Env switches: FAKE_GEGENSCHLAG_SCENARIO, FAKE_GEGENSCHLAG_FAIL_METHOD, FAKE_GEGENSCHLAG_FAIL_CODE,
-//   FAKE_GEGENSCHLAG_FAIL_MESSAGE, FAKE_GEGENSCHLAG_DUMP, FAKE_GEGENSCHLAG_EMPTY,
-//   FAKE_GEGENSCHLAG_DISCONNECTED, FAKE_GEGENSCHLAG_LEAK_TOKEN, FAKE_GEGENSCHLAG_CRASH_ONCE_FILE,
-//   FAKE_GEGENSCHLAG_CRASH_AFTER_MS, FAKE_GEGENSCHLAG_HELLO_DELAY_MS, FAKE_GEGENSCHLAG_FEATURES
+// Scenarios: happy (default), no-session, events, crash-after-hello, crash-on-start, exit-on-hello,
+//   hello-error, hello-timeout, slow-hello, malformed-hello, oversized-hello, chunked,
+//   silent-after-hello, warning
+// Env switches: FAKE_GEGENSCHLAG_SCENARIO, FAKE_GEGENSCHLAG_NO_SESSION, FAKE_GEGENSCHLAG_EMPTY,
+//   FAKE_GEGENSCHLAG_DISCONNECTED, FAKE_GEGENSCHLAG_FAIL_METHOD, FAKE_GEGENSCHLAG_FAIL_CODE,
+//   FAKE_GEGENSCHLAG_FAIL_MESSAGE, FAKE_GEGENSCHLAG_DUMP, FAKE_GEGENSCHLAG_LEAK_TOKEN,
+//   FAKE_GEGENSCHLAG_CRASH_ONCE_FILE, FAKE_GEGENSCHLAG_CRASH_AFTER_MS,
+//   FAKE_GEGENSCHLAG_HELLO_DELAY_MS, FAKE_GEGENSCHLAG_FEATURES, FAKE_GEGENSCHLAG_OVERRIDES_FILE
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -14,6 +17,8 @@ const path = require('path');
 const START_MS = Date.now();
 const LOCAL_STEAMID = '76561198000000001';
 const SESSION_ID = 'sess-fake-001';
+const HISTORICAL_SESSION_ID = 'sess-fake-old';
+const SAFE_SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 function parseArgs(argv) {
   const out = { positional: [], flags: {} };
@@ -56,6 +61,29 @@ function tv(value, source = 'gsi', confidence = 'high', assumptions) {
 
 function unknown(assumptions) {
   return tv(null, 'unknown', 'unknown', assumptions);
+}
+
+function normalizeAssumptions(value) {
+  if (typeof value === 'string') return value.trim() ? [value.trim()] : [];
+  if (Array.isArray(value)) {
+    const out = [];
+    for (const item of value) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim();
+      if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+    }
+    return out;
+  }
+  return [];
+}
+
+function normalizeTag(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().toLowerCase();
+}
+
+function optionalNotes(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 function dumpRequest(method, params) {
@@ -105,6 +133,7 @@ function maybeFail(id, method) {
   return true;
 }
 
+const hasSession = scenario !== 'no-session' && !envFlag('FAKE_GEGENSCHLAG_NO_SESSION');
 const gsiState = {
   running: true,
   port: bootPort,
@@ -116,22 +145,25 @@ const gsiState = {
   cfgInstalled: false,
   cfgMatchesCurrent: false,
   requiresCs2Restart: false,
-  localPlayerSteamId: LOCAL_STEAMID,
-  lastPayloadAtMs: envFlag('FAKE_GEGENSCHLAG_DISCONNECTED') ? null : Date.now() - 500,
-  payloadCount: envFlag('FAKE_GEGENSCHLAG_DISCONNECTED') ? 0 : 12,
-  connected: !envFlag('FAKE_GEGENSCHLAG_DISCONNECTED'),
-  sessionId: SESSION_ID,
+  observerMode: !!parsed.flags['--observer-mode'],
+  localPlayerSteamId: hasSession ? LOCAL_STEAMID : null,
+  lastPayloadAtMs: !hasSession || envFlag('FAKE_GEGENSCHLAG_DISCONNECTED') ? null : Date.now() - 500,
+  payloadCount: !hasSession || envFlag('FAKE_GEGENSCHLAG_DISCONNECTED') ? 0 : 12,
+  connected: hasSession && !envFlag('FAKE_GEGENSCHLAG_DISCONNECTED'),
+  sessionId: hasSession ? SESSION_ID : null,
   warnings: []
 };
 const configureState = {
   port: gsiState.port,
-  observerMode: false,
+  observerMode: gsiState.observerMode,
   cs2Dir: parsed.flags['--cs2-dir'] || null,
   cfgDir: parsed.flags['--csgo-dir'] ? path.join(parsed.flags['--csgo-dir'], 'cfg') : null
 };
 let snapshotSeq = 1;
+let eventSeq = 0;
 let overrides = {};
 let overridesUpdatedAtMs = null;
+let historicalOverrides = {};
 if (process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE) {
   try {
     overrides = JSON.parse(fs.readFileSync(process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE, 'utf8')) || {};
@@ -142,15 +174,12 @@ if (process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE) {
 function localOverrideDoc() {
   return overrides?.localPlayer && typeof overrides.localPlayer === 'object' ? overrides.localPlayer : null;
 }
-
 function enemyOverrideDoc() {
   return overrides?.enemyTeam && typeof overrides.enemyTeam === 'object' ? overrides.enemyTeam : null;
 }
-
 function teamOverrideDoc() {
   return overrides?.team && typeof overrides.team === 'object' ? overrides.team : null;
 }
-
 function teammateOverrideDocs() {
   return overrides?.teammates && typeof overrides.teammates === 'object' && !Array.isArray(overrides.teammates)
     ? Object.entries(overrides.teammates)
@@ -159,34 +188,37 @@ function teammateOverrideDocs() {
 
 function localObservedValues() {
   return {
-    name: 'You',
-    side: 'T',
+    name: 'alice',
+    side: 'CT',
     alive: true,
-    health: 87,
-    armor: 91,
+    health: 100,
+    armor: 100,
     helmet: true,
-    defuseKit: false,
-    money: 2450,
-    equipmentValue: 3100,
-    weapons: ['weapon_ak47', 'weapon_glock', 'weapon_flashbang']
+    defuseKit: true,
+    money: 3500,
+    equipmentValue: 5000,
+    weapons: ['weapon_knife', 'weapon_glock']
   };
 }
 
-function buildSnapshot(seq = snapshotSeq) {
+function buildSnapshot(seq = snapshotSeq, options = {}) {
   const now = Date.now();
+  const sessionId = options.sessionId || SESSION_ID;
+  const mapName = options.mapName || 'de_dust2';
+  const disconnected = options.disconnected !== undefined ? options.disconnected : envFlag('FAKE_GEGENSCHLAG_DISCONNECTED');
+  const replyOverrides = options.overrides !== undefined ? options.overrides : overrides;
+  const replyAssumptions = normalizeAssumptions(replyOverrides.assumptions);
   const observed = localObservedValues();
-  const localOv = localOverrideDoc();
-  const enemyOv = enemyOverrideDoc();
-  const teamOv = teamOverrideDoc();
+  const localOv = replyOverrides.localPlayer && typeof replyOverrides.localPlayer === 'object' ? replyOverrides.localPlayer : null;
+  const enemyOv = replyOverrides.enemyTeam && typeof replyOverrides.enemyTeam === 'object' ? replyOverrides.enemyTeam : null;
+  const teamOv = replyOverrides.team && typeof replyOverrides.team === 'object' ? replyOverrides.team : null;
   const conflicts = [];
-  const assumptions = [];
-  if (Array.isArray(overrides.assumptions)) assumptions.push(...overrides.assumptions);
-  else if (typeof overrides.assumptions === 'string' && overrides.assumptions.trim()) assumptions.push(overrides.assumptions.trim());
-  if (overrides.notes) assumptions.push(String(overrides.notes).trim());
 
   const compareLocal = (field, actual, manual) => {
     if (manual === undefined || manual === null) return;
-    const differs = Array.isArray(actual) ? [...actual].sort().join(',') !== [...manual].sort().join(',') : actual !== manual;
+    const differs = Array.isArray(actual)
+      ? [...actual].sort().join(',') !== [...manual].sort().join(',')
+      : actual !== manual;
     if (differs) {
       conflicts.push({
         path: `localPlayer.${field}`,
@@ -200,22 +232,34 @@ function buildSnapshot(seq = snapshotSeq) {
     for (const field of ['name', 'side', 'alive', 'health', 'armor', 'helmet', 'defuseKit', 'money', 'equipmentValue']) {
       if (localOv[field] !== undefined) compareLocal(field, observed[field], localOv[field]);
     }
-    if (localOv.weapons !== undefined) compareLocal('weapons', observed.weapons, Array.isArray(localOv.weapons) ? localOv.weapons : []);
+    if (localOv.weapons !== undefined)
+      compareLocal('weapons', observed.weapons, Array.isArray(localOv.weapons) ? localOv.weapons : []);
   }
 
   const localMoney = observed.money;
   const localEquip = observed.equipmentValue;
   const inferredBuyTag = localMoney >= 4000 && localEquip >= 3500 ? 'full' : localEquip >= 1500 ? 'force' : 'eco';
-  const localManualBuyTag = localOv?.buyTag ? String(localOv.buyTag).toLowerCase() : null;
+  const localManualBuyTag = normalizeTag(localOv?.buyTag);
   const localBuyTagValue = localManualBuyTag
-    ? tv(localManualBuyTag, 'manual', 'medium', assumptions)
-    : tv(inferredBuyTag, 'inferred', 'low', ['heuristic from observed equipmentValue/loadout']);
+    ? tv(localManualBuyTag, 'manual', 'high', ['manual local buy tag override'])
+    : tv('full', 'inferred', 'low', ['heuristic from observed equipmentValue/loadout']);
+  const localNotes = optionalNotes(localOv?.notes);
 
+  const weaponsTracked = tv(
+    [
+      { name: 'weapon_knife', class: 'knife' },
+      { name: 'weapon_glock', class: 'pistol' }
+    ],
+    'gsi',
+    'high'
+  );
   const localPlayer = {
     steamId: tv(LOCAL_STEAMID, 'gsi', 'high'),
     name: tv(observed.name, 'gsi', 'high'),
     side: tv(observed.side, 'gsi', 'high'),
-    watching: tv(false, 'gsi', 'high', ['watching=true means the player block is a spectated teammate/dead local player']),
+    watching: tv(false, 'gsi', 'high', [
+      'watching=true means the player block is a spectated teammate/dead local player'
+    ]),
     alive: tv(observed.alive, 'gsi', 'high'),
     health: tv(observed.health, 'gsi', 'high'),
     armor: tv(observed.armor, 'gsi', 'high'),
@@ -226,17 +270,30 @@ function buildSnapshot(seq = snapshotSeq) {
     roundKills: tv(0, 'gsi', 'high'),
     roundHeadshotKills: tv(0, 'gsi', 'high'),
     matchStats: tv({ kills: 5, assists: 1, deaths: 2, mvps: 1, score: 16 }, 'gsi', 'high'),
-    weapons: tv(
-      [
-        { name: 'weapon_ak47', class: 'rifle' },
-        { name: 'weapon_glock', class: 'pistol' },
-        { name: 'weapon_flashbang', class: 'grenade' }
-      ],
-      'gsi',
-      'high'
-    )
+    weapons: weaponsTracked,
+    buyTag: localBuyTagValue,
+    ...(localNotes ? { notes: localNotes } : {})
   };
-  if (localManualBuyTag) localPlayer.buyTag = localBuyTagValue;
+
+  const manualPlayer = (key, doc) => {
+    const tag = normalizeTag(doc.buyTag);
+    const notes = optionalNotes(doc.notes);
+    const side = typeof doc.side === 'string' ? doc.side.toUpperCase() : null;
+    return {
+      steamId: /^7656\d{13}$/.test(key) ? key : null,
+      name: tv(doc.name || key, 'manual', 'high', doc.name ? [] : ['override key used as player label']),
+      source: 'manual',
+      side: side === 'T' || side === 'CT' ? tv(side, 'manual', 'high') : unknown(),
+      alive: doc.alive !== undefined ? tv(!!doc.alive, 'manual', 'high') : unknown(),
+      money: doc.money !== undefined ? tv(Number(doc.money), 'manual', 'high') : unknown(),
+      equipmentValue: doc.equipmentValue !== undefined ? tv(Number(doc.equipmentValue), 'manual', 'high') : unknown(),
+      buyTag: tag ? tv(tag, 'manual', 'high', ['manual buy tag override']) : unknown(),
+      weapons: Array.isArray(doc.weapons)
+        ? tv(doc.weapons.map(name => ({ name })), 'manual', 'high')
+        : unknown(),
+      ...(notes ? { notes } : {})
+    };
+  };
 
   const localTeamPlayer = {
     steamId: LOCAL_STEAMID,
@@ -247,86 +304,107 @@ function buildSnapshot(seq = snapshotSeq) {
     money: tv(localMoney, 'gsi', 'high'),
     equipmentValue: tv(localEquip, 'gsi', 'high'),
     buyTag: localBuyTagValue,
-    weapons: localPlayer.weapons
+    weapons: weaponsTracked,
+    ...(localNotes ? { notes: localNotes } : {})
   };
-  const extraTeamPlayers = teammateOverrideDocs().map(([key, doc]) => ({
-    steamId: /^7656\d{13}$/.test(key) ? key : `manual-${key}`,
-    name: tv(doc.name || key, 'manual', 'medium', assumptions),
-    source: 'manual',
-    side: tv(doc.side || 'T', 'manual', 'medium'),
-    alive: doc.alive !== undefined ? tv(doc.alive, 'manual', 'medium') : tv(null, 'unknown', 'unknown'),
-    money: doc.money !== undefined ? tv(doc.money, 'manual', 'medium') : tv(null, 'unknown', 'unknown'),
-    equipmentValue: doc.equipmentValue !== undefined ? tv(doc.equipmentValue, 'manual', 'medium') : tv(null, 'unknown', 'unknown'),
-    buyTag: doc.buyTag ? tv(String(doc.buyTag).toLowerCase(), 'manual', 'medium') : tv('unknown', 'unknown', 'unknown'),
-    ...(Array.isArray(doc.weapons) ? { weapons: tv(doc.weapons.map(name => ({ name })), 'manual', 'medium') } : {})
-  }));
+  const manualTeammates = teammateOverrideDocs()
+    .filter(([key]) => key !== LOCAL_STEAMID)
+    .map(([key, doc]) => manualPlayer(key, doc));
+  const teamPlayers = [localTeamPlayer, ...manualTeammates];
+  const knownCount = teamPlayers.length;
+  const effectiveSide = observed.side;
 
-  const teamAverageMoney = teamOv?.averageMoney !== undefined
-    ? tv(teamOv.averageMoney, 'manual', 'medium', assumptions)
+  const teamSideManual = typeof teamOv?.side === 'string' ? teamOv.side.toUpperCase() : null;
+  if (teamSideManual && teamSideManual !== effectiveSide && (teamSideManual === 'T' || teamSideManual === 'CT')) {
+    conflicts.push({
+      path: 'team.side',
+      gsi: effectiveSide,
+      manual: teamSideManual,
+      message: 'GSI local side takes precedence; manual team side is ignored for this field'
+    });
+  }
+  const teamMoney = teamOv?.averageMoney !== undefined
+    ? tv(Number(teamOv.averageMoney), 'manual', 'high', ['manual team average money estimate'])
     : unknown();
   const teamEquip = teamOv?.equipmentValue !== undefined
-    ? tv(teamOv.equipmentValue, 'manual', 'medium', assumptions)
+    ? tv(Number(teamOv.equipmentValue), 'manual', 'high', ['manual team equipment value estimate'])
     : tv(localEquip, 'gsi', 'low', ['only local player observed']);
-  const teamBuyTag = teamOv?.buyTag
-    ? tv(String(teamOv.buyTag).toLowerCase(), 'manual', 'medium', assumptions)
-    : tv(inferredBuyTag, 'inferred', 'low', ['single observed player; team average unknown']);
-  if (teamOv?.label) {
-    teamAverageMoney.assumptions = [...(teamAverageMoney.assumptions || []), `label: ${teamOv.label}`];
-  }
+  const teamBuyTag = normalizeTag(teamOv?.buyTag)
+    ? tv(normalizeTag(teamOv.buyTag), 'manual', 'high', ['manual team buy tag estimate'])
+    : tv('full', 'inferred', 'low', ['single observed player; team average unknown']);
   const team = {
-    side: tv('T', 'gsi', 'high'),
-    players: [localTeamPlayer, ...extraTeamPlayers],
-    knownPlayers: tv(1 + extraTeamPlayers.length, 'gsi', 'high'),
-    unknownSlots: tv(Math.max(0, 4 - extraTeamPlayers.length), 'inferred', 'medium', [
+    side: tv(effectiveSide, 'gsi', 'high'),
+    players: teamPlayers,
+    knownPlayers: tv(knownCount, 'gsi', 'high'),
+    unknownSlots: tv(Math.max(0, 5 - knownCount), 'inferred', 'medium', [
       'standard 5-player team; live GSI does not expose teammates without observer/allplayers sections'
     ]),
-    averageMoney: teamAverageMoney,
+    averageMoney: teamMoney,
     equipmentValue: teamEquip,
-    buyTag: teamBuyTag
+    buyTag: teamBuyTag,
+    label: teamOv?.label ? tv(String(teamOv.label), 'manual', 'high', ['manual team label']) : unknown(),
+    weapons: Array.isArray(teamOv?.weapons)
+      ? tv(teamOv.weapons, 'manual', 'high', ['manual team weapons'])
+      : unknown(),
+    armor: teamOv?.armor !== undefined ? tv(Number(teamOv.armor), 'manual', 'high', ['manual team armor estimate']) : unknown(),
+    helmet: teamOv?.helmet !== undefined ? tv(!!teamOv.helmet, 'manual', 'high', ['manual team helmet estimate']) : unknown(),
+    defuseKit: teamOv?.defuseKit !== undefined
+      ? tv(!!teamOv.defuseKit, 'manual', 'high', ['manual team defuse kit estimate'])
+      : unknown(),
+    alive: teamOv?.alive !== undefined ? tv(!!teamOv.alive, 'manual', 'high', ['manual team alive estimate']) : unknown(),
+    ...(optionalNotes(teamOv?.notes) ? { notes: optionalNotes(teamOv.notes) } : {}),
+    assumptions: replyAssumptions
   };
-  if (teamOv?.label) team.label = String(teamOv.label);
 
-  const enemyEstimatesUnknown = {
-    buyTag: tv('unknown', 'unknown', 'unknown'),
-    averageMoney: unknown(),
-    equipmentValue: unknown(),
-    assumptions: ['live GSI does not expose enemy economy; add a manual estimate to feed calculations'],
-    feedsInto: ['suggestions', 'projection']
-  };
+  const enemyAssumptions = enemyOv
+    ? [
+        ...replyAssumptions,
+        'enemy estimate comes from manual input and is fed into suggestions/projection as an inferred input; direct GSI facts are never overwritten'
+      ]
+    : [...replyAssumptions, 'live GSI does not expose enemy economy; add a manual estimate to feed calculations'];
   let enemyTeam;
   let enemyEstimates;
   if (enemyOv) {
-    const enemyAssumptions = ['manual enemy estimate; not observed from GSI', ...assumptions];
-    const enemyKnown = enemyOv.averageMoney !== undefined || enemyOv.equipmentValue !== undefined || enemyOv.buyTag !== undefined;
-    const enemyMoney = enemyOv.averageMoney !== undefined ? tv(enemyOv.averageMoney, 'manual', 'medium', enemyAssumptions) : unknown();
-    const enemyEquip = enemyOv.equipmentValue !== undefined ? tv(enemyOv.equipmentValue, 'manual', 'medium', enemyAssumptions) : unknown();
-    const enemyBuy = enemyOv.buyTag ? tv(String(enemyOv.buyTag).toLowerCase(), 'manual', 'medium', enemyAssumptions) : tv('unknown', 'unknown', 'unknown');
+    const hasManualEnemy = ['averageMoney', 'equipmentValue', 'buyTag', 'label', 'side', 'weapons', 'armor', 'helmet', 'defuseKit', 'alive', 'notes'].some(
+      key => enemyOv[key] !== undefined
+    ) || (enemyOv.players && Object.keys(enemyOv.players).length);
+    const enemyMoney = enemyOv.averageMoney !== undefined
+      ? tv(Number(enemyOv.averageMoney), 'manual', 'high', ['manual enemy average money estimate'])
+      : unknown();
+    const enemyEquip = enemyOv.equipmentValue !== undefined
+      ? tv(Number(enemyOv.equipmentValue), 'manual', 'high', ['manual enemy equipment value estimate'])
+      : unknown();
+    const enemyTag = normalizeTag(enemyOv.buyTag);
+    const enemyBuy = enemyTag ? tv(enemyTag, 'manual', 'high', ['manual enemy buy tag estimate']) : unknown(['enemy buy tag unknown; add a manual enemy buy tag estimate']);
+    const enemyPlayers = enemyOv.players && typeof enemyOv.players === 'object' && !Array.isArray(enemyOv.players)
+      ? Object.entries(enemyOv.players).map(([key, doc]) => manualPlayer(key, doc))
+      : [];
     enemyTeam = {
-      known: tv(!!enemyKnown, enemyKnown ? 'manual' : 'unknown', enemyKnown ? 'medium' : 'unknown'),
+      known: hasManualEnemy ? tv(true, 'manual', 'high', ['enemy data supplied via manual overrides']) : tv(false, 'unknown', 'unknown'),
       estimatedAverageMoney: enemyMoney,
       estimatedEquipmentValue: enemyEquip,
       buyTag: enemyBuy,
-      players: Array.isArray(enemyOv.players)
-        ? enemyOv.players
-        : enemyOv.players && typeof enemyOv.players === 'object'
-          ? Object.entries(enemyOv.players).map(([key, doc]) => ({
-              steamId: `enemy-${key}`,
-              name: tv(doc.name || key, 'manual', 'medium'),
-              source: 'manual',
-              side: tv(doc.side || 'CT', 'manual', 'medium'),
-              alive: doc.alive !== undefined ? tv(doc.alive, 'manual', 'medium') : unknown(),
-              money: doc.money !== undefined ? tv(doc.money, 'manual', 'medium') : unknown(),
-              equipmentValue: doc.equipmentValue !== undefined ? tv(doc.equipmentValue, 'manual', 'medium') : unknown(),
-              buyTag: doc.buyTag ? tv(String(doc.buyTag).toLowerCase(), 'manual', 'medium') : tv('unknown', 'unknown', 'unknown')
-            }))
-          : []
+      side: enemyOv.side
+        ? tv(String(enemyOv.side).toUpperCase(), 'manual', 'high', ['manual enemy side estimate'])
+        : unknown(),
+      label: enemyOv.label ? tv(String(enemyOv.label), 'manual', 'high', ['manual enemy label']) : unknown(),
+      weapons: Array.isArray(enemyOv.weapons)
+        ? tv(enemyOv.weapons, 'manual', 'high', ['manual enemy weapons'])
+        : unknown(),
+      armor: enemyOv.armor !== undefined ? tv(Number(enemyOv.armor), 'manual', 'high', ['manual enemy armor estimate']) : unknown(),
+      helmet: enemyOv.helmet !== undefined ? tv(!!enemyOv.helmet, 'manual', 'high', ['manual enemy helmet estimate']) : unknown(),
+      defuseKit: enemyOv.defuseKit !== undefined
+        ? tv(!!enemyOv.defuseKit, 'manual', 'high', ['manual enemy defuse kit estimate'])
+        : unknown(),
+      alive: enemyOv.alive !== undefined ? tv(!!enemyOv.alive, 'manual', 'high', ['manual enemy alive estimate']) : unknown(),
+      ...(optionalNotes(enemyOv.notes) ? { notes: optionalNotes(enemyOv.notes) } : {}),
+      assumptions: enemyAssumptions,
+      players: enemyPlayers
     };
-    if (enemyOv.label) enemyTeam.label = String(enemyOv.label);
-    if (enemyOv.side) enemyTeam.side = tv(String(enemyOv.side).toUpperCase(), 'manual', 'medium');
     enemyEstimates = {
-      buyTag: enemyBuy,
-      averageMoney: enemyMoney,
-      equipmentValue: enemyEquip,
+      buyTag: clone(enemyBuy),
+      averageMoney: clone(enemyMoney),
+      equipmentValue: clone(enemyEquip),
       assumptions: enemyAssumptions,
       feedsInto: ['suggestions', 'projection']
     };
@@ -335,127 +413,152 @@ function buildSnapshot(seq = snapshotSeq) {
       known: tv(false, 'unknown', 'unknown'),
       estimatedAverageMoney: unknown(),
       estimatedEquipmentValue: unknown(),
-      buyTag: tv('unknown', 'unknown', 'unknown'),
+      buyTag: unknown(),
+      side: unknown(),
+      label: unknown(),
+      weapons: unknown(),
+      armor: unknown(),
+      helmet: unknown(),
+      defuseKit: unknown(),
+      alive: unknown(),
+      assumptions: enemyAssumptions,
       players: []
     };
-    enemyEstimates = enemyEstimatesUnknown;
+    enemyEstimates = {
+      buyTag: unknown(),
+      averageMoney: unknown(),
+      equipmentValue: unknown(),
+      assumptions: enemyAssumptions,
+      feedsInto: ['suggestions', 'projection']
+    };
   }
 
-  const lossIncome = 1900;
-  const winIncome = 3250;
-  const nextRound = 9;
   const projection = {
     nextRound: {
-      roundNumber: tv(nextRound, 'rules', 'high'),
+      roundNumber: tv(6, 'rules', 'high'),
       isHalfStart: tv(false, 'rules', 'high'),
-      startMoney: unknown(['half-start reset money follows rules']),
+      startMoney: tv(null, 'rules', 'high'),
       ifWin: {
         outcome: 'win',
-        side: tv('T', 'gsi', 'high'),
-        totalMoney: tv(localMoney + winIncome, 'inferred', 'medium', [
-          'uses current GSI money + projected income; unknown kill awards excluded'
+        side: tv('CT', 'gsi', 'high'),
+        totalMoney: tv(localMoney + 3250, 'inferred', 'medium', [
+          'uses current GSI/manual money + projected income; unknown kill awards excluded'
         ]),
         lines: [
           {
             code: 'win.round',
             label: 'Round win (elimination/time)',
-            amount: tv(winIncome, 'rules', 'high'),
-            assumptions: ['assumes elimination/time win; objective win pays 3500']
+            amount: tv(3250, 'rules', 'high'),
+            assumptions: ['assumes elimination/time win; objective (bomb detonated/defused) win pays $3,500']
           }
         ],
         assumptions: ['kill awards/plant/defuse not observable from live GSI in slice 1']
       },
       ifLoss: {
         outcome: 'loss',
-        side: tv('T', 'gsi', 'high'),
-        totalMoney: tv(localMoney + lossIncome, 'inferred', 'medium', [
-          'uses current GSI money + projected loss income'
+        side: tv('CT', 'gsi', 'high'),
+        totalMoney: tv(localMoney + 1400, 'inferred', 'medium', [
+          'uses current GSI/manual money + projected income; unknown kill awards excluded'
         ]),
         lines: [
           {
             code: 'loss.bonus',
             label: 'Loss bonus',
-            amount: tv(lossIncome, 'inferred', 'medium'),
-            assumptions: ['first loss of the half pays the $1,900 override']
+            amount: tv(1400, 'inferred', 'low', ['no completed-round history observed; uses reset-state loss-bonus fallback']),
+            assumptions: ['loss state derived from GSI/observed history is incomplete in slice 1']
           }
         ],
-        assumptions: ['assumes loss with no plant/defuse context; CT team kill bonus not projected']
+        assumptions: ['assumes loss with no observed plant/defuse context; CT team bonus not projected']
       },
       expected: unknown(['no round outcome observed yet']),
-      assumptions: ['projection is a rules-based estimate; unknown kill awards/objective details are called out per line']
+      assumptions: [
+        'projection is a rules-based estimate; unknown kill awards/objective details are called out per line',
+        'round.bomb may be absent for live players with default GSI sections'
+      ]
     },
-    ledger: [
-      {
-        round: 7,
-        winner: tv('CT', 'gsi', 'medium', ['observed from round end/round_wins']),
-        localSide: tv('T', 'gsi', 'medium'),
-        localOutcome: tv('loss', 'gsi', 'medium'),
-        observedMoneyDelta: unknown(),
-        estimatedIncome: unknown(),
-        notes: ['basic observed ledger entry; full per-player income breakdown follows in slice 2']
-      }
-    ]
+    ledger: []
   };
 
-  const recommendationValue = localMoney >= 4000 ? 'full_buy' : localMoney >= 2000 ? 'force_buy' : 'eco_save';
+  const enemyInput = clone(enemyEstimates.buyTag);
   const suggestions = [
     {
       id: 'team-buy',
       kind: 'buy',
       target: 'team',
       title: 'Team buy guidance',
-      recommendation: tv(recommendationValue, 'inferred', 'low', [
-        'based on observed local player money/equipment only; teammates unknown'
+      recommendation: tv('half_buy', 'inferred', 'medium', [
+        'classify_individual() affordability tag=half; remaining full-buy template cost=$3700'
       ]),
+      rationale: `Local player money $${localMoney} supports a half buy suggestion based on remaining-cost templates.${
+        enemyInput.value ? ` Enemy buy tag estimate: ${enemyInput.value}.` : ' Enemy economy is unknown.'
+      }`,
+      assumptions: [
+        'affordability heuristic uses versioned template prices; it does not predict buy intent',
+        'observed loadout and affordability are separate; manual overrides can correct unknown inputs'
+      ],
+      inputs: { enemyBuyTag: enemyInput }
+    },
+    {
+      id: 'team-drop',
+      kind: 'drop',
+      target: 'team',
+      title: 'Team drop guidance',
+      recommendation: unknown(['no teammate donor/recipient pairing available']),
       rationale:
-        recommendationValue === 'full_buy'
-          ? 'Local player can afford a full buy; teammate economy is unknown.'
-          : recommendationValue === 'force_buy'
-            ? 'Local player can afford a force buy; teammate and enemy economy are unknown.'
-            : 'Local player likely needs to save; teammate and enemy economy are unknown.',
-      assumptions: ['teammate and enemy economy unknown'],
-      inputs: { enemyBuyTag: observerCopy(enemyEstimates.buyTag) }
+        'Local player has $3500; teammate economy is not observed by default live GSI, so no drop is suggested yet.',
+      assumptions: [
+        'drop suggestions require teammate economy data (manual teammate overrides now, vision later)',
+        'no known teammate recipients in slice 1'
+      ],
+      inputs: { enemyBuyTag: clone(enemyEstimates.buyTag) }
     }
   ];
 
-  const unknowns = [
-    {
-      path: 'team.unknownSlots',
-      reason: 'live GSI exposes only the local player by default',
-      hint: 'Add manual teammate estimates or enable observer sections'
-    }
-  ];
-  if (!enemyOv) {
-    unknowns.unshift({
+  const unknowns = [];
+  if (enemyTeam.estimatedAverageMoney.value === null || enemyTeam.estimatedAverageMoney.value === undefined) {
+    unknowns.push({
       path: 'enemyTeam.estimatedAverageMoney',
       reason: 'live GSI does not expose enemy economy',
       hint: 'Add a manual enemy estimate in the live UI'
     });
   }
+  if (!enemyTeam.buyTag.value) {
+    unknowns.push({
+      path: 'enemyTeam.buyTag',
+      reason: 'live GSI does not expose enemy economy',
+      hint: 'Add a manual enemy estimate in the live UI'
+    });
+  }
+  if ((team.unknownSlots.value || 0) > 0) {
+    unknowns.push({
+      path: 'team.unknownSlots',
+      reason: 'live GSI exposes only the local player by default',
+      hint: 'Add manual teammate estimates or enable observer sections'
+    });
+  }
 
-  const overridesActive = Object.keys(overrides).some(key => ['localPlayer', 'enemyTeam', 'team', 'teammates'].includes(key));
-  return {
+  const result = {
     rulesetVersion: 'cs2-2025.12',
     protocol: 0,
     engineVersion: '0.1.0',
-    sessionId: SESSION_ID,
+    sessionId,
     seq,
     atMs: now,
     gsi: {
-      connected: gsiState.connected,
+      connected: disconnected ? false : true,
       lastPayloadAtMs: gsiState.lastPayloadAtMs,
       payloadCount: gsiState.payloadCount,
       payloadAgeMs: gsiState.lastPayloadAtMs ? Math.max(0, now - gsiState.lastPayloadAtMs) : null
     },
     match: {
-      map: tv('de_mirage', 'gsi', 'high'),
+      map: tv(mapName, 'gsi', 'high'),
       mode: tv('competitive', 'gsi', 'high'),
       phase: tv('live', 'gsi', 'high'),
-      round: tv(8, 'gsi', 'high'),
+      round: tv(5, 'gsi', 'high'),
       roundPhase: tv('live', 'gsi', 'high'),
-      score: { ct: tv(3, 'gsi', 'high'), t: tv(4, 'gsi', 'high') },
+      score: { ct: tv(3, 'gsi', 'high'), t: tv(1, 'gsi', 'high') },
       lossStreak: {
-        ct: tv(2, 'gsi', 'high', ['from map.team_ct.consecutive_round_losses']),
+        ct: tv(0, 'gsi', 'high', ['from map.team_ct.consecutive_round_losses']),
         t: tv(1, 'gsi', 'high', ['from map.team_t.consecutive_round_losses'])
       },
       winTeam: unknown(),
@@ -468,18 +571,18 @@ function buildSnapshot(seq = snapshotSeq) {
     suggestions,
     enemyEstimates,
     overrides: {
-      active: overridesActive,
-      updatedAtMs: overridesUpdatedAtMs,
-      summary: clone(overrides),
+      active: Object.keys(replyOverrides).length > 0,
+      updatedAtMs: replyOverrides === overrides ? overridesUpdatedAtMs : Date.now(),
+      summary: clone(replyOverrides),
       conflicts
     },
     unknowns,
-    warnings: []
+    warnings:
+      gsiState.requiresCs2Restart
+        ? [{ code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }]
+        : []
   };
-}
-
-function observerCopy(value) {
-  return clone(value);
+  return result;
 }
 
 function gsiStatusView() {
@@ -493,7 +596,10 @@ function engineStatusView() {
     rulesetVersion: 'cs2-2025.12',
     dataDir,
     gsi: gsiStatusView(),
-    session: { currentSessionId: SESSION_ID, sessionCount: 2 },
+    session: {
+      currentSessionId: hasSession ? SESSION_ID : null,
+      sessionCount: hasSession ? 2 : 0
+    },
     warnings: []
   };
   if (envFlag('FAKE_GEGENSCHLAG_LEAK_TOKEN')) {
@@ -503,45 +609,77 @@ function engineStatusView() {
   return result;
 }
 
-function sessionList() {
-  const now = Date.now();
+function sessionSummary(id) {
+  if (id === HISTORICAL_SESSION_ID) {
+    return {
+      sessionId: HISTORICAL_SESSION_ID,
+      mapName: 'de_inferno',
+      mode: 'competitive',
+      createdAtMs: START_MS - 3600000,
+      updatedAtMs: START_MS - 2400000,
+      lastPayloadAtMs: START_MS - 2400000,
+      payloadCount: 1,
+      roundsSeen: 24,
+      localSteamId: LOCAL_STEAMID,
+      side: 'CT',
+      endedAtMs: START_MS - 2400000,
+      rulesetVersion: 'cs2-2025.12',
+      engineVersion: '0.1.0'
+    };
+  }
   return {
-    sessions: [
-      {
-        sessionId: SESSION_ID,
-        mapName: 'de_mirage',
-        mode: 'competitive',
-        createdAtMs: START_MS - 60000,
-        updatedAtMs: now,
-        lastPayloadAtMs: gsiState.lastPayloadAtMs,
-        payloadCount: gsiState.payloadCount,
-        roundsSeen: 8,
-        localSteamId: LOCAL_STEAMID,
-        side: 'T',
-        endedAtMs: null,
-        rulesetVersion: 'cs2-2025.12',
-        engineVersion: '0.1.0'
-      },
-      {
-        sessionId: 'sess-fake-old',
-        mapName: 'de_inferno',
-        mode: 'competitive',
-        createdAtMs: START_MS - 3600000,
-        updatedAtMs: START_MS - 2400000,
-        lastPayloadAtMs: START_MS - 2400000,
-        payloadCount: 412,
-        roundsSeen: 24,
-        localSteamId: LOCAL_STEAMID,
-        side: 'CT',
-        endedAtMs: START_MS - 2400000,
-        rulesetVersion: 'cs2-2025.12',
-        engineVersion: '0.1.0'
-      }
-    ]
+    sessionId: SESSION_ID,
+    mapName: 'de_dust2',
+    mode: 'competitive',
+    createdAtMs: START_MS - 60000,
+    updatedAtMs: Date.now(),
+    lastPayloadAtMs: gsiState.lastPayloadAtMs,
+    payloadCount: gsiState.payloadCount,
+    roundsSeen: 5,
+    localSteamId: LOCAL_STEAMID,
+    side: 'CT',
+    endedAtMs: null,
+    rulesetVersion: 'cs2-2025.12',
+    engineVersion: '0.1.0'
+  };
+}
+
+function sessionList() {
+  if (!hasSession) return { sessions: [] };
+  return { sessions: [sessionSummary(SESSION_ID), sessionSummary(HISTORICAL_SESSION_ID)] };
+}
+
+function replayResult(id) {
+  if (!SAFE_SESSION_ID.test(id)) {
+    const error = { code: 'SESSION_ID_INVALID', message: `invalid session id: ${id}` };
+    return { error };
+  }
+  if (!hasSession || (id !== SESSION_ID && id !== HISTORICAL_SESSION_ID)) {
+    const error = { code: 'SESSION_NOT_FOUND', message: `session not found: ${id}` };
+    return { error };
+  }
+  const meta = sessionSummary(id);
+  const snapshot =
+    id === SESSION_ID
+      ? buildSnapshot(++snapshotSeq, { sessionId: id, mapName: 'de_dust2' })
+      : buildSnapshot(++snapshotSeq, {
+          sessionId: id,
+          mapName: 'de_inferno',
+          overrides: historicalOverrides,
+          disconnected: true
+        });
+  return {
+    result: {
+      sessionId: id,
+      meta,
+      payloadCount: 1,
+      snapshot
+    }
   };
 }
 
 function currentSnapshot() {
+  if (!hasSession) return null;
   if (envFlag('FAKE_GEGENSCHLAG_EMPTY') && !Object.keys(overrides || {}).length) return null;
   return buildSnapshot();
 }
@@ -551,11 +689,11 @@ function emitEventsAfterGsiStatus() {
     const status = gsiStatusView();
     status.payloadCount += 1;
     status.lastPayloadAtMs = Date.now();
-    emitEvent('gsi.status', status, ++snapshotSeq);
+    emitEvent('gsi.status', status, ++eventSeq);
     gsiState.payloadCount = status.payloadCount;
     gsiState.lastPayloadAtMs = status.lastPayloadAtMs;
-    emitEvent('economy.snapshot', buildSnapshot(++snapshotSeq), snapshotSeq);
-    emitEvent('warning', { code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' });
+    emitEvent('economy.snapshot', buildSnapshot(++snapshotSeq), ++eventSeq);
+    emitEvent('warning', { code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }, ++eventSeq);
   }, 10);
 }
 
@@ -615,7 +753,7 @@ function handleLine(line) {
     if (scenario === 'malformed-hello') process.stdout.write('this is not json\n');
     if (scenario === 'oversized-hello') process.stdout.write(`${'x'.repeat(4096)}\n`);
     if (scenario === 'warning') {
-      emitEvent('warning', { code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }, 1);
+      emitEvent('warning', { code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }, ++eventSeq);
     }
     const features = (
       process.env.FAKE_GEGENSCHLAG_FEATURES ||
@@ -663,8 +801,9 @@ function handleLine(line) {
       fail(id, 'INVALID_REQUEST', 'port must be 1..65535');
       return;
     }
+    const boundPort = nextPort === 0 ? 40000 : nextPort;
     const next = {
-      port: nextPort || configureState.port,
+      port: boundPort,
       observerMode: params.observerMode === undefined ? configureState.observerMode : !!params.observerMode,
       cs2Dir: params.cs2Dir ?? configureState.cs2Dir,
       cfgDir: params.cfgDir ?? configureState.cfgDir
@@ -673,12 +812,18 @@ function handleLine(line) {
     Object.assign(configureState, next);
     gsiState.port = next.port;
     gsiState.boundAddr = `127.0.0.1:${next.port}`;
+    gsiState.observerMode = next.observerMode;
     if (next.cfgDir) gsiState.cfgPath = path.join(next.cfgDir, 'gamestate_integration_Gegenschlag.cfg');
     gsiState.cfgInstalled = true;
     gsiState.cfgMatchesCurrent = true;
     gsiState.requiresCs2Restart = changed;
-    if (changed) gsiState.warnings = [{ code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }];
-    ok(id, { ...gsiStatusView(), changed });
+    gsiState.warnings = changed
+      ? [{ code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }]
+      : [];
+    const result = { ...gsiStatusView(), changed };
+    ok(id, result);
+    emitEvent('gsi.status', gsiStatusView(), ++eventSeq);
+    if (changed) emitEvent('warning', { code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }, ++eventSeq);
     return;
   }
   if (method === 'gsi.uninstall') {
@@ -690,33 +835,84 @@ function handleLine(line) {
     return;
   }
   if (method === 'economy.getState') {
-    ok(id, currentSnapshot());
+    const sessionId = params.sessionId;
+    if (sessionId === undefined || sessionId === null) {
+      ok(id, currentSnapshot());
+      return;
+    }
+    if (typeof sessionId !== 'string') {
+      fail(id, 'INVALID_REQUEST', 'sessionId must be a string');
+      return;
+    }
+    const replay = replayResult(sessionId);
+    if (replay.error) fail(id, replay.error.code, replay.error.message);
+    else ok(id, replay.result.snapshot);
     return;
   }
   if (method === 'manual.get') {
+    const sessionId = params.sessionId;
+    if (sessionId !== undefined && sessionId !== null) {
+      if (typeof sessionId !== 'string') {
+        fail(id, 'INVALID_REQUEST', 'sessionId must be a string');
+        return;
+      }
+      if (!SAFE_SESSION_ID.test(sessionId)) {
+        fail(id, 'SESSION_ID_INVALID', `invalid session id: ${sessionId}`);
+        return;
+      }
+      if (sessionId === SESSION_ID && hasSession) {
+        ok(id, { sessionId, overrides: clone(overrides), updatedAtMs: overridesUpdatedAtMs });
+        return;
+      }
+      if (sessionId === HISTORICAL_SESSION_ID && hasSession) {
+        ok(id, { sessionId, overrides: clone(historicalOverrides), updatedAtMs: null });
+        return;
+      }
+      fail(id, 'SESSION_NOT_FOUND', `session not found: ${sessionId}`);
+      return;
+    }
+    if (!hasSession) {
+      ok(id, { sessionId: null, overrides: {}, updatedAtMs: null });
+      return;
+    }
     ok(id, { sessionId: SESSION_ID, overrides: clone(overrides), updatedAtMs: overridesUpdatedAtMs });
     return;
   }
-  if (method === 'manual.set') {
-    if (params.overrides === null || params.overrides === undefined) {
-      fail(id, 'INVALID_REQUEST', 'overrides is required');
+  if (method === 'manual.set' || method === 'manual.clear') {
+    if (method === 'manual.set') {
+      if (params.overrides === null || params.overrides === undefined) {
+        fail(id, 'INVALID_REQUEST', 'overrides is required');
+        return;
+      }
+      if (typeof params.overrides !== 'object' || Array.isArray(params.overrides)) {
+        fail(id, 'INVALID_REQUEST', 'overrides must be a JSON object');
+        return;
+      }
+    }
+    const nextOverrides = method === 'manual.clear' ? {} : params.overrides;
+    if (!hasSession || !gsiState.sessionId) {
+      fail(id, 'INVALID_REQUEST', 'no active session; wait for a GSI payload first');
       return;
     }
-    if (typeof params.overrides !== 'object' || Array.isArray(params.overrides)) {
-      fail(id, 'INVALID_REQUEST', 'overrides must be an object');
-      return;
+    if (params.sessionId !== undefined && params.sessionId !== null) {
+      if (typeof params.sessionId !== 'string') {
+        fail(id, 'INVALID_REQUEST', 'sessionId must be a string');
+        return;
+      }
+      if (!SAFE_SESSION_ID.test(params.sessionId)) {
+        fail(id, 'SESSION_ID_INVALID', `invalid session id: ${params.sessionId}`);
+        return;
+      }
+      if (params.sessionId !== SESSION_ID) {
+        fail(id, 'SESSION_NOT_FOUND', `active session is ${SESSION_ID}; historical sessions are read-only`);
+        return;
+      }
     }
-    overrides = clone(params.overrides);
+    overrides = clone(nextOverrides);
     overridesUpdatedAtMs = Date.now();
-    snapshotSeq++;
-    ok(id, buildSnapshot(snapshotSeq));
-    return;
-  }
-  if (method === 'manual.clear') {
-    overrides = {};
-    overridesUpdatedAtMs = Date.now();
-    snapshotSeq++;
-    ok(id, buildSnapshot(snapshotSeq));
+    const snapshot = buildSnapshot(++snapshotSeq);
+    ok(id, snapshot);
+    emitEvent('economy.snapshot', snapshot, ++eventSeq);
     return;
   }
   if (method === 'session.list') {
@@ -724,17 +920,21 @@ function handleLine(line) {
     return;
   }
   if (method === 'session.replay') {
-    const meta = sessionList().sessions.find(s => s.sessionId === params.sessionId) || sessionList().sessions[0];
-    ok(id, {
-      sessionId: meta.sessionId,
-      meta,
-      payloadCount: meta.payloadCount,
-      snapshot: buildSnapshot()
-    });
+    if (params.sessionId === undefined || params.sessionId === null) {
+      fail(id, 'INVALID_REQUEST', 'sessionId is required');
+      return;
+    }
+    if (typeof params.sessionId !== 'string') {
+      fail(id, 'INVALID_REQUEST', 'sessionId must be a string');
+      return;
+    }
+    const replay = replayResult(params.sessionId);
+    if (replay.error) fail(id, replay.error.code, replay.error.message);
+    else ok(id, replay.result);
     return;
   }
   if (method === 'rules.get') {
-    ok(id, { rulesetVersion: 'cs2-2025.12', sources: {}, constants: {}, prices: {}, templates: {} });
+    ok(id, { rulesetVersion: 'cs2-2025.12', sources: [], constants: {}, prices: {}, templates: {} });
     return;
   }
   if (method === 'vision.status') {

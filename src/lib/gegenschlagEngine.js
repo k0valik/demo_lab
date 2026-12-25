@@ -255,7 +255,8 @@ class GegenschlagEngineClient {
       if (pending.timer) clearTimeout(pending.timer);
       if (pending.cleanup) pending.cleanup();
       if (message.ok === true) {
-        pending.resolve(message.result ?? {});
+        // Preserve an explicit JSON null result (e.g. economy.getState before any payload).
+        pending.resolve(message.result !== undefined ? message.result : {});
       } else {
         pending.reject(normalizeProtocolError(message.error, pending.method));
       }

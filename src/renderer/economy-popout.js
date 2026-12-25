@@ -232,7 +232,8 @@ const EconomyPopoutUI = (() => {
         kvRow('Helmet', local.helmet === null ? '' : local.helmet ? 'Yes' : 'No', local.fields.helmet),
         kvRow('Kit', local.kit === null ? '' : local.kit ? 'Yes' : 'No', local.fields.kit),
         kvRow('Alive', local.alive === null ? '' : local.alive ? 'Yes' : 'No', local.fields.alive)
-      )
+      ),
+      local.notes ? el('div', { class: 'pop-note' }, `Notes: ${local.notes}`) : null
     );
   }
 
@@ -264,7 +265,8 @@ const EconomyPopoutUI = (() => {
                 kvRow('Equip', team.equipmentValue !== null ? Shape.formatMoney(team.equipmentValue) : '', team.fields.equipmentValue),
                 kvRow('Buy tag', team.buyTag || '', team.fields.buyTag)
               )
-            : el('div', { class: 'pop-note' }, 'Economy unknown from live GSI — add manual estimates in the main Economy tab.')
+            : el('div', { class: 'pop-note' }, 'Economy unknown from live GSI — add manual estimates in the main Economy tab.'),
+          team.notes ? el('div', { class: 'pop-note' }, `Notes: ${team.notes}`) : null
         )
       )
     );

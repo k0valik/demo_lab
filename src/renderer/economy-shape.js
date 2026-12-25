@@ -355,7 +355,7 @@ const EconomyShape = (() => {
     if (typeof raw !== 'string') return '';
     const tag = raw.trim().toLowerCase();
     if (!tag || tag === 'unknown') return '';
-    return BUY_TAGS.includes(tag) ? tag : tag.slice(0, 24);
+    return BUY_TAGS.includes(tag) ? tag : tag.slice(0, 32);
   }
 
   function weaponLabel(value) {
@@ -611,6 +611,7 @@ const EconomyShape = (() => {
       };
     }
     const labelField = readValue(src, ['label', 'name']);
+    const sideField = readValue(src, ['side']);
     const moneyField = readValue(src, ['averageMoney', 'money', 'cash']);
     const equipField = readValue(src, ['equipmentValue', 'equipValue', 'equip']);
     const buyField = readValue(src, ['buyTag', 'buy_tag', 'buy']);
@@ -627,7 +628,7 @@ const EconomyShape = (() => {
     const members = Array.isArray(src.players) ? src.players : Array.isArray(src.members) ? src.members : [];
     const fields = {
       label: labelField.info,
-      side: fieldInfo(src, 'side'),
+      side: sideField.info,
       score: scoreField.info,
       money: moneyField.info,
       equipmentValue: equipField.info,
@@ -653,12 +654,7 @@ const EconomyShape = (() => {
       alive: pickBool(aliveField.value),
       aliveCount: pickNumber(aliveCountField.value),
       notes: normalizeNotes(src.notes),
-      assumptions: normalizeAssumptions([
-        ...(src.assumptions || []),
-        ...moneyField.info.assumptions,
-        ...equipField.info.assumptions,
-        ...buyField.info.assumptions
-      ]),
+      assumptions: normalizeAssumptions(src.assumptions),
       members: members.map(shapePlayerEntry),
       info: mergeInfos([moneyField.info, equipField.info, buyField.info, entryInfo(src)]),
       fields,
@@ -669,18 +665,32 @@ const EconomyShape = (() => {
   function shapeProtocolEnemyTeam(rawEnemy, { friendlySide, scoreObj, enemyEstimatesRaw }) {
     const src = rawEnemy && typeof rawEnemy === 'object' && !Array.isArray(rawEnemy) ? rawEnemy : null;
     const estimates = enemyEstimatesRaw && typeof enemyEstimatesRaw === 'object' && !Array.isArray(enemyEstimatesRaw) ? enemyEstimatesRaw : {};
-    const side = normalizeSide(readValue(src || {}, ['side']).value) || (friendlySide === 'T' ? 'CT' : friendlySide === 'CT' ? 'T' : 'CT');
+    const sideField = readValue(src || {}, ['side']);
+    const side = normalizeSide(sideField.value) || (friendlySide === 'T' ? 'CT' : friendlySide === 'CT' ? 'T' : 'CT');
     const labelField = readValue(src || {}, ['label', 'name']);
     const moneyInTeam = readValue(src || {}, ['estimatedAverageMoney', 'averageMoney', 'money']);
     const equipInTeam = readValue(src || {}, ['estimatedEquipmentValue', 'equipmentValue']);
     const buyInTeam = readValue(src || {}, ['buyTag']);
+    const weaponsField = readValue(src || {}, ['weapons']);
+    const armorField = readValue(src || {}, ['armor']);
+    const helmetField = readValue(src || {}, ['helmet']);
+    const kitField = readValue(src || {}, ['defuseKit', 'kit']);
+    const aliveField = readValue(src || {}, ['alive']);
     const moneyInEst = readValue(estimates, ['averageMoney', 'estimatedAverageMoney']);
     const equipInEst = readValue(estimates, ['equipmentValue', 'estimatedEquipmentValue']);
     const buyInEst = readValue(estimates, ['buyTag']);
     const chosenMoney =
-      moneyInTeam.value !== null && moneyInTeam.value !== undefined ? moneyInTeam : pickNumber(moneyInEst.value) !== null ? moneyInEst : moneyInTeam;
+      moneyInTeam.value !== null && moneyInTeam.value !== undefined
+        ? moneyInTeam
+        : pickNumber(moneyInEst.value) !== null
+          ? moneyInEst
+          : moneyInTeam;
     const chosenEquip =
-      equipInTeam.value !== null && equipInTeam.value !== undefined ? equipInTeam : pickNumber(equipInEst.value) !== null ? equipInEst : equipInTeam;
+      equipInTeam.value !== null && equipInTeam.value !== undefined
+        ? equipInTeam
+        : pickNumber(equipInEst.value) !== null
+          ? equipInEst
+          : equipInTeam;
     const chosenBuy = buyInTeam.value && normalizeBuyTag(buyInTeam.value) ? buyInTeam : buyInEst;
     const knownField = readValue(src || {}, ['known']);
     const playersRaw = src?.players;
@@ -690,29 +700,25 @@ const EconomyShape = (() => {
     const money = pickNumber(chosenMoney.value);
     const equipmentValue = pickNumber(chosenEquip.value);
     const buyTag = normalizeBuyTag(chosenBuy.value);
-    const assumptions = normalizeAssumptions([
-      ...(src?.assumptions || []),
-      ...(estimates.assumptions || []),
-      ...chosenMoney.info.assumptions,
-      ...chosenEquip.info.assumptions,
-      ...chosenBuy.info.assumptions
-    ]);
+    // Keep top-level assumptions separate from plain notes and from per-field assumptions
+    // (per-field provenance badges carry their own assumptions).
+    const assumptions = normalizeAssumptions([...(src?.assumptions || []), ...(estimates.assumptions || [])]);
     const info = firstKnownInfo(
-      [chosenMoney.info, chosenEquip.info, chosenBuy.info, entryInfo(src), entryInfo(estimates)],
+      [chosenMoney.info, chosenEquip.info, chosenBuy.info, labelField.info, sideField.info, entryInfo(src), entryInfo(estimates)],
       buildInfo('', '', [], '')
     );
     const fields = {
       label: labelField.info,
-      side: fieldInfo(src || {}, 'side'),
+      side: sideField.info,
       score: buildInfo('', '', [], ''),
       money: chosenMoney.info,
       equipmentValue: chosenEquip.info,
       buyTag: chosenBuy.info,
-      weapons: buildInfo('', '', [], ''),
-      armor: buildInfo('', '', [], ''),
-      helmet: buildInfo('', '', [], ''),
-      kit: buildInfo('', '', [], ''),
-      alive: buildInfo('', '', [], ''),
+      weapons: weaponsField.info,
+      armor: armorField.info,
+      helmet: helmetField.info,
+      kit: kitField.info,
+      alive: aliveField.info,
       aliveCount: buildInfo('', '', [], '')
     };
     return {
@@ -723,11 +729,11 @@ const EconomyShape = (() => {
       money,
       equipmentValue,
       buyTag,
-      weapons: normalizeWeaponList(readValue(src || {}, ['weapons']).value),
-      armor: pickNumber(readValue(src || {}, ['armor']).value),
-      helmet: pickBool(readValue(src || {}, ['helmet']).value),
-      kit: pickBool(readValue(src || {}, ['defuseKit', 'kit']).value),
-      alive: pickBool(readValue(src || {}, ['alive']).value),
+      weapons: normalizeWeaponList(weaponsField.value),
+      armor: pickNumber(armorField.value),
+      helmet: pickBool(helmetField.value),
+      kit: pickBool(kitField.value),
+      alive: pickBool(aliveField.value),
       aliveCount: null,
       notes: normalizeNotes(src?.notes ?? estimates.notes),
       assumptions,
@@ -1183,7 +1189,6 @@ const EconomyShape = (() => {
       friendly = protocolTeam;
       enemy = protocolEnemy;
       if (protocolTeam) {
-        if (protocolTeam.assumptions.length === 0) protocolTeam.assumptions = normalizeAssumptions(protocolTeam.fields?.buyTag?.assumptions);
         if (protocolTeam.side === 'T') t = protocolTeam;
         else if (protocolTeam.side === 'CT') ct = protocolTeam;
       }

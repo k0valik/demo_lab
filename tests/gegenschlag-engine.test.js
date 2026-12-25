@@ -131,21 +131,28 @@ test('client handshake, convenience methods, events, stderr log and shutdown rou
 
     await waitFor(() => events.some(e => e.event === 'economy.snapshot') && events.some(e => e.event === 'warning'));
     const snapEvent = events.find(e => e.event === 'economy.snapshot');
-    assert.equal(snapEvent.params.match.map.value, 'de_mirage');
+    assert.equal(snapEvent.params.match.map.value, 'de_dust2');
     assert.ok(snapEvent.params.seq >= 2);
     assert.equal(events.find(e => e.event === 'warning').params.code, 'GSI_CFG_RESTART_NEEDED');
     assert.match(events.find(e => e.event === 'warning').params.message, /Restart CS2/);
 
-    const configured = await client.gsiConfigure({ port: 3793, observerMode: false });
+    const configured = await client.gsiConfigure({ port: 3793, observerMode: true });
     assert.equal(configured.port, 3793);
+    assert.equal(configured.observerMode, true);
     assert.equal(configured.changed, true);
     assert.equal(configured.requiresCs2Restart, true);
-    const same = await client.gsiConfigure({ port: 3793, observerMode: false });
+    const same = await client.gsiConfigure({ port: 3793, observerMode: true });
     assert.equal(same.changed, false);
 
     const state = await client.economyGetState({});
-    assert.equal(state.localPlayer.money.value, 2450);
-    assert.equal(state.match.round.value, 8);
+    assert.equal(state.localPlayer.money.value, 3500);
+    assert.equal(state.localPlayer.buyTag.value, 'full');
+    assert.equal(state.localPlayer.buyTag.source, 'inferred');
+    assert.equal(state.localPlayer.buyTag.confidence, 'low');
+    assert.equal(state.match.round.value, 5);
+    assert.equal(state.team.label.value, null);
+    assert.equal(state.enemyTeam.side.value, null);
+    assert.equal(state.enemyEstimates.buyTag.value, null);
     const manual = await client.manualSet({
       overrides: {
         enemyTeam: {
@@ -154,21 +161,41 @@ test('client handshake, convenience methods, events, stderr log and shutdown rou
           equipmentValue: 2200,
           buyTag: 'force',
           weapons: ['ak47', 'flashbang'],
+          armor: 100,
+          helmet: true,
+          defuseKit: false,
+          alive: true,
+          side: 'T',
           notes: 'estimated'
         }
       }
     });
     assert.equal(manual.enemyTeam.estimatedAverageMoney.value, 3100);
     assert.equal(manual.enemyTeam.estimatedAverageMoney.source, 'manual');
+    assert.equal(manual.enemyTeam.estimatedAverageMoney.confidence, 'high');
+    assert.equal(manual.enemyTeam.label.value, 'Enemy');
+    assert.equal(manual.enemyTeam.side.value, 'T');
+    assert.equal(manual.enemyTeam.weapons.value[0], 'ak47');
+    assert.equal(manual.enemyTeam.armor.value, 100);
+    assert.equal(manual.enemyTeam.helmet.value, true);
+    assert.equal(manual.enemyTeam.defuseKit.value, false);
+    assert.equal(manual.enemyTeam.alive.value, true);
+    assert.equal(manual.enemyTeam.notes, 'estimated');
     assert.equal(manual.enemyEstimates.averageMoney.value, 3100);
     assert.equal(manual.overrides.active, true);
+    assert.equal(manual.overrides.summary.enemyTeam.averageMoney, 3100);
     const got = await client.manualGet({});
     assert.equal(got.overrides.enemyTeam.label, 'Enemy');
+    assert.equal(got.sessionId, 'sess-fake-001');
     const cleared = await client.manualClear({});
     assert.equal(cleared.overrides.active, false);
+    assert.deepEqual(cleared.overrides.summary, {});
     assert.equal(cleared.enemyTeam.estimatedAverageMoney.value, null);
+    assert.equal(cleared.enemyTeam.notes, undefined);
     const sessions = await client.sessionList({});
     assert.equal(sessions.sessions.length, 2);
+    assert.equal(sessions.sessions[0].mapName, 'de_dust2');
+    assert.equal(sessions.sessions[1].sessionId, 'sess-fake-old');
     const vision = await client.visionStatus({});
     assert.equal(vision.available, false);
 
@@ -251,6 +278,34 @@ test('request timeouts abort pending requests and kill the sidecar; hello timeou
     assert.equal(silent.exited, true);
   } finally {
     silent.kill();
+  }
+});
+
+test('client preserves explicit null results and exposes no-session protocol edges', async () => {
+  const client = spawnClient('no-session');
+  try {
+    assert.equal((await client.hello()).engine, 'gegenschlag-engine');
+    assert.equal(await client.economyGetState({}), null);
+    const manual = await client.manualGet({});
+    assert.equal(manual.sessionId, null);
+    assert.deepEqual(manual.overrides, {});
+    assert.equal(manual.updatedAtMs, null);
+    await assert.rejects(() => client.manualSet({ overrides: { localPlayer: { money: 1 } } }), error => {
+      assert.equal(error.code, 'INVALID_REQUEST');
+      assert.match(error.message, /no active session/);
+      return true;
+    });
+    await assert.rejects(() => client.manualClear({}), error => error.code === 'INVALID_REQUEST');
+    assert.deepEqual((await client.sessionList({})).sessions, []);
+    const missing = await client.sessionReplay({ sessionId: '19990101T000000000Z-abcdef' }).catch(error => error);
+    assert.equal(missing.code, 'SESSION_NOT_FOUND');
+    const invalid = await client.sessionReplay({ sessionId: 'bad id' }).catch(error => error);
+    assert.equal(invalid.code, 'SESSION_ID_INVALID');
+    const required = await client.sessionReplay({}).catch(error => error);
+    assert.equal(required.code, 'INVALID_REQUEST');
+    assert.match(required.message, /sessionId is required/);
+  } finally {
+    client.close();
   }
 });
 

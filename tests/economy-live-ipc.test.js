@@ -61,6 +61,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
     'economyLiveManualSet',
     'economyLiveManualClear',
     'economyLiveSessionList',
+    'economyLiveSessionReplay',
     'economyLivePopout',
     'economyLivePopoutState',
     'onEconomyLiveUpdate',
@@ -70,6 +71,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   }
   assert.match(preloadSource, /economyLiveStatus: \(\) => call\('economyLive:status'\)/);
   assert.match(preloadSource, /economyLiveStart: \(\) => call\('economyLive:start'\)/);
+  assert.match(preloadSource, /economyLiveSessionReplay: options => call\('economyLive:sessionReplay', options \|\| \{\}\)/);
   assert.match(preloadSource, /onEconomyLiveUpdate: on\('economyLive:update'\)/);
   assert.match(preloadSource, /onEconomyLivePopoutState: on\('economyLive:popoutState'\)/);
 
@@ -81,6 +83,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   await api.economyLiveManualSet({ overrides: { enemy: { money: 3000 } } });
   await api.economyLiveManualClear({});
   await api.economyLiveSessionList();
+  await api.economyLiveSessionReplay({ sessionId: 'sess-1' });
   await assert.rejects(() => api.economyLivePopout('toggle'), /popout failed/);
   await api.economyLivePopoutState();
   assert.deepEqual(
@@ -94,12 +97,14 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
       'economyLive:manualSet',
       'economyLive:manualClear',
       'economyLive:sessionList',
+      'economyLive:sessionReplay',
       'economyLive:popout',
       'economyLive:popoutState'
     ]
   );
   assert.deepEqual(calls[3][1], { sessionId: 's1' });
   assert.deepEqual(calls[5][1], { overrides: { enemy: { money: 3000 } } });
+  assert.deepEqual(calls[8][1], { sessionId: 'sess-1' });
 
   const seen = [];
   const off = api.onEconomyLiveUpdate(payload => seen.push(payload));
@@ -153,6 +158,10 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
     sessionList: async () => {
       calls.push(['sessionList']);
       return { sessions: [] };
+    },
+    sessionReplay: async input => {
+      calls.push(['sessionReplay', input]);
+      return { sessionId: input.sessionId, snapshot: {} };
     }
   };
   const popout = {
@@ -179,6 +188,7 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
     'economyLive:popout',
     'economyLive:popoutState',
     'economyLive:sessionList',
+    'economyLive:sessionReplay',
     'economyLive:start',
     'economyLive:status'
   ]);
@@ -198,6 +208,7 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
   assert.deepEqual(calls.find(c => c[0] === 'configureGsi')[1], { port: 3794, observerMode: true });
   assert.deepEqual(settingsPatches, [{ gsiPort: 3794, observerMode: true }]);
   await assert.rejects(() => channels.get('economyLive:configureGsi')({ port: 'bad' }), /port must be an integer/);
+  await assert.rejects(async () => channels.get('economyLive:configureGsi')({ port: 0 }), /port must be an integer/);
   assert.equal(settingsPatches.length, 1, 'invalid config does not persist settings');
 
   await channels.get('economyLive:getState')({ sessionId: 'sess-1', file: '/etc/passwd' });
@@ -208,9 +219,20 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
   const manualSetCall = calls.find(c => c[0] === 'manualSet');
   assert.deepEqual(manualSetCall[1], { overrides: { enemyTeam: { averageMoney: 3200 } } });
   await assert.rejects(async () => channels.get('economyLive:manualSet')({ overrides: { enemyTeam: { averageMoney: -5 } } }), /averageMoney must be/);
+  await channels.get('economyLive:manualSet')({ overrides: { enemyTeam: { averageMoney: 2500 }, assumptions: 'single note' } });
+  assert.deepEqual(calls.filter(c => c[0] === 'manualSet').at(-1)[1], {
+    overrides: { enemyTeam: { averageMoney: 2500 }, assumptions: 'single note' }
+  });
+  await channels.get('economyLive:manualSet')({ overrides: { team: { averageMoney: 2000 }, assumptions: ['one', 'two'] } });
+  assert.deepEqual(calls.filter(c => c[0] === 'manualSet').at(-1)[1], {
+    overrides: { team: { averageMoney: 2000 }, assumptions: ['one', 'two'] }
+  });
   await channels.get('economyLive:manualClear')({ sessionId: 'sess-1' });
   assert.deepEqual(calls.find(c => c[0] === 'manualClear')[1], { sessionId: 'sess-1' });
   assert.deepEqual(await channels.get('economyLive:sessionList')(), { sessions: [] });
+  assert.deepEqual(await channels.get('economyLive:sessionReplay')({ sessionId: 'sess-1' }), { sessionId: 'sess-1', snapshot: {} });
+  assert.deepEqual(calls.find(c => c[0] === 'sessionReplay')[1], { sessionId: 'sess-1' });
+  await assert.rejects(async () => channels.get('economyLive:sessionReplay')({ sessionId: 5 }), /sessionId must be a string/);
 
   assert.deepEqual(await channels.get('economyLive:popout')({ action: 'setAlwaysOnTop', alwaysOnTop: false, evil: 1 }), {
     open: true,

@@ -67,6 +67,7 @@ function registerEconomyLiveIpc({ handle, service, popout = null, updateSettings
   handle('economyLive:manualSet', raw => service.manualSet(normalizeManualSetInput(raw)));
   handle('economyLive:manualClear', raw => service.manualClear(normalizeSessionOptions(raw)));
   handle('economyLive:sessionList', () => service.sessionList());
+  handle('economyLive:sessionReplay', raw => service.sessionReplay(normalizeSessionOptions(raw)));
   handle('economyLive:popout', raw => {
     if (!popout) throw new Error('Economy pop-out is unavailable.');
     return popout.handle(normalizePopoutInput(raw));

@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('api', {
   economyLiveManualSet: input => call('economyLive:manualSet', input || {}),
   economyLiveManualClear: options => call('economyLive:manualClear', options || {}),
   economyLiveSessionList: () => call('economyLive:sessionList'),
+  economyLiveSessionReplay: options => call('economyLive:sessionReplay', options || {}),
   economyLivePopout: input => call('economyLive:popout', input),
   economyLivePopoutState: () => call('economyLive:popoutState'),
   onEconomyLiveUpdate: on('economyLive:update'),

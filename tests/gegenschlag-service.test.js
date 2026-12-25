@@ -135,6 +135,10 @@ test('configure/manual/engine-arg helpers validate and whitelist renderer input'
   assert.throws(() => normalizeManualOverrides({ enemyTeam: { averageMoney: -1 } }), /averageMoney must be a whole number/);
   assert.throws(() => normalizeManualOverrides({ enemyTeam: { armor: 150 } }), /armor must be between 0 and 100/);
   assert.throws(() => normalizeManualOverrides({ enemyTeam: { side: 'X' } }), /side must be T or CT/);
+  assert.equal(normalizeManualOverrides({ assumptions: 'single assumption' }).assumptions, 'single assumption');
+  assert.deepEqual(normalizeManualOverrides({ assumptions: ['one', 'two'] }).assumptions, ['one', 'two']);
+  assert.equal(normalizeManualOverrides({ enemyTeam: { buyTag: 'CustomTag' } }).enemyTeam.buyTag, 'customtag');
+  assert.throws(() => normalizeManualOverrides({ enemyTeam: { buyTag: 'bad tag!' } }), /buyTag contains unsupported characters/);
   assert.throws(() => normalizeManualOverrides({ localPlayer: { helmet: 'yes' } }), /helmet must be true or false/);
   assert.deepEqual(normalizeManualSetInput({ overrides: { enemyTeam: { averageMoney: 2000 } } }), {
     overrides: { enemyTeam: { averageMoney: 2000 } }
@@ -211,6 +215,7 @@ test('service lazy-starts on first start, caches status/state, resolves data dir
   assert.equal(started.engine.rulesetVersion, 'cs2-2025.12');
   assert.equal(started.engine.engineVersion, '0.1.0');
   assert.equal(started.gsi.port, 3799);
+  assert.equal(started.gsi.observerMode, false);
   assert.equal(started.dataDir, path.join(setup.dir, 'gegenschlag'));
   assert.equal(started.cs2Dir, '/CS2');
   assert.equal(started.csgoDir, '/CS2/game/csgo');
@@ -219,14 +224,14 @@ test('service lazy-starts on first start, caches status/state, resolves data dir
   assert.ok(fs.existsSync(started.dataDir));
 
   const state = await svc.getState({});
-  assert.equal(state.localPlayer.money.value, 2450);
+  assert.equal(state.localPlayer.money.value, 3500);
   assert.equal(state.enemyTeam.estimatedAverageMoney.value, null);
   const again = await svc.start();
   assert.equal(again.phase, 'running');
   assert.equal(setup.getSpawnCount(), 1, 'second start reuses the running sidecar');
 
   assert.ok(events.some(e => e.channel === 'economyLive:update' && e.payload.type === 'state' && e.payload.status.phase === 'starting'));
-  assert.ok(events.some(e => e.channel === 'economyLive:update' && e.payload.type === 'initial' && e.payload.snapshot?.localPlayer?.money?.value === 2450));
+  assert.ok(events.some(e => e.channel === 'economyLive:update' && e.payload.type === 'initial' && e.payload.snapshot?.localPlayer?.money?.value === 3500));
   assert.ok(logs.every(line => !/fake-secret-token/.test(line)));
 
   const stopped = await svc.stop();
@@ -286,7 +291,7 @@ test('events, warnings and token sanitization reach renderer payloads without le
   await svc.start();
   await waitFor(() => events.some(e => e.payload.type === 'warning') && events.some(e => e.payload.type === 'snapshot'));
   const snapshotEvent = events.find(e => e.payload.type === 'snapshot');
-  assert.equal(snapshotEvent.payload.snapshot.match.map.value, 'de_mirage');
+  assert.equal(snapshotEvent.payload.snapshot.match.map.value, 'de_dust2');
   assert.ok(snapshotEvent.payload.snapshot.seq >= 2);
   const warningEvent = events.find(e => e.payload.type === 'warning');
   assert.equal(warningEvent.payload.warning.code, 'GSI_CFG_RESTART_NEEDED');
@@ -319,7 +324,9 @@ test('configureGsi lets main resolve CS2/cfg paths and rejects invalid input; en
   assert.equal(result.cfgInstalled, true);
   assert.equal(result.changed, true);
   assert.equal(result.requiresCs2Restart, true);
+  assert.equal(result.observerMode, true);
   assert.equal(svc.getStatus().gsi.port, 3792);
+  assert.equal(svc.getStatus().gsi.observerMode, true);
   const requests = fs
     .readFileSync(dump, 'utf8')
     .trim()
@@ -367,11 +374,11 @@ test('manual get/set/clear round-trips overrides, surfaces local conflicts and k
   await svc.start();
   const initial = await svc.manualGet({});
   assert.deepEqual(initial.overrides, {});
-  assert.equal(initial.snapshot.localPlayer.money.value, 2450);
+  assert.equal(initial.snapshot.localPlayer.money.value, 3500);
 
   const set = await svc.manualSet({
     overrides: {
-      localPlayer: { money: 3000, name: 'Me (manual)' },
+      localPlayer: { money: 3000, name: 'Me (manual)', notes: 'local guess' },
       enemyTeam: {
         label: 'Enemy team',
         side: 'CT',
@@ -388,23 +395,35 @@ test('manual get/set/clear round-trips overrides, surfaces local conflicts and k
     }
   });
   assert.equal(set.overrides.enemyTeam.averageMoney, 3200);
-  assert.equal(set.snapshot.localPlayer.money.value, 2450, 'GSI local money stays authoritative');
-  assert.equal(set.snapshot.localPlayer.name.value, 'You', 'GSI local name stays authoritative');
+  assert.equal(set.snapshot.localPlayer.money.value, 3500, 'GSI local money stays authoritative');
+  assert.equal(set.snapshot.localPlayer.name.value, 'alice', 'GSI local name stays authoritative');
+  assert.equal(set.snapshot.localPlayer.notes, 'local guess');
   assert.equal(set.snapshot.enemyTeam.estimatedAverageMoney.value, 3200);
   assert.equal(set.snapshot.enemyTeam.estimatedAverageMoney.source, 'manual');
   assert.equal(set.snapshot.enemyTeam.buyTag.value, 'force');
+  assert.equal(set.snapshot.enemyTeam.side.value, 'CT');
+  assert.equal(set.snapshot.enemyTeam.label.value, 'Enemy team');
+  assert.equal(set.snapshot.enemyTeam.notes, 'estimated from buy pattern');
+  assert.equal(
+    set.snapshot.enemyTeam.assumptions.includes('enemy estimate comes from manual input and is fed into suggestions/projection as an inferred input; direct GSI facts are never overwritten'),
+    true
+  );
+  assert.equal(set.snapshot.enemyTeam.assumptions.includes('estimated from buy pattern'), false);
+  assert.equal(set.snapshot.localPlayer.buyTag.value, 'full');
+  assert.equal(set.snapshot.localPlayer.notes, 'local guess');
   assert.equal(set.snapshot.overrides.active, true);
   assert.ok(
     set.snapshot.overrides.conflicts.some(
-      item => item.path === 'localPlayer.money' && item.gsi === 2450 && item.manual === 3000 && /GSI direct fact/.test(item.message)
+      item => item.path === 'localPlayer.money' && item.gsi === 3500 && item.manual === 3000 && /GSI direct fact/.test(item.message)
     )
   );
   assert.ok(
     set.snapshot.overrides.conflicts.some(
-      item => item.path === 'localPlayer.name' && item.gsi === 'You' && item.manual === 'Me (manual)'
+      item => item.path === 'localPlayer.name' && item.gsi === 'alice' && item.manual === 'Me (manual)'
     )
   );
   assert.equal(set.snapshot.enemyEstimates.averageMoney.value, 3200);
+  assert.equal(svc.getStatus().overrides.enemyTeam.averageMoney, 3200);
   assert.ok(events.some(e => e.payload.type === 'manual'));
 
   const got = await svc.manualGet({});
@@ -421,7 +440,75 @@ test('manual get/set/clear round-trips overrides, surfaces local conflicts and k
   assert.equal(cleared.snapshot.enemyTeam.estimatedAverageMoney.value, null);
   assert.equal(cleared.snapshot.team.averageMoney.value, null);
   assert.equal(cleared.snapshot.overrides.conflicts.length, 0);
+  assert.deepEqual(svc.getStatus().overrides, {});
   assert.equal((await svc.manualGet({})).overrides.enemyTeam, undefined);
+});
+
+test('no-session/no-payload edges return null state and reject manual mutations', async t => {
+  const setup = setupService({ scenario: 'no-session' });
+  t.after(async () => {
+    await setup.svc.stop();
+    fs.rmSync(setup.dir, { recursive: true, force: true });
+  });
+  const { svc } = setup;
+  const started = await svc.start();
+  assert.equal(started.phase, 'running');
+  assert.equal(started.gsi.sessionId, null);
+  assert.equal(await svc.getState({}), null);
+  const manual = await svc.manualGet({});
+  assert.deepEqual(manual.overrides, {});
+  assert.equal(manual.snapshot, null);
+  assert.equal(manual.sessionId, null);
+  assert.equal(manual.updatedAtMs, null);
+  await assert.rejects(() => svc.manualSet({ overrides: { localPlayer: { money: 4000 } } }), error => {
+    assert.equal(error.code, 'INVALID_REQUEST');
+    assert.match(error.message, /no active session/);
+    return true;
+  });
+  await assert.rejects(() => svc.manualClear({}), error => error.code === 'INVALID_REQUEST');
+  assert.deepEqual((await svc.sessionList()).sessions, []);
+});
+
+test('historical sessions are read-only for manual mutations; replay and explicit session lookups validate ids', async t => {
+  const setup = setupService();
+  t.after(async () => {
+    await setup.svc.stop();
+    fs.rmSync(setup.dir, { recursive: true, force: true });
+  });
+  const { svc } = setup;
+  await svc.start();
+  const live = await svc.getState({});
+  assert.equal(live.match.map.value, 'de_dust2');
+  assert.equal(live.sessionId, 'sess-fake-001');
+
+  const historicalManual = await svc.manualGet({ sessionId: 'sess-fake-old' });
+  assert.deepEqual(historicalManual.overrides, {});
+  assert.equal(historicalManual.snapshot.sessionId, 'sess-fake-old');
+  assert.equal(historicalManual.snapshot.match.map.value, 'de_inferno');
+  assert.equal((await svc.getState({})).sessionId, 'sess-fake-001', 'historical lookup does not replace live cache');
+  assert.equal((await svc.getState({})).match.map.value, 'de_dust2');
+
+  await assert.rejects(() => svc.manualSet({ sessionId: 'sess-fake-old', overrides: {} }), error => {
+    assert.equal(error.code, 'SESSION_NOT_FOUND');
+    assert.match(error.message, /historical sessions are read-only/);
+    return true;
+  });
+  await assert.rejects(() => svc.manualClear({ sessionId: 'sess-fake-old' }), error => error.code === 'SESSION_NOT_FOUND');
+  await assert.rejects(() => svc.manualSet({ sessionId: 'bad id', overrides: {} }), error => error.code === 'SESSION_ID_INVALID');
+  await assert.rejects(() => svc.getState({ sessionId: 'bad id' }), error => error.code === 'SESSION_ID_INVALID');
+  await assert.rejects(() => svc.getState({ sessionId: '19990101T000000000Z-abcdef' }), error => error.code === 'SESSION_NOT_FOUND');
+
+  const liveReplay = await svc.sessionReplay({ sessionId: 'sess-fake-001' });
+  assert.equal(liveReplay.sessionId, 'sess-fake-001');
+  assert.equal(liveReplay.meta.mapName, 'de_dust2');
+  assert.equal(liveReplay.snapshot.match.map.value, 'de_dust2');
+  const oldReplay = await svc.sessionReplay({ sessionId: 'sess-fake-old' });
+  assert.equal(oldReplay.sessionId, 'sess-fake-old');
+  assert.equal(oldReplay.meta.mapName, 'de_inferno');
+  assert.equal(oldReplay.snapshot.sessionId, 'sess-fake-old');
+  await assert.rejects(() => svc.sessionReplay({}), error => error.code === 'INVALID_REQUEST');
+  await assert.rejects(() => svc.sessionReplay({ sessionId: 'bad id' }), error => error.code === 'SESSION_ID_INVALID');
+  await assert.rejects(() => svc.sessionReplay({ sessionId: '19990101T000000000T-abcdef' }), error => error.code === 'SESSION_NOT_FOUND');
 });
 
 test('session list and restart return cached data and respect stop/start lifecycle', async t => {
@@ -436,7 +523,7 @@ test('session list and restart return cached data and respect stop/start lifecyc
   assert.equal(sessions.sessions.length, 2);
   assert.equal(sessions.sessions[0].sessionId, 'sess-fake-001');
   assert.equal(sessions.sessions[0].endedAtMs, null);
-  assert.equal(sessions.sessions[0].mapName, 'de_mirage');
+  assert.equal(sessions.sessions[0].mapName, 'de_dust2');
   assert.equal(sessions.sessions[1].endedAtMs > 0, true);
   const restarted = await svc.restart();
   assert.equal(restarted.phase, 'running');
