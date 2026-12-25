@@ -8,6 +8,7 @@
     />
     <title>CS2 DemoLab</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="economy-live.css" />
   </head>
   <body>
     <div class="theme-art" aria-hidden="true"></div>
@@ -85,6 +86,11 @@
           <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg
           ><span class="nav-lbl" data-i18n="nav.highlights">Highlights</span><span class="nav-count" id="hlCount"></span>
+        </button>
+        <button class="nav-btn" data-view="economy" title="Economy" data-i18n-title="nav.economy">
+          <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 19h16M6 16V9m5 7V5m5 11v-5m4 5V7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /></svg
+          ><span class="nav-lbl" data-i18n="nav.economy">Economy</span>
         </button>
         <div class="nav-group" data-group="matches">
           <button class="nav-btn nav-head" data-view="matches" aria-haspopup="menu" title="Matches" data-i18n-title="nav.matches">
@@ -261,6 +267,7 @@
       </section>
 
       <section class="view" id="view-highlights"></section>
+      <section class="view" id="view-economy"></section>
       <section class="view" id="view-aim"></section>
       <section class="view" id="view-maps"></section>
       <section class="view" id="view-compare"></section>
@@ -290,6 +297,8 @@
     <script src="clip-preview.js"></script>
     <script src="editor-handoff.js"></script>
     <script src="app.js"></script>
+    <script src="economy-shape.js"></script>
+    <script src="economy-live.js"></script>
     <script src="community-baseline.js"></script>
     <script src="perf.js"></script>
     <script src="recording-assets.js"></script>

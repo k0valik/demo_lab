@@ -1,0 +1,1408 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const EconomyShape = require('../src/renderer/economy-shape');
+
+const root = path.join(__dirname, '..');
+const liveSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live.js'), 'utf8');
+const popoutSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.js'), 'utf8');
+const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
+const htmlSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
+const NOW = 1766000005000;
+
+function tv(value, source = 'gsi', confidence = 'high', assumptions) {
+  const out = { value, source, confidence };
+  if (Array.isArray(assumptions) && assumptions.length) out.assumptions = assumptions;
+  return out;
+}
+
+function sampleSnapshot(extra = {}) {
+  const weapons = [
+    { name: 'weapon_ak47', class: 'rifle' },
+    { name: 'weapon_glock', class: 'pistol' },
+    { name: 'weapon_flashbang', class: 'grenade' }
+  ];
+  return {
+    rulesetVersion: 'cs2-2025.12',
+    protocol: 0,
+    engineVersion: '0.1.0',
+    sessionId: 'sess-1',
+    seq: 3,
+    atMs: NOW - 500,
+    gsi: {
+      connected: true,
+      lastPayloadAtMs: NOW - 7000,
+      payloadCount: 12,
+      payloadAgeMs: 7000
+    },
+    match: {
+      map: tv('de_mirage'),
+      mode: tv('competitive'),
+      phase: tv('live'),
+      round: tv(8),
+      roundPhase: tv('live'),
+      score: { ct: tv(3), t: tv(4) },
+      lossStreak: {
+        ct: tv(2, 'gsi', 'high', ['from map.team_ct.consecutive_round_losses']),
+        t: tv(1, 'gsi', 'high', ['from map.team_t.consecutive_round_losses'])
+      },
+      winTeam: tv(null, 'unknown', 'unknown'),
+      bomb: tv('none', 'gsi', 'medium', ['round.bomb is not populated for live players with default sections'])
+    },
+    localPlayer: {
+      steamId: tv('76561198000000001'),
+      name: tv('You'),
+      side: tv('T'),
+      watching: tv(false),
+      alive: tv(true),
+      health: tv(87),
+      armor: tv(91),
+      helmet: tv(true),
+      defuseKit: tv(false),
+      money: tv(2450),
+      equipmentValue: tv(3100),
+      roundKills: tv(0),
+      roundHeadshotKills: tv(0),
+      matchStats: tv({ kills: 5, assists: 1, deaths: 2, mvps: 1, score: 16 }),
+      weapons: tv(weapons)
+    },
+    team: {
+      side: tv('T'),
+      players: [
+        {
+          steamId: '76561198000000001',
+          name: tv('You'),
+          source: 'gsi',
+          side: tv('T'),
+          alive: tv(true),
+          money: tv(2450),
+          equipmentValue: tv(3100),
+          buyTag: tv('force', 'inferred', 'low', ['heuristic from observed equipmentValue/loadout']),
+          weapons: tv(weapons)
+        }
+      ],
+      knownPlayers: tv(1),
+      unknownSlots: tv(4, 'inferred', 'medium', [
+        'standard 5-player team; live GSI does not expose teammates without observer/allplayers sections'
+      ]),
+      averageMoney: tv(null, 'unknown', 'unknown'),
+      equipmentValue: tv(3100, 'gsi', 'low', ['only local player observed']),
+      buyTag: tv('force', 'inferred', 'low', ['single observed player; team average unknown'])
+    },
+    enemyTeam: {
+      known: tv(false, 'unknown', 'unknown'),
+      estimatedAverageMoney: tv(null, 'unknown', 'unknown'),
+      estimatedEquipmentValue: tv(null, 'unknown', 'unknown'),
+      buyTag: tv('unknown', 'unknown', 'unknown'),
+      players: []
+    },
+    projection: {
+      nextRound: {
+        roundNumber: tv(9, 'rules', 'high'),
+        isHalfStart: tv(false, 'rules', 'high'),
+        startMoney: tv(null, 'rules', 'high', ['half-start reset money follows rules']),
+        ifWin: {
+          outcome: 'win',
+          side: tv('T', 'gsi', 'high'),
+          totalMoney: tv(5700, 'inferred', 'medium', [
+            'uses current GSI money + projected income; unknown kill awards excluded'
+          ]),
+          lines: [
+            {
+              code: 'win.round',
+              label: 'Round win (elimination/time)',
+              amount: tv(3250, 'rules', 'high'),
+              assumptions: ['assumes elimination/time win; objective win pays 3500']
+            }
+          ],
+          assumptions: ['kill awards/plant/defuse not observable from live GSI in slice 1']
+        },
+        ifLoss: {
+          outcome: 'loss',
+          side: tv('T', 'gsi', 'high'),
+          totalMoney: tv(4350, 'inferred', 'medium', ['uses current GSI money + projected loss income']),
+          lines: [
+            {
+              code: 'loss.bonus',
+              label: 'Loss bonus',
+              amount: tv(1900, 'inferred', 'medium'),
+              assumptions: ['first loss of the half pays the $1,900 override']
+            }
+          ],
+          assumptions: ['assumes loss with no plant/defuse context; CT team kill bonus not projected']
+        },
+        expected: tv(null, 'unknown', 'unknown', ['no round outcome observed yet']),
+        assumptions: ['projection is a rules-based estimate; unknown kill awards/objective details are called out per line']
+      },
+      ledger: [
+        {
+          round: 7,
+          winner: tv('CT', 'gsi', 'medium', ['observed from round end/round_wins']),
+          localSide: tv('T', 'gsi', 'medium'),
+          localOutcome: tv('loss', 'gsi', 'medium'),
+          observedMoneyDelta: tv(null, 'unknown', 'unknown'),
+          estimatedIncome: tv(null, 'unknown', 'unknown'),
+          notes: ['basic observed ledger entry; full per-player income breakdown follows in slice 2']
+        }
+      ]
+    },
+    suggestions: [
+      {
+        id: 'team-buy',
+        kind: 'buy',
+        target: 'team',
+        title: 'Team buy guidance',
+        recommendation: tv('force_buy', 'inferred', 'low', [
+          'based on observed local player money/equipment only; teammates unknown'
+        ]),
+        rationale: 'Local player can afford a force buy; teammate and enemy economy are unknown.',
+        assumptions: ['teammate and enemy economy unknown'],
+        inputs: { enemyBuyTag: tv('unknown', 'unknown', 'unknown') }
+      }
+    ],
+    enemyEstimates: {
+      buyTag: tv('unknown', 'unknown', 'unknown'),
+      averageMoney: tv(null, 'unknown', 'unknown'),
+      equipmentValue: tv(null, 'unknown', 'unknown'),
+      assumptions: ['live GSI does not expose enemy economy; add a manual estimate to feed calculations'],
+      feedsInto: ['suggestions', 'projection']
+    },
+    overrides: { active: false, updatedAtMs: null, summary: {}, conflicts: [] },
+    unknowns: [
+      {
+        path: 'enemyTeam.estimatedAverageMoney',
+        reason: 'live GSI does not expose enemy economy',
+        hint: 'Add a manual enemy estimate in the live UI'
+      },
+      {
+        path: 'team.unknownSlots',
+        reason: 'live GSI exposes only the local player by default',
+        hint: 'Add manual teammate estimates or enable observer sections'
+      }
+    ],
+    warnings: [],
+    ...extra
+  };
+}
+
+function runningStatus(extra = {}) {
+  return {
+    phase: 'running',
+    running: true,
+    starting: false,
+    engineMissing: false,
+    enginePath: '/engine/gegenschlag-engine',
+    engineSource: 'settings.gegenschlagEnginePath',
+    error: null,
+    errorCode: null,
+    cs2Dir: '/CS2',
+    csgoDir: '/CS2/game/csgo',
+    dataDir: '/userdata/gegenschlag',
+    hello: { engine: 'gegenschlag-engine', engineVersion: '0.1.0', protocol: 0, rulesetVersion: 'cs2-2025.12' },
+    engine: { rulesetVersion: 'cs2-2025.12' },
+    gsi: {
+      running: true,
+      port: 3791,
+      boundAddr: '127.0.0.1:3791',
+      cfgPath: '/CS2/game/csgo/cfg/gamestate_integration_Gegenschlag.cfg',
+      cfgInstalled: true,
+      cfgMatchesCurrent: true,
+      requiresCs2Restart: true,
+      localPlayerSteamId: '76561198000000001',
+      lastPayloadAtMs: NOW - 7000,
+      payloadCount: 12,
+      connected: true,
+      warnings: []
+    },
+    warnings: [],
+    restart: null,
+    snapshotAtMs: NOW - 500,
+    sessionId: 'sess-1',
+    lastUpdateAtMs: NOW - 500,
+    ...extra
+  };
+}
+
+function treeText(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node === 'string') return node;
+  if (typeof node === 'number') return String(node);
+  if (node.nodeType === 3) return node.text || '';
+  return (node.children || []).map(treeText).join(' ');
+}
+
+function descendants(node, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  out.push(node);
+  for (const child of node.children || []) descendants(child, out);
+  return out;
+}
+
+function flattenChildren(nodes) {
+  const out = [];
+  for (const child of nodes || []) {
+    if (child === null || child === undefined || child === false) continue;
+    if (Array.isArray(child)) out.push(...flattenChildren(child));
+    else out.push(child);
+  }
+  return out;
+}
+
+function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
+  const toasts = [];
+  const rendered = [];
+  const state = { view: initialView };
+  const h = (tag, attrs = {}, ...children) => ({
+    tag,
+    attrs: attrs || {},
+    children: flattenChildren(children)
+  });
+  const context = vm.createContext({
+    state,
+    api,
+    h,
+    icon: () => ({ tag: 'svg', attrs: {}, children: [] }),
+    spinner: () => ({ tag: 'span', attrs: { class: 'spinner' }, children: [] }),
+    toast: (message, kind) => toasts.push({ message, kind }),
+    guard: fn => fn(),
+    renderContent: (el, key, node) => {
+      rendered.push({ el, key, node });
+    },
+    $: () => ({ id: 'view-economy' }),
+    mapName: m => ({ de_mirage: 'Mirage', de_inferno: 'Inferno' })[m] || String(m || '?'),
+    EconomyShape,
+    Date,
+    setTimeout,
+    console
+  });
+  vm.runInContext(`${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`, context);
+  return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered };
+}
+
+function flush() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+async function flushAsync(rounds = 4) {
+  for (let i = 0; i < rounds; i++) await flush();
+}
+
+const plain = value => JSON.parse(JSON.stringify(value));
+
+test('EconomyShape shapes protocol v0 snapshots, unknowns and provenance without invented certainty', () => {
+  const shaped = EconomyShape.shapeSnapshot(sampleSnapshot(), { now: NOW });
+  assert.equal(shaped.rulesetVersion, 'cs2-2025.12');
+  assert.equal(shaped.match.map, 'de_mirage');
+  assert.equal(shaped.match.round, 8);
+  assert.deepEqual(shaped.match.score, { t: 4, ct: 3 });
+  assert.equal(shaped.match.sideLossStreak, 1);
+  assert.equal(shaped.local.money, 2450);
+  assert.equal(shaped.local.equipmentValue, 3100);
+  assert.equal(shaped.local.alive, true);
+  assert.equal(shaped.local.kit, false);
+  assert.equal(shaped.local.buyTag, 'force');
+  assert.equal(shaped.local.fields.buyTag.source, 'inferred');
+  assert.equal(shaped.local.info.source, 'gsi');
+  assert.equal(shaped.local.info.confidence, 'high');
+  assert.equal(shaped.local.fields.money.sourceLabel, 'GSI');
+  assert.equal(shaped.local.fields.money.confidenceLabel, 'High');
+  assert.equal(shaped.friendly.side, 'T');
+  assert.equal(shaped.friendly.isEnemy, false);
+  assert.equal(shaped.enemy.side, 'CT');
+  assert.equal(shaped.enemy.isEnemy, true);
+  assert.equal(shaped.friendly.knownEconomy, true);
+  assert.equal(shaped.enemy.knownEconomy, false);
+  assert.equal(shaped.friendly.fields.money.source, 'unknown');
+  assert.equal(shaped.friendly.fields.buyTag.source, 'inferred');
+  assert.equal(shaped.enemy.fields.money.source, 'unknown');
+  assert.equal(shaped.unknowns.length, 2);
+  assert.match(shaped.unknowns[0], /enemyTeam\.estimatedAverageMoney/);
+  assert.equal(shaped.projection.nextRound.ifWin.totalMoney, 5700);
+  assert.equal(shaped.projection.nextRound.ifLoss.totalMoney, 4350);
+  assert.equal(shaped.projection.nextRound.ifWin.lines[0].amount, 3250);
+  assert.equal(shaped.projection.nextRound.ifWin.lines[0].info.source, 'rules');
+  assert.equal(shaped.projection.local.purchasingPower, 2450);
+  assert.equal(shaped.projection.local.nextRoundMoneyIfWin, 5700);
+  assert.equal(shaped.projection.local.nextRoundMoneyIfLoss, 4350);
+  assert.equal(shaped.ledger[0].round, 7);
+  assert.equal(shaped.ledger[0].lines[0].label, 'Winner');
+  assert.equal(shaped.ledger[0].lines[0].text, 'CT');
+  assert.equal(shaped.suggestions[0].title, 'Team buy guidance');
+  assert.equal(shaped.suggestions[0].recommendation, 'force_buy');
+  assert.equal(shaped.suggestions[0].info.source, 'inferred');
+  assert.equal(shaped.suggestions[0].info.confidence, 'low');
+  assert.equal(shaped.enemyEstimates[0].money, null);
+  assert.equal(shaped.enemyEstimates[0].info.source, 'unknown');
+  assert.equal(shaped.connection.ageMs, 7000);
+  assert.equal(EconomyShape.formatAge(shaped.gsi.lastPayloadAtMs, NOW), '7s ago');
+
+  const minimal = EconomyShape.shapeSnapshot({ localPlayer: {}, match: {} }, { now: NOW });
+  assert.equal(minimal.match.map, '');
+  assert.equal(minimal.match.phase, 'unknown');
+  assert.equal(minimal.local.label, 'Local player');
+  assert.equal(minimal.local.money, null);
+  assert.equal(minimal.local.buyTag, '');
+  assert.equal(minimal.local.fields.money.source, 'unknown');
+  assert.equal(minimal.local.fields.money.confidence, 'unknown');
+  assert.equal(minimal.teams.length, 2);
+  assert.equal(minimal.teams[0].knownEconomy, false);
+  assert.equal(minimal.projection, null);
+  assert.deepEqual(minimal.ledger, []);
+  assert.equal(EconomyShape.shapeSnapshot(null), null);
+});
+
+test('EconomyShape normalizes tracked provenance, manual conflicts and tolerant additive shapes', () => {
+  const entry = {
+    fields: {
+      money: { source: 'Manual', confidence: 0.8, assumptions: ['manual guess'] },
+      equipmentValue: 'rules',
+      buyTag: { provenance: 'estimated', confidence: 'med' }
+    },
+    assumptions: ['entry assumption']
+  };
+  assert.equal(EconomyShape.fieldInfo(entry, 'money').source, 'manual');
+  assert.equal(EconomyShape.fieldInfo(entry, 'money').confidence, 'high');
+  assert.deepEqual(EconomyShape.fieldInfo(entry, 'money').assumptions, ['manual guess', 'entry assumption']);
+  assert.equal(EconomyShape.fieldInfo(entry, 'equipmentValue').source, 'rules');
+  assert.equal(EconomyShape.fieldInfo(entry, 'buyTag').source, 'inferred');
+  assert.equal(EconomyShape.fieldInfo(entry, 'buyTag').confidence, 'medium');
+  assert.equal(EconomyShape.fieldInfo(entry, 'unknownField').source, 'unknown');
+  const trackedMoney = tv(3500, 'gsi', 0.9, ['tracked assumption']);
+  assert.equal(EconomyShape.fieldInfo({ money: trackedMoney }, 'money').confidence, 'high');
+  assert.equal(EconomyShape.fieldInfo({ money: trackedMoney }, 'money').source, 'gsi');
+  assert.equal(EconomyShape.entryInfo({ provenance: { source: 'vision', confidence: 0.3 } }).source, 'vision');
+  assert.equal(EconomyShape.entryInfo({ provenance: 'ocr' }).sourceLabel, 'Vision');
+  assert.equal(EconomyShape.normalizeConfidence(0.4), 'low');
+  assert.equal(EconomyShape.normalizeConfidence('MED'), 'medium');
+  assert.equal(EconomyShape.sourceLabel('estimated'), 'Estimated');
+
+  const snap = sampleSnapshot();
+  const manual = EconomyShape.shapeSnapshot(
+    {
+      ...snap,
+      enemyTeam: {
+        known: tv(true, 'manual', 'medium'),
+        estimatedAverageMoney: tv(3200, 'manual', 'medium', ['manual estimate']),
+        estimatedEquipmentValue: tv(2500, 'manual', 'medium', ['manual estimate']),
+        buyTag: tv('force', 'manual', 'medium', ['manual estimate']),
+        players: []
+      },
+      enemyEstimates: {
+        buyTag: tv('force', 'manual', 'medium'),
+        averageMoney: tv(3200, 'manual', 'medium', ['manual estimate']),
+        equipmentValue: tv(2500, 'manual', 'medium', ['manual estimate']),
+        assumptions: ['manual estimate'],
+        feedsInto: ['suggestions', 'projection']
+      },
+      overrides: {
+        active: true,
+        updatedAtMs: 123,
+        summary: { localPlayer: { money: 3000 }, enemyTeam: { averageMoney: 3200 } },
+        conflicts: [
+          {
+            path: 'localPlayer.money',
+            gsi: 2450,
+            manual: 3000,
+            message: 'GSI direct fact takes precedence; manual value is ignored for this field'
+          }
+        ]
+      },
+      suggestions: {
+        title: 'Drop suggestion',
+        kind: 'drop',
+        recommendation: tv('drop_to_entry', 'inferred', 'low', ['rule of thumb']),
+        rationale: 'Drop the rifle to the entry player.'
+      },
+      warnings: ['Restart CS2 to load the GSI config.', { code: 'W2', message: 'Second warning' }]
+    },
+    { now: NOW }
+  );
+  assert.equal(manual.enemy.knownEconomy, true);
+  assert.equal(manual.enemy.money, 3200);
+  assert.equal(manual.enemy.info.source, 'manual');
+  assert.equal(manual.enemy.fields.money.source, 'manual');
+  assert.equal(manual.overrides.active.includes('local'), true);
+  assert.equal(manual.overrides.active.includes('enemy'), true);
+  assert.ok(
+    manual.conflicts.some(
+      line =>
+        line.includes('localPlayer.money') &&
+        line.includes('GSI direct fact takes precedence') &&
+        line.includes('GSI: 2450') &&
+        line.includes('manual: 3000')
+    )
+  );
+  assert.equal(manual.enemyEstimates[0].money, 3200);
+  assert.equal(manual.enemyEstimates[0].info.source, 'manual');
+  assert.equal(manual.suggestions[0].title, 'Drop suggestion');
+  assert.equal(manual.suggestions[0].recommendation, 'drop_to_entry');
+  assert.equal(manual.suggestions[0].info.source, 'inferred');
+  assert.equal(manual.warnings.length, 2);
+  assert.equal(manual.warnings[0].message, 'Restart CS2 to load the GSI config.');
+  assert.equal(manual.warnings[1].message, 'Second warning');
+
+  const legacyArray = EconomyShape.shapeEnemyEstimates([
+    {
+      label: 'Enemy team',
+      money: 3200,
+      equipmentValue: 2500,
+      buyTag: 'force',
+      range: ['1000', 2000],
+      confidence: 0.6,
+      provenance: 'manual',
+      assumptions: ['range guard']
+    }
+  ]);
+  assert.equal(legacyArray[0].money, 3200);
+  assert.equal(legacyArray[0].range.max, 2000);
+  assert.equal(legacyArray[0].info.source, 'manual');
+  assert.equal(legacyArray[0].info.confidence, 'medium');
+
+  const legacySnapshot = EconomyShape.shapeSnapshot(
+    {
+      localPlayer: { money: 2000, equipmentValue: 1500, provenance: 'gsi', confidence: 'high' },
+      match: { map: 'de_inferno', side: 'CT', score: { t: 1, ct: 2 }, phase: 'live', round: 3 },
+      teams: {
+        t: { side: 'T', money: null, buyTag: 'unknown', provenance: 'unknown', confidence: 'unknown' },
+        ct: { side: 'CT', money: 1800, buyTag: 'eco', provenance: 'manual', confidence: 'medium' }
+      },
+      roundLedger: [{ round: 2, lines: [{ label: 'Kill awards', amount: 300, source: 'rules' }] }],
+      conflicts: ['Engine conflict line']
+    },
+    { now: NOW }
+  );
+  assert.equal(legacySnapshot.local.money, 2000);
+  assert.equal(legacySnapshot.friendly.side, 'CT');
+  assert.equal(legacySnapshot.enemy.side, 'T');
+  assert.equal(legacySnapshot.ledger[0].round, 2);
+  assert.equal(legacySnapshot.ledger[0].lines[0].amount, 300);
+  assert.equal(legacySnapshot.conflicts[0], 'Engine conflict line');
+
+  assert.equal(EconomyShape.formatMoney(2450), '$2,450');
+  assert.equal(EconomyShape.formatMoney(null), '—');
+  assert.equal(EconomyShape.formatMoney(-300), '-$300');
+  assert.equal(EconomyShape.formatAge(NOW - 500, NOW), 'just now');
+  assert.equal(EconomyShape.formatAge(NOW - 185000, NOW), '3m ago');
+  assert.equal(EconomyShape.weaponLabel('weapon_ak47'), 'AK-47');
+  assert.equal(EconomyShape.weaponLabel('weapon_flashbang'), 'Flashbang');
+  assert.equal(EconomyShape.normalizeBuyTag('FORCE'), 'force');
+});
+
+test('EconomyShape handles real engine value heuristics, additive fields, custom buy tags and notes/assumptions split', () => {
+  const engineSnapshot = {
+    rulesetVersion: 'cs2-2025.12',
+    protocol: 0,
+    engineVersion: '0.1.0',
+    sessionId: '20261225T101500000Z-ab12cd',
+    seq: 4,
+    atMs: NOW,
+    gsi: { connected: true, lastPayloadAtMs: NOW - 500, payloadCount: 12, payloadAgeMs: 500 },
+    match: {
+      map: tv('de_dust2'),
+      mode: tv('competitive'),
+      phase: tv('live'),
+      round: tv(5),
+      roundPhase: tv('live'),
+      score: { ct: tv(3), t: tv(1) },
+      lossStreak: {
+        ct: tv(0, 'gsi', 'high', ['from map.team_ct.consecutive_round_losses']),
+        t: tv(1, 'gsi', 'high', ['from map.team_t.consecutive_round_losses'])
+      },
+      winTeam: tv(null, 'unknown', 'unknown'),
+      bomb: tv('none', 'gsi', 'medium', ['round.bomb is not populated for live players with default sections'])
+    },
+    localPlayer: {
+      steamId: tv('76561198000000001'),
+      name: tv('alice'),
+      side: tv('CT'),
+      watching: tv(false, 'gsi', 'high', ['watching=true means the player block is a spectated teammate/dead local player']),
+      alive: tv(true),
+      health: tv(100),
+      armor: tv(100),
+      helmet: tv(true),
+      defuseKit: tv(true),
+      money: tv(3500),
+      equipmentValue: tv(5000),
+      roundKills: tv(0),
+      roundHeadshotKills: tv(0),
+      matchStats: tv({ kills: 5, assists: 1, deaths: 2, mvps: 1, score: 16 }),
+      weapons: tv([
+        { name: 'weapon_knife', class: 'knife' },
+        { name: 'weapon_glock', class: 'pistol' }
+      ]),
+      buyTag: tv('full', 'inferred', 'low', ['heuristic from observed equipmentValue/loadout'])
+    },
+    team: {
+      side: tv('CT'),
+      players: [
+        {
+          steamId: '76561198000000001',
+          name: tv('alice'),
+          source: 'gsi',
+          side: tv('CT'),
+          alive: tv(true),
+          money: tv(3500),
+          equipmentValue: tv(5000),
+          buyTag: tv('full', 'inferred', 'low', ['heuristic from observed equipmentValue/loadout']),
+          weapons: tv([
+            { name: 'weapon_knife', class: 'knife' },
+            { name: 'weapon_glock', class: 'pistol' }
+          ])
+        }
+      ],
+      knownPlayers: tv(1),
+      unknownSlots: tv(4, 'inferred', 'medium', [
+        'standard 5-player team; live GSI does not expose teammates without observer/allplayers sections'
+      ]),
+      averageMoney: tv(null, 'unknown', 'unknown'),
+      equipmentValue: tv(5000, 'gsi', 'low', ['only local player observed']),
+      buyTag: tv('full', 'inferred', 'low', ['single observed player; team average unknown']),
+      label: tv(null, 'unknown', 'unknown'),
+      weapons: tv(null, 'unknown', 'unknown'),
+      armor: tv(null, 'unknown', 'unknown'),
+      helmet: tv(null, 'unknown', 'unknown'),
+      defuseKit: tv(null, 'unknown', 'unknown'),
+      alive: tv(null, 'unknown', 'unknown'),
+      assumptions: []
+    },
+    enemyTeam: {
+      known: tv(false, 'unknown', 'unknown'),
+      estimatedAverageMoney: tv(null, 'unknown', 'unknown'),
+      estimatedEquipmentValue: tv(null, 'unknown', 'unknown'),
+      buyTag: tv(null, 'unknown', 'unknown'),
+      side: tv(null, 'unknown', 'unknown'),
+      label: tv(null, 'unknown', 'unknown'),
+      weapons: tv(null, 'unknown', 'unknown'),
+      armor: tv(null, 'unknown', 'unknown'),
+      helmet: tv(null, 'unknown', 'unknown'),
+      defuseKit: tv(null, 'unknown', 'unknown'),
+      alive: tv(null, 'unknown', 'unknown'),
+      assumptions: ['live GSI does not expose enemy economy; add a manual estimate to feed calculations'],
+      players: []
+    },
+    projection: {
+      nextRound: {
+        roundNumber: tv(6, 'rules', 'high'),
+        isHalfStart: tv(false, 'rules', 'high'),
+        startMoney: tv(null, 'rules', 'high'),
+        ifWin: {
+          outcome: 'win',
+          side: tv('CT'),
+          totalMoney: tv(6750, 'inferred', 'medium', ['uses current GSI/manual money + projected income; unknown kill awards excluded']),
+          lines: [
+            {
+              code: 'win.round',
+              label: 'Round win (elimination/time)',
+              amount: tv(3250, 'rules', 'high'),
+              assumptions: ['assumes elimination/time win; objective (bomb detonated/defused) win pays $3,500']
+            }
+          ],
+          assumptions: ['kill awards/plant/defuse not observable from live GSI in slice 1']
+        },
+        ifLoss: {
+          outcome: 'loss',
+          side: tv('CT'),
+          totalMoney: tv(4900, 'inferred', 'medium', ['uses current GSI/manual money + projected income; unknown kill awards excluded']),
+          lines: [
+            {
+              code: 'loss.bonus',
+              label: 'Loss bonus',
+              amount: tv(1400, 'inferred', 'low', ['no completed-round history observed; uses reset-state loss-bonus fallback']),
+              assumptions: ['loss state derived from GSI/observed history is incomplete in slice 1']
+            }
+          ],
+          assumptions: ['assumes loss with no observed plant/defuse context; CT team bonus not projected']
+        },
+        expected: tv(null, 'unknown', 'unknown', ['no round outcome observed yet']),
+        assumptions: ['projection is a rules-based estimate; unknown kill awards/objective details are called out per line']
+      },
+      ledger: []
+    },
+    suggestions: [
+      {
+        id: 'team-buy',
+        kind: 'buy',
+        target: 'team',
+        title: 'Team buy guidance',
+        recommendation: tv('half_buy', 'inferred', 'medium', [
+          'classify_individual() affordability tag=half; remaining full-buy template cost=$3700'
+        ]),
+        rationale: 'Local player money $3500 supports a half buy suggestion based on remaining-cost templates. Enemy economy is unknown.',
+        assumptions: [
+          'affordability heuristic uses versioned template prices; it does not predict buy intent',
+          'observed loadout and affordability are separate; manual overrides can correct unknown inputs'
+        ],
+        inputs: { enemyBuyTag: tv(null, 'unknown', 'unknown') }
+      },
+      {
+        id: 'team-drop',
+        kind: 'drop',
+        target: 'team',
+        title: 'Team drop guidance',
+        recommendation: tv(null, 'unknown', 'unknown', ['no teammate donor/recipient pairing available']),
+        rationale: 'Local player has $3500; teammate economy is not observed by default live GSI, so no drop is suggested yet.',
+        assumptions: ['drop suggestions require teammate economy data (manual teammate overrides now, vision later)'],
+        inputs: { enemyBuyTag: tv(null, 'unknown', 'unknown') }
+      }
+    ],
+    enemyEstimates: {
+      buyTag: tv(null, 'unknown', 'unknown'),
+      averageMoney: tv(null, 'unknown', 'unknown'),
+      equipmentValue: tv(null, 'unknown', 'unknown'),
+      assumptions: ['live GSI does not expose enemy economy; add a manual estimate to feed calculations'],
+      feedsInto: ['suggestions', 'projection']
+    },
+    overrides: { active: false, updatedAtMs: null, summary: {}, conflicts: [] },
+    unknowns: [
+      { path: 'enemyTeam.estimatedAverageMoney', reason: 'live GSI does not expose enemy economy', hint: 'Add a manual enemy estimate in the live UI' },
+      { path: 'enemyTeam.buyTag', reason: 'live GSI does not expose enemy economy', hint: 'Add a manual enemy estimate in the live UI' },
+      { path: 'team.unknownSlots', reason: 'live GSI exposes only the local player by default', hint: 'Add manual teammate estimates or enable observer sections' }
+    ],
+    warnings: []
+  };
+
+  const shaped = EconomyShape.shapeSnapshot(engineSnapshot, { now: NOW });
+  assert.equal(shaped.local.label, 'alice');
+  assert.equal(shaped.local.money, 3500);
+  assert.equal(shaped.local.equipmentValue, 5000);
+  assert.equal(shaped.local.buyTag, 'full');
+  assert.equal(shaped.local.kit, true);
+  assert.equal(shaped.local.fields.buyTag.source, 'inferred');
+  assert.equal(shaped.local.fields.buyTag.confidence, 'low');
+  assert.equal(shaped.local.info.source, 'gsi');
+  assert.equal(shaped.local.info.confidence, 'high');
+  assert.equal(shaped.friendly.side, 'CT');
+  assert.equal(shaped.friendly.label, 'Counter-Terrorists');
+  assert.equal(shaped.friendly.knownEconomy, true);
+  assert.equal(shaped.friendly.fields.label.source, 'unknown');
+  assert.equal(shaped.friendly.fields.weapons.source, 'unknown');
+  assert.deepEqual(shaped.friendly.assumptions, [], 'field assumptions stay on field badges, not team assumptions');
+  assert.equal(shaped.enemy.side, 'T');
+  assert.equal(shaped.enemy.knownEconomy, false);
+  assert.equal(shaped.enemy.fields.side.source, 'unknown');
+  assert.equal(shaped.enemy.fields.buyTag.source, 'unknown');
+  assert.equal(shaped.projection.nextRound.round, 6);
+  assert.equal(shaped.projection.nextRound.ifWin.totalMoney, 6750);
+  assert.equal(shaped.projection.nextRound.ifLoss.totalMoney, 4900);
+  assert.equal(shaped.projection.nextRound.ifLoss.lines[0].amount, 1400);
+  assert.equal(shaped.projection.nextRound.ifLoss.lines[0].info.source, 'inferred');
+  assert.equal(shaped.projection.nextRound.ifLoss.lines[0].info.confidence, 'low');
+  assert.equal(shaped.projection.local.purchasingPower, 3500);
+  assert.equal(shaped.projection.local.savedEquipmentValue, 5000);
+  assert.equal(shaped.projection.local.nextRoundMoneyIfWin, 6750);
+  assert.equal(shaped.projection.local.nextRoundMoneyIfLoss, 4900);
+  assert.deepEqual(shaped.ledger, []);
+  assert.equal(shaped.suggestions.length, 2);
+  assert.equal(shaped.suggestions[0].title, 'Team buy guidance');
+  assert.equal(shaped.suggestions[0].recommendation, 'half_buy');
+  assert.equal(shaped.suggestions[0].info.source, 'inferred');
+  assert.equal(shaped.suggestions[0].info.confidence, 'medium');
+  assert.equal(shaped.suggestions[1].title, 'Team drop guidance');
+  assert.equal(shaped.suggestions[1].recommendation, '');
+  assert.equal(shaped.suggestions[1].info.source, 'unknown');
+  assert.equal(shaped.enemyEstimates[0].money, null);
+  assert.equal(shaped.enemyEstimates[0].buyTag, '');
+  assert.equal(shaped.enemyEstimates[0].info.source, 'unknown');
+  assert.equal(shaped.unknowns.length, 3);
+  assert.match(shaped.unknowns[1], /enemyTeam\.buyTag/);
+
+  const manualDoc = {
+    localPlayer: { money: 4200, notes: 'local guess' },
+    team: {
+      label: 'Stack',
+      side: 'CT',
+      averageMoney: 3000,
+      equipmentValue: 4800,
+      buyTag: 'eco',
+      weapons: ['weapon_m4a1'],
+      armor: 100,
+      helmet: true,
+      defuseKit: true,
+      alive: true,
+      notes: 'team estimate'
+    },
+    enemyTeam: {
+      label: 'Enemy',
+      side: 'T',
+      averageMoney: 4500,
+      equipmentValue: 5100,
+      buyTag: 'CustomTag',
+      weapons: ['weapon_ak47'],
+      armor: 100,
+      helmet: true,
+      defuseKit: false,
+      alive: true,
+      notes: 'estimated from buy pattern'
+    },
+    assumptions: ['estimated enemy force', 'second note']
+  };
+  const manualSnapshot = {
+    ...engineSnapshot,
+    seq: 5,
+    localPlayer: { ...engineSnapshot.localPlayer, notes: 'local guess' },
+    team: {
+      ...engineSnapshot.team,
+      label: tv('Stack', 'manual', 'high', ['manual team label']),
+      averageMoney: tv(3000, 'manual', 'high', ['manual team average money estimate']),
+      equipmentValue: tv(4800, 'manual', 'high', ['manual team equipment value estimate']),
+      buyTag: tv('eco', 'manual', 'high', ['manual team buy tag estimate']),
+      weapons: tv(['weapon_m4a1'], 'manual', 'high', ['manual team weapons']),
+      armor: tv(100, 'manual', 'high', ['manual team armor estimate']),
+      helmet: tv(true, 'manual', 'high', ['manual team helmet estimate']),
+      defuseKit: tv(true, 'manual', 'high', ['manual team defuse kit estimate']),
+      alive: tv(true, 'manual', 'high', ['manual team alive estimate']),
+      notes: 'team estimate',
+      assumptions: ['estimated enemy force', 'second note']
+    },
+    enemyTeam: {
+      known: tv(true, 'manual', 'high', ['enemy data supplied via manual overrides']),
+      estimatedAverageMoney: tv(4500, 'manual', 'high', ['manual enemy average money estimate']),
+      estimatedEquipmentValue: tv(5100, 'manual', 'high', ['manual enemy equipment value estimate']),
+      buyTag: tv('customtag', 'manual', 'high', ['manual enemy buy tag estimate']),
+      side: tv('T', 'manual', 'high', ['manual enemy side estimate']),
+      label: tv('Enemy', 'manual', 'high', ['manual enemy label']),
+      weapons: tv(['weapon_ak47'], 'manual', 'high', ['manual enemy weapons']),
+      armor: tv(100, 'manual', 'high', ['manual enemy armor estimate']),
+      helmet: tv(true, 'manual', 'high', ['manual enemy helmet estimate']),
+      defuseKit: tv(false, 'manual', 'high', ['manual enemy defuse kit estimate']),
+      alive: tv(true, 'manual', 'high', ['manual enemy alive estimate']),
+      notes: 'estimated from buy pattern',
+      assumptions: ['estimated enemy force', 'second note', 'enemy estimate comes from manual input and is fed into suggestions/projection as an inferred input; direct GSI facts are never overwritten'],
+      players: []
+    },
+    enemyEstimates: {
+      buyTag: tv('customtag', 'manual', 'high', ['manual enemy buy tag estimate']),
+      averageMoney: tv(4500, 'manual', 'high', ['manual enemy average money estimate']),
+      equipmentValue: tv(5100, 'manual', 'high', ['manual enemy equipment value estimate']),
+      assumptions: ['estimated enemy force', 'second note', 'enemy estimate comes from manual input and is fed into suggestions/projection as an inferred input; direct GSI facts are never overwritten'],
+      feedsInto: ['suggestions', 'projection']
+    },
+    overrides: {
+      active: true,
+      updatedAtMs: NOW,
+      summary: manualDoc,
+      conflicts: [
+        {
+          path: 'localPlayer.money',
+          gsi: 3500,
+          manual: 4200,
+          message: 'GSI direct fact takes precedence; manual value is ignored for this field'
+        }
+      ]
+    }
+  };
+  const shapedManual = EconomyShape.shapeSnapshot(manualSnapshot, { now: NOW });
+  assert.equal(shapedManual.local.money, 3500);
+  assert.equal(shapedManual.local.notes, 'local guess');
+  assert.equal(shapedManual.local.fields.money.source, 'gsi');
+  assert.equal(shapedManual.friendly.label, 'Stack');
+  assert.equal(shapedManual.friendly.money, 3000);
+  assert.equal(shapedManual.friendly.moneyInfo?.source || shapedManual.friendly.fields.money.source, 'manual');
+  assert.equal(shapedManual.friendly.fields.money.confidence, 'high');
+  assert.equal(shapedManual.friendly.buyTag, 'eco');
+  assert.deepEqual(shapedManual.friendly.weapons, ['weapon_m4a1']);
+  assert.equal(shapedManual.friendly.kit, true);
+  assert.equal(shapedManual.friendly.notes, 'team estimate');
+  assert.deepEqual(shapedManual.friendly.assumptions, ['estimated enemy force', 'second note']);
+  assert.equal(shapedManual.enemy.side, 'T');
+  assert.equal(shapedManual.enemy.label, 'Enemy');
+  assert.equal(shapedManual.enemy.money, 4500);
+  assert.equal(shapedManual.enemy.equipmentValue, 5100);
+  assert.equal(shapedManual.enemy.buyTag, 'customtag');
+  assert.deepEqual(shapedManual.enemy.weapons, ['weapon_ak47']);
+  assert.equal(shapedManual.enemy.armor, 100);
+  assert.equal(shapedManual.enemy.helmet, true);
+  assert.equal(shapedManual.enemy.kit, false);
+  assert.equal(shapedManual.enemy.alive, true);
+  assert.equal(shapedManual.enemy.info.source, 'manual');
+  assert.equal(shapedManual.enemy.info.confidence, 'high');
+  assert.equal(shapedManual.enemy.fields.label.source, 'manual');
+  assert.equal(shapedManual.enemy.fields.side.source, 'manual');
+  assert.equal(shapedManual.enemy.fields.weapons.source, 'manual');
+  assert.equal(shapedManual.enemy.fields.armor.source, 'manual');
+  assert.equal(shapedManual.enemy.fields.helmet.source, 'manual');
+  assert.equal(shapedManual.enemy.fields.kit.source, 'manual');
+  assert.equal(shapedManual.enemy.fields.alive.source, 'manual');
+  assert.equal(shapedManual.enemy.notes, 'estimated from buy pattern');
+  assert.equal(shapedManual.enemy.assumptions.includes('estimated from buy pattern'), false);
+  assert.equal(shapedManual.enemy.assumptions.includes('estimated enemy force'), true);
+  assert.equal(shapedManual.overrides.active.includes('local'), true);
+  assert.equal(shapedManual.overrides.active.includes('enemy'), true);
+  assert.equal(shapedManual.overrides.active.includes('team'), true);
+  assert.ok(shapedManual.conflicts.some(line => /localPlayer\.money/.test(line) && /3500/.test(line) && /4200/.test(line)));
+  assert.equal(shapedManual.enemyEstimates[0].money, 4500);
+  assert.equal(shapedManual.enemyEstimates[0].buyTag, 'customtag');
+  assert.equal(shapedManual.enemyEstimates[0].fields.money.source, 'manual');
+});
+
+test('manual draft conversion uses protocol v0 override keys and preserves other targets', () => {
+  const draft = EconomyShape.emptyManualDraft('enemy');
+  Object.assign(draft, {
+    label: 'Enemy team',
+    side: 'ct',
+    money: '3200',
+    equipmentValue: '2500',
+    buyTag: 'force',
+    weapons: 'ak47, flashbang, ak47',
+    armor: '100',
+    helmet: 'yes',
+    kit: 'no',
+    alive: 'no',
+    notes: 'estimated after eco'
+  });
+  const overrides = EconomyShape.draftToOverrides(draft, {
+    localPlayer: { money: 3000 },
+    assumptions: 'keep assumption'
+  });
+  assert.deepEqual(overrides, {
+    localPlayer: { money: 3000 },
+    assumptions: 'keep assumption',
+    notes: 'estimated after eco',
+    enemyTeam: {
+      label: 'Enemy team',
+      side: 'CT',
+      averageMoney: 3200,
+      equipmentValue: 2500,
+      buyTag: 'force',
+      weapons: ['ak47', 'flashbang'],
+      armor: 100,
+      helmet: true,
+      defuseKit: false,
+      alive: false,
+      notes: 'estimated after eco'
+    }
+  });
+  const roundtrip = EconomyShape.overridesToDraft(overrides, 'enemy');
+  assert.equal(roundtrip.label, 'Enemy team');
+  assert.equal(roundtrip.side, 'CT');
+  assert.equal(roundtrip.money, '3200');
+  assert.equal(roundtrip.helmet, 'yes');
+  assert.equal(roundtrip.kit, 'no');
+  assert.equal(roundtrip.alive, 'no');
+  assert.equal(roundtrip.weapons, 'ak47, flashbang');
+  const localDraft = EconomyShape.overridesToDraft({ localPlayer: { money: 3000, name: 'Me', defuseKit: true } }, 'local');
+  assert.equal(localDraft.target, 'local');
+  assert.equal(localDraft.label, 'Me');
+  assert.equal(localDraft.money, '3000');
+  assert.equal(localDraft.kit, 'yes');
+  const cleared = EconomyShape.draftToOverrides({ ...EconomyShape.emptyManualDraft('enemy') }, {
+    localPlayer: { money: 3000 },
+    assumptions: 'keep assumption'
+  });
+  assert.deepEqual(cleared, { localPlayer: { money: 3000 }, assumptions: 'keep assumption' });
+});
+
+test('EconomyLive view renders loading, missing-engine and full live states with required controls', () => {
+  const { live } = loadLiveApi();
+  live.handleUpdate({ type: 'state', status: null, snapshot: null });
+  let text = treeText(live.view());
+  assert.match(text, /Economy/);
+  assert.match(text, /No live GSI state yet/);
+  assert.doesNotMatch(text, /GSI setup & connection[\s\S]*Running/);
+
+  live.handleUpdate({
+    type: 'state',
+    status: {
+      phase: 'error',
+      running: false,
+      engineMissing: true,
+      error: 'Gegenschlag engine (gegenschlag-engine) was not found. Checked: /x',
+      errorCode: 'GEGENSCHLAG_ENGINE_MISSING',
+      gsi: null
+    },
+    snapshot: null
+  });
+  text = treeText(live.view());
+  assert.match(text, /Gegenschlag engine binary not found/);
+  assert.match(text, /Gegenschlag engine \(gegenschlag-engine\) was not found/);
+  assert.match(text, /Retry start/);
+  assert.match(text, /Engine missing/);
+
+  const snapshot = sampleSnapshot();
+  live.handleUpdate({ type: 'snapshot', status: runningStatus(), snapshot });
+  const node = live.view();
+  text = treeText(node);
+  for (const expected of [
+    'Live',
+    'GSI setup & connection',
+    'Install / repair GSI config',
+    'Repair with defaults',
+    'Restart CS2 to load the GSI config',
+    'Live local state',
+    'Mirage',
+    '4 : 3',
+    'Round',
+    'Loss streak',
+    '$2,450',
+    '$3,100',
+    'AK-47',
+    'Health',
+    'Armor',
+    'Defuse kit',
+    'Team & enemy state',
+    'Terrorists',
+    'Counter-Terrorists',
+    'Unknown — live player GSI does not expose this team’s economy',
+    'Manual estimate / override',
+    'Player / team label',
+    'Buy tag',
+    'Weapons (comma separated)',
+    'Apply override',
+    'Reset overrides',
+    'Economy projection & ledger',
+    '$3,250',
+    '$1,900',
+    '$5,700',
+    '$4,350',
+    'If round won',
+    'If round lost',
+    'Buy / drop suggestions',
+    'Team buy guidance',
+    'force buy',
+    'Enemy estimates',
+    'Unknowns, warnings & assumptions',
+    'sess-1',
+    'Pop out companion',
+    'exclusive fullscreen'
+  ]) {
+    assert.ok(text.includes(expected), `rendered page contains "${expected}"`);
+  }
+  const nodes = descendants(node);
+  const buttonTexts = nodes.filter(n => n.tag === 'button').map(n => treeText(n));
+  assert.ok(buttonTexts.some(t => /Install \/ repair GSI config/.test(t)));
+  assert.ok(buttonTexts.some(t => /Pop out companion/.test(t)));
+  assert.ok(buttonTexts.some(t => /Apply override/.test(t)));
+  const inputs = nodes.filter(n => n.tag === 'input' || n.tag === 'select');
+  const labels = inputs.map(n => n.attrs.type || n.tag);
+  assert.ok(inputs.length >= 10, 'manual override form inputs exist');
+  assert.ok(labels.includes('checkbox'), 'observer mode toggle exists');
+  assert.ok(descendants(node).some(n => n.attrs['aria-checked'] === undefined && n.tag === 'select'));
+  assert.ok(descendants(node).some(n => typeof n.attrs.onclick === 'function'));
+
+  const watchingSnapshot = sampleSnapshot({
+    localPlayer: { ...sampleSnapshot().localPlayer, alive: tv(false), watching: tv(true) },
+    gsi: { connected: false, lastPayloadAtMs: NOW - 40000, payloadCount: 0, payloadAgeMs: 40000 }
+  });
+  live.handleUpdate({ type: 'snapshot', status: runningStatus({ gsi: { ...runningStatus().gsi, connected: false } }), snapshot: watchingSnapshot });
+  const warningText = treeText(live.view());
+  assert.match(warningText, /Spectating another player/);
+  assert.match(warningText, /You are dead/);
+  assert.match(warningText, /Waiting for CS2/);
+});
+
+test('EconomyLive actions configure GSI, apply/reset overrides and toggle the pop-out', async () => {
+  const calls = [];
+  const snapshot = sampleSnapshot();
+  const updatedSnapshot = sampleSnapshot({
+    seq: 4,
+    overrides: {
+      active: true,
+      updatedAtMs: 1,
+      summary: { localPlayer: { money: 3000 }, enemyTeam: { averageMoney: 3200 } },
+      conflicts: []
+    }
+  });
+  const clearedSnapshot = sampleSnapshot({ seq: 5 });
+  let currentSnapshot = snapshot;
+  const api = {
+    economyLiveConfigureGsi: async input => {
+      calls.push(['configureGsi', input]);
+      return { ...runningStatus().gsi, port: input.port, changed: true, requiresCs2Restart: true };
+    },
+    economyLiveStatus: async () => runningStatus(),
+    economyLiveManualSet: async input => {
+      calls.push(['manualSet', input]);
+      currentSnapshot = updatedSnapshot;
+      return { overrides: input.overrides, snapshot: updatedSnapshot };
+    },
+    economyLiveManualClear: async input => {
+      calls.push(['manualClear', input]);
+      currentSnapshot = clearedSnapshot;
+      return { overrides: {}, snapshot: clearedSnapshot };
+    },
+    economyLiveGetState: async input => {
+      calls.push(['getState', input]);
+      return currentSnapshot;
+    },
+    economyLivePopout: async input => {
+      calls.push(['popout', input]);
+      return { open: true, alwaysOnTop: true, bounds: { x: 0, y: 0, width: 420, height: 560 } };
+    },
+    economyLivePopoutState: async () => ({ open: false, alwaysOnTop: true, bounds: null }),
+    economyLiveManualGet: async () => ({ overrides: {}, snapshot }),
+    economyLiveSessionList: async () => ({ sessions: [] })
+  };
+  const { live, state, toasts } = loadLiveApi({ api });
+  live.handleUpdate({ type: 'snapshot', status: runningStatus(), snapshot });
+
+  state.economyLive.config.port = '3794';
+  state.economyLive.config.observerMode = true;
+  state.economyLive.configTouched = true;
+  live.configureGsi();
+  await flushAsync();
+  assert.deepEqual(plain(calls.find(c => c[0] === 'configureGsi')[1]), { port: 3794, observerMode: true });
+  assert.match(state.economyLive.notice, /Restart CS2/);
+  assert.equal(state.economyLive.config.port, '3794');
+
+  calls.length = 0;
+  state.economyLive.config.port = 'bad';
+  state.economyLive.configTouched = true;
+  live.configureGsi();
+  assert.match(state.economyLive.error, /GSI port must be an integer/);
+  assert.equal(calls.length, 0);
+
+  state.economyLive.error = '';
+  state.economyLive.form = {
+    target: 'enemy',
+    label: 'Enemy team',
+    side: 'CT',
+    money: '3200',
+    equipmentValue: '',
+    buyTag: 'force',
+    weapons: 'ak47, flashbang',
+    armor: '100',
+    helmet: 'yes',
+    kit: '',
+    alive: 'yes',
+    notes: 'manual estimate'
+  };
+  state.economyLive.overrides = { localPlayer: { money: 3000 }, active: ['local'], count: 1 };
+  live.applyManual();
+  await flushAsync();
+  const manualSet = calls.find(c => c[0] === 'manualSet');
+  assert.ok(manualSet);
+  assert.deepEqual(plain(manualSet[1].overrides.localPlayer), { money: 3000 });
+  assert.deepEqual(plain(manualSet[1].overrides.enemyTeam), {
+    label: 'Enemy team',
+    side: 'CT',
+    averageMoney: 3200,
+    buyTag: 'force',
+    weapons: ['ak47', 'flashbang'],
+    armor: 100,
+    helmet: true,
+    alive: true,
+    notes: 'manual estimate'
+  });
+  assert.equal(manualSet[1].overrides.notes, 'manual estimate');
+  assert.equal(state.economyLive.snapshot.seq, 4);
+  assert.ok(toasts.some(t => t.message === 'Manual overrides applied.'));
+  assert.ok(calls.some(c => c[0] === 'getState' && c[1].sessionId === undefined));
+
+  calls.length = 0;
+  live.resetManual();
+  await flushAsync();
+  assert.ok(calls.some(c => c[0] === 'manualClear'));
+  assert.equal(state.economyLive.overrides.active.length, 0);
+  assert.ok(toasts.some(t => t.message === 'Manual overrides cleared.'));
+
+  calls.length = 0;
+  live.togglePopout();
+  await flushAsync();
+  assert.equal(calls.find(c => c[0] === 'popout')[1], 'toggle');
+  assert.equal(state.economyLive.popoutState.open, true);
+  assert.match(treeText(live.view()), /Focus pop-out/);
+});
+
+test('EconomyLive syncs overrides from snapshot summaries, keeps dirty drafts and supports notes + custom buy tags', async () => {
+  const calls = [];
+  const base = sampleSnapshot();
+  const summarySnapshot = {
+    ...base,
+    localPlayer: { ...base.localPlayer, notes: 'local guess' },
+    team: { ...base.team, notes: 'team estimate', assumptions: ['assumption one'] },
+    enemyTeam: {
+      ...base.enemyTeam,
+      label: tv('Enemy', 'manual', 'high'),
+      side: tv('T', 'manual', 'high'),
+      estimatedAverageMoney: tv(4500, 'manual', 'high'),
+      estimatedEquipmentValue: tv(5100, 'manual', 'high'),
+      buyTag: tv('customtag', 'manual', 'high'),
+      notes: 'estimated from buy pattern',
+      assumptions: ['assumption one']
+    },
+    overrides: {
+      active: true,
+      updatedAtMs: NOW,
+      summary: {
+        localPlayer: { money: 4200, notes: 'local guess' },
+        enemyTeam: { averageMoney: 4500, buyTag: 'customtag', notes: 'estimated from buy pattern' },
+        team: { label: 'Stack', averageMoney: 3000 },
+        assumptions: ['assumption one']
+      },
+      conflicts: []
+    }
+  };
+  const api = {
+    economyLiveManualSet: async input => {
+      calls.push(input);
+      return { overrides: input.overrides, snapshot: summarySnapshot };
+    },
+    economyLiveManualGet: async () => ({ overrides: summarySnapshot.overrides.summary, snapshot: summarySnapshot }),
+    economyLiveGetState: async () => summarySnapshot
+  };
+  const { live, state } = loadLiveApi({ api });
+  live.handleUpdate({ type: 'snapshot', status: runningStatus(), snapshot: summarySnapshot });
+  assert.equal(state.economyLive.overrides.count, 3);
+  assert.equal(state.economyLive.overrides.active.includes('local'), true);
+  assert.equal(state.economyLive.overrides.active.includes('enemy'), true);
+  assert.equal(state.economyLive.overrides.active.includes('team'), true);
+  assert.equal(state.economyLive.form.money, '4200');
+  assert.equal(state.economyLive.form.notes, 'local guess');
+
+  state.economyLive.formDirty = true;
+  state.economyLive.form.money = '9999';
+  live.handleUpdate({
+    type: 'snapshot',
+    status: runningStatus(),
+    snapshot: { ...summarySnapshot, overrides: { ...summarySnapshot.overrides, summary: { enemyTeam: { averageMoney: 5000 } } } }
+  });
+  assert.equal(state.economyLive.overrides.enemyTeam.averageMoney, 5000);
+  assert.equal(state.economyLive.form.money, '9999', 'dirty manual draft is not overwritten by snapshot sync');
+
+  state.economyLive.formDirty = false;
+  live.handleUpdate({ type: 'snapshot', status: runningStatus(), snapshot: { ...base, overrides: { active: false, updatedAtMs: null, summary: {}, conflicts: [] } } });
+  assert.equal(state.economyLive.overrides.count, 0);
+  assert.equal(state.economyLive.form.money, '');
+
+  const viewNode = live.view();
+  const nodes = descendants(viewNode);
+  assert.ok(nodes.some(n => n.tag === 'datalist' && n.attrs.id === 'econ-buy-tags'));
+  assert.ok(nodes.some(n => n.tag === 'input' && n.attrs.list === 'econ-buy-tags'));
+  const viewText = treeText(viewNode);
+  assert.match(viewText, /Buy tag \(lowercase, custom allowed\)/);
+
+  live.handleUpdate({ type: 'snapshot', status: runningStatus(), snapshot: summarySnapshot });
+  const notesText = treeText(live.view());
+  assert.match(notesText, /Notes:\s+local guess/);
+  assert.match(notesText, /Notes:\s+team estimate/);
+  assert.match(notesText, /Notes:\s+estimated from buy pattern/);
+  assert.match(notesText, /Assumption:\s+assumption one/);
+
+  state.economyLive.form = {
+    target: 'enemy',
+    label: 'Enemy',
+    side: 'T',
+    money: '4500',
+    equipmentValue: '5100',
+    buyTag: 'CustomTag',
+    weapons: 'weapon_ak47',
+    armor: '100',
+    helmet: 'yes',
+    kit: 'no',
+    alive: 'yes',
+    notes: 'custom estimate'
+  };
+  state.economyLive.overrides = { ...EconomyShape.shapeOverrides({ localPlayer: { money: 4200 } }), assumptions: ['keep me'] };
+  state.economyLive.formDirty = true;
+  live.applyManual();
+  await flushAsync();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].overrides.enemyTeam.buyTag, 'customtag');
+  assert.deepEqual(plain(calls[0].overrides.enemyTeam.weapons), ['weapon_ak47']);
+  assert.equal(calls[0].overrides.enemyTeam.notes, 'custom estimate');
+  assert.equal(calls[0].overrides.notes, 'custom estimate');
+  assert.deepEqual(plain(calls[0].overrides.assumptions), ['keep me']);
+  assert.equal(calls[0].overrides.localPlayer.money, 4200);
+});
+
+test('EconomyLive activates lazily once, subscribes to updates and refreshes state without localStorage', async () => {
+  let updateListener;
+  let popoutListener;
+  const calls = [];
+  const api = {
+    economyLiveStatus: async () => {
+      calls.push('status');
+      return { ...runningStatus(), phase: 'idle', running: false };
+    },
+    economyLiveStart: async () => {
+      calls.push('start');
+      return runningStatus();
+    },
+    economyLiveGetState: async () => {
+      calls.push('getState');
+      return sampleSnapshot();
+    },
+    economyLiveManualGet: async () => {
+      calls.push('manualGet');
+      return { overrides: {}, snapshot: sampleSnapshot() };
+    },
+    economyLiveSessionList: async () => {
+      calls.push('sessionList');
+      return { sessions: [{ sessionId: 'sess-1', active: true, map: 'de_mirage', payloadCount: 12 }] };
+    },
+    economyLivePopoutState: async () => ({ open: false, alwaysOnTop: true, bounds: null }),
+    onEconomyLiveUpdate: fn => {
+      updateListener = fn;
+      return () => {};
+    },
+    onEconomyLivePopoutState: fn => {
+      popoutListener = fn;
+      return () => {};
+    }
+  };
+  const { live, state, rendered } = loadLiveApi({ api });
+  live.activate();
+  live.activate();
+  await flushAsync(6);
+  assert.equal(calls.filter(c => c === 'start').length, 1);
+  assert.ok(calls.includes('getState'));
+  assert.ok(calls.includes('manualGet'));
+  assert.ok(calls.includes('sessionList'));
+  assert.equal(state.economyLive.snapshot.sessionId, 'sess-1');
+  assert.equal(state.economyLive.sessions.length, 1);
+  assert.equal(typeof updateListener, 'function');
+  assert.equal(typeof popoutListener, 'function');
+  assert.ok(rendered.length > 0);
+
+  updateListener({
+    type: 'snapshot',
+    status: runningStatus({ gsi: { ...runningStatus().gsi, connected: false } }),
+    snapshot: sampleSnapshot({ seq: 9, gsi: { connected: false } })
+  });
+  assert.equal(state.economyLive.snapshot.seq, 9);
+  popoutListener({ open: true, alwaysOnTop: false });
+  assert.equal(state.economyLive.popoutState.open, true);
+  assert.equal(state.economyLive.popoutState.alwaysOnTop, false);
+  const route = live.render();
+  assert.ok(route);
+  assert.match(liveSource, /renderEconomyLive/);
+  assert.doesNotMatch(liveSource, /localStorage/);
+  assert.doesNotMatch(liveSource, /\brequire\s*\(|child_process|writeFileSync|readFileSync/);
+});
+
+test('economy-live popout renderer draws compact live state, pin/close controls and caveat', async () => {
+  const rootEl = {
+    children: [],
+    replaceChildren(...nodes) {
+      this.children = nodes;
+    }
+  };
+  function makeEl(tag) {
+    return {
+      tag,
+      nodeType: 1,
+      className: '',
+      attrs: {},
+      events: {},
+      children: [],
+      disabled: false,
+      value: '',
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      addEventListener(type, fn) {
+        this.events[type] = fn;
+      },
+      setAttribute(key, value) {
+        this.attrs[key] = value;
+      }
+    };
+  }
+  const listeners = [];
+  const document = {
+    readyState: 'loading',
+    addEventListener: (type, fn) => listeners.push([type, fn]),
+    createElement: makeEl,
+    createTextNode: text => ({ nodeType: 3, text: String(text) }),
+    getElementById: id => (id === 'popout-root' ? rootEl : null)
+  };
+  const calls = [];
+  let updateListener;
+  let popoutListener;
+  const api = {
+    status: async () => runningStatus(),
+    start: async () => runningStatus(),
+    getState: async () => sampleSnapshot(),
+    popoutState: async () => ({ open: true, alwaysOnTop: true, bounds: { x: 10, y: 10, width: 420, height: 560 } }),
+    popout: async input => {
+      calls.push(input);
+      if (typeof input === 'object' && input.action === 'setAlwaysOnTop') {
+        return { open: true, alwaysOnTop: input.alwaysOnTop, bounds: null };
+      }
+      return { open: false, alwaysOnTop: true, bounds: null };
+    },
+    onUpdate: fn => {
+      updateListener = fn;
+    },
+    onPopoutState: fn => {
+      popoutListener = fn;
+    }
+  };
+  const context = vm.createContext({
+    document,
+    economyApi: api,
+    EconomyShape,
+    console,
+    Date,
+    setTimeout
+  });
+  vm.runInContext(
+    `${popoutSource}\nthis.__popout = EconomyPopoutUI;`,
+    context
+  );
+  const ui = context.__popout;
+  assert.equal(listeners.length, 1);
+  ui.init();
+  await flushAsync(6);
+  const text = treeText({ children: rootEl.children });
+  for (const expected of [
+    'Economy',
+    'Live',
+    'Pinned',
+    'Live local state',
+    'Mirage',
+    '4:3',
+    '$2,450',
+    '$3,100',
+    'AK-47',
+    'Teams',
+    'Terrorists',
+    'Counter-Terrorists',
+    'Economy unknown from live GSI',
+    'Economy & estimates',
+    'Purchasing power',
+    'Team buy guidance',
+    'Enemy economy unknown',
+    'Unknowns & warnings',
+    'exclusive fullscreen'
+  ]) {
+    assert.ok(text.includes(expected), `popout contains "${expected}"`);
+  }
+  assert.equal(typeof updateListener, 'function');
+  assert.equal(typeof popoutListener, 'function');
+
+  ui.togglePin();
+  await flushAsync();
+  const pinCall = calls.find(c => typeof c === 'object' && c.action === 'setAlwaysOnTop');
+  assert.equal(pinCall.action, 'setAlwaysOnTop');
+  assert.equal(pinCall.alwaysOnTop, false);
+  assert.match(treeText({ children: rootEl.children }), /Pin/);
+  ui.closePopout();
+  await flushAsync();
+  assert.equal(calls.at(-1), 'close');
+
+  updateListener({
+    type: 'snapshot',
+    status: runningStatus(),
+    snapshot: sampleSnapshot({ localPlayer: { ...sampleSnapshot().localPlayer, money: 9999 } })
+  });
+  assert.match(treeText({ children: rootEl.children }), /\$9,999/);
+});
+
+test('index.html and app.js register the top-level Economy view without touching the match Economy tab', () => {
+  assert.match(htmlSource, /<link rel="stylesheet" href="economy-live\.css" \/>/);
+  assert.match(htmlSource, /<button class="nav-btn" data-view="economy"[^>]*>[\s\S]*?data-i18n="nav\.economy">Economy<\/span>/);
+  assert.match(htmlSource, /<section class="view" id="view-economy"><\/section>/);
+  const appIndex = htmlSource.indexOf('<script src="app.js"></script>');
+  const shapeIndex = htmlSource.indexOf('<script src="economy-shape.js"></script>');
+  const liveIndex = htmlSource.indexOf('<script src="economy-live.js"></script>');
+  assert.ok(appIndex > 0 && shapeIndex > appIndex && liveIndex > shapeIndex, 'economy scripts load after app.js');
+  const applyView = appSource.slice(appSource.indexOf('function applyPageView'), appSource.indexOf('// Repaints whatever page'));
+  assert.match(applyView, /if \(v === 'economy'\) renderEconomyLive\(\);/);
+  const rerender = appSource.slice(appSource.indexOf('function rerender()'), appSource.indexOf('// ---------- UI scale'));
+  assert.match(rerender, /if \(state\.view === 'economy'\) renderEconomyLive\(\);/);
+  assert.match(appSource, /\['economy', 'Economy'\]/, 'match-tab Economy stays untouched');
+  assert.match(appSource, /state\.tab = 'scoreboard'/);
+});

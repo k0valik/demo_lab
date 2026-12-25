@@ -12,6 +12,8 @@ const DEFAULTS = {
   keepRaw: false,
   hlae: { path: '', width: 1920, height: 1080, fps: 60, port: 2121 }, // path empty = <app data>/hlae
   recordingEnginePath: '', // empty = bundled/resources or dev fallback sidecar
+  gegenschlagEnginePath: '', // dev override path for the Gegenschlag live-economy sidecar (env DEMOLAB_GEGENSCHLAG_ENGINE wins)
+  economyLive: { gsiPort: 3791, observerMode: false }, // sidecar GSI config persisted after explicit configure/repair
   timing: {
     startupWait: 35 // seconds to wait after CS2's console answers before sending commands
   },

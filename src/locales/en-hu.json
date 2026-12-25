@@ -63,6 +63,11 @@
       "hu": "Highlights",
       "note": "Top bar navigation; kept in English on purpose (see glossary)"
     },
+    "economy": {
+      "en": "Economy",
+      "hu": "Gazdaság",
+      "note": "Top bar navigation: live Economy companion (distinct from the match Economy tab)"
+    },
     "matches": {
       "en": "Matches",
       "hu": "Meccsek",
