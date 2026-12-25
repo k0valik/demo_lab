@@ -32,6 +32,9 @@ const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = req
 const { Library } = require('./lib/library');
 const { writeEditorHandoffBundle } = require('./lib/editorHandoffWriter');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
+const { createGegenschlagService } = require('./lib/gegenschlagService');
+const { createEconomyPopout } = require('./lib/economyPopout');
+const { registerEconomyLiveIpc } = require('./lib/economyLiveIpc');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
 const { resolveHlaeDir, overrideWarning: hlaeOverrideWarning } = require('./lib/recordingAssets');
@@ -141,6 +144,8 @@ function trMain(text, vars) {
   return mainI18n.tr(text, vars);
 }
 let recorder = null;
+let economyLive = null; // lazy Gegenschlag live-economy sidecar service (starts on first Economy open)
+let economyPopout = null; // compact always-on-top Economy companion window (singleton)
 let watching = null; // the "Watch in CS2" / "Practice in CS2" request being opened
 let ffmpegFound = null;
 function resolveFfmpegPath() {
@@ -305,7 +310,10 @@ function createWindow() {
   if (process.env.DEMOLAB_HIDDEN) win.webContents.setFrameRate(30);
   // Dev aid: DEMOLAB_SIZE=2560x1440 sets the window's content size (layout checks for other monitors).
   if (process.env.DEMOLAB_SIZE) win.setContentSize(...process.env.DEMOLAB_SIZE.split('x').map(Number));
-  win.on('closed', () => log('main window closed'));
+  win.on('closed', () => {
+    log('main window closed');
+    economyPopout?.destroy();
+  });
   win.webContents.once('did-finish-load', () => perf.mark('main:did-finish-load'));
   win.webContents.once('did-fail-load', (_e, code, desc) => perf.mark('main:did-fail-load', { code, desc }));
   win.on('focus', () => win.flashFrame(false));
@@ -3730,6 +3738,16 @@ function registerIpc() {
       throw e;
     }
   });
+
+  registerEconomyLiveIpc({
+    handle,
+    service: economyLive,
+    popout: economyPopout,
+    updateSettings: patch => {
+      settings.update({ economyLive: { ...(s().economyLive || {}), ...patch } });
+    },
+    log: (...parts) => log(...parts)
+  });
 }
 
 // ---------- Match downloads ----------
@@ -3930,6 +3948,27 @@ app.whenReady().then(() => {
   loginCookieSummary()
     .then(c => log('startup - Steam login cookies:', c))
     .catch(() => {});
+  economyPopout = createEconomyPopout({
+    BrowserWindow,
+    screen,
+    getUserData: () => app.getPath('userData'),
+    emit: (channel, payload) => send(channel, payload),
+    log: (...parts) => log('economy popout:', ...parts)
+  });
+  economyLive = createGegenschlagService({
+    getSettings: () => s(),
+    getEnv: () => env,
+    getUserData: () => app.getPath('userData'),
+    getResourcesPath: () => process.resourcesPath,
+    getPlatform: () => process.platform,
+    getRepoRoot: () => path.join(__dirname, '..'),
+    getAppVersion: () => app.getVersion(),
+    log: (...parts) => log(...parts),
+    emit: (channel, payload) => {
+      send(channel, payload);
+      economyPopout?.send(channel, payload);
+    }
+  });
   registerIpc();
   createWindow();
   scheduleAutoCheck();
@@ -3949,11 +3988,19 @@ app.on('window-all-closed', async () => {
   } catch (e) {
     log('quit: closing CS2 failed', e.message);
   }
+  try {
+    await economyLive?.stop({ timeoutMs: 1500 });
+  } catch (e) {
+    log('quit: stopping economy sidecar failed', e.message);
+  }
+  economyPopout?.destroy();
   store?.flush();
   app.quit();
 });
 // An update downloaded in the background installs when DemoLab closes (silently, without starting it again).
 app.on('will-quit', () => {
+  economyPopout?.destroy();
+  economyLive?.stop({ timeoutMs: 1000 }).catch(() => {});
   globalShortcut.unregisterAll();
   if (!currentCapabilities().updater) return;
   if (updating || updater?.state().status !== 'ready' || !s().updates.auto) return;

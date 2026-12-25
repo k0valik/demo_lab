@@ -86,6 +86,13 @@ const PAGE_DEFS = [
   { name: 'clips', eval: "showView('clips')", wait: 1500 },
   { name: 'training', eval: "showView('training')", wait: 1800 },
   { name: 'downloads', eval: "showView('downloads')", wait: 1200 },
+  {
+    name: 'economy',
+    eval: "showView('economy')",
+    waitFor: 'state.economyLive && !state.economyLive.loading',
+    timeout: 30000,
+    wait: 1800
+  },
   { name: 'settings', eval: "showView('settings')", wait: 1000 },
   { name: 'themes', eval: "showView('themes')", wait: 1500 },
   {

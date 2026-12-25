@@ -581,6 +581,7 @@ function applyPageView(v) {
   if (v === 'inventory') renderInventory();
   if (v === 'investments') renderInvestments();
   if (v === 'highlights') renderHighlights();
+  if (v === 'economy') renderEconomyLive();
   pageBackdrop();
   Scene.follow($(`#view-${v}`));
   navConsumePendingScroll();
@@ -597,6 +598,7 @@ function rerender() {
   if (state.view === 'inventory') renderInventory();
   if (state.view === 'investments') renderInvestments();
   if (state.view === 'highlights') renderHighlights(false);
+  if (state.view === 'economy') renderEconomyLive();
   if (state.view === 'matches') {
     renderDemoList();
     renderDetail();
