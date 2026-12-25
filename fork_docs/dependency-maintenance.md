@@ -144,7 +144,7 @@ The single curated manifest + managed runtime-download model is implemented end-
   `--json`, `--hlae-json <file>`, `--ffmpeg-json <file>`, `--help`; robust rate-limit/HTTP error
   handling; exit 1 when a query/validation fails, 2 on CLI usage errors. Pure helpers exported for
   fixtures; tests in `tests/check-recording-assets.test.js`.
-- **Tests / validation:** `node scripts/test.js` (470 tests: 468 pass + 2 environment-skipped),
+- **Tests / validation:** `node scripts/test.js` (481 tests: 479 pass + 2 environment-skipped after merging preview/editor-handoff `17a1c48`),
   `node scripts/check-fraglight-contract.js` (matches pinned `2eea2c43`, protocol 1, 18 effects,
   15 camera fields, features `record, autoStart, pov-target, assets, effects.v2, camera.v2, hud.none`),
   `node scripts/check-recording-assets.js --fixtures`

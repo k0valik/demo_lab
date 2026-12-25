@@ -466,7 +466,7 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
   helper skipped for plain clean plate unless `keys:true`, existing job-wide `options.hud` with
   per-clip override accepted). Dolly-zoom, deterministic baked shake, night/sky (`mirv_sky`),
   optional tail path and job-level `stretch` were **not** implemented and remain deferred/out of
-  scope. DemoLab integration on branch `slice6/demolab-integration`: `PRESET_VERSION` 4, `hud` enum
+  scope. DemoLab integration on branch `slice6/demolab-integration` (implementation commit `c83ee77`, merge of preview/editor-handoff `17a1c48` as `9ebb1ff`): `PRESET_VERSION` 4, `hud` enum
   `none` and clean-plate built-in (`clean-plate`, no camera bag; existing built-ins unchanged),
   `camera.phases` bounded normalization/editor (add/remove up to 3) + clean-plate UI/hints/summaries
   EN/HU, anchor extraction unioning phase roles/windows, `camera.v2`/`hud.none` capability gating
@@ -474,7 +474,7 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
   switches), metadata preservation (`presetVersion` 4, `presetEffects`, `presetCamera.phases`,
   `cameraPlan.phases`/`planHash`/warnings), contract checker (`HUD_MODES` incl. `none`, speed/
   phase cap/parser parity), packaging/notice/workflow smoke updates. Validation:
-  `node scripts/test.js` 470 tests (468 pass, 2 environment-skipped),
+  `node scripts/test.js` 481 tests (479 pass, 2 environment-skipped, after merging `feature/recording-engine-handoff` `17a1c48` cleanly preserving preview/editor handoff),
   `node scripts/check-fraglight-contract.js` matches sibling `FragLight @ 2eea2c4` (18 effects,
   15 camera fields, protocol `1`, features incl. `camera.v2`/`hud.none`); DemoLab CI and Recording
   engine sidecar workflow runs recorded in [`TODO.md`](TODO.md)/[`references.md`](references.md).
