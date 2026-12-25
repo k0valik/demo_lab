@@ -27,7 +27,7 @@
           {
             "name": "economy-replay",
             "file": "fork_docs/artifacts/live-economy-slice2/1100x680/economy-replay.png",
-            "bytes": 157882
+            "bytes": 157950
           }
         ],
         "exitCode": 0,
@@ -54,7 +54,7 @@
           {
             "name": "economy-detail",
             "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy-detail.png",
-            "bytes": 403788
+            "bytes": 405136
           },
           {
             "name": "economy-replay",
