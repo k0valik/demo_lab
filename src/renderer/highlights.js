@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, ClipPreviewUI, trKey, CommunityBaselineUI, showInReplay */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, ClipPreviewUI, trKey, trText, CommunityBaselineUI, showInReplay */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -38,6 +38,32 @@ state.hl = {
 
 const hlRating = hl => HighlightRating.starsForScore(hl.score);
 const hlTag = tag => (tag.type === 'clutch' ? 'Clutch' : tag.label);
+// Search haystack is immutable per queue item; compute once so typing/filtering does not join and
+// lowercase every candidate's weapons/tags/kills again on each render.
+const hlSearchCache = new WeakMap();
+function hlSearchText(item) {
+  let text = hlSearchCache.get(item);
+  if (text === undefined) {
+    const hl = item.highlight,
+      kills = hl.kills || [];
+    text = [
+      item.demo.name,
+      item.demo.customName,
+      item.player.name,
+      item.map,
+      mapName(item.map),
+      hl.title,
+      ...(hl.weapons || []),
+      ...hl.tags.map(t => t.label),
+      ...(hl.reviewFlags || []).map(f => f.summary || ''),
+      ...kills.flatMap(k => [k.victim, k.weapon])
+    ]
+      .join(' ')
+      .toLowerCase();
+    hlSearchCache.set(item, text);
+  }
+  return text;
+}
 
 // The kill feed's marks: [source, file] per special kill, shown as icons.
 const HL_MARKS = {
@@ -172,7 +198,12 @@ async function loadHighlights() {
   st.who = who;
   st.loading = true;
   st.error = null;
-  renderHighlights(false);
+  // With an existing rendered page, don't rebuild twice (loading state then result); the visible
+  // cards stay interactive while the local queue refreshes. Only initial/director views paint the spinner.
+  const hadItems = Array.isArray(st.items) && !st.director;
+  if (!hadItems) renderHighlights(false);
+  const refreshBtn = document.querySelector('#view-highlights .hl-refresh-btn');
+  if (refreshBtn) refreshBtn.disabled = true;
   try {
     const data = await api.highlightQueue(who || undefined);
     if (st.request !== request) return;
@@ -188,6 +219,8 @@ async function loadHighlights() {
   } finally {
     if (st.request !== request) return;
     st.loading = false;
+    const btn = document.querySelector('#view-highlights .hl-refresh-btn');
+    if (btn) btn.disabled = false;
     if (state.view === 'highlights') renderHighlights(false);
   }
 }
@@ -629,19 +662,52 @@ function hlStackPicker(match) {
   );
 }
 
+// Update just the toggled card, queue bar and count instead of rebuilding the whole studio (every
+// queue click used to re-render all cards and DOM nodes, costing a ~50 ms long task per click).
+function hlSyncQueueUI(item, queued) {
+  const st = state.hl,
+    view = $('#view-highlights');
+  if (!view || st.director || state.view !== 'highlights') return false;
+  const key = hlQueueKey(item);
+  const card = [...view.querySelectorAll('.hl-card')].find(el => el.dataset.hlKey === key);
+  if (!card) return false;
+  card.classList.toggle('queued', queued);
+  const mapLabel = mapName(item.map),
+    round = item.highlight.round;
+  for (const btn of card.querySelectorAll('.hl-card-pick')) {
+    btn.setAttribute('aria-pressed', String(queued));
+    btn.title = queued ? 'Remove from clip queue' : 'Add to clip queue';
+    btn.setAttribute('aria-label', `${queued ? 'Remove from' : 'Add to'} clip queue: ${mapLabel}, round ${round}, ${item.player.name}`);
+  }
+  const statusBtn = card.querySelector('.hl-queue-status');
+  if (statusBtn) {
+    statusBtn.classList.toggle('on', queued);
+    statusBtn.setAttribute('aria-pressed', String(queued));
+    statusBtn.replaceChildren(icon(queued ? ICONS.check : PLUS), trText(queued ? 'Queued' : 'Add to queue'));
+  }
+  const oldBar = view.querySelector('.hl-queue');
+  if (oldBar) oldBar.replaceWith(hlQueueBar());
+  const stat = view.querySelectorAll('.hl-summary-stat b')[3];
+  if (stat) stat.textContent = String(st.queue.size);
+  return true;
+}
+
 function hlToggleQueue(item) {
   const st = state.hl,
     queue = st.queue,
     key = hlQueueKey(item);
+  let queued;
   if (queue.has(key)) {
     queue.delete(key);
     st.presetByKey?.delete(key);
+    queued = false;
   } else {
     queue.set(key, item);
     if (st.presetByKey && !st.presetByKey.has(key))
       st.presetByKey.set(key, st.defaultPresetId || RecordingDirector.DEFAULT_PRESET_ID);
+    queued = true;
   }
-  renderHighlights(false);
+  if (!hlSyncQueueUI(item, queued)) renderHighlights(false);
 }
 
 function hlRecordQueue() {
@@ -794,7 +860,7 @@ function hlCard(item) {
     flagged = typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagClass(hl) : '';
   return h(
     'article',
-    { class: `dcard hl-card ${queued ? 'queued' : ''} ${flagged}` },
+    { class: `dcard hl-card ${queued ? 'queued' : ''} ${flagged}`, 'data-hl-key': hlQueueKey(item) },
     h(
       'button',
       {
@@ -929,6 +995,7 @@ function hlCard(item) {
   );
 }
 
+let hlSearchTimer = 0;
 function renderHighlights(check = true) {
   const st = state.hl,
     view = $('#view-highlights');
@@ -940,7 +1007,13 @@ function renderHighlights(check = true) {
     check = true;
   }
   // Each visit reads the list again (new demos, player or detection rules); internal renders never fetch.
-  if (check && !st.loading) {
+  // If a refresh is already in flight, keep the existing rendered DOM (it updates when the request
+  // resolves) instead of rebuilding the whole studio again on rapid navigation.
+  if (check && st.loading) {
+    if (!view.childElementCount) renderHighlights(false);
+    return;
+  }
+  if (check) {
     loadHighlights();
     return;
   }
@@ -950,6 +1023,10 @@ function renderHighlights(check = true) {
     return;
   }
   const change = patch => {
+    if (hlSearchTimer) {
+      clearTimeout(hlSearchTimer);
+      hlSearchTimer = 0;
+    }
     Object.assign(st, patch);
     st.limit = 60;
     renderHighlights(false);
@@ -958,8 +1035,13 @@ function renderHighlights(check = true) {
     tags = new Map(),
     mapCounts = new Map();
   for (const item of all) {
-    for (const t of new Map(item.highlight.tags.map(t => [hlTag(t), t])).values()) {
-      const e = tags.get(hlTag(t)) || tags.set(hlTag(t), { tag: t, n: 0 }).get(hlTag(t));
+    const seenTags = new Set();
+    for (const t of item.highlight.tags || []) {
+      const key = hlTag(t);
+      if (seenTags.has(key)) continue;
+      seenTags.add(key);
+      let e = tags.get(key);
+      if (!e) tags.set(key, (e = { tag: t, n: 0 }));
       e.n++;
     }
     mapCounts.set(item.map, (mapCounts.get(item.map) || 0) + 1);
@@ -978,30 +1060,14 @@ function renderHighlights(check = true) {
     if (st.tags.size && !hl.tags.some(t => st.tags.has(hlTag(t)))) return false;
     if (st.hsOnly && (!kills.length || !kills.every(k => k.headshot))) return false;
     if (clipped && hlIsClipped(item, clipped)) return false;
-    return (
-      !q ||
-      [
-        item.demo.name,
-        item.demo.customName,
-        item.player.name,
-        item.map,
-        mapName(item.map),
-        hl.title,
-        ...(hl.weapons || []),
-        ...hl.tags.map(t => t.label),
-        ...(hl.reviewFlags || []).map(f => f.summary || ''),
-        ...kills.flatMap(k => [k.victim, k.weapon])
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
-    );
+    return !q || hlSearchText(item).includes(q);
   });
   const counts = [0, 0, 0, 0, 0, 0];
   for (const item of items) counts[hlRating(item.highlight)]++;
   if (st.stars) items = items.filter(item => hlRating(item.highlight) === st.stars);
+  const dateMs = item => (typeof item.demo.date === 'number' ? item.demo.date : new Date(item.demo.date).getTime() || 0);
   items.sort((a, b) => {
-    const byDate = new Date(b.demo.date) - new Date(a.demo.date);
+    const byDate = dateMs(b) - dateMs(a);
     if (st.sort === 'match') return byDate || b.highlight.score - a.highlight.score;
     if (st.sort === 'date') return byDate || b.highlight.score - a.highlight.score;
     return b.highlight.score - a.highlight.score || byDate;
@@ -1014,13 +1080,19 @@ function renderHighlights(check = true) {
     value: st.q,
     placeholder: 'Victim, weapon, map, match…',
     'aria-label': 'Search highlights',
+    // Typing filters the list without rebuilding the whole studio on every keystroke; the short
+    // debounce keeps the input responsive and avoids dropping frames while typing.
     oninput: e => {
-      const start = e.target.selectionStart,
-        end = e.target.selectionEnd;
-      change({ q: e.target.value });
-      const input = $('#hlSearch');
-      input.focus();
-      input.setSelectionRange(start, end);
+      st.q = e.target.value;
+      if (!hlSearchTimer) {
+        hlSearchTimer = setTimeout(() => {
+          hlSearchTimer = 0;
+          if (state.view === 'highlights' && !state.hl.director) {
+            state.hl.limit = 60;
+            renderHighlights(false);
+          }
+        }, 120);
+      }
     }
   });
   const picker = h(
@@ -1331,7 +1403,7 @@ function renderHighlights(check = true) {
           ),
           h(
             'button',
-            { class: 'btn', disabled: st.loading, onclick: () => loadHighlights() },
+            { class: 'btn hl-refresh-btn', disabled: st.loading, onclick: () => loadHighlights() },
             st.loading
               ? spinner(14)
               : icon('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2"/>'),
@@ -1410,7 +1482,18 @@ function renderHighlights(check = true) {
         : null
     )
   );
+  const focused = document.activeElement;
+  const searchCaret = focused?.id === 'hlSearch' ? [focused.selectionStart, focused.selectionEnd] : null;
   renderContent(view, `hl:${st.demo || 'all'}:${state.who || ''}`, pageNode);
+  if (searchCaret) {
+    const input = $('#hlSearch');
+    if (input) {
+      input.focus({ preventScroll: true });
+      try {
+        input.setSelectionRange(searchCaret[0], searchCaret[1]);
+      } catch {}
+    }
+  }
   const newSide = view.querySelector('.hl-side');
   if (newSide && oldSide) newSide.scrollTop = sideTop;
   navConsumePendingScroll();

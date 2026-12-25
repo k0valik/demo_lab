@@ -8,9 +8,20 @@ const I18n = (() => {
   const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
   let instance = null;
   let entries = {};
-  let lookup = { exact: new Map(), templates: [] };
+  let lookup = { exact: new Map(), templates: [], byPrefix: new Map(), bySuffix: new Map(), any: [] };
   let current = 'en';
   let systemLocale = 'en-US';
+  let translations = new Map();
+  let cache = new Map();
+  const translationFor = lang => {
+    let map = translations.get(lang);
+    if (!map) {
+      map = new Map();
+      for (const [key, entry] of Object.entries(entries)) map.set(key, (lang === 'hu' ? entry.hu : entry.en) || entry.en);
+      translations.set(lang, map);
+    }
+    return map;
+  };
 
   const interpolate = (text, vars) => {
     if (!vars) return text;
@@ -57,10 +68,50 @@ const I18n = (() => {
     const templates = [];
     for (const [key, entry] of Object.entries(all)) {
       if (!exact.has(entry.en)) exact.set(entry.en, key);
-      if (/\{[A-Za-z0-9_]+\}/.test(entry.en)) templates.push({ key, ...compileTemplate(entry.en) });
+      if (/\{[A-Za-z0-9_]+\}/.test(entry.en)) {
+        const tpl = { key, ...compileTemplate(entry.en) };
+        const first = entry.en.indexOf('{');
+        const last = entry.en.lastIndexOf('}');
+        tpl.prefix = entry.en.slice(0, first);
+        tpl.suffix = entry.en.slice(last + 1);
+        let literals = 0;
+        for (const m of entry.en.matchAll(PLACEHOLDER)) literals += entry.en.length - m[0].length;
+        tpl.minLen = literals + tpl.names.length;
+        templates.push(tpl);
+      }
     }
     templates.sort((a, b) => a.names.length - b.names.length || b.text.length - a.text.length);
-    return { exact, templates };
+    const byPrefix = new Map();
+    const bySuffix = new Map();
+    const any = [];
+    templates.forEach((tpl, order) => {
+      tpl.order = order;
+      let bucket = null;
+      if (tpl.prefix) bucket = byPrefix;
+      else if (tpl.suffix) bucket = bySuffix;
+      if (bucket) {
+        const ch = tpl.prefix ? tpl.prefix[0] : tpl.suffix[tpl.suffix.length - 1];
+        const list = bucket.get(ch);
+        if (list) list.push(tpl);
+        else bucket.set(ch, [tpl]);
+      } else any.push(tpl);
+    });
+    return { exact, templates, byPrefix, bySuffix, any };
+  }
+
+  function matchTemplate(look, text) {
+    const candidates = [];
+    for (const tpl of look.byPrefix.get(text[0]) || []) candidates.push(tpl);
+    for (const tpl of look.bySuffix.get(text[text.length - 1]) || []) candidates.push(tpl);
+    for (const tpl of look.any) candidates.push(tpl);
+    if (candidates.length > 1) candidates.sort((a, b) => a.order - b.order);
+    for (const tpl of candidates) {
+      if (text.length < tpl.minLen) continue;
+      if (tpl.suffix && !text.endsWith(tpl.suffix)) continue;
+      const match = tpl.regex.exec(text);
+      if (match) return { tpl, match };
+    }
+    return null;
   }
 
   function resolveLanguage(setting, locale) {
@@ -74,6 +125,8 @@ const I18n = (() => {
   function init(catalog, { language = 'en', locale = 'en-US' } = {}) {
     entries = flatten(catalog);
     lookup = buildLookup(entries);
+    translations = new Map();
+    cache = new Map();
     systemLocale = locale || 'en-US';
     current = SUPPORTED.includes(language) ? language : 'en';
     instance = i18next.createInstance();
@@ -96,36 +149,59 @@ const I18n = (() => {
 
   function setLanguage(lang) {
     current = SUPPORTED.includes(lang) ? lang : 'en';
+    cache = new Map();
     instance?.changeLanguage(current);
     applyStatic();
     return current;
   }
 
+  const translateKey = (key, vars) => {
+    const text = translationFor(current).get(key) ?? key;
+    return vars ? interpolate(text, vars) : text;
+  };
+
   function t(key, vars) {
-    if (!instance || typeof key !== 'string') return key;
-    return instance.t(key, vars || {});
+    if (typeof key !== 'string') return key;
+    return translateKey(key, vars);
   }
 
   function tr(text, vars) {
     if (typeof text !== 'string' || !text) return text;
     if (!instance) return interpolate(text, vars);
     const key = lookup.exact.get(text);
-    if (key) return instance.t(key, vars || {});
-    const edge = /^(\s*)(.*?)(\s*)$/s.exec(text);
-    if (edge && (edge[1] || edge[3])) {
-      const trimmedKey = lookup.exact.get(edge[2]);
-      if (trimmedKey) return edge[1] + instance.t(trimmedKey, vars || {}) + edge[3];
+    if (key) return translateKey(key, vars);
+    const firstCode = text.charCodeAt(0),
+      lastCode = text.charCodeAt(text.length - 1);
+    if (firstCode <= 32 || lastCode <= 32) {
+      const trimmed = text.trim();
+      if (trimmed && trimmed !== text) {
+        const trimmedKey = lookup.exact.get(trimmed);
+        if (trimmedKey) {
+          const lead = text.slice(0, text.length - text.trimStart().length);
+          return lead + translateKey(trimmedKey, vars) + text.slice(lead.length + trimmed.length);
+        }
+      }
     }
-    for (const template of lookup.templates) {
-      const match = template.regex.exec(text);
-      if (!match) continue;
-      const values = { ...vars };
-      template.names.forEach((name, i) => {
-        if (values[name] === undefined) values[name] = match[i + 1];
-      });
-      return instance.t(template.key, values);
+    if (!vars) {
+      const hit = cache.get(text);
+      if (hit !== undefined) return hit;
+      const found = matchTemplate(lookup, text);
+      const out = found
+        ? interpolate(
+            translationFor(current).get(found.tpl.key) ?? found.tpl.text,
+            Object.fromEntries(found.tpl.names.map((name, i) => [name, found.match[i + 1]]))
+          )
+        : text;
+      cache.set(text, out);
+      return out;
     }
-    return interpolate(text, vars);
+    const found = matchTemplate(lookup, text);
+    if (!found) return interpolate(text, vars);
+    const values = { ...vars };
+    found.tpl.names.forEach((name, i) => {
+      if (values[name] === undefined) values[name] = found.match[i + 1];
+    });
+    return translateKey(found.tpl.key, values);
   }
 
   const known = key => !!entries[key];

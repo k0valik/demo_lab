@@ -1,4 +1,4 @@
-/* global api, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview, HighlightRating, PlayerRank, hlQueueMatchHighlights, CommunityBaselineUI */
+/* global api, Perf, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview, HighlightRating, PlayerRank, hlQueueMatchHighlights, CommunityBaselineUI */
 'use strict';
 
 // ---------- Helpers ----------
@@ -11,15 +11,17 @@ const renderKeys = new WeakMap();
 function renderContent(el, key, ...nodes) {
   if (!el) return;
   const prevKey = renderKeys.get(el);
+  // Read the old scroll offsets before replacing content; never read them back afterwards, which
+  // would force synchronous layout of the freshly inserted DOM (the largest render self-time).
   const top = el.scrollTop,
     left = el.scrollLeft;
   el.replaceChildren(...nodes);
   if (prevKey === key) {
-    if (el.scrollTop !== top) el.scrollTop = top;
-    if (el.scrollLeft !== left) el.scrollLeft = left;
+    el.scrollTop = top;
+    el.scrollLeft = left;
   } else {
-    if (el.scrollTop) el.scrollTop = 0;
-    if (el.scrollLeft) el.scrollLeft = 0;
+    el.scrollTop = 0;
+    el.scrollLeft = 0;
   }
   renderKeys.set(el, key);
 }
@@ -41,10 +43,18 @@ function h(tag, attrs = {}, ...children) {
       el.append(c.nodeType ? c : document.createTextNode(typeof c === 'string' ? trText(c) : String(c)));
   return el;
 }
+// Icons are built hundreds of times per page; parse each SVG once and clone the node instead.
+const iconTemplates = new Map();
 const icon = (d, extra = '') => {
-  const s = document.createElement('span');
-  s.innerHTML = `<svg viewBox="0 0 24 24" ${extra}>${d}</svg>`;
-  return s.firstChild;
+  const key = extra + '|' + d;
+  let tpl = iconTemplates.get(key);
+  if (!tpl) {
+    const s = document.createElement('span');
+    s.innerHTML = `<svg viewBox="0 0 24 24" ${extra}>${d}</svg>`;
+    tpl = s.firstChild;
+    iconTemplates.set(key, tpl);
+  }
+  return tpl.cloneNode(true);
 };
 const ICONS = {
   check:
@@ -96,14 +106,31 @@ const MAPS = {
 };
 const mapName = m => MAPS[m]?.[0] || (m || '?').replace(/^(de|cs|ar)_/, '').replace(/^\w/, c => c.toUpperCase());
 const mapColor = m => MAPS[m]?.[1] || '#7a8494';
-const fmtDate = ms =>
-  new Date(ms).toLocaleString(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-// Short form for lists: the year only when it isn't this year ("3 Nov · 21:50")
-const fmtShort = ms => {
-  const d = new Date(ms),
-    y = d.getFullYear() !== new Date().getFullYear();
-  return `${d.toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) })} · ${d.toLocaleTimeString(UI_LOCALE, { hour: '2-digit', minute: '2-digit' })}`;
+// Intl formatters are expensive to construct, and lists/dashboards format the same match dates and
+// numbers repeatedly while rendering. Keep formatter instances and small bounded string caches.
+let numFmt = new Intl.NumberFormat(UI_LOCALE);
+let fmtDateFmt = new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+let fmtShortDateFmt = new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short' });
+let fmtShortDateYearFmt = new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+let fmtTimeFmt = new Intl.DateTimeFormat(UI_LOCALE, { hour: '2-digit', minute: '2-digit' });
+const fmtCache = { date: new Map(), short: new Map() };
+const cachedFmt = (cache, ms, make) => {
+  let v = cache.get(ms);
+  if (v === undefined) {
+    if (cache.size >= 1000) cache.clear();
+    v = make();
+    cache.set(ms, v);
+  }
+  return v;
 };
+const fmtDate = ms => cachedFmt(fmtCache.date, ms, () => fmtDateFmt.format(new Date(ms)));
+// Short form for lists: the year only when it isn't this year ("3 Nov · 21:50")
+const fmtShort = ms =>
+  cachedFmt(fmtCache.short, ms, () => {
+    const d = new Date(ms),
+      y = d.getFullYear() !== new Date().getFullYear();
+    return `${(y ? fmtShortDateYearFmt : fmtShortDateFmt).format(d)} · ${fmtTimeFmt.format(d)}`;
+  });
 const fmtDur = s => {
   s = Math.round(s);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -117,7 +144,7 @@ const starRow = n => [h('b', {}, '★'.repeat(n)), '★'.repeat(5 - n)];
 const stars = score => starRow(HighlightRating.starsForScore(score));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
-const fmtNum = n => Math.round(n).toLocaleString(UI_LOCALE);
+const fmtNum = n => numFmt.format(Math.round(n));
 const resultOf = (mine, enemy) => (mine > enemy ? 'w' : mine < enemy ? 'l' : 'd');
 const spinner = (px = 24) => h('span', { class: 'spinner', style: { width: `${px}px`, height: `${px}px` } });
 // Warning marks for numbers sharper than legit players usually get (Aim, Integrity) or flagged
@@ -191,6 +218,13 @@ const state = {
 function applyLanguage() {
   const lang = I18n.language;
   UI_LOCALE = lang === 'hu' ? 'hu-HU' : 'en-GB';
+  numFmt = new Intl.NumberFormat(UI_LOCALE);
+  fmtDateFmt = new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  fmtShortDateFmt = new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short' });
+  fmtShortDateYearFmt = new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+  fmtTimeFmt = new Intl.DateTimeFormat(UI_LOCALE, { hour: '2-digit', minute: '2-digit' });
+  fmtCache.date.clear();
+  fmtCache.short.clear();
   rtf = new Intl.RelativeTimeFormat(lang === 'hu' ? 'hu' : 'en', { numeric: 'auto' });
   I18n.applyStatic(document);
   if (globalThis.ParserHealth) ParserHealth.render();
@@ -840,8 +874,12 @@ try {
 const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // ---------- Status ----------
+// The env poll runs in the background; only touch the top bar when something visible changed.
+let statusSig = '',
+  meCardSig = '';
 function renderStatus() {
   const e = state.env;
+  if (!e) return;
   const cap = e.capabilities || {};
   const rows = [
     ['CS2', e.cs2Dir ? (e.cs2Running ? 'ok' : 'warn') : 'bad', e.cs2Dir ? (e.cs2Running ? 'Running' : 'Installed') : 'Not found'],
@@ -849,11 +887,15 @@ function renderStatus() {
   ];
   if (cap.recording === false) rows.push(['Parser', cap.parser === 'vendored' ? 'ok' : 'warn', cap.parser || 'npm']);
   else rows.push(['Recorder', e.hlae?.installed ? 'ok' : 'bad', e.hlae?.installed ? `HLAE ${e.hlae.version}` : 'HLAE missing']);
-  $('#status').replaceChildren(
-    ...rows.map(([k, cls, v]) =>
-      h('div', { class: 'status-row', title: `${k}: ${v}` }, h('span', { class: `dot ${cls}` }), h('span', { class: 'lbl' }, k))
-    )
-  );
+  const sig = JSON.stringify([I18n.language, rows]);
+  if (sig !== statusSig) {
+    statusSig = sig;
+    $('#status').replaceChildren(
+      ...rows.map(([k, cls, v]) =>
+        h('div', { class: 'status-row', title: `${k}: ${v}` }, h('span', { class: `dot ${cls}` }), h('span', { class: 'lbl' }, k))
+      )
+    );
+  }
   renderMeCard();
 }
 
@@ -862,9 +904,23 @@ function renderStatus() {
 function renderMeCard() {
   const e = state.env;
   const el = $('#whoCard');
+  const whoName = state.who
+    ? state.other?.name || state.players?.players.find(p => p.steamid === state.who)?.name || 'Loading…'
+    : state.profile?.name || e?.steamUser?.name || 'Unknown player';
+  const whoMatches = state.who ? state.other?.matches?.length : state.profile?.matches.length;
+  const sig = JSON.stringify([
+    I18n.language,
+    state.who || '',
+    whoName,
+    whoMatches ?? null,
+    state.who ? null : e?.mySteamId || '',
+    state.who ? null : e?.mySteamId ? '' : 'bad'
+  ]);
+  if (sig === meCardSig) return;
+  meCardSig = sig;
   if (state.who) {
-    const name = state.other?.name || state.players?.players.find(p => p.steamid === state.who)?.name || 'Loading…';
-    const n = state.other?.matches?.length;
+    const name = whoName;
+    const n = whoMatches;
     return el.replaceChildren(
       avatar(name, state.who),
       h(
@@ -966,10 +1022,25 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#meMenu').classList.contains('hidden')) closeMeMenu();
 });
 
+let lastEnvRefresh = 0;
 async function refreshEnv() {
+  lastEnvRefresh = Date.now();
   state.env = await api.env();
   if (state.env?.assets) state.assets = state.env.assets;
   renderStatus();
+}
+// CS2/ffmpeg availability changes rarely; poll gently and only while the window is visible. Window focus
+// triggers a refresh when the user comes back (e.g. after closing CS2), replacing the old 10 s timer.
+function startEnvWatch() {
+  setInterval(() => {
+    if (!document.hidden) refreshEnv();
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastEnvRefresh > 5000) refreshEnv();
+  });
+  window.addEventListener('focus', () => {
+    if (Date.now() - lastEnvRefresh > 5000) refreshEnv();
+  });
 }
 
 // ---------- Demos ----------
@@ -3499,6 +3570,7 @@ function radarView() {
     value: R.tick,
     oninput: e => {
       R.tick = +e.target.value;
+      R.redraw = true;
     },
     // Only hold the knob still while it is being dragged: the slider keeps focus after release, so focus is no test.
     onpointerdown: () => {
@@ -3769,6 +3841,7 @@ function radarView() {
   const renderSideTabs = () =>
     listTabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', ['kills', 'utility'][i] === R.list));
   renderNadeCard();
+  R.redraw = true;
   startRadarLoop();
   const cap = state.env?.capabilities || {};
   if (cap.replay3d === false && R.mode === '3d') R.mode = '2d';
@@ -4352,11 +4425,14 @@ document.addEventListener('keydown', e => {
 function startRadarLoop() {
   const R = state.radar;
   if (R.raf) return;
-  let last = performance.now();
+  let last = performance.now(),
+    lastDraw = 0;
   const frame = now => {
     const dt = Math.min(100, now - last);
     last = now;
-    if (state.tab !== 'radar' || !R.els?.canvas.isConnected || R.data?.id !== state.demo?.id) {
+    // Stop when the replay is no longer the visible match tab. The detail view stays in the DOM when
+    // another top-level page is active, so checking the tab/canvas alone would keep animating in the background.
+    if (state.view !== 'matches' || state.tab !== 'radar' || !R.els?.canvas.isConnected || R.data?.id !== state.demo?.id) {
       R.raf = 0;
       R.playing = false;
       return;
@@ -4366,6 +4442,15 @@ function startRadarLoop() {
     if (R.playing) R.tick += (dt / 1000) * R.data.tickrate * R.speed;
     R.tick = Math.max(rd.startTick, Math.min(stop, R.tick));
     if (R.tick >= stop) R.playing = false;
+    // While paused the smoke/flame ambience still drifts, but 24 fps is indistinguishable from 60 fps
+    // and avoids a full canvas redraw every frame just for a static replay. Explicit scrubbing/control
+    // changes set R.redraw to paint on the next frame immediately.
+    if (!R.playing && !R.redraw && now - lastDraw < 41) {
+      R.raf = requestAnimationFrame(frame);
+      return;
+    }
+    R.redraw = false;
+    lastDraw = now;
     drawRadar();
     R.raf = requestAnimationFrame(frame);
   };
@@ -9710,6 +9795,9 @@ const CLIP_WEAPON_NAMES = {
 const HEAT_WEAPON_NAMES = new Map(
   Object.entries(CLIP_WEAPON_NAMES).flatMap(([code, names]) => [code, ...names].map(name => [name.toLowerCase(), code]))
 );
+const CLIP_WEAPON_CODES = new Map(
+  Object.entries(CLIP_WEAPON_NAMES).flatMap(([code, names]) => names.map(name => [name, code]))
+);
 
 // The weapon a clip is "about": the one with the most kills (older clips only know the weapon list).
 function mainWeapon(c) {
@@ -9758,9 +9846,14 @@ function renderClips() {
   const picked = (state.clipWeapons ||= new Set());
   const sf = state.starFilter || 0;
   let items = state.clips.filter(c => state.clipFilter === 'all' || c.kind === state.clipFilter);
-  const counts = new Map();
-  for (const [code, names] of Object.entries(CLIP_WEAPON_NAMES)) {
-    counts.set(code, items.filter(c => names.some(name => (c.weapons || []).includes(name))).length);
+  const counts = new Map(Object.keys(CLIP_WEAPON_NAMES).map(code => [code, 0]));
+  for (const c of items) {
+    const codes = new Set();
+    for (const name of c.weapons || []) {
+      const code = CLIP_WEAPON_CODES.get(name);
+      if (code) codes.add(code);
+    }
+    for (const code of codes) counts.set(code, counts.get(code) + 1);
   }
   const names = new Set([...picked].flatMap(code => CLIP_WEAPON_NAMES[code] || []));
   if (picked.size) items = items.filter(c => (c.weapons || []).some(w => names.has(w)));
@@ -11292,11 +11385,13 @@ function renderDownloads() {
     const lang = I18n.resolveLanguage(state.i18n.forcedLanguage || state.settings.language, state.i18n.systemLocale);
     I18n.init(state.i18n.catalog, { language: lang, locale: state.i18n.systemLocale });
   }
+  Perf.mark?.('boot:settings-loaded');
   applyLanguage();
   applyTheme(themeById(state.settings.theme));
   applyScale();
   radarMaps = await api.radarMaps().catch(() => ({}));
   await refreshEnv();
+  Perf.mark?.('boot:env-ready');
   renderOverview();
   renderDetail();
   initNavHistory();
@@ -11309,6 +11404,9 @@ function renderDownloads() {
       updateDlCount();
     })
     .catch(() => {});
+  Perf.mark?.('boot:before-demos');
   await loadDemos();
-  setInterval(refreshEnv, 10000);
+  Perf.mark?.('boot:demos-ready');
+  globalThis.__perfWrapMore?.();
+  startEnvWatch();
 })();

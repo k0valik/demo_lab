@@ -61,13 +61,20 @@ const Scene = (() => {
     dots: { w: 26, h: 26, dots: true }
   };
   const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const patternCache = new Map();
   function patternTile(kind, color) {
     const p = PATTERNS[kind];
     if (!p) return null;
-    const body = p.dots
-      ? `<circle cx="${p.w / 2}" cy="${p.h / 2}" r="1.6" fill="${color}"/>`
-      : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
-    return { ...p, url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}">${body}</svg>`) };
+    const key = kind + '|' + color;
+    let tile = patternCache.get(key);
+    if (!tile) {
+      const body = p.dots
+        ? `<circle cx="${p.w / 2}" cy="${p.h / 2}" r="1.6" fill="${color}"/>`
+        : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
+      tile = { ...p, url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}">${body}</svg>`) };
+      patternCache.set(key, tile);
+    }
+    return tile;
   }
 
   // ---------- Neon logo ----------
@@ -88,6 +95,10 @@ const Scene = (() => {
       node.id = id;
       defs.append(node);
     }
+    // Re-rendering the theme gallery requests the same filters repeatedly; only rewrite changed filters.
+    const sig = `${color}|${k}|${look}`;
+    if (node.dataset.sig === sig) return `url(#${id})`;
+    node.dataset.sig = sig;
     node.setAttribute('x', '-30%');
     node.setAttribute('y', '-30%');
     node.setAttribute('width', '160%');
