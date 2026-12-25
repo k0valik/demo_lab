@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate deterministic synthetic CS2-like HUD/UI crops for local OCR validation.
+"""Generate deterministic synthetic CS2-like HUD/UI crops for OCR validation.
 
-Uses Pillow (system python3 on this machine). No real player names/SteamIDs,
-demos, or screenshots are used. Outputs are written under a gitignored eval/
-directory by default; pass an explicit output directory to override.
+Uses Pillow. No real player names/SteamIDs, demos or screenshots are used.
+By default writes the committed baseline fixtures under
+scripts/ocr/baselines/fixtures/; pass --out to write elsewhere.
 """
 from __future__ import annotations
 
@@ -11,7 +11,15 @@ import argparse
 import random
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError as exc:  # pragma: no cover - setup guidance
+    raise SystemExit(
+        "Pillow is required to (re)generate fixtures. Install the pinned tooling: "
+        "uv venv --python 3.12 .venv && "
+        "uv pip install --python .venv/bin/python -r scripts/ocr/requirements.lock "
+        "then run with PYTHON_BIN=$PWD/.venv/bin/python"
+    ) from exc
 
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -136,9 +144,19 @@ def make_labels(out: Path) -> None:
     img.save(out / "cs2_labels_crop.png")
 
 
+def make_edges(out: Path) -> None:
+    Image.new("RGB", (400, 100), (18, 20, 24)).save(out / "blank_400x100.png")
+    rgba = Image.open(out / "killfeed_crop.png").convert("RGBA")
+    rgba.putalpha(rgba.getchannel("A").point(lambda v: 220))
+    rgba.save(out / "killfeed_rgba.png")
+    labels = Image.open(out / "cs2_labels_crop.png").crop((8, 0, 612, 52))
+    labels.save(out / "tight_line_604x52.png")
+
+
 def main() -> None:
+    default_out = Path(__file__).resolve().parent / "baselines" / "fixtures"
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="eval/ocr/fixtures")
+    ap.add_argument("--out", default=str(default_out))
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -146,6 +164,7 @@ def main() -> None:
     make_killfeed(out)
     make_scoreboard(out)
     make_labels(out)
+    make_edges(out)
     for p in sorted(out.glob("*.png")):
         print(p)
 
