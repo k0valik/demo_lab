@@ -44,13 +44,21 @@ function clampNum(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+// Normalized single-phase or multi-phase camera list for anchor extraction/role planning.
+function cameraPhasesOf(camera) {
+  const normalized = normalizeCamera(camera);
+  if (!Object.keys(normalized).length) return [];
+  return Array.isArray(normalized.phases) ? normalized.phases : [normalized];
+}
+
 // True only for valid camera modes that need world/player samples. Unknown/removed modes such as
-// the deferred `post-zoom` normalize away and keep the effects-only request shape.
+// the deferred `post-zoom` normalize away and keep the effects-only request shape; multi-phase
+// bags need anchors when at least one phase is valid.
 function needsCameraAnchors(preset) {
   if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return false;
   const rawCamera =
     preset.camera && typeof preset.camera === 'object' && !Array.isArray(preset.camera) ? preset.camera : preset;
-  return !!cameraOfPreset({ camera: rawCamera });
+  return !!cameraOfPreset({ camera: rawCamera }) && cameraPhasesOf(rawCamera).length > 0;
 }
 
 // Resolves the sample window around the selected camera anchor. `anchorTick` is the resolved anchor
@@ -381,7 +389,8 @@ function extractCameraAnchors({
   const noAnchors = () => segments.map(() => null);
   if (!segments.length) return [];
   const resolvedCamera = normalizeCamera(camera || preset?.camera || {});
-  if (!Object.keys(resolvedCamera).length || !needsCameraAnchors({ camera: resolvedCamera })) return noAnchors();
+  const phases = cameraPhasesOf(resolvedCamera);
+  if (!Object.keys(resolvedCamera).length || !phases.length) return noAnchors();
   if (!core || !highlight) return noAnchors();
 
   try {
@@ -391,7 +400,6 @@ function extractCameraAnchors({
     const round = roundBoundsFor(core, roundNum);
     if (!round) return noAnchors();
     const geometry = resolveGeometryPath({ geometryDir, geometryPath, map: core.map, exists });
-    const roles = roleSetForCamera(resolvedCamera);
     const povSteamid = toSteamid(player?.steamid);
     const povName = typeof player?.name === 'string' ? player.name : '';
     const povSlot = normalizeSlot(player?.slot) ?? slotFor(core, povSteamid, povName, roundNum);
@@ -401,35 +409,61 @@ function extractCameraAnchors({
     for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
       const segment = segments[segmentIndex];
       const clipKills = buildClipKills({ core, highlight, segment, roundNum });
-      const selected = selectAnchor({ camera: resolvedCamera, clipKills, core, roundNum, segment, povSteamid });
-      if (!selected) continue;
-      const anchorKind = resolvedCamera.anchor || 'last-kill';
-      let anchorTick = selected.anchorTick;
-      if (anchorTick === null) {
-        anchorTick = resolveAnchorTickFallback({
-          anchorKind,
-          kill: selected.kill,
-          core,
-          roundNum,
-          segment
-        });
-      }
-      if (anchorTick === null) continue;
       const liveRound = roundOf(core, roundNum);
-      const window = resolveAnchorWindow({
-        camera: resolvedCamera,
-        segment,
-        round: { ...round, ...(liveRound?.nextStartTick != null ? { nextStartTick: toTick(liveRound.nextStartTick) } : {}) },
-        anchorTick,
-        tickrate: tr
-      });
-      if (!window) continue;
-      const exact = [window.anchorTick];
-      if (selected.kill) exact.push(selected.kill.tick);
-      const ticks = sampleTicksForWindow(window.windowStart, window.windowEnd, exact, STEP_TICKS);
-      if (!ticks.length) continue;
+      const roundForWindow = {
+        ...round,
+        ...(liveRound?.nextStartTick != null ? { nextStartTick: toTick(liveRound.nextStartTick) } : {})
+      };
+      const rolesSet = new Set();
+      const segmentTicks = new Set();
+      const segmentPhases = [];
+      for (const phase of phases) {
+        for (const role of roleSetForCamera(phase)) rolesSet.add(role);
+        const selected = selectAnchor({ camera: phase, clipKills, core, roundNum, segment, povSteamid });
+        if (!selected) continue;
+        const anchorKind = phase.anchor || 'last-kill';
+        let anchorTick = selected.anchorTick;
+        if (anchorTick === null) {
+          anchorTick = resolveAnchorTickFallback({
+            anchorKind,
+            kill: selected.kill,
+            core,
+            roundNum,
+            segment
+          });
+        }
+        if (anchorTick === null) continue;
+        const window = resolveAnchorWindow({
+          camera: phase,
+          segment,
+          round: roundForWindow,
+          anchorTick,
+          tickrate: tr
+        });
+        if (!window) continue;
+        const exact = [window.anchorTick];
+        if (selected.kill) exact.push(selected.kill.tick);
+        const ticks = sampleTicksForWindow(window.windowStart, window.windowEnd, exact, STEP_TICKS);
+        if (!ticks.length) continue;
+        for (const tick of ticks) segmentTicks.add(tick);
+        segmentPhases.push({ phase, selected, anchorTick, window, ticks });
+      }
+      if (!segmentPhases.length) continue;
+      // Deterministic primary phase metadata: the first usable phase in request order (legacy single
+      // phase is identical); sample ticks/roles are the union across all phases.
+      const primary = segmentPhases[0];
+      const ticks = [...segmentTicks].sort((a, b) => a - b);
       for (const tick of ticks) allTicks.add(tick);
-      contexts.push({ segmentIndex, segment, clipKills, selected, anchorTick, window, ticks });
+      contexts.push({
+        segmentIndex,
+        segment,
+        clipKills,
+        selected: primary.selected,
+        anchorTick: primary.anchorTick,
+        window: primary.window,
+        ticks,
+        roles: CAMERA_ROLES.filter(role => rolesSet.has(role))
+      });
     }
     if (!contexts.length) return noAnchors();
 
@@ -447,7 +481,7 @@ function extractCameraAnchors({
 
     const out = segments.map(() => null);
     for (const ctx of contexts) {
-      const { selected, anchorTick, clipKills } = ctx;
+      const { selected, anchorTick, clipKills, roles } = ctx;
       const kill = selected.kill || null;
       const anchorOut = {
         killTick: kill ? kill.tick : anchorTick,
@@ -500,7 +534,6 @@ function extractCameraAnchors({
     return noAnchors();
   }
 }
-
 
 // Validates/clones a cameraAnchors object for the request boundary (and strips malformed metadata).
 // Returns null when the required shape is not usable so the sidecar can POV-fallback.
@@ -579,6 +612,7 @@ module.exports = {
   PRE_ROLL_TICKS,
   POST_ROLL_TICKS,
   CAMERA_ROLES,
+  cameraPhasesOf,
   needsCameraAnchors,
   resolveAnchorWindow,
   sampleTicksForWindow,

@@ -9,7 +9,9 @@ const {
   RecordingEngineClient,
   buildRecordingRequest,
   resolveEnginePathInfo,
-  assertEffectsV2Supported
+  assertEffectsV2Supported,
+  assertCameraV2Supported,
+  assertHudNoneSupported
 } = require('./recordingEngine');
 const { resolveJobPreset, readCustomPresets, cameraOfPreset } = require('./recordingPresets');
 
@@ -399,6 +401,8 @@ class RecordingRun {
         if (hello && hello.protocol !== undefined && Number(hello.protocol) !== 1)
           throw new Error(`Unsupported recording engine protocol: ${hello.protocol}`);
         assertEffectsV2Supported(request, hello);
+        assertCameraV2Supported(request, hello);
+        assertHudNoneSupported(request, hello);
         if (this.cancelled) throw new Cancelled('Cancelled');
         const startedResult = await client.recordStart(request);
         if (startedResult?.runId) this.runId = String(startedResult.runId);

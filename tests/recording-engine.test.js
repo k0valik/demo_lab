@@ -9,9 +9,16 @@ const {
   resolveEnginePath,
   resolveEnginePathInfo,
   EFFECTS_V2_FEATURE,
+  CAMERA_V2_FEATURE,
+  HUD_NONE_FEATURE,
   effectsNeedV2,
   requestNeedsEffectsV2,
-  assertEffectsV2Supported
+  assertEffectsV2Supported,
+  cameraNeedsV2,
+  requestNeedsCameraV2,
+  assertCameraV2Supported,
+  requestNeedsHudNone,
+  assertHudNoneSupported
 } = require('../src/lib/recordingEngine');
 
 const fixture = path.join(__dirname, 'fixtures', 'fake-recording-engine.js');
@@ -321,6 +328,130 @@ test('Slice 5 effects capability check requires effects.v2 only for active new f
   assert.doesNotThrow(() => assertEffectsV2Supported(oldOnly, { features: ['record'] }));
 });
 
+test('Slice 6 camera.v2 capability check gates phases and non-default per-insert speed', () => {
+  assert.equal(CAMERA_V2_FEATURE, 'camera.v2');
+  assert.equal(HUD_NONE_FEATURE, 'hud.none');
+  assert.equal(cameraNeedsV2(null), false);
+  assert.equal(cameraNeedsV2({ mode: 'orbit' }), false);
+  assert.equal(cameraNeedsV2({ mode: 'orbit', speed: 0.4 }), false);
+  assert.equal(cameraNeedsV2({ mode: 'orbit', speed: 0.4000000001 }), false);
+  assert.equal(cameraNeedsV2({ mode: 'orbit', speed: 0.4000001 }), true);
+  assert.equal(cameraNeedsV2({ mode: 'orbit', speed: 0.7 }), true);
+  assert.equal(cameraNeedsV2({ mode: 'orbit', speed: 1 }), true);
+  assert.equal(cameraNeedsV2({ phases: [{ mode: 'orbit', speed: 0.4 }] }), true);
+  assert.equal(cameraNeedsV2({ phases: [] }), false);
+  const phasesRequest = {
+    jobs: [{ clips: [{ preset: { camera: { phases: [{ mode: 'orbit' }, { mode: 'static' }] } } }] }]
+  };
+  const defaultRequest = { jobs: [{ clips: [{ preset: { camera: { mode: 'orbit' } } }] }] };
+  assert.equal(requestNeedsCameraV2(phasesRequest), true);
+  assert.equal(requestNeedsCameraV2(defaultRequest), false);
+  assert.equal(
+    requestNeedsCameraV2({ jobs: [{ clips: [{ preset: { camera: { mode: 'chase', speed: 0.8 } } }] }] }),
+    true
+  );
+  assert.doesNotThrow(() => assertCameraV2Supported(phasesRequest, { features: ['record', 'camera.v2'] }));
+  assert.doesNotThrow(() => assertCameraV2Supported(defaultRequest, { features: ['record'] }));
+  assert.throws(
+    () => assertCameraV2Supported(phasesRequest, { features: ['record', 'effects.v2'] }),
+    error => {
+      assert.equal(error.code, 'CAMERA_V2_UNSUPPORTED');
+      assert.equal(error.requiredFeature, 'camera.v2');
+      assert.match(error.message, /does not support Slice 6 camera playback/);
+      assert.match(error.message, /features: record, effects\.v2/);
+      return true;
+    }
+  );
+});
+
+test('Slice 6 hud.none capability check gates clean-plate clips and job options', () => {
+  const clipRequest = { jobs: [{ clips: [{ preset: { effects: { hud: 'none' } } }] }] };
+  const optionsRequest = { options: { hud: 'none' }, jobs: [{ clips: [{ preset: { effects: {} } }] }] };
+  const legacyRequest = { jobs: [{ clips: [{ preset: { effects: { hud: 'killfeed' } } }] }] };
+  assert.equal(requestNeedsHudNone(clipRequest), true);
+  assert.equal(requestNeedsHudNone(optionsRequest), true);
+  assert.equal(requestNeedsHudNone(legacyRequest), false);
+  assert.doesNotThrow(() => assertHudNoneSupported(clipRequest, { features: ['record', 'hud.none'] }));
+  assert.doesNotThrow(() => assertHudNoneSupported(legacyRequest, { features: ['record'] }));
+  assert.throws(
+    () => assertHudNoneSupported(clipRequest, { features: ['record', 'effects.v2'] }),
+    error => {
+      assert.equal(error.code, 'HUD_NONE_UNSUPPORTED');
+      assert.equal(error.requiredFeature, 'hud.none');
+      assert.match(error.message, /does not support the Slice 6 clean-plate HUD mode/);
+      assert.match(error.message, /features: record, effects\.v2/);
+      return true;
+    }
+  );
+  assert.throws(
+    () => assertHudNoneSupported(optionsRequest, { features: null }),
+    error => error.code === 'HUD_NONE_UNSUPPORTED' && /features: none/.test(error.message)
+  );
+});
+
+test('buildRecordingRequest maps slice 6 clean HUD, camera phases and preserves legacy shapes', () => {
+  const anchors = sampleAnchors();
+  const phased = baseJob({
+    preset: {
+      id: 'phase-look',
+      effects: { hud: 'none' },
+      camera: {
+        phases: [
+          { mode: ' ORBIT ', anchor: 'last-kill', target: 'victim', speed: 0.6, rawXml: '<x/>' },
+          { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 2 }
+        ],
+        outputXml: '<ignored/>'
+      }
+    },
+    recordingMetadata: { clips: [{ cameraAnchors: anchors }] }
+  });
+  const cleanPlate = baseJob({
+    demoId: 'demo-2',
+    preset: 'clean-plate',
+    highlight: { ...baseJob().highlight, id: 'cand-2', candidateId: 'cand-2' }
+  });
+  const legacy = baseJob({ preset: 'death-orbit', demoId: 'demo-3' });
+  const request = buildRecordingRequest({
+    jobs: [phased, cleanPlate, legacy],
+    settings: baseSettings(),
+    ctx: baseCtx()
+  });
+  assert.deepEqual(request.jobs[0].clips[0].preset, {
+    id: 'phase-look',
+    effects: { hud: 'none' },
+    camera: {
+      phases: [
+        { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+        { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 2 }
+      ]
+    }
+  });
+  assert.equal(JSON.stringify(request.jobs[0].clips[0].preset).includes('xml'), false);
+  assert.equal(request.jobs[0].clips[0].cameraAnchors.version, 1);
+  assert.deepEqual(request.jobs[1].clips[0].preset, { id: 'clean-plate', effects: { hud: 'none' } });
+  assert.deepEqual(request.jobs[2].clips[0].preset, {
+    id: 'death-orbit',
+    effects: {},
+    camera: {
+      mode: 'orbit',
+      anchor: 'victim-death',
+      target: 'victim',
+      startDelaySec: 0.15,
+      durationSec: 1.4,
+      distance: 140,
+      height: 50,
+      orbitDeg: 120,
+      fovStart: 90,
+      fovEnd: 70,
+      easing: 'ease-out'
+    }
+  });
+  assert.equal('cameraAnchors' in request.jobs[2].clips[0], false);
+  // Legacy single-camera request shape stays compatible (no phases key).
+  assert.equal('phases' in request.jobs[2].clips[0].preset.camera, false);
+  assert.equal(request.options.hud, 'full');
+});
+
 function sampleAnchors(overrides = {}) {
   return {
     version: 1,
@@ -569,6 +700,8 @@ test('client handshake, events, progress/log/warning forwarding, stderr and shut
     assert.equal(hello.engine, 'fraglight-sidecar');
     assert(hello.features.includes('assets'));
     assert(hello.features.includes('effects.v2'));
+    assert(hello.features.includes('camera.v2'));
+    assert(hello.features.includes('hud.none'));
     const events = [];
     const terminal = waitForEvent(client, 'record.done');
     client.onEvent(message => events.push(message));

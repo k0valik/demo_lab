@@ -161,7 +161,7 @@ test('runRecording maps request, forwards events and finalizes multi-segment cli
       assert.equal(clip.height, 720);
       assert.equal(clip.fps, 30);
       assert.equal(clip.presetId, 'pov-only');
-      assert.equal(clip.presetVersion, 3);
+      assert.equal(clip.presetVersion, 4);
       assert.deepEqual(clip.presetEffects, {});
     }
     assert.equal(fs.readFileSync(clips[0].file, 'utf8'), 'part:job-1:clip-1-1+part:job-1:clip-1-2');
@@ -234,7 +234,7 @@ test('runRecording passes presets to the sidecar request and keeps them in clip 
       effects: { slowmo: true, flashColor: 'gold' }
     });
     assert.equal(clips[0].presetId, 'frag-pop');
-    assert.equal(clips[0].presetVersion, 3);
+    assert.equal(clips[0].presetVersion, 4);
     assert.deepEqual(clips[0].presetEffects, { slowmo: true, killFlash: true, flashColor: 'pink', hsZoom: true });
     assert.equal(clips[1].presetId, 'my-look');
     assert.deepEqual(clips[1].presetEffects, { slowmo: true, flashColor: 'gold' });
@@ -243,7 +243,7 @@ test('runRecording passes presets to the sidecar request and keeps them in clip 
   }
 });
 
-test('runRecording forwards Slice 5 preset effects and keeps presetVersion 3 in clip metadata', async () => {
+test('runRecording forwards Slice 5 preset effects and keeps presetVersion 4 in clip metadata', async () => {
   const setup = setupEnv('happy');
   try {
     const jobs = [
@@ -273,10 +273,10 @@ test('runRecording forwards Slice 5 preset effects and keeps presetVersion 3 in 
     );
     assert.deepEqual(request.jobs[1].clips[0].preset, { id: 'potato-pop', effects: { potato: true } });
     assert.equal(clips[0].presetId, 'cinematic-pop');
-    assert.equal(clips[0].presetVersion, 3);
+    assert.equal(clips[0].presetVersion, 4);
     assert.deepEqual(clips[0].presetEffects, cinematicEffects);
     assert.equal(clips[1].presetId, 'potato-pop');
-    assert.equal(clips[1].presetVersion, 3);
+    assert.equal(clips[1].presetVersion, 4);
     assert.deepEqual(clips[1].presetEffects, { potato: true });
   } finally {
     setup.cleanup();
@@ -339,7 +339,7 @@ test('runRecording keeps basic and default/off Slice 5 presets working without e
     });
     const clips = await controller.done;
     assert.equal(clips.length, 2);
-    assert.equal(clips[0].presetVersion, 3);
+    assert.equal(clips[0].presetVersion, 4);
     assert.deepEqual(clips[1].presetEffects, { potato: false, motionBlur: 'off' });
     const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
     assert.deepEqual(request.jobs[1].clips[0].preset, {
@@ -390,7 +390,7 @@ test('runRecording persists presetCamera and sidecar camera metadata as cameraPl
     assert.equal('cameraAnchors' in request.jobs[0].clips[0], false);
     assert.equal(clips.length, 1);
     assert.equal(clips[0].presetId, 'death-orbit');
-    assert.equal(clips[0].presetVersion, 3);
+    assert.equal(clips[0].presetVersion, 4);
     assert.equal(clips[0].presetCamera.mode, 'orbit');
     assert.equal(clips[0].presetCamera.anchor, 'victim-death');
     assert.deepEqual(clips[0].cameraPlan, cameraPlan);
@@ -883,5 +883,219 @@ test('runRecording forwards resolved helper node paths and omits node when the h
     assert.equal('fixDemo' in request.options, false);
   } finally {
     withoutHelper.cleanup();
+  }
+});
+
+
+function sampleAnchors() {
+  return {
+    version: 1,
+    anchor: {
+      killTick: 1100,
+      attackerSteamid: '76561197991925227',
+      victimSteamid: '76561198000000000',
+      attackerSlot: 3,
+      victimSlot: 7,
+      killIndex: 0
+    },
+    round: { startTick: 640, freezeEndTick: 1280, endTick: 2600, nextStartTick: 3000 },
+    gameTimeOffset: 0.125,
+    stepTicks: 2,
+    players: [
+      { steamid: '76561197991925227', slot: 3, role: 'pov', samples: [[1100, 1.2, 3.4, 64, 90.5, -2.5, 1, 0]] },
+      { steamid: '76561198000000000', slot: 7, role: 'victim', samples: [[1100, 10.2, 13.4, 64, 180.5, 2.5, 1, 0.5]] },
+      { steamid: '76561197991925227', slot: 3, role: 'killer', samples: [[1100, 1.2, 3.4, 64, 90.5, -2.5, 1, 0]] }
+    ]
+  };
+}
+
+test('runRecording maps Slice 6 multi-phase camera, clean HUD and persists phase metadata', async () => {
+  const setup = setupEnv('happy');
+  const cameraPlan = {
+    used: true,
+    fallback: false,
+    take: 'insert',
+    mode: 'orbit',
+    planHash: 'combined12345678',
+    warnings: ['camera phase 2: overlapping window skipped'],
+    phases: [
+      {
+        used: true,
+        fallback: false,
+        take: 'insert',
+        mode: 'orbit',
+        window: { startTick: 1100, endTick: 1132 },
+        speed: 0.6,
+        planHash: 'phase1hash',
+        warnings: []
+      },
+      {
+        used: false,
+        fallback: true,
+        take: 'pov',
+        mode: 'static',
+        window: null,
+        speed: 0.4,
+        planHash: 'phase2hash',
+        warnings: ['camera phase 2: overlapping window skipped']
+      }
+    ]
+  };
+  setup.paths.engineEnv = { ...setup.paths.engineEnv, FAKE_ENGINE_CAMERA: JSON.stringify(cameraPlan) };
+  try {
+    const job = makeJob({
+      preset: {
+        id: 'phase-look',
+        name: 'Phase look',
+        effects: { hud: 'none' },
+        camera: {
+          phases: [
+            { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+            { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 2 }
+          ]
+        }
+      },
+      highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] },
+      recordingMetadata: { clips: [{ cameraAnchors: sampleAnchors() }] }
+    });
+    const controller = runRecording({
+      jobs: [job],
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    const request = JSON.parse(fs.readFileSync(setup.dumpFile, 'utf8'));
+    assert.deepEqual(request.jobs[0].clips[0].preset, {
+      id: 'phase-look',
+      effects: { hud: 'none' },
+      camera: {
+        phases: [
+          { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+          { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 2 }
+        ]
+      }
+    });
+    assert.equal(JSON.stringify(request.jobs[0].clips[0].preset).includes('xml'), false);
+    assert.equal(request.jobs[0].clips[0].cameraAnchors.version, 1);
+    assert.equal(request.jobs[0].clips[0].cameraAnchors.anchor.killTick, 1100);
+    assert.equal(clips.length, 1);
+    assert.equal(clips[0].presetVersion, 4);
+    assert.deepEqual(clips[0].presetEffects, { hud: 'none' });
+    assert.deepEqual(clips[0].presetCamera.phases.map(phase => phase.mode), ['orbit', 'static']);
+    assert.deepEqual(clips[0].cameraPlan.phases.map(phase => [phase.used, phase.speed]), [
+      [true, 0.6],
+      [false, 0.4]
+    ]);
+    assert.equal(clips[0].cameraPlan.planHash, 'combined12345678');
+    assert.deepEqual(clips[0].cameraPlan.warnings, ['camera phase 2: overlapping window skipped']);
+  } finally {
+    setup.cleanup();
+  }
+});
+
+test('runRecording fails early when camera.v2 is missing for phases or non-default speed', async () => {
+  for (const camera of [
+    { phases: [{ mode: 'orbit' }, { mode: 'static' }] },
+    { mode: 'orbit', speed: 0.7 }
+  ]) {
+    const setup = setupEnv('happy');
+    setup.paths.engineEnv = { ...setup.paths.engineEnv, FAKE_ENGINE_NO_CAMERA_V2: '1' };
+    try {
+      const job = makeJob({
+        preset: { id: 'slice6-cam', effects: {}, camera },
+        highlight: { ...makeJob().highlight, segments: [{ start: 1000, end: 1300 }] }
+      });
+      const controller = runRecording({
+        jobs: [job],
+        settings: setup.settings,
+        env: setup.env,
+        emit: () => {},
+        paths: setup.paths,
+        ffmpegImpl: setup.ffmpeg
+      });
+      await assert.rejects(controller.done, error => {
+        assert.equal(error.code, 'CAMERA_V2_UNSUPPORTED');
+        assert.equal(error.requiredFeature, 'camera.v2');
+        assert.match(error.message, /Slice 6 camera playback/);
+        assert.match(error.message, /features: record, autoStart, pov-target, assets, effects\.v2, hud\.none/);
+        return true;
+      });
+      assert.equal(fs.existsSync(setup.dumpFile), false, 'record.start is not sent to an incompatible sidecar');
+      assert.equal(fs.existsSync(setup.workRoot) && fs.readdirSync(setup.workRoot).length > 0, false);
+    } finally {
+      setup.cleanup();
+    }
+  }
+});
+
+test('runRecording fails early when hud.none is missing for clean-plate presets or options', async () => {
+  for (const [preset, options] of [
+    [{ id: 'clean', effects: { hud: 'none' } }, undefined],
+    [undefined, { hud: 'none' }]
+  ]) {
+    const setup = setupEnv('happy');
+    setup.paths.engineEnv = { ...setup.paths.engineEnv, FAKE_ENGINE_NO_HUD_NONE: '1' };
+    try {
+      const jobs = [makeJob(preset ? { preset } : {})];
+      const controller = runRecording({
+        jobs,
+        settings: setup.settings,
+        env: setup.env,
+        emit: () => {},
+        paths: options ? { ...setup.paths, options } : setup.paths,
+        ffmpegImpl: setup.ffmpeg
+      });
+      await assert.rejects(controller.done, error => {
+        assert.equal(error.code, 'HUD_NONE_UNSUPPORTED');
+        assert.equal(error.requiredFeature, 'hud.none');
+        assert.match(error.message, /Slice 6 clean-plate HUD mode/);
+        assert.match(error.message, /features: record, autoStart, pov-target, assets, effects\.v2, camera\.v2/);
+        return true;
+      });
+      assert.equal(fs.existsSync(setup.dumpFile), false, 'record.start is not sent to an incompatible sidecar');
+    } finally {
+      setup.cleanup();
+    }
+  }
+});
+
+test('runRecording keeps old/default camera and HUD presets working without Slice 6 features', async () => {
+  const setup = setupEnv('happy');
+  setup.paths.engineEnv = {
+    ...setup.paths.engineEnv,
+    FAKE_ENGINE_NO_CAMERA_V2: '1',
+    FAKE_ENGINE_NO_HUD_NONE: '1'
+  };
+  try {
+    const jobs = [
+      makeJob({ preset: 'pov-only' }),
+      makeJob({
+        demoId: 'demo-2',
+        preset: 'death-orbit',
+        highlight: { ...makeJob().highlight, id: 'cand-2', candidateId: 'cand-2', segments: [{ start: 1000, end: 1300 }] }
+      }),
+      makeJob({
+        demoId: 'demo-3',
+        preset: { id: 'legacy-hud', effects: { hud: 'killfeed' } },
+        highlight: { ...makeJob().highlight, id: 'cand-3', candidateId: 'cand-3', segments: [{ start: 1000, end: 1300 }] }
+      })
+    ];
+    const controller = runRecording({
+      jobs,
+      settings: setup.settings,
+      env: setup.env,
+      emit: () => {},
+      paths: setup.paths,
+      ffmpegImpl: setup.ffmpeg
+    });
+    const clips = await controller.done;
+    assert.equal(clips.length, 3);
+    assert.equal(clips[1].presetVersion, 4);
+    assert.equal(clips[1].presetCamera.mode, 'orbit');
+  } finally {
+    setup.cleanup();
   }
 });

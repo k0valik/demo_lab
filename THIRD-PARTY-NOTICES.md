@@ -33,7 +33,7 @@ are included in the repository and, where applicable, in the built installer (`r
 ## FragLight fork (`fraglight-engine` sidecar)
 
 - **Component:** FragLight fork (`k0vaclanker/FragLight`) commit
-  `ff313ee2a5d8bd6001d293951bf3a5ceb4420367` (v0.28.0, headless recording sidecar
+  `2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0` (v0.28.0, headless recording sidecar
   `fraglight-engine`, workspace member `sidecar`; forked from `BeanDx/FragLight` v0.28.0 commit
   `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`)
 - **Source:** https://github.com/k0vaclanker/FragLight (fork of
@@ -57,7 +57,9 @@ are included in the repository and, where applicable, in the built installer (`r
   HLAE/FFmpeg pins or floating URLs. DemoLab bundles no HLAE/FFmpeg baseline; the sidecar's
   inherited self-update/network behaviour is not used. Slice 5 look effects (`potato`,
   `motionBlur`, `viewmodelFov`) are advertised by the `effects.v2` hello feature and mapped to
-  existing core cfg/ffmpeg filters; no new hook, asset or network surface is added.
+  existing core cfg/ffmpeg filters. Slice 6 adds `camera.v2` (bounded `camera.phases` and
+  per-insert playback speed) and `hud.none` (`hud: "none"` clean plate via `cl_drawhud 0`); these
+  reuse existing cores/HLAE/FFmpeg paths and add no new hook, asset or network surface.
 
 ## Patched HLAE hook (`mirv_pov` / `res/pov`)
 
@@ -98,7 +100,7 @@ are included in the repository and, where applicable, in the built installer (`r
 ## Recording helper (`scripts/hud.cjs` + parser shim)
 
 - **Component:** FragLight `scripts/hud.cjs` snapshot from the pinned
-  `k0vaclanker/FragLight` commit `ff313ee2a5d8bd6001d293951bf3a5ceb4420367` (v0.28.0; forked from
+  `k0vaclanker/FragLight` commit `2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0` (v0.28.0; forked from
   `BeanDx/FragLight`, MIT license, copyright BeanDx, fork modifications by k0valik)
 - **Source:** https://github.com/k0vaclanker/FragLight (`scripts/hud.cjs` at the commit pinned in
   `vendor/fraglight/PIN.json`)

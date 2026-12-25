@@ -12188,6 +12188,15 @@
       "en": "Hides the rest of the HUD, leaving only the killfeed for a cleaner edit.",
       "hu": "Elrejti a HUD többi részét, csak a killfeed marad a tisztább vágáshoz."
     },
+    "clean_plate_name": {
+      "en": "Clean plate",
+      "hu": "Tiszta lemez",
+      "note": "HUD-less clean plate for editing overlays in post"
+    },
+    "clean_plate_desc": {
+      "en": "Hides the whole HUD (clean plate) for a clean background plate to edit in post.",
+      "hu": "Elrejti a teljes HUD-ot (tiszta lemez), hogy utómunka alá tiszta hátteret kapj."
+    },
     "match_hud_name": {
       "en": "Match HUD + keys",
       "hu": "Match HUD + keys",
@@ -12509,6 +12518,10 @@
       "en": "Default (68)",
       "hu": "Alapértelmezett (68)"
     },
+    "editor_hud_hint": {
+      "en": "Full shows the normal HUD. None records a clean plate (no HUD) with cl_drawhud 0; keys still overlay when requested and the HUD is restored for the next clip.",
+      "hu": "A Full a normál HUD-ot mutatja. A None tiszta lemezt (HUD nélkül) rögzít cl_drawhud 0-val; a keys kérésre továbbra is rávetül, és a következő klipnél a HUD visszaáll."
+    },
     "option_default": {
       "en": "Default",
       "hu": "Alapértelmezett"
@@ -12649,6 +12662,10 @@
       "en": "Game HUD",
       "hu": "Játék HUD"
     },
+    "value_hud_none": {
+      "en": "No HUD (clean plate)",
+      "hu": "Nincs HUD (tiszta lemez)"
+    },
     "value_flash_pink": {
       "en": "Pink",
       "hu": "Rózsaszín"
@@ -12696,6 +12713,54 @@
     "camera_mode_hint": {
       "en": "Pick a camera move or keep POV only.",
       "hu": "Válassz kameramozgást, vagy maradj a Csak POV-nál."
+    },
+    "camera_use_phases": {
+      "en": "Multi-phase camera",
+      "hu": "Többfázisú kamera"
+    },
+    "camera_use_phases_title": {
+      "en": "Switch to 1–3 independent camera phases mapped to sequential in-clip inserts.",
+      "hu": "Váltás 1–3 független kamerafázisra, amelyek egymás utáni klipen belüli betétekké válnak."
+    },
+    "camera_use_single": {
+      "en": "Use single camera",
+      "hu": "Egyszerű kamera használata"
+    },
+    "camera_use_single_title": {
+      "en": "Collapse back to the single-phase camera editor using the first phase.",
+      "hu": "Visszaváltás az egyfázisú kameraszerkesztőre az első fázis használatával."
+    },
+    "camera_phases_hint": {
+      "en": "1–3 independent camera phases, each with its own whitelisted fields; overlapping phase windows fall back with a warning. Raw XML or console commands are never included.",
+      "hu": "1–3 független kamerafázis, mindegyik saját engedélyezett mezőkkel; az átfedő fázisablakok figyelmeztetéssel visszaesnek. Nyers XML vagy konzolparancs soha nem kerül bele."
+    },
+    "camera_phases_count": {
+      "en": "Camera phases: {n}",
+      "hu": "Kamerafázisok: {n}"
+    },
+    "camera_phase_n": {
+      "en": "Phase {n}",
+      "hu": "{n}. fázis"
+    },
+    "camera_phase_mode_hint": {
+      "en": "Each phase keeps its own defaults; no inheritance from other phases.",
+      "hu": "Minden fázis megtartja saját alapértékeit; nincs öröklés más fázisokból."
+    },
+    "camera_phase_add": {
+      "en": "Add phase",
+      "hu": "Fázis hozzáadása"
+    },
+    "camera_phase_add_title": {
+      "en": "Add another camera phase (maximum 3).",
+      "hu": "Újabb kamerafázis hozzáadása (legfeljebb 3)."
+    },
+    "camera_phase_remove": {
+      "en": "Remove phase",
+      "hu": "Fázis eltávolítása"
+    },
+    "camera_phase_remove_title": {
+      "en": "Remove this camera phase.",
+      "hu": "Ennek a kamerafázisnak az eltávolítása."
     },
     "camera_none": {
       "en": "POV only (no camera)",
@@ -12870,6 +12935,14 @@
     "effects_v2_unsupported": {
       "en": "The recording engine sidecar does not support Slice 5 effects (potato, motionBlur, viewmodelFov) (features: {features}). Update the FragLight sidecar.",
       "hu": "A felvételi motor sidecarja nem támogatja a Slice 5 effekteket (potato, motionBlur, viewmodelFov) (funkciók: {features}). Frissítsd a FragLight sidecarját."
+    },
+    "camera_v2_unsupported": {
+      "en": "The recording engine sidecar does not support Slice 6 camera playback (camera.phases, per-insert speed) (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja a Slice 6 kameralejátszást (camera.phases, betétenkénti sebesség) (funkciók: {features}). Frissítsd a FragLight sidecarját."
+    },
+    "hud_none_unsupported": {
+      "en": "The recording engine sidecar does not support the Slice 6 clean-plate HUD mode (hud: \"none\") (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja a Slice 6 tiszta lemez HUD módot (hud: \"none\") (funkciók: {features}). Frissítsd a FragLight sidecarját."
     }
   },
   "clipPreview": {

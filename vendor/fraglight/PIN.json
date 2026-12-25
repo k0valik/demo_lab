@@ -1,7 +1,7 @@
 {
   "repository": "k0vaclanker/FragLight",
   "source": "https://github.com/k0vaclanker/FragLight",
-  "commit": "ff313ee2a5d8bd6001d293951bf3a5ceb4420367",
+  "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
   "version": "0.28.0",
   "license": "MIT",
   "crate": "fraglight-engine",
@@ -13,7 +13,9 @@
     "autoStart",
     "pov-target",
     "assets",
-    "effects.v2"
+    "effects.v2",
+    "camera.v2",
+    "hud.none"
   ],
   "rustToolchain": "1.100.1",
   "buildCommand": "cargo build --release -p fraglight-engine",

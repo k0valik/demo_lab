@@ -114,6 +114,18 @@ test('main-process notification, dialog and error strings are translated', () =>
   assert.equal(tr.tr('{n} of {total} deaths: {hint}', { n: 2, total: 5, hint: tr.tr('died alone') }), '2 / 5 halál: egyedül halt meg');
   assert.equal(tr.tr('Open it in DemoLab'), 'Nyisd meg a DemoLabban');
   assert.equal(tr.tr('Diagnostics copied'), 'Diagnosztika másolva');
+  assert.notEqual(
+    tr.tr(
+      'The recording engine sidecar does not support Slice 6 camera playback (camera.phases, per-insert speed) (features: record, effects.v2). Update the FragLight sidecar.'
+    ),
+    'The recording engine sidecar does not support Slice 6 camera playback (camera.phases, per-insert speed) (features: record, effects.v2). Update the FragLight sidecar.'
+  );
+  assert.notEqual(
+    tr.tr(
+      'The recording engine sidecar does not support the Slice 6 clean-plate HUD mode (hud: "none") (features: record, camera.v2). Update the FragLight sidecar.'
+    ),
+    'The recording engine sidecar does not support the Slice 6 clean-plate HUD mode (hud: "none") (features: record, camera.v2). Update the FragLight sidecar.'
+  );
   assert.equal(tr.tr('Demo parser warning'), 'Demó parser figyelmeztetés');
   assert.equal(
     tr.tr('A demo may not have been read correctly. Check the parser warning in the top bar.'),

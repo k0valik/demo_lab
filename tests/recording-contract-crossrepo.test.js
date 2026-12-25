@@ -11,7 +11,9 @@ const {
   CAMERA_MODES,
   CAMERA_ANCHORS,
   CAMERA_TARGETS,
-  EASINGS
+  EASINGS,
+  MAX_CAMERA_PHASES,
+  CAMERA_SPEED_DEFAULT
 } = require('../src/lib/recordingPresets');
 const { compareContract, EXPECTED_METHODS } = require('../scripts/check-fraglight-contract');
 const PIN = require('../vendor/fraglight/PIN.json');
@@ -35,13 +37,19 @@ function syntheticSidecar() {
     rustArray('CAMERA_MODES', CAMERA_MODES),
     rustArray('CAMERA_ANCHORS', CAMERA_ANCHORS),
     rustArray('CAMERA_TARGETS', CAMERA_TARGETS),
-    rustArray('CAMERA_EASINGS', EASINGS)
+    rustArray('CAMERA_EASINGS', EASINGS),
+    `pub const CAMERA_SPEED_MIN: f64 = ${CAMERA_FIELDS.speed.min};`,
+    `pub const CAMERA_SPEED_MAX: f64 = ${CAMERA_FIELDS.speed.max};`,
+    `pub const CAMERA_SPEED_DEFAULT: f64 = ${CAMERA_SPEED_DEFAULT};`,
+    `pub const MAX_CAMERA_PHASES: usize = ${MAX_CAMERA_PHASES};`,
+    'pub fn parse_camera_phases(preset: Option<&Value>) -> Option<CameraPlanSpec> { bag.get("phases"); }'
   ];
   for (const [key, spec] of Object.entries(CAMERA_FIELDS)) {
-    if (spec.type === 'number') {
+    if (spec.type === 'number' && key !== 'speed') {
       cameraLines.push(`clamped_number(bag.get("${key}"), ${spec.min}, ${spec.max}, ${spec.min});`);
     }
   }
+  cameraLines.push(`clamped_number(bag.get("speed"), CAMERA_SPEED_MIN, CAMERA_SPEED_MAX, CAMERA_SPEED_DEFAULT);`);
   const protocolSource = [
     `pub const PROTOCOL_VERSION: u32 = ${PIN.protocol};`,
     'pub const ENGINE_NAME: &str = "fraglight-sidecar";',
@@ -49,7 +57,7 @@ function syntheticSidecar() {
     rustArray('FEATURES', PIN.features)
   ].join('\n');
   const mainSource = EXPECTED_METHODS.map(method => `"${method}" => {}`).join('\n');
-  const readme = `Sidecar protocol ${PIN.protocol}\n${EXPECTED_METHODS.join('\n')}\ntarget targets\n`;
+  const readme = `Sidecar protocol ${PIN.protocol}\n${EXPECTED_METHODS.join('\n')}\ntarget targets\ncamera.phases\nhud: "none"\n`;
   return { presetSource, cameraSource: cameraLines.join('\n'), protocolSource, mainSource, readme };
 }
 
@@ -94,4 +102,25 @@ test('cross-repo contract parser accepts matching sidecar source and reports dri
     mainSource: source.mainSource.replace('"shutdown"', '"exit"')
   });
   assert(missingDispatch.differences.includes('main.rs dispatch missing shutdown'));
+
+  const badSpeed = compareContract({
+    pin: PIN,
+    ...source,
+    cameraSource: source.cameraSource.replace('CAMERA_SPEED_DEFAULT: f64 = 0.4', 'CAMERA_SPEED_DEFAULT: f64 = 0.5')
+  });
+  assert(badSpeed.differences.some(item => item.startsWith('camera speed bounds:')));
+
+  const badPhases = compareContract({
+    pin: PIN,
+    ...source,
+    cameraSource: source.cameraSource.replace('MAX_CAMERA_PHASES: usize = 3', 'MAX_CAMERA_PHASES: usize = 4')
+  });
+  assert(badPhases.differences.some(item => item.startsWith('camera phases max:')));
+
+  const missingPhasesParser = compareContract({
+    pin: PIN,
+    ...source,
+    cameraSource: source.cameraSource.replace('parse_camera_phases', 'parse_camera_only').replace('bag.get("phases")', 'bag.get("mode")')
+  });
+  assert(missingPhasesParser.differences.some(item => item.includes('camera.phases parsing')));
 });

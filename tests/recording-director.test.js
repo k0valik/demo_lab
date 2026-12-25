@@ -679,3 +679,172 @@ test('camera editor exposes bounded controls and POV-only/none handling', () => 
   assert.equal(editing.state.hl.directorEditing.camera.mode, 'pan');
   assert.equal(Object.keys(editing.state.hl.directorEditing.camera).length, 1);
 });
+
+test('Slice 6 clean-plate HUD and multi-phase camera normalize, summarize and localize', () => {
+  const tr = (key, vars) => {
+    const text = entries[key] ? entries[key].en : key;
+    return vars ? text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text;
+  };
+  assert.deepEqual(RecordingDirector.FALLBACK_EFFECT_FIELDS.hud.values, ['full', 'killfeed', 'match', 'game', 'none']);
+  assert.equal(RecordingDirector.EFFECT_VALUE_KEYS.hud.none, 'recordingDirector.value_hud_none');
+  assert.deepEqual(
+    RecordingDirector.effectSummary(presets.getBuiltinPreset('clean-plate'), presets.EFFECT_FIELDS, tr),
+    ['HUD: No HUD (clean plate)']
+  );
+  assert.equal(
+    RecordingDirector.effectSummary(presets.getBuiltinPreset('clean-plate'), presets.EFFECT_FIELDS, tr)[0],
+    `${tr('recordingDirector.effect_hud')}: ${tr('recordingDirector.value_hud_none')}`
+  );
+  assert.equal(RecordingDirector.presetName(presets.getBuiltinPreset('clean-plate'), tr), 'Clean plate');
+  assert.match(
+    RecordingDirector.presetDescription(presets.getBuiltinPreset('clean-plate'), tr),
+    /clean plate/i
+  );
+  assert.deepEqual(
+    RecordingDirector.cameraSummary(
+      {
+        id: 'phases',
+        camera: {
+          phases: [
+            { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+            { mode: 'static', anchor: 'clip-end', target: 'killer', durationSec: 2 }
+          ]
+        }
+      },
+      presets.CAMERA_FIELDS,
+      tr
+    ),
+    [
+      'Camera phases: 2',
+      'Phase 1: Camera mode: Orbit · Camera anchor: Last kill · Camera target: Victim',
+      'Phase 2: Camera mode: Static · Camera anchor: Clip end · Camera target: Killer · Duration (s): 2 s'
+    ]
+  );
+  const hu = (key, vars) => {
+    const text = entries[key] ? entries[key].hu : key;
+    return vars ? text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text;
+  };
+  assert.equal(RecordingDirector.effectSummary(presets.getBuiltinPreset('clean-plate'), presets.EFFECT_FIELDS, hu)[0], 'HUD: Nincs HUD (tiszta lemez)');
+  assert.match(RecordingDirector.cameraSummary({ camera: { phases: [{ mode: 'orbit' }, { mode: 'static' }] } }, presets.CAMERA_FIELDS, hu)[0], /Kamerafázisok: 2/);
+});
+
+test('validateDraft normalizes bounded camera phases and keeps legacy single-bag shape', () => {
+  const catalog = { builtinIds: ['pov-only'], effectFields: presets.EFFECT_FIELDS, cameraFields: presets.CAMERA_FIELDS };
+  const phased = RecordingDirector.validateDraft(
+    {
+      id: 'phase-look',
+      name: 'Phase look',
+      effects: { hud: 'none' },
+      camera: {
+        phases: [
+          { mode: ' ORBIT ', anchor: 'last-kill', target: 'victim', speed: 9, xml: '<bad/>' },
+          { mode: 'bogus' },
+          { mode: 'static', durationSec: 0.1 },
+          { mode: 'zoom' }
+        ],
+        mode: 'pan',
+        rawXml: '<ignored/>'
+      }
+    },
+    { catalog }
+  );
+  assert.deepEqual(phased, {
+    ok: true,
+    payload: {
+      id: 'phase-look',
+      name: 'Phase look',
+      effects: { hud: 'none' },
+      camera: {
+        phases: [
+          { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 1 },
+          { mode: 'static', durationSec: 0.4 }
+        ]
+      }
+    }
+  });
+  // If no phase is valid, fall back to the top-level single camera bag.
+  const fallback = RecordingDirector.validateDraft(
+    {
+      id: 'fallback',
+      name: 'Fallback',
+      camera: { phases: [{ mode: 'bogus' }], mode: 'PAN', panDeg: 999 }
+    },
+    { catalog }
+  );
+  assert.deepEqual(fallback.payload.camera, { mode: 'pan', panDeg: 180 });
+  const legacy = RecordingDirector.validateDraft(
+    { id: 'legacy', name: 'Legacy', camera: { mode: 'ORBIT', speed: 0.8 } },
+    { catalog }
+  );
+  assert.deepEqual(legacy.payload.camera, { mode: 'orbit', speed: 0.8 });
+  assert.equal('phases' in legacy.payload.camera, false);
+});
+
+test('director editor renders clean-plate HUD and bounded multi-phase camera controls', () => {
+  const editing = renderWithContext(st => {
+    st.hl.directorEditing = {
+      mode: 'edit',
+      originalId: 'my-phase',
+      id: 'my-phase',
+      name: 'My Phase',
+      description: '',
+      effects: { hud: 'none' },
+      camera: {
+        phases: [
+          { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+          { mode: 'static', anchor: 'clip-end', target: 'killer', durationSec: 2 }
+        ]
+      }
+    };
+  });
+  const translator = editing.translator;
+  const editor = findBy(editing.tree, node => node.tag === 'section' && String(node.attrs.class).includes('director-editor'))[0];
+  assert.ok(editor, 'editor renders');
+  const editorText = allText(editor).join('\n');
+  assert.ok(editorText.includes(translator.t('recordingDirector.editor_hud_hint')));
+  const hudSelect = findBy(editor, node => node.tag === 'select' && node.attrs['aria-label'] === translator.t('recordingDirector.effect_hud'))[0];
+  assert.ok(hudSelect);
+  assert.equal(hudSelect.value, 'none');
+  const noneOption = hudSelect.children.find(option => option.attrs.value === 'none');
+  assert.ok(noneOption, 'clean-plate HUD option renders');
+  assert.equal(allText(noneOption).join(''), translator.t('recordingDirector.value_hud_none'));
+  assert.ok(editorText.includes(translator.t('recordingDirector.camera_phases_hint')));
+
+  const phases = findBy(editor, node => node.attrs && String(node.attrs.class || '').includes('director-camera-phase') && node.tag === 'div' && node.attrs['data-phase']);
+  assert.equal(phases.length, 2, 'two phase editors render');
+  assert.equal(phases[0].attrs['data-phase'], '1');
+  assert.equal(phases[1].attrs['data-phase'], '2');
+  const phaseModeSelects = findBy(editor, node => node.tag === 'select' && /^directorCameraModePhase/.test(node.attrs.id || ''));
+  assert.equal(phaseModeSelects.length, 2);
+  assert.equal(phaseModeSelects[0].value, 'orbit');
+  assert.equal(phaseModeSelects[1].value, 'static');
+  assert.equal(findBy(editor, node => node.tag === 'input' && node.attrs['aria-label'] === translator.t('recordingDirector.camera_speed')).length, 2);
+  const addButton = findBy(editor, node => node.tag === 'button' && String(node.attrs.class || '').includes('director-camera-phase-add'))[0];
+  assert.ok(addButton);
+  assert.equal(addButton.attrs.disabled, false);
+  addButton.attrs.onclick();
+  assert.equal(editing.state.hl.directorEditing.camera.phases.length, 3);
+  const bounded = renderWithContext(st => {
+    st.hl.directorEditing = {
+      mode: 'edit',
+      originalId: 'my-phase',
+      id: 'my-phase',
+      name: 'My Phase',
+      description: '',
+      effects: {},
+      camera: { phases: [{ mode: 'orbit' }, { mode: 'pan' }, { mode: 'zoom' }] }
+    };
+  });
+  const boundedEditor = findBy(bounded.tree, node => node.tag === 'section' && String(node.attrs.class).includes('director-editor'))[0];
+  const boundedAdd = findBy(boundedEditor, node => node.tag === 'button' && String(node.attrs.class || '').includes('director-camera-phase-add'))[0];
+  assert.equal(boundedAdd.attrs.disabled, true, 'add is disabled at 3 phases');
+  boundedAdd.attrs.onclick();
+  assert.equal(bounded.state.hl.directorEditing.camera.phases.length, 3);
+  const removeButton = findBy(boundedEditor, node => node.tag === 'button' && String(node.attrs.class || '').includes('director-camera-phase-remove'))[0];
+  removeButton.attrs.onclick();
+  assert.equal(bounded.state.hl.directorEditing.camera.phases.length, 2);
+  const singleButton = findBy(boundedEditor, node => node.tag === 'button' && String(node.attrs.class || '').includes('director-camera-phase-single'))[0];
+  singleButton.attrs.onclick();
+  assert.equal(bounded.state.hl.directorEditing.camera.mode, 'pan');
+  assert.equal(Object.keys(bounded.state.hl.directorEditing.camera).length, 1);
+});

@@ -28,6 +28,7 @@ test('preset catalog lists normalized built-ins, custom ids and whitelist metada
         'victim-pov',
         'frag-pop',
         'clean-killfeed',
+        'clean-plate',
         'match-hud',
         'cinematic-pop',
         'potato-pop',
@@ -84,7 +85,7 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
     );
     assert.deepEqual(saved, {
       id: 'my-look',
-      version: 3,
+      version: 4,
       name: 'My Look',
       description: 'Custom description',
       effects: { slowmo: true, flashColor: 'gold', fov: 120, potato: true, motionBlur: 'cinematic', viewmodelFov: 68 },
@@ -92,9 +93,37 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
     });
     assert.deepEqual(presets.readCustomPresets({ dir }), [saved]);
 
+    const phased = presetCatalog.savePreset(
+      {
+        id: 'phase-look',
+        name: 'Phase look',
+        effects: { hud: 'none' },
+        camera: {
+          phases: [
+            { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6, rawXml: '<x/>' },
+            { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 2 }
+          ]
+        }
+      },
+      { dir }
+    );
+    assert.deepEqual(phased, {
+      id: 'phase-look',
+      version: 4,
+      name: 'Phase look',
+      effects: { hud: 'none' },
+      camera: {
+        phases: [
+          { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+          { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 2 }
+        ]
+      }
+    });
+    assert.equal(JSON.stringify(phased).includes('rawXml'), false);
+
     let catalog = presetCatalog.listCatalog({ dir });
-    assert.deepEqual(catalog.customIds, ['my-look']);
-    assert.equal(catalog.presets.at(-1).id, 'my-look');
+    assert.deepEqual(catalog.customIds, ['my-look', 'phase-look']);
+    assert.equal(catalog.presets.at(-1).id, 'phase-look');
 
     const updated = presetCatalog.savePreset(
       { id: 'my-look', name: 'Renamed', effects: { hud: 'KILLFEED', fov: 1, slowmo: false } },
@@ -102,16 +131,17 @@ test('preset catalog saves, updates, lists and deletes custom presets with clamp
     );
     assert.deepEqual(updated, {
       id: 'my-look',
-      version: 3,
+      version: 4,
       name: 'Renamed',
       effects: { slowmo: false, hud: 'killfeed', fov: 60 }
     });
     catalog = presetCatalog.listCatalog({ dir });
-    assert.deepEqual(catalog.customIds, ['my-look']);
+    assert.deepEqual(catalog.customIds, ['my-look', 'phase-look']);
     assert.deepEqual(catalog.presets.find(preset => preset.id === 'my-look'), updated);
 
     assert.equal(presetCatalog.deletePreset(' my-look ', { dir }), true);
     assert.equal(presetCatalog.deletePreset('my-look', { dir }), false);
+    assert.equal(presetCatalog.deletePreset('phase-look', { dir }), true);
     catalog = presetCatalog.listCatalog({ dir });
     assert.deepEqual(catalog.customIds, []);
   } finally {
@@ -212,6 +242,7 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
       'victim-pov',
       'frag-pop',
       'clean-killfeed',
+      'clean-plate',
       'match-hud',
       'cinematic-pop',
       'potato-pop',
@@ -231,7 +262,7 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
     assert.equal(saved.ok, true);
     assert.deepEqual(saved.value, {
       id: 'ipc-look',
-      version: 3,
+      version: 4,
       name: 'IPC Look',
       effects: { damage: true, hud: 'match', fov: 120, motionBlur: 'smooth', viewmodelFov: 54 }
     });

@@ -165,7 +165,7 @@ test('comparePins builds read-only report with recommendations and local pin inf
   assert.equal(report.hadError, false);
   assert.equal(report.hlae.newer, true);
   assert.equal(report.ffmpeg.newer, true);
-  assert.equal(report.pins.fraglight.commit, 'ff313ee2a5d8bd6001d293951bf3a5ceb4420367');
+  assert.equal(report.pins.fraglight.commit, '2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0');
   assert(report.recommendations.some(line => /vendor\/recording-assets\/PIN\.json/.test(line)));
   assert(report.recommendations.some(line => /node scripts\/test\.js/.test(line)));
   assert(report.recommendations.some(line => /Pinned local inputs: FragLight/.test(line)));

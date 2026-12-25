@@ -166,7 +166,7 @@ jobs:
           if (!hello?.ok || hello.result?.protocol !== 1 || hello.result?.engine !== 'fraglight-sidecar') {
             throw new Error(`unexpected hello response: ${JSON.stringify(hello)}`);
           }
-          for (const feature of ['assets', 'effects.v2']) {
+          for (const feature of ['assets', 'effects.v2', 'camera.v2', 'hud.none']) {
             if (!Array.isArray(hello.result.features) || !hello.result.features.includes(feature)) {
               throw new Error(`sidecar hello is missing the ${feature} feature: ${JSON.stringify(hello.result.features)}`);
             }

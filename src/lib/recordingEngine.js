@@ -6,11 +6,13 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { StringDecoder } = require('string_decoder');
 const { normalizeSlot, safeConsoleName, accountIdOf, accountIdNumber } = require('./playerIdentity');
-const { resolveJobPreset, cameraOfPreset } = require('./recordingPresets');
+const { resolveJobPreset, cameraOfPreset, CAMERA_SPEED_DEFAULT } = require('./recordingPresets');
 const { needsCameraAnchors, normalizeCameraAnchors } = require('./recordingAnchors');
 
 const ENGINE_NAME = 'fraglight-engine';
 const EFFECTS_V2_FEATURE = 'effects.v2';
+const CAMERA_V2_FEATURE = 'camera.v2';
+const HUD_NONE_FEATURE = 'hud.none';
 const SLICE5_EFFECT_FIELDS = Object.freeze(['potato', 'motionBlur', 'viewmodelFov']);
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
@@ -62,6 +64,82 @@ function assertEffectsV2Supported(request, hello) {
   if (!requestNeedsEffectsV2(request)) return;
   const features = Array.isArray(hello?.features) ? hello.features : [];
   if (!features.includes(EFFECTS_V2_FEATURE)) throw missingEffectsV2Error(hello);
+}
+
+function cameraBagList(camera) {
+  if (!camera || typeof camera !== 'object' || Array.isArray(camera)) return [];
+  if (Array.isArray(camera.phases)) return camera.phases.filter(phase => phase && typeof phase === 'object' && !Array.isArray(phase) && typeof phase.mode === 'string' && phase.mode.trim());
+  return typeof camera.mode === 'string' && camera.mode.trim() ? [camera] : [];
+}
+
+// Slice 6 `camera.v2` gates explicit `camera.phases` and per-insert speed playback. A single legacy
+// camera bag with the default/absent 0.4x speed keeps the old request shape and does not need it.
+function cameraNeedsV2(camera) {
+  if (!camera || typeof camera !== 'object' || Array.isArray(camera)) return false;
+  if (Array.isArray(camera.phases) && camera.phases.length > 0) return true;
+  for (const phase of cameraBagList(camera)) {
+    const speed = Number(phase.speed);
+    if (phase.speed !== undefined && phase.speed !== null && Number.isFinite(speed) && Math.abs(speed - CAMERA_SPEED_DEFAULT) > 1e-9) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function requestNeedsCameraV2(request) {
+  if (!request || !Array.isArray(request.jobs)) return false;
+  for (const job of request.jobs) {
+    if (!job || !Array.isArray(job.clips)) continue;
+    for (const clip of job.clips) {
+      if (cameraNeedsV2(clip?.preset?.camera)) return true;
+    }
+  }
+  return false;
+}
+
+function missingCameraV2Error(hello) {
+  const features = Array.isArray(hello?.features) ? hello.features.join(', ') : '';
+  const error = new Error(
+    `The recording engine sidecar does not support Slice 6 camera playback (camera.phases, per-insert speed) (features: ${features || 'none'}). Update the FragLight sidecar.`
+  );
+  error.code = 'CAMERA_V2_UNSUPPORTED';
+  error.requiredFeature = CAMERA_V2_FEATURE;
+  return error;
+}
+
+function assertCameraV2Supported(request, hello) {
+  if (!requestNeedsCameraV2(request)) return;
+  const features = Array.isArray(hello?.features) ? hello.features : [];
+  if (!features.includes(CAMERA_V2_FEATURE)) throw missingCameraV2Error(hello);
+}
+
+function requestNeedsHudNone(request) {
+  if (!request || typeof request !== 'object') return false;
+  if (request.options && request.options.hud === 'none') return true;
+  if (!Array.isArray(request.jobs)) return false;
+  for (const job of request.jobs) {
+    if (!job || !Array.isArray(job.clips)) continue;
+    for (const clip of job.clips) {
+      if (clip?.preset?.effects?.hud === 'none') return true;
+    }
+  }
+  return false;
+}
+
+function missingHudNoneError(hello) {
+  const features = Array.isArray(hello?.features) ? hello.features.join(', ') : '';
+  const error = new Error(
+    `The recording engine sidecar does not support the Slice 6 clean-plate HUD mode (hud: "none") (features: ${features || 'none'}). Update the FragLight sidecar.`
+  );
+  error.code = 'HUD_NONE_UNSUPPORTED';
+  error.requiredFeature = HUD_NONE_FEATURE;
+  return error;
+}
+
+function assertHudNoneSupported(request, hello) {
+  if (!requestNeedsHudNone(request)) return;
+  const features = Array.isArray(hello?.features) ? hello.features : [];
+  if (!features.includes(HUD_NONE_FEATURE)) throw missingHudNoneError(hello);
 }
 
 function resolveEnginePathInfo({
@@ -670,11 +748,20 @@ class RecordingEngineClient {
 
 module.exports = {
   EFFECTS_V2_FEATURE,
+  CAMERA_V2_FEATURE,
+  HUD_NONE_FEATURE,
   SLICE5_EFFECT_FIELDS,
   effectsNeedV2,
   requestNeedsEffectsV2,
   missingEffectsV2Error,
   assertEffectsV2Supported,
+  cameraNeedsV2,
+  requestNeedsCameraV2,
+  missingCameraV2Error,
+  assertCameraV2Supported,
+  requestNeedsHudNone,
+  missingHudNoneError,
+  assertHudNoneSupported,
   DEFAULT_REQUEST_TIMEOUT_MS,
   DEFAULT_REQUEST_TIMEOUTS,
   RecordingEngineClient,

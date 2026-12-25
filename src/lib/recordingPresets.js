@@ -6,22 +6,25 @@
 const fs = require('fs');
 const path = require('path');
 
-const PRESET_VERSION = 3;
+const PRESET_VERSION = 4;
 const DEFAULT_PRESET_ID = 'pov-only';
 const PRESET_FILENAME = 'camera-presets.json';
 const MAX_ID_LENGTH = 64;
 const MAX_NAME_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 240;
 const MAX_LOCALE_KEY_LENGTH = 160;
+const MAX_CAMERA_PHASES = 3;
+const CAMERA_SPEED_DEFAULT = 0.4;
 
 // Ordered whitelist. Field names follow FragLight's JSON contract (`sidecar/src/preset.rs` /
-// `request.rs`) and cover Slice 3B effects plus Slice 5 look effects (`effects.v2`). Unknown keys
-// are stripped and values are sanitized/clamped deterministically.
+// `request.rs`) and cover Slice 3B effects, Slice 5 look effects (`effects.v2`) and the Slice 6
+// clean-plate HUD mode (`hud: "none"`, `hud.none`). Unknown keys are stripped and values are
+// sanitized/clamped deterministically.
 const EFFECT_FIELDS = Object.freeze({
   slowmo: Object.freeze({ type: 'boolean' }),
   damage: Object.freeze({ type: 'boolean' }),
   xray: Object.freeze({ type: 'boolean' }),
-  hud: Object.freeze({ type: 'enum', values: Object.freeze(['full', 'killfeed', 'match', 'game']) }),
+  hud: Object.freeze({ type: 'enum', values: Object.freeze(['full', 'killfeed', 'match', 'game', 'none']) }),
   keys: Object.freeze({ type: 'boolean' }),
   camVictim: Object.freeze({ type: 'boolean' }),
   replayMark: Object.freeze({ type: 'boolean' }),
@@ -128,9 +131,9 @@ function normalizeEffects(input) {
   return effects;
 }
 
-// Unknown keys, raw XML/commands and invalid values are dropped deterministically; bounded numbers
-// are clamped and enums lowercased. Missing/invalid `mode` drops the camera bag (POV-only).
-function normalizeCamera(input) {
+// Single camera bag: unknown keys, raw XML/commands and invalid values are dropped deterministically;
+// bounded numbers are clamped and enums lowercased. Missing/invalid `mode` drops the bag (POV-only).
+function normalizeCameraBag(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
   const mode = normalizeFieldValue(CAMERA_FIELDS.mode, input.mode);
   if (!mode) return {};
@@ -141,6 +144,25 @@ function normalizeCamera(input) {
     if (normalized !== undefined) camera[key] = normalized;
   }
   return camera;
+}
+
+// Slice 6 bounded `camera.phases` (1..=3 independent phase bags using the same CAMERA_FIELDS
+// whitelist/bounds, no inheritance from the top-level bag). Entries beyond the cap are ignored and
+// invalid entries dropped; when phases are absent the legacy single-bag shape is preserved.
+function normalizeCamera(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  if (Object.prototype.hasOwnProperty.call(input, 'phases')) {
+    const phases = [];
+    const rawPhases = Array.isArray(input.phases) ? input.phases : [];
+    for (let index = 0; index < rawPhases.length && index < MAX_CAMERA_PHASES; index++) {
+      const bag = normalizeCameraBag(rawPhases[index]);
+      if (bag.mode) phases.push(bag);
+    }
+    if (phases.length) return { phases };
+    // Match the sidecar fallback: if no phase is valid, fall back to the valid top-level bag.
+    return normalizeCameraBag(input);
+  }
+  return normalizeCameraBag(input);
 }
 
 function cameraOfPreset(preset) {
@@ -166,6 +188,7 @@ const BUILTIN_DEFS = [
     null
   ],
   ['clean-killfeed', 'recordingPresets.clean_killfeed_name', 'recordingPresets.clean_killfeed_desc', { hud: 'killfeed' }, null],
+  ['clean-plate', 'recordingPresets.clean_plate_name', 'recordingPresets.clean_plate_desc', { hud: 'none' }, null],
   [
     'match-hud',
     'recordingPresets.match_hud_name',
@@ -357,8 +380,8 @@ function normalizePreset(input, { customPresets = [] } = {}) {
   const effects = normalizeEffects(input.effects !== undefined ? input.effects : catalog?.effects);
   const camera = normalizeCamera(input.camera !== undefined ? input.camera : catalog?.camera);
 
-  // Normalized presets are always the current schema version; version-1 effects-only and version-2
-  // documents are accepted as input and normalize to version 3 without a migration layer (ADR-0002).
+  // Normalized presets are always the current schema version; version-1/2/3 documents are accepted as
+  // input and normalize to version 4 without a migration layer (ADR-0002).
   const preset = { id, version: PRESET_VERSION };
   if (nameKey) preset.nameKey = nameKey;
   if (descriptionKey) preset.descriptionKey = descriptionKey;
@@ -525,6 +548,8 @@ module.exports = {
   EASINGS,
   BUILTIN_PRESETS,
   normalizeId,
+  MAX_CAMERA_PHASES,
+  CAMERA_SPEED_DEFAULT,
   normalizeEffects,
   normalizeCamera,
   cameraOfPreset,

@@ -93,7 +93,7 @@ test('FragLight pin records exact fork revision, sidecar crate/binary, targets a
   assert.equal(PIN.repository, 'k0vaclanker/FragLight');
   assert.equal(PIN.source, 'https://github.com/k0vaclanker/FragLight');
   assert.match(PIN.commit, /^[0-9a-f]{40}$/);
-  assert.equal(PIN.commit, 'ff313ee2a5d8bd6001d293951bf3a5ceb4420367');
+  assert.equal(PIN.commit, '2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0');
   assert.equal(PIN.version, '0.28.0');
   assert.equal(PIN.crate, 'fraglight-engine');
   assert.equal(PIN.workspaceMember, 'sidecar');
@@ -101,7 +101,7 @@ test('FragLight pin records exact fork revision, sidecar crate/binary, targets a
   assert.equal(PIN.license, 'MIT');
   assert.equal(PIN.rustToolchain, '1.100.1');
   assert.equal(PIN.buildCommand, 'cargo build --release -p fraglight-engine');
-  assert.deepEqual(PIN.features, ['record', 'autoStart', 'pov-target', 'assets', 'effects.v2']);
+  assert.deepEqual(PIN.features, ['record', 'autoStart', 'pov-target', 'assets', 'effects.v2', 'camera.v2', 'hud.none']);
   assert.equal(PIN.targets.win32.arch, 'x64');
   assert.equal(PIN.targets.win32.triple, 'x86_64-pc-windows-msvc');
   assert.equal(PIN.targets.win32.artifact, 'target/release/fraglight-engine.exe');
@@ -500,7 +500,7 @@ test('release and sidecar CI workflows build from PIN.json and stage before pack
     assert.match(workflow, /build\/recording-engine\/pov\/AfxHookSource2\.dll/, `${name} checks pov hook presence`);
     assert.match(workflow, /build\/recording-engine\/pov\/LICENSE-HLAE\.txt/, `${name} checks pov license presence`);
   }
-  assert.match(sidecar, /\['assets', 'effects\.v2'\]/, 'sidecar smoke test checks assets and effects.v2 features');
+  assert.match(sidecar, /\['assets', 'effects\.v2', 'camera\.v2', 'hud\.none'\]/, 'sidecar smoke test checks assets, effects.v2, camera.v2 and hud.none features');
 });
 
 test('recording helper packaging pins, extraResources, dist and CI wiring are in place', () => {

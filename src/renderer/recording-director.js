@@ -7,6 +7,7 @@
 // constructs raw HLAE console commands. Pure helpers are exported for Node tests.
 const RecordingDirector = (() => {
   const DEFAULT_PRESET_ID = 'pov-only';
+  const MAX_CAMERA_PHASES = 3;
 
   // Mirror of `EFFECT_FIELDS` in lib/recordingPresets.js for rendering before/without the IPC catalog.
   // Tests assert that the keys/types/enum values match the main-process whitelist.
@@ -14,7 +15,7 @@ const RecordingDirector = (() => {
     slowmo: Object.freeze({ type: 'boolean' }),
     damage: Object.freeze({ type: 'boolean' }),
     xray: Object.freeze({ type: 'boolean' }),
-    hud: Object.freeze({ type: 'enum', values: Object.freeze(['full', 'killfeed', 'match', 'game']) }),
+    hud: Object.freeze({ type: 'enum', values: Object.freeze(['full', 'killfeed', 'match', 'game', 'none']) }),
     keys: Object.freeze({ type: 'boolean' }),
     camVictim: Object.freeze({ type: 'boolean' }),
     replayMark: Object.freeze({ type: 'boolean' }),
@@ -137,6 +138,7 @@ const RecordingDirector = (() => {
   });
 
   const EFFECT_HINT_KEYS = Object.freeze({
+    hud: 'recordingDirector.editor_hud_hint',
     fov: 'recordingDirector.editor_fov_hint',
     potato: 'recordingDirector.editor_potato_hint',
     motionBlur: 'recordingDirector.editor_motionBlur_hint',
@@ -148,7 +150,8 @@ const RecordingDirector = (() => {
       full: 'recordingDirector.value_hud_full',
       killfeed: 'recordingDirector.value_hud_killfeed',
       match: 'recordingDirector.value_hud_match',
-      game: 'recordingDirector.value_hud_game'
+      game: 'recordingDirector.value_hud_game',
+      none: 'recordingDirector.value_hud_none'
     }),
     flashColor: Object.freeze({
       pink: 'recordingDirector.value_flash_pink',
@@ -282,9 +285,8 @@ const RecordingDirector = (() => {
     return valueKey ? translate(valueKey) : value;
   }
 
-  function cameraSummary(preset, fields = FALLBACK_CAMERA_FIELDS, translate = translateKey) {
-    const camera = normalizeCameraDraft(preset && preset.camera, fields);
-    if (!camera.mode) return [];
+  function singleCameraSummary(camera, translate) {
+    if (!camera || !camera.mode) return [];
     const summary = [];
     const label = key => translate(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
     const addValue = (key, value) =>
@@ -311,6 +313,25 @@ const RecordingDirector = (() => {
     }
     if (camera.easing) addValue('easing', camera.easing);
     return summary;
+  }
+
+  function cameraSummary(preset, fields = FALLBACK_CAMERA_FIELDS, translate = translateKey) {
+    const camera = normalizeCameraDraft(preset && preset.camera, fields);
+    if (Array.isArray(camera.phases) && camera.phases.length) {
+      const summary = [
+        translate('recordingDirector.camera_phases_count', { n: camera.phases.length })
+      ];
+      camera.phases.forEach((phase, index) => {
+        const parts = singleCameraSummary(phase, translate);
+        if (parts.length) {
+          summary.push(
+            `${translate('recordingDirector.camera_phase_n', { n: index + 1 })}: ${parts.join(' · ')}`
+          );
+        }
+      });
+      return summary;
+    }
+    return singleCameraSummary(camera, translate);
   }
 
   function presetOptions(catalog, translate = translateKey) {
@@ -399,7 +420,7 @@ const RecordingDirector = (() => {
     return effects;
   }
 
-  function normalizeCameraDraft(input, fields = FALLBACK_CAMERA_FIELDS) {
+  function normalizeCameraBagDraft(input, fields = FALLBACK_CAMERA_FIELDS) {
     const source = input && typeof input === 'object' && !Array.isArray(input) ? input : null;
     const specs = fields && typeof fields === 'object' ? fields : FALLBACK_CAMERA_FIELDS;
     if (!source) return {};
@@ -426,6 +447,22 @@ const RecordingDirector = (() => {
       }
     }
     return camera;
+  }
+
+  function normalizeCameraDraft(input, fields = FALLBACK_CAMERA_FIELDS) {
+    const source = input && typeof input === 'object' && !Array.isArray(input) ? input : null;
+    if (!source) return {};
+    if (Object.prototype.hasOwnProperty.call(source, 'phases')) {
+      const phases = [];
+      const rawPhases = Array.isArray(source.phases) ? source.phases : [];
+      for (let index = 0; index < rawPhases.length && index < MAX_CAMERA_PHASES; index++) {
+        const bag = normalizeCameraBagDraft(rawPhases[index], fields);
+        if (bag.mode) phases.push(bag);
+      }
+      if (phases.length) return { phases };
+      return normalizeCameraBagDraft(source, fields);
+    }
+    return normalizeCameraBagDraft(source, fields);
   }
 
   function validateDraft(draft, { catalog = null, editingOriginalId = null } = {}) {
@@ -583,7 +620,10 @@ const RecordingDirector = (() => {
       name: preset.name || presetName(preset),
       description: preset.description || presetDescription(preset),
       effects: { ...(preset.effects || {}) },
-      camera: preset.camera && typeof preset.camera === 'object' ? { ...preset.camera } : null
+      camera:
+        preset.camera && typeof preset.camera === 'object'
+          ? JSON.parse(JSON.stringify(preset.camera))
+          : null
     };
     st.directorEditorError = '';
     st.directorSaving = false;
@@ -1025,49 +1065,12 @@ const RecordingDirector = (() => {
     if (draft.camera && typeof draft.camera !== 'object') draft.camera = null;
     const cameraModeSpec = cameraFields.mode;
     const cameraModes = cameraModeSpec && Array.isArray(cameraModeSpec.values) ? cameraModeSpec.values : [];
-    const cameraMode = draft.camera && typeof draft.camera.mode === 'string' ? draft.camera.mode : '';
-    const cameraModeSelect = makeSelect(
-      [
-        h('option', { value: '' }, trKey('recordingDirector.camera_none')),
-        ...cameraModes.map(value =>
-          h(
-            'option',
-            { value },
-            (CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? trKey(CAMERA_VALUE_KEYS.mode[value]) : value)
-          )
-        )
-      ],
-      cameraModes.includes(cameraMode) ? cameraMode : '',
-      {
-        class: 'director-select',
-        id: 'directorCameraMode',
-        'aria-label': trKey('recordingDirector.camera_mode'),
-        title: trKey('recordingDirector.camera_none_title'),
-        onchange: e => {
-          const value = e.target.value;
-          if (!value) draft.camera = null;
-          else {
-            const modeValue = cameraModes.includes(value) ? value : '';
-            if (!modeValue) return;
-            draft.camera = { ...(draft.camera && typeof draft.camera === 'object' ? draft.camera : {}), mode: modeValue };
-          }
-          repaint();
-        }
-      }
-    );
-    const cameraNodes = [
-      h(
-        'label',
-        { class: 'director-field' },
-        h('span', { class: 'director-field-label' }, trKey('recordingDirector.camera_mode')),
-        cameraModeSelect,
-        h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_mode_hint'))
-      )
-    ];
-    if (draft.camera && cameraModes.includes(draft.camera.mode)) {
+    const cameraLabel = key => trKey(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
+    const bagFieldNodes = bag => {
+      const nodes = [];
       for (const [key, spec] of Object.entries(cameraFields)) {
         if (key === 'mode' || !spec || !spec.type) continue;
-        const label = trKey(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
+        const label = cameraLabel(key);
         if (spec.type === 'enum') {
           const values = Array.isArray(spec.values) ? spec.values : [];
           const options = [
@@ -1082,17 +1085,17 @@ const RecordingDirector = (() => {
               )
             )
           ];
-          const selected = typeof draft.camera[key] === 'string' ? draft.camera[key] : '';
+          const selected = typeof bag[key] === 'string' ? bag[key] : '';
           const select = makeSelect(options, selected, {
             class: 'director-select',
             'aria-label': label,
             title: label,
             onchange: e => {
-              if (e.target.value) draft.camera[key] = e.target.value;
-              else delete draft.camera[key];
+              if (e.target.value) bag[key] = e.target.value;
+              else delete bag[key];
             }
           });
-          cameraNodes.push(
+          nodes.push(
             h('label', { class: 'director-field' }, h('span', { class: 'director-field-label' }, label), select)
           );
         } else if (spec.type === 'number') {
@@ -1105,42 +1108,226 @@ const RecordingDirector = (() => {
             inputmode: 'decimal',
             'aria-label': label,
             placeholder: trKey('recordingDirector.option_default'),
-            value: Number.isFinite(Number(draft.camera[key])) ? Number(draft.camera[key]) : '',
+            value: Number.isFinite(Number(bag[key])) ? Number(bag[key]) : '',
             oninput: e => {
               const raw = e.target.value.trim();
               if (!raw) {
-                delete draft.camera[key];
+                delete bag[key];
                 return;
               }
               const number = Number(raw);
               if (!Number.isFinite(number)) return;
               let clamped = Math.min(spec.max, Math.max(spec.min, number));
               if (spec.integer) clamped = Math.round(clamped);
-              draft.camera[key] = clamped;
+              bag[key] = clamped;
             },
             onchange: e => {
               const raw = e.target.value.trim();
               if (!raw) {
-                delete draft.camera[key];
+                delete bag[key];
                 return;
               }
               const number = Number(raw);
               if (!Number.isFinite(number)) {
                 e.target.value = '';
-                delete draft.camera[key];
+                delete bag[key];
                 return;
               }
               let clamped = Math.min(spec.max, Math.max(spec.min, number));
               if (spec.integer) clamped = Math.round(clamped);
-              draft.camera[key] = clamped;
+              bag[key] = clamped;
               e.target.value = String(clamped);
             }
           });
-          cameraNodes.push(
+          nodes.push(
             h('label', { class: 'director-field' }, h('span', { class: 'director-field-label' }, label), input)
           );
         }
       }
+      return nodes;
+    };
+
+    const phasesMode = !!(draft.camera && Array.isArray(draft.camera.phases));
+    const cameraNodes = [];
+    if (!phasesMode) {
+      const cameraMode = draft.camera && typeof draft.camera.mode === 'string' ? draft.camera.mode : '';
+      const cameraModeSelect = makeSelect(
+        [
+          h('option', { value: '' }, trKey('recordingDirector.camera_none')),
+          ...cameraModes.map(value =>
+            h(
+              'option',
+              { value },
+              (CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? trKey(CAMERA_VALUE_KEYS.mode[value]) : value)
+            )
+          )
+        ],
+        cameraModes.includes(cameraMode) ? cameraMode : '',
+        {
+          class: 'director-select',
+          id: 'directorCameraMode',
+          'aria-label': trKey('recordingDirector.camera_mode'),
+          title: trKey('recordingDirector.camera_none_title'),
+          onchange: e => {
+            const value = e.target.value;
+            if (!value) draft.camera = null;
+            else {
+              const modeValue = cameraModes.includes(value) ? value : '';
+              if (!modeValue) return;
+              draft.camera = {
+                ...(draft.camera && typeof draft.camera === 'object' ? draft.camera : {}),
+                mode: modeValue
+              };
+            }
+            repaint();
+          }
+        }
+      );
+      cameraNodes.push(
+        h(
+          'label',
+          { class: 'director-field' },
+          h('span', { class: 'director-field-label' }, trKey('recordingDirector.camera_mode')),
+          cameraModeSelect,
+          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_mode_hint'))
+        )
+      );
+      if (draft.camera && cameraModes.includes(draft.camera.mode)) {
+        cameraNodes.push(...bagFieldNodes(draft.camera));
+      }
+      const single = normalizeCameraDraft(draft.camera, cameraFields);
+      const firstPhase = single.mode ? { ...single } : { mode: cameraModes[0] || 'orbit' };
+      cameraNodes.push(
+        h(
+          'div',
+          { class: 'director-camera-phases-actions director-field-wide' },
+          h(
+            'button',
+            {
+              class: 'btn director-camera-phases-toggle',
+              type: 'button',
+              title: trKey('recordingDirector.camera_use_phases_title'),
+              onclick: () => {
+                draft.camera = { phases: [firstPhase] };
+                repaint();
+              }
+            },
+            trKey('recordingDirector.camera_use_phases')
+          )
+        )
+      );
+    } else {
+      const phases = draft.camera.phases
+        .filter(phase => phase && typeof phase === 'object' && !Array.isArray(phase))
+        .slice(0, MAX_CAMERA_PHASES);
+      cameraNodes.push(
+        h(
+          'div',
+          { class: 'director-field director-field-wide' },
+          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_phases_hint'))
+        )
+      );
+      phases.forEach((phase, index) => {
+        const phaseMode = typeof phase.mode === 'string' ? phase.mode.trim().toLowerCase() : '';
+        const modeSelect = makeSelect(
+          cameraModes.map(value =>
+            h(
+              'option',
+              { value },
+              CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? trKey(CAMERA_VALUE_KEYS.mode[value]) : value
+            )
+          ),
+          cameraModes.includes(phaseMode) ? phaseMode : cameraModes[0] || 'orbit',
+          {
+            class: 'director-select',
+            id: `directorCameraModePhase${index + 1}`,
+            'aria-label': trKey('recordingDirector.camera_mode'),
+            onchange: e => {
+              if (cameraModes.includes(e.target.value)) phase.mode = e.target.value;
+            }
+          }
+        );
+        cameraNodes.push(
+          h(
+            'div',
+            {
+              class: 'director-camera-phase director-field-wide',
+              'data-phase': String(index + 1)
+            },
+            h(
+              'div',
+              { class: 'director-camera-phase-head' },
+              h(
+                'span',
+                { class: 'director-field-label' },
+                trKey('recordingDirector.camera_phase_n', { n: index + 1 })
+              ),
+              h(
+                'button',
+                {
+                  class: 'btn director-camera-phase-remove',
+                  type: 'button',
+                  title: trKey('recordingDirector.camera_phase_remove_title'),
+                  onclick: () => {
+                    const list = Array.isArray(draft.camera?.phases) ? draft.camera.phases.slice() : [];
+                    list.splice(index, 1);
+                    draft.camera = list.length ? { phases: list } : null;
+                    repaint();
+                  }
+                },
+                trKey('recordingDirector.camera_phase_remove')
+              )
+            ),
+            h(
+              'label',
+              { class: 'director-field' },
+              h('span', { class: 'director-field-label' }, trKey('recordingDirector.camera_mode')),
+              modeSelect,
+              h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_phase_mode_hint'))
+            ),
+            ...bagFieldNodes(phase)
+          )
+        );
+      });
+      cameraNodes.push(
+        h(
+          'div',
+          { class: 'director-camera-phases-actions director-field-wide' },
+          h(
+            'button',
+            {
+              class: 'btn director-camera-phase-add',
+              type: 'button',
+              disabled: phases.length >= MAX_CAMERA_PHASES,
+              title: trKey('recordingDirector.camera_phase_add_title'),
+              onclick: () => {
+                const list = Array.isArray(draft.camera?.phases) ? draft.camera.phases.slice() : [];
+                if (list.length >= MAX_CAMERA_PHASES) return;
+                list.push({ mode: cameraModes[0] || 'orbit' });
+                draft.camera = { phases: list };
+                repaint();
+              }
+            },
+            trKey('recordingDirector.camera_phase_add')
+          ),
+          h(
+            'button',
+            {
+              class: 'btn director-camera-phase-single',
+              type: 'button',
+              title: trKey('recordingDirector.camera_use_single_title'),
+              onclick: () => {
+                const first = Array.isArray(draft.camera?.phases) ? draft.camera.phases[0] : null;
+                const bag =
+                  first && typeof first === 'object' && !Array.isArray(first) ? normalizeCameraDraft(first, cameraFields) : {};
+                draft.camera = bag.mode ? bag : null;
+                repaint();
+              }
+            },
+            trKey('recordingDirector.camera_use_single')
+          )
+        )
+      );
     }
     const saving = !!st.directorSaving;
     return h(
@@ -1413,6 +1600,7 @@ const RecordingDirector = (() => {
 
   return {
     DEFAULT_PRESET_ID,
+    MAX_CAMERA_PHASES,
     FALLBACK_EFFECT_FIELDS,
     FALLBACK_CAMERA_FIELDS,
     EFFECT_LABEL_KEYS,

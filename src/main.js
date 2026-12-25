@@ -2586,7 +2586,8 @@ function registerIpc() {
           });
         })
         .catch(err => {
-          const message = err && err.code === 'EFFECTS_V2_UNSUPPORTED' ? trMain(err.message) : err?.message || String(err);
+          const localizedCodes = new Set(['EFFECTS_V2_UNSUPPORTED', 'CAMERA_V2_UNSUPPORTED', 'HUD_NONE_UNSUPPORTED']);
+          const message = err && localizedCodes.has(err.code) ? trMain(err.message) : err?.message || String(err);
           send(
             'record:update',
             err instanceof Cancelled ? { state: 'cancelled', step: 'Cancelled' } : { state: 'error', error: message, step: 'Failed' }

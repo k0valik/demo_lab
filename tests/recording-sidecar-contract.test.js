@@ -11,17 +11,19 @@ const {
   CAMERA_ANCHORS,
   CAMERA_TARGETS,
   EASINGS,
+  MAX_CAMERA_PHASES,
+  CAMERA_SPEED_DEFAULT,
   BUILTIN_PRESETS
 } = require('../src/lib/recordingPresets');
 
-// Mirrors the FragLight sidecar contract at pinned commit ff313ee (Slice 3B effects + Slice 5
-// `effects.v2` look effects): sidecar/src/preset.rs `PresetEffects` + `parse_effects` and
-// sidecar/README.md clip-presets table.
+// Mirrors the FragLight sidecar contract at pinned commit 2eea2c4 (Slice 3B effects + Slice 5
+// `effects.v2` look effects + Slice 6 `camera.v2`/`hud.none`): sidecar/src/preset.rs `PresetEffects`
+// + `parse_effects`, sidecar/src/camera.rs camera/phase parser and sidecar/README.md tables.
 const SIDECAR_EFFECT_FIELDS = {
   slowmo: { type: 'boolean' },
   damage: { type: 'boolean' },
   xray: { type: 'boolean' },
-  hud: { type: 'enum', values: ['full', 'killfeed', 'match', 'game'] },
+  hud: { type: 'enum', values: ['full', 'killfeed', 'match', 'game', 'none'] },
   keys: { type: 'boolean' },
   camVictim: { type: 'boolean' },
   replayMark: { type: 'boolean' },
@@ -116,15 +118,26 @@ test('DemoLab camera preset whitelist and enums match the refined Slice 4 camera
   assert.deepEqual(EASINGS, SLICE_4_CAMERA_FIELDS.easing.values);
 });
 
+test('DemoLab camera phase/speed contract matches the Slice 6 sidecar caps', () => {
+  assert.equal(MAX_CAMERA_PHASES, 3);
+  assert.equal(CAMERA_SPEED_DEFAULT, 0.4);
+  assert.equal(CAMERA_FIELDS.speed.min, 0.25);
+  assert.equal(CAMERA_FIELDS.speed.max, 1);
+});
+
 test('built-in camera presets stay inside the camera whitelist', () => {
   for (const preset of BUILTIN_PRESETS) {
     if (!preset.camera) continue;
-    assert(CAMERA_MODES.includes(preset.camera.mode), `${preset.id}.camera.mode`);
-    for (const [key, value] of Object.entries(preset.camera)) {
-      const spec = CAMERA_FIELDS[key];
-      assert(spec, `${preset.id}.camera.${key} is whitelisted`);
-      if (spec.type === 'enum') assert(spec.values.includes(value), `${preset.id}.camera.${key}=${value}`);
-      else if (spec.type === 'number') assert(value >= spec.min && value <= spec.max, `${preset.id}.camera.${key} bounded`);
+    const phases = Array.isArray(preset.camera.phases) ? preset.camera.phases : [preset.camera];
+    assert(phases.length >= 1 && phases.length <= MAX_CAMERA_PHASES, `${preset.id} phase count`);
+    for (const phase of phases) {
+      assert(CAMERA_MODES.includes(phase.mode), `${preset.id}.camera.mode`);
+      for (const [key, value] of Object.entries(phase)) {
+        const spec = CAMERA_FIELDS[key];
+        assert(spec, `${preset.id}.camera.${key} is whitelisted`);
+        if (spec.type === 'enum') assert(spec.values.includes(value), `${preset.id}.camera.${key}=${value}`);
+        else if (spec.type === 'number') assert(value >= spec.min && value <= spec.max, `${preset.id}.camera.${key} bounded`);
+      }
     }
   }
 });

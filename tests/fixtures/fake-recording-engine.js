@@ -256,6 +256,8 @@ function handleLine(line) {
     const features = ['record', 'autoStart', 'pov-target'];
     if (process.env.FAKE_ENGINE_NO_ASSETS !== '1') features.push('assets');
     if (process.env.FAKE_ENGINE_NO_EFFECTS_V2 !== '1') features.push('effects.v2');
+    if (process.env.FAKE_ENGINE_NO_CAMERA_V2 !== '1') features.push('camera.v2');
+    if (process.env.FAKE_ENGINE_NO_HUD_NONE !== '1') features.push('hud.none');
     const result = {
       protocol: 1,
       engine: 'fraglight-sidecar',

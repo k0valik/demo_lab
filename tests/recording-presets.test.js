@@ -5,6 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const {
   PRESET_VERSION,
+  MAX_CAMERA_PHASES,
+  CAMERA_SPEED_DEFAULT,
   DEFAULT_PRESET_ID,
   PRESET_FILENAME,
   BUILTIN_PRESETS,
@@ -39,7 +41,7 @@ const { loadCatalog, flattenCatalog } = require('../src/lib/i18n');
 const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
 test('built-in presets cover the default POV-only look, FragLight looks and Slice 4 camera looks', () => {
-  assert.equal(PRESET_VERSION, 3);
+  assert.equal(PRESET_VERSION, 4);
   assert.equal(DEFAULT_PRESET_ID, 'pov-only');
   assert.equal(PRESET_FILENAME, 'camera-presets.json');
   const ids = BUILTIN_PRESETS.map(preset => preset.id);
@@ -48,6 +50,7 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
     'victim-pov',
     'frag-pop',
     'clean-killfeed',
+    'clean-plate',
     'match-hud',
     'cinematic-pop',
     'potato-pop',
@@ -76,7 +79,7 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
   }
   assert.deepEqual(getBuiltinPreset('pov-only'), {
     id: 'pov-only',
-    version: 3,
+    version: 4,
     nameKey: 'recordingPresets.pov_only_name',
     descriptionKey: 'recordingPresets.pov_only_desc',
     effects: {}
@@ -90,6 +93,8 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
     hsZoom: true
   });
   assert.deepEqual(getBuiltinPreset('clean-killfeed').effects, { hud: 'killfeed' });
+  assert.deepEqual(getBuiltinPreset('clean-plate').effects, { hud: 'none' });
+  assert.equal('camera' in getBuiltinPreset('clean-plate'), false, 'clean plate has no camera bag');
   assert.deepEqual(getBuiltinPreset('match-hud').effects, { damage: true, hud: 'match', keys: true });
   assert.deepEqual(getBuiltinPreset('cinematic-pop').effects, {
     slowmo: true,
@@ -101,7 +106,7 @@ test('built-in presets cover the default POV-only look, FragLight looks and Slic
   assert.equal('camera' in getBuiltinPreset('cinematic-pop'), false, 'Slice 5 look preset has no camera bag');
   assert.equal('camera' in getBuiltinPreset('potato-pop'), false, 'Slice 5 look preset has no camera bag');
   assert.equal(getBuiltinPreset('missing'), null);
-  assert.deepEqual(HUD_MODES, ['full', 'killfeed', 'match', 'game']);
+  assert.deepEqual(HUD_MODES, ['full', 'killfeed', 'match', 'game', 'none']);
   assert.deepEqual(FLASH_COLORS, ['pink', 'white', 'gold']);
   assert.deepEqual(VOICE_MODES, ['none', 'all', 'team', 'enemy']);
   assert.deepEqual(MOTION_BLUR_MODES, ['off', 'smooth', 'cinematic']);
@@ -241,7 +246,7 @@ test('normalizeCamera validates modes, clamps bounds, lowercases enums and strip
 test('normalizePreset and resolvePreset are deterministic, serializable and clone-safe', () => {
   const a = normalizePreset({
     id: ' My Look! ',
-    version: 3,
+    version: 4,
     name: ' My Look ',
     description: 'Custom',
     effects: { killFlash: true, flashColor: 'white', unknown: 'x' }
@@ -250,33 +255,33 @@ test('normalizePreset and resolvePreset are deterministic, serializable and clon
     effects: { unknown: 'x', flashColor: 'WHITE', killFlash: true },
     description: 'Custom',
     name: ' My Look ',
-    version: 3,
+    version: 4,
     id: 'my look'
   });
   assert.deepEqual(a, b);
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   assert.deepEqual(a, {
     id: 'my-look',
-    version: 3,
+    version: 4,
     name: 'My Look',
     description: 'Custom',
     effects: { killFlash: true, flashColor: 'white' }
   });
   assert.deepEqual(normalizePreset({ id: 'old-v1', version: 1, effects: { slowmo: true } }), {
     id: 'old-v1',
-    version: 3,
+    version: 4,
     effects: { slowmo: true }
   });
-  // Stored v2 presets normalize to v3 with missing Slice 5 fields left absent (defaults apply).
+  // Stored v2 presets normalize to v4 with missing Slice 5 fields left absent (defaults apply).
   assert.deepEqual(normalizePreset({ id: 'old-v2', version: 2, effects: { hud: 'match' } }), {
     id: 'old-v2',
-    version: 3,
+    version: 4,
     effects: { hud: 'match' }
   });
   assert.equal('camera' in normalizePreset({ id: 'old-v1', version: 1, effects: { slowmo: true } }), false);
   assert.deepEqual(normalizePreset({ id: 'cam', version: 1, effects: {}, camera: { mode: 'STATIC', fovEnd: 500, xml: '<x/>' } }), {
     id: 'cam',
-    version: 3,
+    version: 4,
     effects: {},
     camera: { mode: 'static', fovEnd: 110 }
   });
@@ -339,14 +344,14 @@ test('custom preset storage saves, lists and deletes validated presets in camera
     );
     assert.deepEqual(saved, {
       id: 'my-custom',
-      version: 3,
+      version: 4,
       name: 'My Custom',
       effects: { slowmo: true, flashColor: 'gold', fov: 120 }
     });
     const file = path.join(dir, PRESET_FILENAME);
     assert(fs.existsSync(file));
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.deepEqual(raw, { version: 3, presets: [saved] });
+    assert.deepEqual(raw, { version: 4, presets: [saved] });
 
     saveCustomPreset({ id: 'alpha', name: 'Alpha', effects: { hud: 'game' } }, { file });
     assert.deepEqual(
@@ -354,7 +359,7 @@ test('custom preset storage saves, lists and deletes validated presets in camera
       [...BUILTIN_PRESETS.map(preset => preset.id), 'alpha', 'my-custom']
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'alpha', version: 3, name: 'Alpha', effects: { hud: 'game' } },
+      { id: 'alpha', version: 4, name: 'Alpha', effects: { hud: 'game' } },
       saved
     ]);
 
@@ -412,15 +417,15 @@ test('custom preset storage ignores corrupt files and filters invalid/built-in e
       })
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'clean', version: 3, name: 'Clean', effects: { hud: 'full' } },
-      { id: 'dup', version: 3, effects: { hud: 'game' } }
+      { id: 'clean', version: 4, name: 'Clean', effects: { hud: 'full' } },
+      { id: 'dup', version: 4, effects: { hud: 'game' } }
     ]);
     // A write through the normal helper repairs the file to validated presets.
     const repaired = writeCustomPresets(
       [{ id: 'only', effects: { slowmo: true } }, { id: 'pov-only', effects: {} }],
       { dir }
     );
-    assert.deepEqual(repaired, [{ id: 'only', version: 3, effects: { slowmo: true } }]);
+    assert.deepEqual(repaired, [{ id: 'only', version: 4, effects: { slowmo: true } }]);
     assert.deepEqual(readCustomPresets({ dir }), repaired);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -451,7 +456,7 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
     );
     assert.deepEqual(saved, {
       id: 'my-orbit',
-      version: 3,
+      version: 4,
       name: 'My orbit',
       effects: { slowmo: true },
       camera: {
@@ -467,10 +472,10 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
     assert.deepEqual(readCustomPresets({ dir }), [saved]);
     assert.deepEqual(resolvePreset('my-orbit', { customPresets: readCustomPresets({ dir }) }), saved);
     const raw = JSON.parse(fs.readFileSync(path.join(dir, PRESET_FILENAME), 'utf8'));
-    assert.equal(raw.version, 3);
+    assert.equal(raw.version, 4);
     assert.equal(JSON.stringify(raw).includes('rawXml'), false);
 
-    // A stored legacy v1 effects-only document loads as version 3 with no camera.
+    // A stored legacy v1 effects-only document loads as version 4 with no camera.
     fs.writeFileSync(
       path.join(dir, PRESET_FILENAME),
       JSON.stringify({
@@ -479,7 +484,7 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
       })
     );
     assert.deepEqual(readCustomPresets({ dir }), [
-      { id: 'legacy', version: 3, name: 'Legacy', effects: { slowmo: true } }
+      { id: 'legacy', version: 4, name: 'Legacy', effects: { slowmo: true } }
     ]);
 
     // A camera bag without a valid mode is discarded (POV-only).
@@ -488,7 +493,116 @@ test('custom preset storage round-trips sanitized camera bags and v1 effects-onl
       { dir }
     );
     assert.equal('camera' in noCamera, false);
-    assert.deepEqual(noCamera, { id: 'no-camera', version: 3, name: 'No camera', effects: {} });
+    assert.deepEqual(noCamera, { id: 'no-camera', version: 4, name: 'No camera', effects: {} });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('Slice 6 hud none clean plate normalizes and stays inside the enum', () => {
+  assert.deepEqual(normalizeEffects({ hud: ' NONE ' }), { hud: 'none' });
+  assert.deepEqual(normalizeEffects({ hud: 'clean' }), {});
+  const preset = normalizePreset({ id: 'plate', name: 'Plate', effects: { hud: 'none' } });
+  assert.deepEqual(preset, { id: 'plate', version: 4, name: 'Plate', effects: { hud: 'none' } });
+});
+
+test('Slice 6 camera.phases normalizes bounded independent phase bags and keeps legacy shape', () => {
+  assert.equal(MAX_CAMERA_PHASES, 3);
+  assert.equal(CAMERA_SPEED_DEFAULT, 0.4);
+  const phases = normalizeCamera({
+    phases: [
+      { mode: ' ORBIT ', anchor: 'last-kill', target: 'victim', speed: 0.7, rawXml: '<x/>', commands: ['quit'] },
+      { anchor: 'victim-death' },
+      'nope',
+      { mode: ' static ', anchor: 'clip-end', target: 'victim', durationSec: 99 },
+      { mode: 'zoom', anchor: 'last-kill', target: 'victim' }
+    ],
+    mode: 'pan',
+    rawXml: '<ignored/>'
+  });
+  // The cap applies to raw phase indexes like the sidecar (entries at index >= 3 are ignored).
+  assert.deepEqual(phases, {
+    phases: [{ mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.7 }]
+  });
+  assert.deepEqual(
+    normalizeCamera({
+      phases: [
+        { mode: ' ORBIT ', anchor: 'last-kill', target: 'victim', speed: 0.7, rawXml: '<x/>', commands: ['quit'] },
+        { anchor: 'victim-death' },
+        { mode: ' static ', anchor: 'clip-end', target: 'victim', durationSec: 99 },
+        { mode: 'zoom', anchor: 'last-kill', target: 'victim' }
+      ],
+      mode: 'pan',
+      rawXml: '<ignored/>'
+    }),
+    {
+      phases: [
+        { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.7 },
+        { mode: 'static', anchor: 'clip-end', target: 'victim', durationSec: 3 }
+      ]
+    }
+  );
+  assert.equal(JSON.stringify(phases).includes('rawXml'), false);
+  assert.equal(JSON.stringify(phases).includes('commands'), false);
+
+  // Missing/unknown modes are dropped; when every phase is invalid the legacy top-level bag is used.
+  assert.deepEqual(
+    normalizeCamera({
+      phases: [{ mode: 'bogus' }, { mode: 'post-zoom' }, {}],
+      mode: 'PAN',
+      panDeg: 999,
+      rawXml: '<x/>'
+    }),
+    { mode: 'pan', panDeg: 180 }
+  );
+  assert.deepEqual(normalizeCamera({ phases: [], mode: 'orbit' }), { mode: 'orbit' });
+  assert.deepEqual(normalizeCamera({ phases: [{ mode: 'bogus' }] }), {});
+  // Legacy single-bag shape is untouched when phases is absent.
+  assert.deepEqual(normalizeCamera({ mode: 'ORBIT', speed: 0.8 }), { mode: 'orbit', speed: 0.8 });
+  assert.equal(cameraOfPreset({ camera: { phases: [{ mode: 'orbit' }, { mode: 'static' }] } }).phases.length, 2);
+  // Cap is deterministic at MAX_CAMERA_PHASES entries in request order.
+  const capped = normalizeCamera({
+    phases: [
+      { mode: 'orbit' },
+      { mode: 'pan' },
+      { mode: 'zoom' },
+      { mode: 'static' }
+    ]
+  });
+  assert.deepEqual(capped.phases.map(phase => phase.mode), ['orbit', 'pan', 'zoom']);
+});
+
+test('Slice 6 presets round-trip phases and drop raw XML/commands', () => {
+  const directed = normalizePreset({
+    id: 'phase-look',
+    name: 'Phase look',
+    effects: { hud: 'none' },
+    camera: {
+      phases: [
+        { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6, xml: '<bad/>' },
+        { mode: 'static', anchor: 'clip-end', target: 'pov-player', durationSec: 2 }
+      ]
+    }
+  });
+  assert.deepEqual(directed, {
+    id: 'phase-look',
+    version: 4,
+    name: 'Phase look',
+    effects: { hud: 'none' },
+    camera: {
+      phases: [
+        { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+        { mode: 'static', anchor: 'clip-end', target: 'pov-player', durationSec: 2 }
+      ]
+    }
+  });
+  assert.equal(JSON.stringify(directed).includes('xml'), false);
+  const dir = tempDir('demolab-presets-phases-');
+  try {
+    const saved = saveCustomPreset(directed, { dir });
+    assert.deepEqual(saved, directed);
+    assert.deepEqual(readCustomPresets({ dir }), [directed]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

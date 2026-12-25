@@ -34,6 +34,11 @@ function rustNumberConst(source, name) {
   return match ? Number(match[1]) : null;
 }
 
+function rustFloatConst(source, name) {
+  const match = new RegExp(`pub const ${name}: \\w+ = ([\\d.]+);`).exec(source);
+  return match ? Number(match[1]) : null;
+}
+
 function parsePresetContract(source) {
   const keys = [...source.matchAll(/bag\.get\("([^"]+)"\)/g)].map(match => match[1]);
   const fovBlock = /fn as_fov[\s\S]*?\((\d+)\.\.=(\d+)\)/.exec(source);
@@ -58,12 +63,22 @@ function parseCameraContract(source) {
   for (const match of source.matchAll(/clamped_number\(bag\.get\("([^"]+)"\),\s*(-?[\d.]+),\s*(-?[\d.]+),/g)) {
     numbers[match[1]] = { min: Number(match[2]), max: Number(match[3]) };
   }
+  const speedMin = rustFloatConst(source, 'CAMERA_SPEED_MIN');
+  const speedMax = rustFloatConst(source, 'CAMERA_SPEED_MAX');
+  if (!numbers.speed && speedMin !== null && speedMax !== null) numbers.speed = { min: speedMin, max: speedMax };
   return {
     modes: rustStringArray(source, 'CAMERA_MODES'),
     anchors: rustStringArray(source, 'CAMERA_ANCHORS'),
     targets: rustStringArray(source, 'CAMERA_TARGETS'),
     easings: rustStringArray(source, 'CAMERA_EASINGS'),
-    numbers
+    numbers,
+    speed: {
+      min: speedMin,
+      max: speedMax,
+      default: rustFloatConst(source, 'CAMERA_SPEED_DEFAULT')
+    },
+    maxPhases: rustNumberConst(source, 'MAX_CAMERA_PHASES'),
+    parsesPhases: /pub fn parse_camera_phases/.test(source) && /get\("phases"\)/.test(source)
   };
 }
 
@@ -81,10 +96,22 @@ function sameList(a, b) {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, stableValue(value[key])])
+    );
+  }
+  return value;
+}
+
 function compareContract({ pin = PIN, presetSource, cameraSource, protocolSource, mainSource, readme }) {
   const differences = [];
   const diff = (label, expected, actual) => {
-    if (JSON.stringify(expected) !== JSON.stringify(actual)) {
+    if (JSON.stringify(stableValue(expected)) !== JSON.stringify(stableValue(actual))) {
       differences.push(`${label}: DemoLab/PIN=${JSON.stringify(expected)} vs FragLight=${JSON.stringify(actual)}`);
     }
   };
@@ -112,6 +139,17 @@ function compareContract({ pin = PIN, presetSource, cameraSource, protocolSource
   diff('camera targets', presets.CAMERA_TARGETS, sideCamera.targets);
   diff('camera easings', presets.EASINGS, sideCamera.easings);
   diff('camera field bounds', demoCameraNumbers, sideCamera.numbers);
+  diff(
+    'camera speed bounds',
+    {
+      min: presets.CAMERA_FIELDS.speed.min,
+      max: presets.CAMERA_FIELDS.speed.max,
+      default: presets.CAMERA_SPEED_DEFAULT
+    },
+    sideCamera.speed
+  );
+  diff('camera phases max', presets.MAX_CAMERA_PHASES, sideCamera.maxPhases);
+  if (!sideCamera.parsesPhases) differences.push('sidecar camera source is missing bounded camera.phases parsing (parse_camera_phases)');
 
   const sideProtocol = parseProtocol(protocolSource);
   diff('protocol version', pin.protocol, sideProtocol.protocol);
@@ -127,6 +165,9 @@ function compareContract({ pin = PIN, presetSource, cameraSource, protocolSource
   if (!readme.includes('protocol')) differences.push('sidecar/README.md missing protocol basics');
   for (const token of ['target', 'targets']) {
     if (!readme.includes(token)) differences.push(`sidecar/README.md missing ${token} asset contract`);
+  }
+  for (const token of ['camera.phases', 'hud: "none"']) {
+    if (!readme.includes(token)) differences.push(`sidecar/README.md missing ${token} Slice 6 contract`);
   }
   return { differences, sidePreset, sideCamera, sideProtocol };
 }

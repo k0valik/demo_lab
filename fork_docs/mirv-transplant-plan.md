@@ -1,6 +1,6 @@
 # `mirv_*` transplant plan (FragLight recording engine → DemoLab preset/UI)
 
-Status: **planning/design (2026-12-24), not implemented.** Static-first per ADR-0017: everything
+Status: **planning/design (2026-12-24/25); Slice 5 look effects and Slice 6 multi-phase camera / per-insert speed / clean-plate HUD are implemented, other Slice 6 candidates remain deferred/not implemented.** Static-first per ADR-0017: everything
 about live CS2/HLAE behavior below is unvalidated until the Windows/HLAE runtime pass in
 [`windows-runtime-validation.md`](windows-runtime-validation.md). This document covers how to
 transplant new `mirv_*`/HLAE recording capabilities into the **FragLight fork sidecar/core** and
@@ -42,7 +42,7 @@ patched `res/pov` hook is the one already-shipped exception (HLAE `v2.193.2` + P
 | --- | --- | --- | --- | --- | --- |
 | `mirv_streams record screen enabled/settings/fps/name/start/end`, `mirv_streams settings add ffmpegEx ...` | HLAE captures CS2 screen to a take folder (`video.mp4` + `audio.wav`) through FFmpeg; GPU/CPU encoder settings; fixed capture FPS (`fps * rec_mult`) and deterministic output folder. `sidecar/request.rs` sets job `out/partsDir/width/height/fps`; `core/src/rec/ffmpeg.rs` writes `mirv_streams settings add ffmpegEx` so the supplied FFmpeg path is used. | **verified-in-source** (`core/src/rec/render.rs:1476-1503`, `core/src/rec/ffmpeg.rs:83-93`, `sidecar/src/request.rs`, render config tests). | Present/used by fork core; static tests only. **needs Windows/HLAE runtime** for capture on current CS2 builds. Risk: CS2 updates break HLAE hook capture; high capture FPS consumes disk/GPU; no network. | Fork MIT + HLAE (advancedfx) MIT. | Keep as recording baseline. `viewModelMatte` extra stream is used only by the GUI night preset today (see §1.2); not a generic multi-pass renderer. |
 | `mirv_cmd clear` / `mirv_cmd addAtTick <tick> "exec <cfg>"` | Schedules console/`exec` commands on demo ticks: arm at tick 96, POV pre/start/end per clip, progress markers every 32 ticks, replay/tail/insert hooks, pass reload (`playdemo`), schedule restoration after a replay. `sidecar/src/planner.rs` orders clips forward-only; overlaps split into passes. | **verified-in-source** (`core/src/rec/render.rs:1517-1768`; `sidecar/src/request.rs`; `sidecar/src/planner.rs`; many render.rs cfg tests). | Present/used by fork. Risk: `m_LastTick`/backward `demo_gototick` assumptions; 4C limitations; **needs Windows/HLAE runtime** for multiple passes/seeks. | Fork MIT + HLAE MIT. | Keep. All new timing must go through `planner.rs`/`request.rs`; do not assume arbitrary backward scheduling. |
-| `mirv_campath clear/load/enabled` + XML files | Loads HLAE camera path XML (`<campath><points><p t x y z fov rx ry rz/>`); `sidecar/src/camera.rs` deterministically plans one camera phase per clip into `clip.inserts`, core writes `cf_<i>_ins<r>.xml` in CS2 cfg dir and toggles campath on/off; core also supports `cine.orbitXml` and `tail.xml` (GUI path). | **verified-in-source** (`sidecar/src/camera.rs` parser/planner/XML tests; `core/src/rec/render.rs:1709-1743`, insert/orbit cfg tests). | Present/used by fork. Runtime risk: campath timing/FOV, backward seek inside take, no mesh collision/occlusion (`geometryPath` only readability probe). **needs Windows/HLAE runtime** (4D). | Fork MIT; generated XML is data (never DemoLab-supplied raw XML). | Keep; extend only with bounded declarative fields (Slice 6). |
+| `mirv_campath clear/load/enabled` + XML files | Loads HLAE camera path XML (`<campath><points><p t x y z fov rx ry rz/>`); `sidecar/src/camera.rs` deterministically plans a legacy single phase or bounded `camera.phases` (1..=3) per clip into `clip.inserts`, core writes `cf_<i>_ins<r>.xml` in CS2 cfg dir and toggles campath on/off; core also supports `cine.orbitXml` and `tail.xml` (GUI path). | **verified-in-source** (`sidecar/src/camera.rs` parser/planner/XML tests; `core/src/rec/render.rs:1709-1743`, insert/orbit cfg tests). | Present/used by fork. Runtime risk: campath timing/FOV, backward seek inside take, no mesh collision/occlusion (`geometryPath` only readability probe). **needs Windows/HLAE runtime** (4D). | Fork MIT; generated XML is data (never DemoLab-supplied raw XML). | Keep; extended with bounded declarative fields and 1..=3 phases (Slice 6, `camera.v2`). |
 | `mirv_fov <degrees>` | Overrides shot FOV; baseline in startup cfg, per-clip override at clip start, restored after camera inserts (`cf_<i>_ins<r>_x`). | **verified-in-source** (`render.rs:1500`, `1593-1595`, `1727-1729`; tests assert per-clip fov/restoration). | Present/used. Risk: CS2/FOV convar edge cases; **needs runtime**. | Fork MIT + HLAE MIT. | Keep. |
 | `mirv_script_load "mirv_script_spec_lock.js"` + `mirv_script_spec_lock 0/<slot>`, `spec_mode 2`, `spec_player <slot/name>`, `spec_show_xray 0/1` | Loads HLAE's bundled spec-lock snippet; locks spectator onto numeric controller slot every client frame (CS2 1.41.6.2 workaround issue #1172); numeric slot `user_id+1` preferred with sanitized-name fallback; camera inserts/tail/replays explicitly unlock and re-lock. | **verified-in-source** (`sidecar/src/request.rs:resolve/validate`, `core/src/rec/render.rs:1558-1625`, `render.rs` tests; `references.md` notes). | Present/used by fork. Runtime risk: CS2 build behavior changes, replay/seek resets camera, death camera; **needs Windows/HLAE runtime**. | HLAE MIT; snippet bundled with HLAE. | Keep; any new camera mode/phase must explicitly own and restore lock state. |
 | `mirv_pov false/true`, `mirv_pov_parts 16383` | Patched hook exposes the real in-game player HUD (`hud:"game"`), toggled per clip; `mirv_pov_parts 16383` masks out the voice-chat override bit so DemoLab's `voice` selection wins. | **verified-in-source** (`core/src/rec/render.rs:1550-1554,1599-1602`; `core/src/rec/pov.rs`; `res/pov/README.md`; `sidecar/src/prep.rs` fallback). | Optional `res/pov` custom DLL? **No:** upstream `v2.193.2` lacks `mirv_pov`; fork builds `AfxHookSource2.dll` from `v2.193.2` + PR #1174 + `clipforge-parts.patch`, pins SHA-256 `3f4bbbef...` in `assets/PINS.json`; missing/mismatched hash warns and falls back to `full` HUD. **needs runtime**. | HLAE MIT (`res/pov/LICENSE-HLAE.txt`). | Keep existing shipped/gated hook only. Do not add more custom hook patches for v1; see Slice 8. |
@@ -64,10 +64,10 @@ Sidecar hardcodes most of these off in `sidecar/src/request.rs` (`blur:false`, `
 | `Fx.potato` | Adds `POTATO_CMDS` (`sv_cheats 1`, `mat_fullbright 1`, `mat_disable_normal_mapping 1`, `r_texture_stream_mip_bias 3`, `sc_force_lod_level 3`) at clip start; ffmpeg `POTATO_GRADE` (`eq=contrast=1.3:saturation=1.5:gamma=0.8`) before HUD. | No new command; reuses existing `sv_cheats 1`/cvars. | Low/medium: needs explicit cvar reset/restore between mixed clips if made per-clip (GUI only had job-wide); runtime verify. | **Slice 5** as per-clip boolean `potato`. |
 | `ClipSettings.blur` / `blur_samples` (3/6/12) / `blur_short` (180° shutter) | `rec_mult` records `blur_samples` subframes (capped 960 fps); `blur_filter` runs ffmpeg `tmix` before HUD; `blur_short` halves window. | No (FFmpeg + existing `mirv_streams record fps`). | Medium: raises capture FPS, disk/GPU/VRAM/time; must combine with slow-mo/edit/inserts `rec_mult` max; per-clip mixed blur vs job `rec_fps`; preflight warnings. | **Slice 5** as bounded enum `motionBlur: off/smooth/cinematic` (maps to 3/no-short and 12/short profiles) rather than raw knobs. |
 | `Viewmodel` (`fov/x/y/z/bob`) | `build_cfg` writes `viewmodel_fov`, `viewmodel_offset_x/y/z`. `bob` is serialized but not wired into `job.rs`/`render.rs` (dead/unused). | No (existing console cvars written by core). | Low for `viewmodelFov`; mixed-clip override needs restore/set per clip. Offsets cosmetic/risky; `bob` unused. | **Slice 5** expose `viewmodelFov` (54..68, default 68) only; skip offsets/bob. |
-| `ClipSettings.stretch` | Post-filter stretches 4:3 frame to 16:9 when `width*3 == height*4`. | No (ffmpeg post). | Low; output format is job-wide, not a per-clip look; DemoLab controls resolution/finalization. | Slice 6 job-level `options.stretch` only if requested/UI fits; not a preset effect. |
-| `Clip.clean` (internal clip flag) / `Fx.hide_demo_ui` | `clean` sets `cl_drawhud 0` and skips HUD/pixel HUD; `hide_demo_ui` closes `demoui`. Sidecar already always sets `hideDemoUi:true`; `clean` is not mapped. | No (existing HUD cvars). | Low; useful clean plate for editing. Needs `hud:"none"`-like enum/contract extension and validation with HUD modes. | Optional Slice 6 (`hud: "none"`/clean plate); not first. |
+| `ClipSettings.stretch` | Post-filter stretches 4:3 frame to 16:9 when `width*3 == height*4`. | No (ffmpeg post). | Low; output format is job-wide, not a per-clip look; DemoLab controls resolution/finalization. | Deferred/not implemented; job-level `options.stretch` only if requested/UI fits; not a preset effect. |
+| `Clip.clean` (internal clip flag) / `Fx.hide_demo_ui` | `clean` sets `cl_drawhud 0` and skips HUD/pixel HUD; `hide_demo_ui` closes `demoui`. Sidecar always sets `hideDemoUi:true`; Slice 6 maps `hud:"none"` to `Clip.clean`/`cl_drawhud 0` (clean plate, helper skipped unless `keys:true`, restored for next clip). | No (existing HUD cvars). | Low; implemented statically (`hud.none`); Windows runtime HUD/keys/restore validation pending. | **Slice 6 implemented** as `hud:"none"` enum/clean plate + `clean-plate` built-in. |
 | `Fx.cam_orbit` | Present in `Fx` struct/default but not referenced by `job.rs`/`render.rs` in inspected fork (appears unused/dead). | — | Low/irrelevant. | Skip/drop from future schema. |
-| `clip.night` / Night preset (`mirv_sky` + matte + `night_pre`) | See §1.1 `mirv_sky`; copies sky material into CS2 game folder and records extra `cfvm` matte stream; ffmpeg color/glow. | Uses existing `mirv_sky` + `mirv_streams add viewModelMatte`; needs `res/sky` staging. | Medium: game-folder write policy, resource pin/staging, material compatibility across CS2 builds, runtime. | Optional **Slice 6** after packaging/policy decision. |
+| `clip.night` / Night preset (`mirv_sky` + matte + `night_pre`) | See §1.1 `mirv_sky`; copies sky material into CS2 game folder and records extra `cfvm` matte stream; ffmpeg color/glow. | Uses existing `mirv_sky` + `mirv_streams add viewModelMatte`; needs `res/sky` staging. | Medium: game-folder write policy, resource pin/staging, material compatibility across CS2 builds, runtime. | **Not implemented/deferred** (Slice 6 candidate only after packaging/policy decision). |
 | `Fx.rtx` / `Fx.ultra` (ReShade Cinematic/Mega quality) | See §1.1 `mirv_reshade`; requires ReShade stack + config/desktop changes. | Requires ReShade/advancedfx addon/shader assets and MSAA/resolution mutation. | High; no sidecar asset/staging path. | **Never / do not port** under current model. |
 | `Fx.pixel*` | Pixel world custom hook DLL. | Custom DLL/VPK/Terraria assets. | Very high. | **Never.** |
 | `ClipSettings.music` / `musicVol`, `Job.music`/`track` | Local track load/analysis/beat fit/lyrics; upstream GUI also searches online/YouTube for tracks. | No HLAE; needs FFmpeg audio + local file path and metadata; sidecar must never network-search. | Medium feature/asset/UI/licensing scope; not needed for highlight clips handed to an NLE. | **Out of scope now** (local-file-only audio post would be a separate design). |
@@ -226,7 +226,7 @@ Using Slice 5 fields as the concrete template:
      (preferred over silently recording a different look), or for non-default purely visual fields
      at minimum emit a clear warning and fall back in request building. Add fake-sidecar tests for
      missing feature/older hello.
-   - Preset schema: bump DemoLab `PRESET_VERSION` (currently 2) to `3` when adding fields; all
+   - Preset schema: bump DemoLab `PRESET_VERSION` (current `4`) when adding fields; all
      normalization always writes the current version, old stored presets normalize on read
      (unknown fields stripped, missing fields inherit defaults), no migration code (ADR-0002).
      Existing `camera-presets.json` continues to load. Sidecar ignores the version number and
@@ -318,11 +318,11 @@ Using Slice 5 fields as the concrete template:
 
 ### 3.1 Declarative schema additions (Slice 5 proposal)
 
-Current preset shape (`src/lib/recordingPresets.js`, `PRESET_VERSION = 2`):
+Current preset shape (`src/lib/recordingPresets.js`, `PRESET_VERSION = 4`):
 
 ```jsonc
 {
-  "id": "custom-id", "version": 3,
+  "id": "custom-id", "version": 4,
   "name": "…", "description": "…",
   "effects": { /* EFFECT_FIELDS whitelist */ },
   "camera": { "mode": "orbit", /* CAMERA_FIELDS whitelist */ } // optional
@@ -338,15 +338,12 @@ Keep the same flat `effects` bag and add only bounded/typed fields (mirroring si
 | `motionBlur` | `{ type: 'enum', values: ['off', 'smooth', 'cinematic'] }` | off/no `fx` key | `off` → `blur:false`; `smooth` → `blur:true, blurSamples:3, blurShort:false`; `cinematic` → `blur:true, blurSamples:12, blurShort:true`. Core `ClipFx` receives `blur`/`blurSamples`/`blurShort`. |
 | `viewmodelFov` | `{ type: 'number', min: 54, max: 68 }` (UI step 1; default 68; integer clamp/round recommended) | default 68 | `fx.viewmodelFov` → clip-start `viewmodel_fov` command; restore/set at each clip start. |
 
-Preset versioning: bump `PRESET_VERSION` to `3` when fields land; `normalizePreset` always writes
-version 3 and strips unknown keys/clamps values. Existing stored v2 presets are read by the same
+Preset versioning: bump `PRESET_VERSION` to `4` when fields land; `normalizePreset` always writes
+version 4 and strips unknown keys/clamps values. Existing stored v1/v2/v3 presets are read by the same
 normalizer (missing new fields = defaults); **no migration code/layer** (ADR-0002). `preset.effects`
 keys remain locked to sidecar `PresetEffects` by contract tests.
 
-Optional future (Slice 6, after separate decision): camera multi-phase schema (e.g.
-`camera.phases: CameraBag[]` bounded 1–3, each phase same `CAMERA_FIELDS` plus per-phase
-anchor/delay/duration, or a versioned `camera` contract), `hud: "none"`/clean plate, job-level
-`options.stretch`; each gets its own whitelist version/feature tag and tests.
+Slice 6 additions (implemented 2026-12-25): `camera.phases: CameraBag[]` bounded 1..=3 (each phase same `CAMERA_FIELDS`/bounds/defaults, no inheritance; raw index >= 3 ignored with warning; invalid entries skipped; all-invalid falls back to valid top-level bag else POV) and `hud: "none"` clean plate; per-insert `speed` is already in `CAMERA_FIELDS` (now honored in playback, omitted when default `0.4`). Job-level `options.stretch` remains deferred/not implemented. Sidecar features `camera.v2`/`hud.none`; DemoLab preset version 4.
 
 ### 3.2 Recording director UI mapping
 
@@ -399,9 +396,9 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
   future `stretch`) with main-side settings resolution; per-clip mixed values use `ClipFx` fallback
   helpers.
 - **Library/editor handoff:** `finalizeJob` already persists `presetId`, `presetVersion`,
-  `presetEffects`, `presetCamera`, `cameraPlan`, `candidateId`, kill timestamps, duration/round/
+  `presetEffects`, `presetCamera` (including `phases`), `cameraPlan` (including `phases[]`/combined `planHash`/warnings), `candidateId`, kill timestamps, duration/round/
   title/tags/weapons/score/demo id. New schema fields flow automatically into `presetEffects` and
-  `presetVersion=3`. Optional local editor manifest (TODO) should carry resolved preset ID/version/
+  `presetVersion=4`. Optional local editor manifest (TODO) should carry resolved preset ID/version/
   effects/cameraPlan/planHash, timing/kill/roster/segment metadata, and output paths; never raw
   XML/commands unless a future explicit export design adds sanitized files.
 - **Fallback/warnings in UI/logs:** sidecar `record.warning`/`record.done.warnings[]` →
@@ -456,6 +453,34 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
 
 ### Slice 6 — Pure-HLAE camera/content extensions on pinned HLAE
 
+- **Status (implemented 2026-12-25; subset only; Windows/HLAE runtime validation deferred):** FragLight
+  `2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0` (protocol `1`, version `0.28.0`) adds features
+  `camera.v2` and `hud.none` on top of the previous feature list
+  (`record, autoStart, pov-target, assets, effects.v2, camera.v2, hud.none`). Implemented subset:
+  bounded `camera.phases` (1..=3 independent sanitized bags mapped to ordered `clip.inserts`, invalid/
+  extra phases warned/skipped, overlapping phase windows fall back with warning, all-invalid falls
+  back to valid top-level single camera/POV, per-phase and combined deterministic `planHash`
+  metadata), per-insert playback `speed` (optional numeric default `0.4`, clamped `0.25..1.0`,
+  honored in core `rec_mult`/audio/whoosh/post/concat and omitted when default), and `hud:"none"`
+  clean plate (`Clip.clean`/`cl_drawhud 0`, clean state preserved across camera-insert restores,
+  helper skipped for plain clean plate unless `keys:true`, existing job-wide `options.hud` with
+  per-clip override accepted). Dolly-zoom, deterministic baked shake, night/sky (`mirv_sky`),
+  optional tail path and job-level `stretch` were **not** implemented and remain deferred/out of
+  scope. DemoLab integration on branch `slice6/demolab-integration`: `PRESET_VERSION` 4, `hud` enum
+  `none` and clean-plate built-in (`clean-plate`, no camera bag; existing built-ins unchanged),
+  `camera.phases` bounded normalization/editor (add/remove up to 3) + clean-plate UI/hints/summaries
+  EN/HU, anchor extraction unioning phase roles/windows, `camera.v2`/`hud.none` capability gating
+  with coded localized `CAMERA_V2_UNSUPPORTED`/`HUD_NONE_UNSUPPORTED` errors (fake-sidecar feature
+  switches), metadata preservation (`presetVersion` 4, `presetEffects`, `presetCamera.phases`,
+  `cameraPlan.phases`/`planHash`/warnings), contract checker (`HUD_MODES` incl. `none`, speed/
+  phase cap/parser parity), packaging/notice/workflow smoke updates. Validation:
+  `node scripts/test.js` 470 tests (468 pass, 2 environment-skipped),
+  `node scripts/check-fraglight-contract.js` matches sibling `FragLight @ 2eea2c4` (18 effects,
+  15 camera fields, protocol `1`, features incl. `camera.v2`/`hud.none`); DemoLab CI and Recording
+  engine sidecar workflow runs recorded in [`TODO.md`](TODO.md)/[`references.md`](references.md).
+  The §5 Windows/HLAE checklist (multi-phase in-take inserts/backward seeks, per-insert speed
+  timing/audio/`rec_mult`, clean-HUD render/restore/keys/hook fallback, phase metadata/`planHash`)
+  remains unchecked/deferred; no Windows runtime validation is claimed.
 - **Scope (only if validated need):**
   - multi-phase camera inserts (bounded 2–3 phases mapped to existing `clip.inserts` with per-phase
     anchors/roles/windows and deterministic plan hash), so camera cuts/sequence can be preset-driven;
@@ -467,10 +492,10 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
     camera mode (subject-framing FOV/distance ramp computed from anchors), deterministic baked
     camera shake (bounded amplitude/frequency, no custom hook), and a demo-end guard only if 4D
     shows CS2 returning to menu on long/last-round windows;
-  - optional night/sky preset (`res/sky` packaging + game-folder material copy policy review);
+  - optional night/sky preset (`res/sky` packaging + game-folder material copy policy review) — not implemented;
   - optional tail/spawn camera path (`Tail.xml` exists in core GUI; sidecar could generate from
-    anchors);
-  - optional job-level `stretch` output option if UI/request need is clear.
+    anchors) — not implemented;
+  - optional job-level `stretch` output option if UI/request need is clear — not implemented.
 - **Value:** medium–high for cool camera sequences and clean plates. **Effort:** medium; **Risk:**
   medium (in-take backward seeks/multiple inserts, pass planner limits, sky game-folder write,
   runtime validation). **Do not** add multi-stream render passes or custom hook here.
@@ -570,15 +595,24 @@ not incremental preset fields.
 - [ ] `pov-only`/effects-only/default request still produces byte-identical cfg/XML (no new keys/
       commands) with the bumped sidecar; existing preset behaviors unchanged.
 
-**Slice 6 (if implemented)**
+**Slice 6 (implemented subset 2026-12-25; pending, not executed)**
 
-- [ ] Multi-phase camera: each phase's insert timing/anchor/window/FOV/planHash in metadata;
-      multiple inserts per clip play in order, in-take backward seeks work (or fallback/split path
-      triggers cleanly); pass reload same-demo still works; per-insert speed honored; round-end/
+- [ ] Multi-phase camera: 1–3 `camera.phases` map to ordered in-take `clip.inserts`; each phase's
+      insert timing/anchor/window/FOV/speed and per-phase/combined `planHash` metadata match the
+      request order; multiple inserts per clip play in order, in-take backward seeks work (or
+      fallback/split path triggers cleanly); overlapping phase windows/extra/invalid phases warn
+      and fall back without failing other phases; pass reload same-demo still works; round-end/
       last-round clamping and POV/fallback never invent timing; `geometryPath` readability only.
-- [ ] `hud:"none"`/clean plate hides HUD and restores HUD for following clips; pixel/HUD layers and
-      overlays behave; night/sky material installs into game folder, applies/restores default sky,
-      `viewModelMatte` stream exists, and policy/cleanup accepted; tail camera path timing safe.
+- [ ] Per-insert `speed` (default `0.4`, clamped `0.25..1.0`, omitted when default): honored in core
+      playback timing, audio, whoosh, post and concat ordering; `rec_mult` records enough frames;
+      combined with slow-mo/motion blur/camera inserts output duration/audio stay synced.
+- [ ] `hud:"none"`/clean plate hides HUD (`Clip.clean`/`cl_drawhud 0`) and restores HUD/clean state
+      for following clips and camera-insert restores; `keys:true` still overlays helper keys when
+      available and missing helper warns/falls back without forcing `full`; `hud:"game"` hook
+      fallback still degrades to `full` only for game mode; job-wide `options.hud:"none"` with
+      per-clip override behaves; no leftover HUD suppression after clean clip/pass reload.
+- [ ] Deferred/not implemented (do not mark as validated): night/sky material installation,
+      dolly-zoom, deterministic baked shake, optional tail camera path, job-level `stretch`.
 
 **Planner/compatibility/performance**
 

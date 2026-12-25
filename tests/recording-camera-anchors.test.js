@@ -137,6 +137,9 @@ test('needsCameraAnchors only asks for camera modes that need demo sample data',
     assert.equal(needsCameraAnchors(getBuiltinPreset(id)), true, id);
   }
   assert.equal(needsCameraAnchors({ camera: { mode: 'bogus' } }), false);
+  assert.equal(needsCameraAnchors({ camera: { phases: [] } }), false);
+  assert.equal(needsCameraAnchors({ camera: { phases: [{ mode: 'post-zoom' }] } }), false);
+  assert.equal(needsCameraAnchors({ camera: { phases: [{ mode: 'orbit' }, { mode: 'static' }] } }), true);
   assert.equal(needsCameraAnchors(null), false);
   assert.equal(needsCameraAnchors({ camera: normalizeCamera({ mode: 'orbit' }) }), true);
 });
@@ -739,6 +742,48 @@ test('buildRecordingJob extracts anchors only for camera presets and main record
     assert.equal(calls.length, 1);
     assert(custom.recordingMetadata.clips[0].cameraAnchors);
 
+    // Multi-phase custom presets also extract anchors (union roles/windows) and map into request.
+    calls.length = 0;
+    const phasedPreset = {
+      id: 'my-phase-cam',
+      camera: {
+        phases: [
+          { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+          { mode: 'static', anchor: 'clip-end', target: 'killer', durationSec: 0.5 }
+        ]
+      }
+    };
+    const phased = buildRecordingJob({
+      item: { ...item, presetId: 'my-phase-cam' },
+      data: liveCore,
+      events: { damage: [], shots: [] },
+      raw,
+      preset: 'my-phase-cam',
+      demoId: 'demo-job',
+      demoDate: 1767225600000,
+      geometryDir: dir,
+      customPresets: [phasedPreset]
+    });
+    assert.equal(calls.length, 1);
+    const phasedAnchors = phased.recordingMetadata.clips[0].cameraAnchors;
+    assert(phasedAnchors);
+    assert.equal(phasedAnchors.version, 1);
+    const phasedRequest = buildRecordingRequest({
+      jobs: [phased.job],
+      settings: { hlae: { width: 1920, height: 1080, fps: 60 }, commands: { setup: '' } },
+      ctx: {
+        runId: 'run',
+        workDir: '/tmp/work',
+        hlaeDir: '/hlae',
+        cs2Dir: '/CS2',
+        csgoDir: '/CS2/game/csgo',
+        ffmpegPath: '/ffmpeg',
+        customPresets: [phasedPreset]
+      }
+    });
+    assert.deepEqual(phasedRequest.jobs[0].clips[0].preset.camera.phases.map(phase => phase.mode), ['orbit', 'static']);
+    assert.equal(phasedRequest.jobs[0].clips[0].cameraAnchors.anchor.killTick, 1200);
+
     // A failed parse leaves anchors absent without failing the job.
     parserAdapter.parseTicks = () => {
       throw new Error('boom');
@@ -765,4 +810,79 @@ test('buildRecordingJob extracts anchors only for camera presets and main record
   assert.match(start, /geometryDir: cachedGeometryDir/);
   assert.doesNotMatch(start, /ensureGeometry/);
   assert.doesNotMatch(start, /geometryDir\(/);
+});
+
+
+test('extractCameraAnchors unions roles and windows for camera.phases deterministically', () => {
+  const { core, highlight, player } = fixture();
+  const parser = makeParser();
+  const phased = extractCameraAnchors({
+    file: '/demos/match.dem',
+    core,
+    highlight: { ...highlight, segments: [{ start: 1000, end: 1300 }] },
+    player,
+    camera: {
+      phases: [
+        { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+        { mode: 'static', anchor: 'clip-end', target: 'killer', startDelaySec: 0, durationSec: 0.5 }
+      ]
+    },
+    parser,
+    tickrate: 64
+  });
+  assert.equal(parser.calls.length, 1, 'one parser call covers the union sample grid');
+  const anchors = phased[0];
+  assert(anchors);
+  assert.equal(anchors.version, 1);
+  assert.equal(anchors.anchor.killTick, 1200);
+  assert.equal(anchors.gameTimeOffset, 0.125);
+  assert.deepEqual(
+    anchors.players.map(entry => [entry.role, entry.steamid]),
+    [
+      ['pov', P1],
+      ['victim', V1],
+      ['killer', P1]
+    ]
+  );
+  const ticks = parser.calls[0].ticks;
+  // Covers phase 1 (last-kill window) and phase 2 (clip-end window up to 1348).
+  assert(ticks.includes(1168));
+  assert(ticks.includes(1300));
+  assert(ticks.includes(1348));
+  for (const entry of anchors.players) {
+    const sampleTicks = entry.samples.map(sample => sample[0]);
+    assert(sampleTicks.includes(1170) || sampleTicks.includes(1168) || sampleTicks.length > 0);
+    assert(sampleTicks.includes(1300), `${entry.role} covers phase 2 anchor tick`);
+    assert(sampleTicks.includes(1348), `${entry.role} covers phase 2 end window`);
+  }
+  // Deterministic output and no raw XML/commands leak through normalization.
+  const again = extractCameraAnchors({
+    file: '/demos/match.dem',
+    core,
+    highlight: { ...highlight, segments: [{ start: 1000, end: 1300 }] },
+    player,
+    camera: {
+      phases: [
+        { mode: 'orbit', anchor: 'last-kill', target: 'victim', speed: 0.6 },
+        { mode: 'static', anchor: 'clip-end', target: 'killer', startDelaySec: 0, durationSec: 0.5 }
+      ]
+    },
+    parser: makeParser(),
+    tickrate: 64
+  });
+  assert.deepEqual(again[0], anchors);
+  assert.equal(JSON.stringify(anchors).includes('xml'), false);
+  assert.deepEqual(normalizeCameraAnchors(anchors), anchors);
+
+  // Invalid phase entries are ignored; an all-invalid phase list with no top-level bag stays POV.
+  const invalid = extractCameraAnchors({
+    file: '/demos/match.dem',
+    core,
+    highlight,
+    player,
+    camera: { phases: [{ mode: 'bogus' }, { anchor: 'last-kill' }] },
+    parser: makeParser(),
+    tickrate: 64
+  });
+  assert.deepEqual(invalid, [null]);
 });
