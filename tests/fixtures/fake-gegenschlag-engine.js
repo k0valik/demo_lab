@@ -207,7 +207,6 @@ function buildSnapshot(seq = snapshotSeq) {
   const localEquip = observed.equipmentValue;
   const inferredBuyTag = localMoney >= 4000 && localEquip >= 3500 ? 'full' : localEquip >= 1500 ? 'force' : 'eco';
   const localManualBuyTag = localOv?.buyTag ? String(localOv.buyTag).toLowerCase() : null;
-  const localBuyTag = localManualBuyTag || inferredBuyTag;
   const localBuyTagValue = localManualBuyTag
     ? tv(localManualBuyTag, 'manual', 'medium', assumptions)
     : tv(inferredBuyTag, 'inferred', 'low', ['heuristic from observed equipmentValue/loadout']);

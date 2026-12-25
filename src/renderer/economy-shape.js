@@ -386,8 +386,8 @@ const EconomyShape = (() => {
     if (Array.isArray(raw)) {
       t = pickNumber(unwrapValue(raw[0]).value);
       ct = pickNumber(unwrapValue(raw[1]).value);
-    } else if (typeof raw === 'string' && /^\d+\s*[:\-]\s*\d+$/.test(raw.trim())) {
-      const parts = raw.trim().split(/\s*[:\-]\s*/);
+    } else if (typeof raw === 'string' && /^\d+\s*[:-]\s*\d+$/.test(raw.trim())) {
+      const parts = raw.trim().split(/\s*[:-]\s*/);
       t = pickNumber(parts[0]);
       ct = pickNumber(parts[1]);
     } else if (raw && typeof raw === 'object') {

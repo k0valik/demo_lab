@@ -660,7 +660,7 @@ const EconomyLive = (() => {
     );
   }
 
-  function teamCard(team, shaped) {
+  function teamCard(team) {
     if (!team) return null;
     const isEnemy = team.isEnemy === true;
     const title = `${team.label}${team.side ? ` (${team.side})` : ''}`;
@@ -737,7 +737,7 @@ const EconomyLive = (() => {
     const form = st.form || {};
     const set = (field, value) => {
       const current = store();
-      current.form = { ...(current.form || {}), [field]: value };
+      current.form = { ...current.form, [field]: value };
       current.formDirty = true;
     };
     const target = form.target || 'local';
@@ -1223,7 +1223,7 @@ const EconomyLive = (() => {
             { class: 'hint' },
             'Live player GSI does not expose complete team/enemy economy. Unknown fields are shown explicitly; manual estimates stay marked Manual and conflicts with GSI are surfaced.'
           ),
-          h('div', { class: 'econ-team-grid' }, teamCard(friendly || teams[0], shaped), teamCard(enemy || teams[1], shaped)),
+          h('div', { class: 'econ-team-grid' }, teamCard(friendly || teams[0]), teamCard(enemy || teams[1])),
           manualForm(st)
         ),
         projectionsCard(st),
@@ -1285,7 +1285,7 @@ const EconomyLive = (() => {
         if (result && typeof result === 'object') {
           if (result.port !== undefined) {
             st.config.port = String(result.port);
-            st.status = { ...(st.status || {}), gsi: result };
+            st.status = { ...st.status, gsi: result };
           }
           st.notice = result.requiresCs2Restart
             ? 'GSI config written. Restart CS2 to load the new GSI config.'

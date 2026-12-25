@@ -262,7 +262,7 @@ class GegenschlagEngineClient {
       return;
     }
     if (typeof message.event === 'string') {
-      for (const listener of [...this.listeners]) {
+      for (const listener of this.listeners) {
         try {
           listener(message);
         } catch (error) {
@@ -290,7 +290,7 @@ class GegenschlagEngineClient {
       pending.reject(err);
     }
     this.pending.clear();
-    for (const listener of [...this.exitListeners]) {
+    for (const listener of this.exitListeners) {
       try {
         listener(this.exitInfo);
       } catch (listenerError) {
