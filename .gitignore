@@ -26,3 +26,6 @@ __pycache__/
 # Local highlight evaluation artifacts, roster, labels and generated outputs (contains local demo
 # fingerprints/SteamIDs). Reusable evaluation tools live in scripts/.
 /eval/
+
+# Rust map-export helper build output
+scripts/map-export/target/

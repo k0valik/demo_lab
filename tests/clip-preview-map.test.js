@@ -240,23 +240,48 @@ test('S3D2 parser rejects truncated, corrupt, empty and oversized data without t
   assert.equal(ClipPreviewMap.parseCompactMap(standardMapBuffer(), { maxFileBytes: 32 }).code, 'file_too_large');
 });
 
-test('parser samples bounded triangles deterministically', () => {
+test('parser samples the largest triangles deterministically within the preview budget', () => {
+  // Triangle areas are proportional to the heights below (base is constant 100).
+  const heights = [50, 10, 90, 40, 90, 70];
   const positions = [];
   const indices = [];
-  for (let i = 0; i < 10; i++) {
-    positions.push(200 + i * 10, -50, 0, 200 + i * 10, 50, 0, 200 + i * 10, 0, 80);
+  for (let i = 0; i < heights.length; i++) {
+    const x = 200 + i * 20;
+    positions.push(x, -50, 0, x, 50, 0, x, 0, heights[i]);
     indices.push(i * 3, i * 3 + 1, i * 3 + 2);
   }
   const buffer = makeS3D2({ positions, indices });
-  const a = ClipPreviewMap.parseCompactMap(buffer, { maxTriangles: 4 });
-  const b = ClipPreviewMap.parseCompactMap(buffer, { maxTriangles: 4 });
+  const a = ClipPreviewMap.parseCompactMap(buffer, { maxTriangles: 3 });
+  const b = ClipPreviewMap.parseCompactMap(buffer, { maxTriangles: 3 });
   assert.equal(a.ok, true);
-  assert.equal(a.stats.triangles, 10);
-  assert.equal(a.stats.renderedTriangles, 4);
+  assert.equal(a.stats.triangles, heights.length);
+  assert.equal(a.stats.renderedTriangles, 3);
   assert.equal(a.stats.sampled, true);
-  assert.equal(a.triangles.length, 4);
+  assert.equal(a.stats.sampleStrategy, 'largest-area');
+  assert.equal(a.triangles.length, 3);
   assert.deepEqual(a.triangles, b.triangles);
-  assert.deepEqual(a.triangles.map(t => t.points[0][0]), [200, 220, 250, 270]);
+  // Largest areas are index 2 and 4 (height 90, tie kept by earlier index) plus index 5 (70),
+  // returned sorted by original triangle index for deterministic output.
+  assert.deepEqual(a.triangles.map(t => t.points[0][0]), [240, 280, 300]);
+  const all = ClipPreviewMap.parseCompactMap(buffer, { maxTriangles: 20 });
+  assert.equal(all.stats.sampled, false);
+  assert.equal(all.stats.sampleStrategy, 'all');
+  assert.deepEqual(all.triangles.map(t => t.points[0][0]), [200, 220, 240, 260, 280, 300]);
+});
+
+test('default loader limits accept real CS2 map scale headers', () => {
+  // Local real de_dust2 S3D2 export: 4,393,127 vertices, 13,637,499 indices, 142,412,552 bytes.
+  // The default limits must not reject it before checking truncation/contents.
+  assert.ok(ClipPreviewMap.DEFAULT_MAX_VERTICES >= 4393127);
+  assert.ok(ClipPreviewMap.DEFAULT_MAX_INDICES >= 13637499);
+  assert.ok(ClipPreviewMap.DEFAULT_MAX_FILE_BYTES >= 142412552);
+  const header = Buffer.alloc(16);
+  header.write('S3D2', 0, 'ascii');
+  header.writeUInt32LE(4393127, 4);
+  header.writeUInt32LE(13637499, 8);
+  const result = ClipPreviewMap.parseCompactMap(header);
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'truncated', 'large counts reach the truncation check instead of too_many_*');
 });
 
 test('map name normalization and cache path resolution stay local and safe', t => {
@@ -398,6 +423,16 @@ test('local mesh provider renders colored, depth-sorted, clipped and bounded tri
   });
   assert.ok(red >= 0 && green >= 0, `colored triangles rendered: ${fills.join(',')}`);
   assert.ok(green < red, 'farther (x=300) triangle is painted before nearer (x=200) triangle');
+  const wideFrame = ClipPreviewRender.renderFrameSvg(plan, plan.frames[0], {
+    width: 720,
+    height: 405,
+    showMinimap: false,
+    mapProvider: { resolve: () => loaded.blockout }
+  });
+  const badge = /<rect x="([0-9.]+)" y="7" width="([0-9.]+)"/.exec(wideFrame);
+  assert.ok(badge, 'HUD status badge is rendered');
+  assert.ok(Number(badge[1]) + Number(badge[2]) <= 710, 'local-mesh HUD badge stays inside the frame');
+  assert.ok(Number(badge[2]) > 122, 'local-mesh HUD badge widens for the longer label');
 
   // Triangle crossing the camera near plane is clipped rather than crashing/dropping everything.
   const nearPlane = ClipPreviewRender.renderFrameSvg(plan, plan.frames[0], {

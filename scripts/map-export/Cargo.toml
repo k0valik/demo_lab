@@ -1,0 +1,10 @@
+[package]
+name = "demolab-map-export"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Local-only CS2 map VPK world geometry to glTF (.glb) exporter for DemoLab clip-preview validation"
+
+[dependencies]
+heatel = { version = "=0.2.0", default-features = false }
+serde_json = "=1.0.157"
