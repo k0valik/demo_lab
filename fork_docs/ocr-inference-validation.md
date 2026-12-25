@@ -26,4 +26,9 @@ validation is `scripts/ocr/validate-ocr.sh --quick` (or full without
 `--quick`), which auto-clones the pinned fork into gitignored
 `prior-art/ocr-rs`, verifies locks/models/charsets, builds the probe, runs the
 committed fixtures/goldens, and prints `validation assertions passed`.
+The canonical tree also includes 3 user-provided static 1366×768 CS2 HUD
+reference screenshots (`scripts/ocr/baselines/screenshots/`) with hashes in
+`MODEL_PINS.json` for quick OCR/vision smoke checks until real local Windows/CS2
+captures are available (`scripts/ocr/validate-ocr.sh --quick --with-screenshots`).
+
 Windows/real CS2 frame validation and sidecar integration remain deferred.
