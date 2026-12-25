@@ -1,0 +1,20 @@
+{
+  "note": "Mirrored from Gegenschlag by scripts/sync-gegenschlag-protocol.js; do not edit by hand.",
+  "engineCommit": "326452bffd89d76e8711b6fb7da66d3799a40061",
+  "files": [
+    "README.md",
+    "SYNC.json",
+    "gsi/README.md",
+    "gsi/empty_object.json",
+    "gsi/freezetime_round6.json",
+    "gsi/live_player.json",
+    "gsi/partial_provider_only.json",
+    "gsi/round_over_ct_defuse.json",
+    "gsi/round_over_t_explode.json",
+    "gsi/spectating_teammate.json",
+    "gsi/warmup.json",
+    "protocol.md",
+    "rules.md",
+    "slice1.jsonl"
+  ]
+}

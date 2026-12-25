@@ -343,7 +343,7 @@ function buildSnapshot(seq = snapshotSeq, options = {}) {
       : unknown(),
     alive: teamOv?.alive !== undefined ? tv(!!teamOv.alive, 'manual', 'high', ['manual team alive estimate']) : unknown(),
     ...(optionalNotes(teamOv?.notes) ? { notes: optionalNotes(teamOv.notes) } : {}),
-    assumptions: replyAssumptions
+    ...(replyAssumptions.length ? { assumptions: replyAssumptions } : {})
   };
 
   const enemyAssumptions = enemyOv
