@@ -50,6 +50,7 @@ A **Dust II 3D replay** egy különálló, Rustban írt megjelenítő. Indítsd 
 | Funkció                    | Mit kapsz                                                                                                                                                 |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 📊 **Áttekintés**          | Testreszabható kezdőlap: ≈ HLTV 2.0 rating, statisztikai hisztogramok, forma, nyitó párbajok, clutchok, térképek, fegyverek és csapattársak               |
+| 📡 **Élő Economy**         | Önálló Economy fül és mindig felülúszó pop-out: helyi GSI gazdasági állapot provenienciával/bizalmassággal, kézi felülírások, buy/force/drop javaslatok, ellenfél-becslések/priors, round ledger/előzmények és session replay (Gegenschlag sidecar) |
 | 🧾 **Meccsoldalak**        | Szűrhető meccslista; minden meccshez scoreboard, párbajok, gazdaság, halálok, aim, fegyverek, heatmap, 2D replay és integrity ellenőrzés                  |
 | 🎥 **2D replay**           | Minden round játékosokkal, nézési iránnyal, utilityval, bombával és kill feeddel                                                                          |
 | 🗺️ **Térképek**            | Nagyítható heatmap-ek a killekről, halálokról, lövésekről, sebzésről és gránátokról az adott térkép összes meccsén                                        |

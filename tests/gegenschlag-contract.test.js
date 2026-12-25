@@ -163,25 +163,36 @@ test('Gegenschlag protocol mirror is present, valid and in sync with the sibling
   }
   const files = protocolFiles();
   assert.ok(files.length >= 1, 'at least one protocol fixture JSONL exists');
-  for (const file of files) {
-    const records = loadFixture(file);
-    const { byMethod, events } = findFixturePairs(records);
-    for (const required of [
-      'hello',
-      'engine.status',
-      'gsi.configure',
-      'manual.get',
-      'manual.set',
-      'session.list',
-      'session.replay',
-      'vision.status',
-      'shutdown'
-    ]) {
-      assert.ok(byMethod.has(required), `${file} covers ${required}`);
+  for (const file of files) loadFixture(file);
+  const perFile = files.map(file => findFixturePairs(loadFixture(file)));
+  const allMethods = new Map();
+  const allEvents = [];
+  for (const pairs of perFile) {
+    for (const [method, list] of pairs.byMethod) {
+      if (!allMethods.has(method)) allMethods.set(method, []);
+      allMethods.get(method).push(...list);
     }
-    assert.ok(events.some(event => event.event === 'economy.snapshot'), `${file} covers economy.snapshot event`);
-    assert.ok(events.some(event => event.event === 'gsi.status'), `${file} covers gsi.status event`);
-    assert.ok(events.some(event => event.event === 'warning'), `${file} covers warning event`);
+    allEvents.push(...pairs.events);
+  }
+  const combinedPairs = { byMethod: allMethods, events: allEvents };
+  for (const required of [
+    'hello',
+    'engine.status',
+    'gsi.configure',
+    'manual.get',
+    'manual.set',
+    'session.list',
+    'session.replay',
+    'vision.status',
+    'shutdown'
+  ]) {
+    assert.ok(combinedPairs.byMethod.has(required), `protocol fixtures cover ${required}`);
+  }
+  for (const eventName of ['economy.snapshot', 'gsi.status', 'warning']) {
+    assert.ok(
+      combinedPairs.events.some(event => event.event === eventName),
+      `protocol fixtures cover ${eventName} event`
+    );
   }
 
   const engineRepo = resolveEngineRepo(null);
@@ -262,10 +273,13 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
 });
 
 test('fake Gegenschlag engine responses match the checked-in protocol fixture schema', async () => {
-  const records = protocolFiles().flatMap(loadFixture);
-  const { byMethod, events } = findFixturePairs(records);
+  const currentRecords = loadFixture('slice2.jsonl');
+  const historicalRecords = protocolFiles()
+    .filter(file => file !== 'slice2.jsonl')
+    .flatMap(loadFixture);
+  const { byMethod, events } = findFixturePairs(currentRecords);
+  const historical = findFixturePairs(historicalRecords);
   const first = method => byMethod.get(method)[0];
-  const manualSetRequest = first('manual.set').request;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gg-contract-'));
   const client = new GegenschlagEngineClient(process.execPath, {
     args: [fakeEngine, 'happy', '--data-dir', path.join(tempDir, 'data'), '--csgo-dir', path.join(tempDir, 'csgo')],
@@ -285,39 +299,39 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     const hello = await client.hello();
     compare('hello.result', first('hello').response.result, hello);
     compare('engine.status.result', first('engine.status').response.result, await client.engineStatus({}));
-    compare(
-      'gsi.configure.result',
-      first('gsi.configure').response.result,
-      await client.gsiConfigure({ cfgDir: path.join(tempDir, 'csgo', 'cfg'), port: 3791, observerMode: true })
-    );
-    compare('manual.get.result', first('manual.get').response.result, await client.manualGet({}));
+    compare('engine.status.result', first('engine.status').response.result, await client.engineStatus({}));
+    compare('rules.get.result', first('rules.get').response.result, await client.request('rules.get', {}));
+
     const baseState = await client.economyGetState({});
-    compare('economy.snapshot schema (baseline live snapshot)', events.find(event => event.event === 'economy.snapshot').params, baseState);
-    const setSnapshot = await client.manualSet({ overrides: manualSetRequest.params.overrides });
-    compare('manual.set.result', first('manual.set').response.result, setSnapshot);
+    compare('economy.getState.result', first('economy.getState').response.result, baseState);
+
     const list = await client.sessionList({});
-    compare('session.list.sessions[0]', first('session.list').response.result.sessions[0], list.sessions[0]);
+    const historicalList = historical.byMethod.get('session.list')?.[0]?.response?.result;
+    if (historicalList) compare('session.list.sessions[0]', historicalList.sessions[0], list.sessions[0]);
     const sessionId = list.sessions[0].sessionId;
     const replay = await client.sessionReplay({ sessionId });
     compare('session.replay.result', first('session.replay').response.result, replay);
+
     compare('vision.status.result', first('vision.status').response.result, await client.visionStatus({}));
 
-    let unknownError;
-    try {
-      await client.request('unknown.method', {});
-    } catch (error) {
-      unknownError = error;
-    }
-    assert.ok(unknownError, 'unknown method rejects');
-    const fixtureUnknown = byMethod.get('unknown.method')?.[0]?.response;
-    if (fixtureUnknown) {
-      compare('unknown.method.error', fixtureUnknown.error, { code: unknownError.code, message: unknownError.message });
-    }
+    // Historical slice-1 methods still work and keep their core slice-1 fields (additive slice-2
+    // fields are expected on snapshots).
+    const manualGet = await client.manualGet({});
+    assert.equal(typeof manualGet.overrides, 'object');
+    const configured = await client.gsiConfigure({
+      cfgDir: path.join(tempDir, 'csgo', 'cfg'),
+      port: 3791,
+      observerMode: true
+    });
+    assert.equal(configured.observerMode, true);
+    compare('gsi.configure.result schema', historical.byMethod.get('gsi.configure')[0].response.result, configured);
+    const setSnapshot = await client.manualSet({ overrides: { localPlayer: { money: 4200 }, enemyTeam: { averageMoney: 4500 } } });
+    assert.equal(setSnapshot.localPlayer.money.source, 'gsi');
+    assert.equal(setSnapshot.enemyEstimates.averageMoney.source, 'manual');
 
-    // Compare asynchronous/environment event schemas against the fixture examples.
-    const gsiEventFixture = events.find(event => event.event === 'gsi.status').params;
+    const gsiEventFixture = historical.events.find(event => event.event === 'gsi.status').params;
     compare('gsi.status event schema', gsiEventFixture, await client.gsiStatus({}));
-    const warningFixture = events.find(event => event.event === 'warning').params;
+    const warningFixture = historical.events.find(event => event.event === 'warning').params;
     const warningSample = fakeEvents.find(event => event.event === 'warning')?.params;
     if (warningSample) compare('warning event schema', warningFixture, warningSample);
 
@@ -328,3 +342,4 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+

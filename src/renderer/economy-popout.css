@@ -158,6 +158,11 @@ select {
 .pop-kv-label {
   color: var(--muted);
   font-size: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
 }
 .pop-kv-value {
   font-weight: 700;
@@ -168,15 +173,22 @@ select {
   color: var(--warn);
   font-weight: 600;
 }
+.pop-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 .pop-badge {
   display: inline-block;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 5px;
   border: 1px solid var(--line);
   color: var(--muted);
-  margin-left: 4px;
   vertical-align: middle;
 }
 .pop-badge.src-gsi {
@@ -293,4 +305,22 @@ select {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Slice 2 compact polish */
+.pop-feed {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 5px;
+  padding: 1px 5px;
+  margin: 2px 0;
+}
+.pop-rec {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text);
+  text-transform: capitalize;
 }

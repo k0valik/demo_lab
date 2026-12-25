@@ -34,6 +34,10 @@ const EconomyLive = (() => {
       popoutState: null,
       config: { port: '', observerMode: false },
       configTouched: false,
+      replay: null,
+      replayLoading: false,
+      replayError: '',
+      replaySessionId: '',
       lastUpdatedAt: 0,
       lastActivateAt: 0
     };
@@ -412,6 +416,86 @@ const EconomyLive = (() => {
       });
   }
 
+  function uninstallGsi() {
+    const st = store();
+    if (st.busy) return;
+    if (typeof api?.economyLiveUninstallGsi !== 'function') {
+      st.error = 'GSI uninstall is not available in this build.';
+      paint();
+      return;
+    }
+    st.busy = 'uninstall';
+    st.error = '';
+    paint();
+    Promise.resolve(api.economyLiveUninstallGsi())
+      .then(result => {
+        if (result && typeof result === 'object') {
+          st.status = { ...st.status, gsi: result };
+          st.notice = result.removed
+            ? 'GSI config removed. Restart CS2 to apply the removal (only gamestate_integration_Gegenschlag.cfg was removed).'
+            : 'No Gegenschlag GSI config was installed.';
+          showToast(st.notice, 'ok');
+        }
+        return Promise.resolve(api?.economyLiveStatus?.()).then(status => {
+          if (status) applyStatus(st, status);
+        });
+      })
+      .catch(error => {
+        st.error = error?.message || String(error);
+        showToast(st.error, 'error');
+      })
+      .finally(() => {
+        st.busy = '';
+        paint();
+      });
+  }
+
+  function openReplay(sessionId) {
+    const st = store();
+    const id = String(sessionId || '').trim();
+    if (!id || st.replayLoading) return;
+    if (typeof api?.economyLiveSessionReplay !== 'function') {
+      st.replayError = 'Session replay is not available in this build.';
+      st.replaySessionId = id;
+      paint();
+      return;
+    }
+    st.replayLoading = true;
+    st.replayError = '';
+    st.replaySessionId = id;
+    paint();
+    Promise.resolve(api.economyLiveSessionReplay({ sessionId: id }))
+      .then(result => {
+        st.replay = Shape?.shapeReplay ? Shape.shapeReplay(result) : result || null;
+      })
+      .catch(error => {
+        st.replay = null;
+        st.replayError = error?.message || String(error);
+      })
+      .finally(() => {
+        st.replayLoading = false;
+        paint();
+      });
+  }
+
+  function closeReplay() {
+    const st = store();
+    st.replay = null;
+    st.replayError = '';
+    st.replaySessionId = '';
+    paint();
+  }
+
+  function openMemberEditor(target, playerKey) {
+    const st = store();
+    const overrides = Shape?.shapeOverrides(st.overrides) || {};
+    const nextTarget = target === 'enemyPlayer' ? 'enemyPlayer' : 'teammate';
+    st.form = Shape?.overridesToDraft(overrides, nextTarget, playerKey) || { ...defaultState().form, target: nextTarget, playerKey };
+    st.form.playerKey = String(playerKey || '');
+    st.formDirty = false;
+    paint();
+  }
+
   function togglePopout() {
     const st = store();
     if (st.busy === 'popout') return;
@@ -452,7 +536,11 @@ const EconomyLive = (() => {
         retryStart,
         refreshLive,
         loadSessions: () => loadSessionsInto(store()).then(() => paint()),
-        displayMap
+        displayMap,
+        uninstallGsi,
+        openReplay,
+        closeReplay,
+        openMemberEditor
       })
     : null;
 
@@ -475,6 +563,10 @@ const EconomyLive = (() => {
     resetManual,
     togglePopout,
     retryStart,
+    uninstallGsi,
+    openReplay,
+    closeReplay,
+    openMemberEditor,
     view,
     render,
     shapeSnapshot: Shape ? Shape.shapeSnapshot : null,

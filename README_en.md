@@ -54,6 +54,7 @@ This fork starts at version `1.0.0`.
 | Feature                 | What you get                                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                      |
+| 📡 **Economy live**     | Top-level Economy tab + always-on-top pop-out: local GSI economy with provenance/confidence, manual overrides, buy/force/drop suggestions, enemy estimates/priors, round ledger/history and session replay (Gegenschlag sidecar) |
 | 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                     |
 | 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                           |
 | 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                                 |

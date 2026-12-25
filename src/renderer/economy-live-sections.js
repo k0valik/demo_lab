@@ -18,7 +18,11 @@ const EconomyLiveSections = (() => {
       retryStart,
       refreshLive,
       loadSessions,
-      displayMap
+      displayMap,
+      uninstallGsi,
+      openReplay,
+      closeReplay,
+      openMemberEditor
     } = ctx;
 
   function badges(info) {
@@ -74,6 +78,8 @@ const EconomyLiveSections = (() => {
     const hello = st.status?.hello || {};
     const ruleset = st.shaped?.rulesetVersion || hello.rulesetVersion || st.status?.engine?.rulesetVersion || '';
     const engineVersion = hello.engineVersion || st.status?.engine?.engineVersion || '';
+    const calibration = st.status?.engine?.calibration?.version || st.shaped?.calibrationVersion || '';
+    const calibrationSource = st.status?.engine?.calibration?.source || st.shaped?.calibrationSource || '';
     return h(
       'div',
       { class: 'page-head econ-head' },
@@ -84,7 +90,8 @@ const EconomyLiveSections = (() => {
         { class: 'econ-head-meta' },
         ruleset ? `Ruleset ${ruleset}` : '',
         ruleset && engineVersion ? ' · ' : '',
-        engineVersion ? `Engine ${engineVersion}` : ''
+        engineVersion ? `Engine ${engineVersion}` : '',
+        calibration ? ` · Calibration ${calibration}${calibrationSource ? ` (${calibrationSource})` : ''}` : ''
       ),
       h('span', { class: 'spacer' }),
       h(
@@ -250,6 +257,23 @@ const EconomyLiveSections = (() => {
       kvRow('Last payload', gsi.lastPayloadAtMs ? `${Shape ? Shape.formatAge(gsi.lastPayloadAtMs) : '—'}` : 'None yet', null),
       kvRow('Payloads received', gsi.payloadCount ?? 0, null),
       kvRow('Local player SteamID', gsi.localPlayerSteamId || 'Unknown', null),
+      kvRow('Observer mode', gsi.observerMode === true ? 'On (spectator profile)' : 'Off', null),
+      kvRow(
+        'Calibration',
+        status.engine?.calibration?.version
+          ? `${status.engine.calibration.version} (${status.engine.calibration.source || 'builtin'})`
+          : '',
+        null
+      ),
+      kvRow(
+        'Session retention',
+        status.engine?.retention
+          ? status.engine.retention.maxSessions === null || status.engine.retention.maxSessions === undefined
+            ? 'Keep all local sessions'
+            : `Max ${status.engine.retention.maxSessions} sessions (oldest ended pruned)`
+          : '',
+        null
+      ),
       gsi.requiresCs2Restart
         ? h(
             'div',
@@ -317,6 +341,18 @@ const EconomyLiveSections = (() => {
             onclick: () => configureGsi({ port: undefined, observerMode: false })
           },
           'Repair with defaults'
+        ),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            disabled: !!st.busy || status.phase !== 'running',
+            title: 'Remove only gamestate_integration_Gegenschlag.cfg (never the DemoLab training GSI config).',
+            onclick: () => uninstallGsi()
+          },
+          st.busy === 'uninstall' ? spinner(14) : null,
+          'Uninstall GSI config'
         )
       ),
       h(
@@ -404,8 +440,79 @@ const EconomyLiveSections = (() => {
         kvRow('Armor', local.armor !== null ? String(local.armor) : '', local.fields.armor),
         kvRow('Helmet', local.helmet === null ? '' : local.helmet ? 'Yes' : 'No', local.fields.helmet),
         kvRow('Defuse kit', local.kit === null ? '' : local.kit ? 'Yes' : 'No', local.fields.kit),
-        kvRow('Alive', local.alive === null ? '' : local.alive ? 'Yes' : 'No', local.fields.alive)
+        kvRow('Alive', local.alive === null ? '' : local.alive ? 'Yes' : 'No', local.fields.alive),
+        local.roundKills !== null && local.roundKills !== undefined
+          ? kvRow('Round kills', String(local.roundKills), null)
+          : null,
+        local.matchStats
+          ? kvRow(
+              'Match K/A/D',
+              `${local.matchStats.kills ?? '—'} / ${local.matchStats.assists ?? '—'} / ${local.matchStats.deaths ?? '—'}`,
+              null
+            )
+          : null
       ),
+      local.loadout
+        ? h(
+            'div',
+            { class: 'econ-loadout' },
+            h('h4', {}, 'Observed loadout vs affordability'),
+            h(
+              'div',
+              { class: 'econ-kv-grid' },
+              local.loadout.actual
+                ? kvRow('Actual loadout tag', local.loadout.actual.tag, local.loadout.actual.tagInfo)
+                : null,
+              local.loadout.actual
+                ? kvRow('Actual primaries / utility', `${local.loadout.actual.primaryCount ?? '—'} / ${local.loadout.actual.utilityCount ?? '—'}`, null)
+                : null,
+              local.loadout.affordability
+                ? kvRow('Affordability tag', local.loadout.affordability.tag, local.loadout.affordability.tagInfo)
+                : null,
+              local.loadout.affordability
+                ? kvRow(
+                    'Remaining full buy',
+                    local.loadout.affordability.remainingFullCost !== null
+                      ? Shape.formatMoney(local.loadout.affordability.remainingFullCost)
+                      : '',
+                    local.loadout.affordability.remainingFullInfo
+                  )
+                : null,
+              local.loadout.affordability
+                ? kvRow(
+                    'Remaining force cost',
+                    local.loadout.affordability.remainingForceCost !== null
+                      ? Shape.formatMoney(local.loadout.affordability.remainingForceCost)
+                      : '',
+                    local.loadout.affordability.remainingForceInfo
+                  )
+                : null,
+              local.loadout.affordability
+                ? kvRow(
+                    'Owned items',
+                    local.loadout.affordability.ownedItems.length ? local.loadout.affordability.ownedItems.join(', ') : '',
+                    null
+                  )
+                : null
+            ),
+            local.loadout.actual?.assumptions?.length
+              ? h(
+                  'div',
+                  { class: 'hint' },
+                  ...local.loadout.actual.assumptions.map(item => h('div', { class: 'econ-assumption' }, `Assumption: ${item}`))
+                )
+              : null,
+            local.loadout.affordability?.assumptions?.length
+              ? h(
+                  'div',
+                  { class: 'hint' },
+                  ...local.loadout.affordability.assumptions.map(item =>
+                    h('div', { class: 'econ-assumption' }, `Assumption: ${item}`)
+                  )
+                )
+              : null
+          )
+        : null,
       local.notes ? h('div', { class: 'econ-notes' }, h('b', {}, 'Notes: '), local.notes) : null,
       shaped.gsi.connected === false
         ? h('div', { class: 'hint' }, 'GSI payload is stale or disconnected — the values above are the last known local state.')
@@ -460,13 +567,40 @@ const EconomyLiveSections = (() => {
             ...team.assumptions.map(item => h('div', { class: 'econ-assumption' }, `Assumption: ${item}`))
           )
         : null,
+      team.actualBuyTag || team.affordabilityBuyTag || team.buyMetrics
+        ? h(
+            'div',
+            { class: 'econ-team-metrics econ-kv-grid' },
+            team.actualBuyTag
+              ? kvRow('Actual loadout tag', team.actualBuyTag, team.fields?.actualBuyTag)
+              : null,
+            team.affordabilityBuyTag
+              ? kvRow('Affordability tag', team.affordabilityBuyTag, team.fields?.affordabilityBuyTag)
+              : null,
+            team.buyMetrics
+              ? kvRow(
+                  'Team buy metrics',
+                  `${team.buyMetrics.knownPlayers ?? '—'} known · actual ${team.buyMetrics.actualTeamTag || '—'} · afford ${team.buyMetrics.affordabilityTeamTag || '—'}`,
+                  null
+                )
+              : null
+          )
+        : null,
+      team.buyMetrics?.assumptions?.length
+        ? h(
+            'div',
+            { class: 'hint' },
+            ...team.buyMetrics.assumptions.map(item => h('div', { class: 'econ-assumption' }, `Assumption: ${item}`))
+          )
+        : null,
       team.notes ? h('div', { class: 'econ-notes' }, h('b', {}, 'Notes: '), team.notes) : null,
       team.members?.length
         ? h(
             'div',
             { class: 'econ-members' },
-            ...team.members.slice(0, 5).map(member =>
-              h(
+            ...team.members.slice(0, 5).map(member => {
+              const key = member.steamid || member.name || member.label || '';
+              return h(
                 'div',
                 { class: 'econ-member' },
                 h('span', {}, member.label),
@@ -477,11 +611,24 @@ const EconomyLiveSections = (() => {
                   ' · ',
                   member.equipmentValue !== null ? Shape.formatMoney(member.equipmentValue) : 'equip unknown',
                   member.buyTag ? ` · ${member.buyTag}` : '',
+                  member.actualBuyTag ? ` · actual ${member.actualBuyTag}` : '',
+                  member.affordabilityBuyTag ? ` · afford ${member.affordabilityBuyTag}` : '',
                   member.notes ? ` · Notes: ${member.notes}` : ''
                 ),
-                badges(member.info)
-              )
-            )
+                badges(member.info),
+                key && typeof openMemberEditor === 'function'
+                  ? h(
+                      'button',
+                      {
+                        class: 'btn sm',
+                        type: 'button',
+                        onclick: () => openMemberEditor(isEnemy ? 'enemyPlayer' : 'teammate', key)
+                      },
+                      'Edit'
+                    )
+                  : null
+              );
+            })
           )
         : null
     );
@@ -557,10 +704,20 @@ const EconomyLiveSections = (() => {
             ...[
               ['local', 'Local player'],
               ['enemy', 'Enemy team estimate'],
-              ['team', 'Teammate / team estimate']
+              ['team', 'Teammate / team estimate'],
+              ['teammate', 'Team member override'],
+              ['enemyPlayer', 'Enemy player override']
             ].map(([value, label]) => h('option', { value, selected: target === value }, label))
           )
         ),
+        target === 'teammate' || target === 'enemyPlayer'
+          ? h(
+              'label',
+              { class: 'econ-field' },
+              h('span', {}, 'Player key (SteamID or label)'),
+              input('playerKey', { placeholder: 'e.g. 76561198000000002 or bob' })
+            )
+          : null,
         h('label', { class: 'econ-field' }, h('span', {}, 'Player / team label'), input('label', { placeholder: 'e.g. Enemy team' })),
         h('label', { class: 'econ-field' }, h('span', {}, 'Side'), choice('side', [['', 'Auto / unknown'], ['T', 'T'], ['CT', 'CT']])),
         h('label', { class: 'econ-field' }, h('span', {}, 'Money ($)'), input('money', { type: 'number', min: '0', step: '50', placeholder: 'e.g. 3200' })),
@@ -578,11 +735,31 @@ const EconomyLiveSections = (() => {
         ),
         h('label', { class: 'econ-field' }, h('span', {}, 'Weapons (comma separated)'), input('weapons', { placeholder: 'ak47, flashbang' })),
         h('label', { class: 'econ-field' }, h('span', {}, 'Armor (0–100)'), input('armor', { type: 'number', min: '0', max: '100', step: '1', placeholder: 'e.g. 100' })),
+        h('label', { class: 'econ-field' }, h('span', {}, 'Health (0–100)'), input('health', { type: 'number', min: '0', max: '100', step: '1', placeholder: 'e.g. 100' })),
         h('label', { class: 'econ-field' }, h('span', {}, 'Helmet'), choice('helmet', [['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']])),
         h('label', { class: 'econ-field' }, h('span', {}, 'Defuse kit'), choice('kit', [['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']])),
         h('label', { class: 'econ-field' }, h('span', {}, 'Alive'), choice('alive', [['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']])),
-        h('label', { class: 'econ-field econ-field-wide' }, h('span', {}, 'Notes / assumptions'), input('notes', { placeholder: 'Why this estimate? e.g. enemy eco after lost pistol' }))
+        h('label', { class: 'econ-field econ-field-wide' }, h('span', {}, 'Notes / assumptions'), input('notes', { placeholder: 'Why this estimate? e.g. enemy eco after lost pistol' })),
+        h(
+          'label',
+          { class: 'econ-field econ-field-wide' },
+          h('span', {}, 'Assumptions (one per line)'),
+          h('input', {
+            type: 'text',
+            value: form.assumptions ?? '',
+            placeholder: 'e.g. enemy saved last round',
+            disabled: !!st.busy,
+            oninput: event => set('assumptions', event.target.value)
+          })
+        )
       ),
+      st.shaped?.conflicts?.length
+        ? h(
+            'div',
+            { class: 'warn-box' },
+            ...st.shaped.conflicts.map((line, index) => h('div', { key: `mconf${index}` }, `Conflict: ${line}`))
+          )
+        : null,
       h(
         'div',
         { class: 'econ-card-actions' },
@@ -604,364 +781,6 @@ const EconomyLiveSections = (() => {
               `Active override targets: ${Shape.shapeOverrides(st.overrides).active.join(', ')}`
             )
           : null
-      )
-    );
-  }
-
-  function projectionsCard(st) {
-    const shaped = st.shaped;
-    const projection = shaped?.projection || null;
-    const ledger = shaped?.ledger || [];
-    if (!projection && !ledger.length) {
-      return h(
-        'section',
-        { class: 'card econ-card econ-projection-card' },
-        h('div', { class: 'econ-card-head' }, h('h3', {}, 'Economy projection & ledger')),
-        h(
-          'div',
-          { class: 'econ-empty' },
-          st.loading
-            ? h('span', {}, spinner(16), ' Loading projection…')
-            : `Waiting for the sidecar projection${shaped?.rulesetVersion ? ` (ruleset ${shaped.rulesetVersion})` : ''}. Basic CS2 rules constants (start $800, loss ladder $1,400–$3,400, win $3,250 / bomb $3,500, cap $16,000) are validated but the live projection appears after a snapshot is available.`
-        )
-      );
-    }
-    const next = projection?.nextRound;
-    const localProj = projection?.local;
-    const branchView = (branch, label) =>
-      branch
-        ? h(
-            'div',
-            { class: 'econ-projection-branch' },
-            h(
-              'div',
-              { class: 'econ-projection-branch-head' },
-              h('b', {}, label),
-              h(
-                'span',
-                {},
-                branch.totalMoney !== null ? `Total ${Shape.formatMoney(branch.totalMoney)}` : 'Total Unknown'
-              ),
-              badges(branch.totalInfo || branch.info)
-            ),
-            ...branch.lines.map(line =>
-              h(
-                'div',
-                { class: 'econ-ledger-line' },
-                h('span', {}, line.label),
-                h(
-                  'b',
-                  {},
-                  line.amount !== null ? Shape.formatMoney(line.amount) : line.text || 'Unknown'
-                ),
-                badges(line.info),
-                ...(line.assumptions || []).map(assumption =>
-                  h('span', { class: 'hint econ-inline-assumption' }, `Assumption: ${assumption}`)
-                )
-              )
-            ),
-            ...branch.assumptions.map(assumption =>
-              h('div', { class: 'econ-assumption' }, `Assumption: ${assumption}`)
-            )
-          )
-        : null;
-    return h(
-      'section',
-      { class: 'card econ-card econ-projection-card' },
-      h(
-        'div',
-        { class: 'econ-card-head' },
-        h('h3', {}, 'Economy projection & ledger'),
-        projection?.rulesetVersion ? h('span', { class: 'econ-head-meta' }, `Ruleset ${projection.rulesetVersion}`) : null
-      ),
-      next
-        ? h(
-            'div',
-            { class: 'econ-kv-grid' },
-            kvRow('Next round', next.round ?? '', null),
-            kvRow('Side', next.side || '', null),
-            kvRow('Loss streak', next.lossStreak ?? '', null),
-            kvRow('Half start', next.isHalfStart === true ? 'Yes' : next.isHalfStart === false ? 'No' : '', null),
-            kvRow('Start money', next.startMoney !== null && next.startMoney !== undefined ? Shape.formatMoney(next.startMoney) : '', next.startInfo),
-            next.ifWin || next.ifLoss ? null : kvRow('Win income', next.winIncome !== null && next.winIncome !== undefined ? Shape.formatMoney(next.winIncome) : '', { source: 'rules', confidence: 'medium', sourceLabel: 'Rules', confidenceLabel: 'Medium' }),
-            next.ifWin || next.ifLoss ? null : kvRow(
-              'Bomb win income',
-              next.bombWinIncome !== null && next.bombWinIncome !== undefined ? Shape.formatMoney(next.bombWinIncome) : '',
-              { source: 'rules', confidence: 'medium', sourceLabel: 'Rules', confidenceLabel: 'Medium' }
-            ),
-            next.ifWin || next.ifLoss ? null : kvRow(
-              'Loss income',
-              next.lossIncome !== null && next.lossIncome !== undefined ? Shape.formatMoney(next.lossIncome) : '',
-              { source: 'rules', confidence: 'medium', sourceLabel: 'Rules', confidenceLabel: 'Medium' }
-            ),
-            kvRow('Money cap', next.cap !== null && next.cap !== undefined ? Shape.formatMoney(next.cap) : '', null)
-          )
-        : null,
-      next?.lossIncomeNote ? h('div', { class: 'hint' }, next.lossIncomeNote) : null,
-      next?.ifWin || next?.ifLoss
-        ? h(
-            'div',
-            { class: 'econ-projection-branches' },
-            branchView(next.ifWin, 'If round won'),
-            branchView(next.ifLoss, 'If round lost'),
-            next.expected?.value !== null && next.expected?.value !== undefined
-              ? h('div', { class: 'econ-projection-branch-head' }, h('b', {}, 'Expected'), h('span', {}, String(next.expected.value)), badges(next.expected.info))
-              : null,
-            ...(next.assumptions || []).map(assumption =>
-              h('div', { class: 'econ-assumption' }, `Assumption: ${assumption}`)
-            )
-          )
-        : null,
-      localProj &&
-      (localProj.purchasingPower !== null ||
-        localProj.savedEquipmentValue !== null ||
-        localProj.nextRoundMoneyIfWin !== null ||
-        localProj.nextRoundMoneyIfLoss !== null ||
-        localProj.buyGuidance)
-        ? h(
-            'div',
-            { class: 'econ-projection-local' },
-            h('h4', {}, 'Local next-round purchasing power'),
-            h(
-              'div',
-              { class: 'econ-kv-grid' },
-              kvRow(
-                'Purchasing power',
-                localProj.purchasingPower !== null ? Shape.formatMoney(localProj.purchasingPower) : '',
-                localProj.info
-              ),
-              kvRow(
-                'Saved equipment',
-                localProj.savedEquipmentValue !== null ? Shape.formatMoney(localProj.savedEquipmentValue) : '',
-                localProj.info
-              ),
-              kvRow(
-                'If win',
-                localProj.nextRoundMoneyIfWin !== null ? Shape.formatMoney(localProj.nextRoundMoneyIfWin) : '',
-                localProj.info
-              ),
-              kvRow(
-                'If loss',
-                localProj.nextRoundMoneyIfLoss !== null ? Shape.formatMoney(localProj.nextRoundMoneyIfLoss) : '',
-                localProj.info
-              ),
-              localProj.buyGuidance
-                ? kvRow('Buy guidance', localProj.buyGuidance, { ...localProj.info, source: localProj.info?.source || 'rules' })
-                : null
-            ),
-            localProj.assumptions.length
-              ? h(
-                  'div',
-                  { class: 'hint' },
-                  ...localProj.assumptions.map(item => h('div', { class: 'econ-assumption' }, `Assumption: ${item}`))
-                )
-              : null
-          )
-        : null,
-      ledger.length
-        ? h(
-            'div',
-            { class: 'econ-ledger' },
-            h('h4', {}, 'Round ledger / income lines'),
-            ...ledger.map(round =>
-              h(
-                'div',
-                { class: 'econ-ledger-round' },
-                h('div', { class: 'econ-ledger-round-head' }, round.round !== null ? `Round ${round.round}` : 'Current round'),
-                ...round.lines.map(line =>
-                  h(
-                    'div',
-                    { class: 'econ-ledger-line' },
-                    h('span', {}, line.label),
-                    h(
-                      'b',
-                      {},
-                      line.amount !== null ? Shape.formatMoney(line.amount) : line.text || 'Unknown'
-                    ),
-                    badges(line.info),
-                    line.notes ? h('span', { class: 'hint' }, line.notes) : null
-                  )
-                )
-              )
-            )
-          )
-        : null
-    );
-  }
-
-  function suggestionsCard(st) {
-    const list = st.shaped?.suggestions || [];
-    return h(
-      'section',
-      { class: 'card econ-card econ-suggestions-card' },
-      h('div', { class: 'econ-card-head' }, h('h3', {}, 'Buy / drop suggestions')),
-      list.length
-        ? h(
-            'div',
-            { class: 'econ-suggestion-list' },
-            ...list.map(item =>
-              h(
-                'div',
-                { class: 'econ-suggestion' },
-                h(
-                  'div',
-                  { class: 'econ-suggestion-head' },
-                  h('b', {}, item.title),
-                  h('span', { class: 'econ-kind' }, item.kind),
-                  item.recommendation
-                    ? h('span', { class: 'econ-recommendation' }, String(item.recommendation).replace(/_/g, ' '))
-                    : null,
-                  badges(item.info)
-                ),
-                item.text ? h('div', {}, item.text) : null,
-                item.assumptions.length
-                  ? h(
-                      'div',
-                      { class: 'hint' },
-                      ...item.assumptions.map(assumption => h('div', { class: 'econ-assumption' }, `Assumption: ${assumption}`))
-                    )
-                  : null
-              )
-            )
-          )
-        : h(
-            'div',
-            { class: 'econ-empty' },
-            'No suggestions yet — the sidecar will propose buy/drop guidance once local live state is available. Estimates are heuristic until calibrated and stay manually overridable.'
-          )
-    );
-  }
-
-  function enemyEstimatesCard(st) {
-    const list = st.shaped?.enemyEstimates || [];
-    const enemy = st.shaped?.enemy;
-    return h(
-      'section',
-      { class: 'card econ-card econ-enemy-card' },
-      h('div', { class: 'econ-card-head' }, h('h3', {}, 'Enemy estimates')),
-      list.length
-        ? h(
-            'div',
-            { class: 'econ-estimate-list' },
-            ...list.map(item => {
-              const empty = item.money === null && item.equipmentValue === null && !item.buyTag && !item.range;
-              return h(
-                'div',
-                { class: 'econ-estimate' },
-                h('div', { class: 'econ-suggestion-head' }, h('b', {}, item.label), badges(item.info)),
-                empty
-                  ? h('div', { class: 'econ-unknown-note' }, 'Unknown — no enemy economy data from live GSI. Use the manual enemy estimate above.')
-                  : h(
-                      'div',
-                      { class: 'econ-kv-grid' },
-                      kvRow(
-                        'Money',
-                        item.money !== null
-                          ? Shape.formatMoney(item.money)
-                          : item.range
-                            ? `${item.range.min !== null ? Shape.formatMoney(item.range.min) : '?'} – ${item.range.max !== null ? Shape.formatMoney(item.range.max) : '?'}`
-                            : '',
-                        item.fields?.money || item.info
-                      ),
-                      kvRow(
-                        'Equipment',
-                        item.equipmentValue !== null ? Shape.formatMoney(item.equipmentValue) : '',
-                        item.fields?.equipmentValue || item.info
-                      ),
-                      kvRow('Buy tag', item.buyTag || '', item.fields?.buyTag || item.info)
-                    ),
-                item.assumptions.length
-                  ? h(
-                      'div',
-                      { class: 'hint' },
-                      ...item.assumptions.map(assumption => h('div', { class: 'econ-assumption' }, `Assumption: ${assumption}`))
-                    )
-                  : null
-              );
-            })
-          )
-        : h(
-            'div',
-            { class: 'econ-empty' },
-            enemy && enemy.knownEconomy
-              ? 'Enemy estimate is available from the team card above.'
-              : 'Enemy economy is unknown — no live player GSI data exists for enemies. Add a manual enemy estimate above; it is shown as Manual/Medium confidence and never mixed silently into GSI facts.'
-          )
-    );
-  }
-
-  function unknownsCard(st) {
-    const shaped = st.shaped;
-    const statusWarnings = Array.isArray(st.status?.warnings) ? st.status.warnings : [];
-    const snapshotWarnings = shaped?.warnings || [];
-    const warnings = Shape ? Shape.normalizeWarningList(statusWarnings, snapshotWarnings) : [];
-    const unknowns = shaped?.unknowns || [];
-    return h(
-      'section',
-      { class: 'card econ-card econ-unknowns-card' },
-      h('div', { class: 'econ-card-head' }, h('h3', {}, 'Unknowns, warnings & assumptions')),
-      h('h4', {}, 'Explicit unknowns'),
-      unknowns.length
-        ? h('ul', { class: 'econ-list' }, ...unknowns.map(item => h('li', {}, item)))
-        : h('div', { class: 'hint' }, 'No explicit unknowns reported by the snapshot.'),
-      h('h4', {}, 'Warnings'),
-      warnings.length
-        ? h('ul', { class: 'econ-list' }, ...warnings.map(item => h('li', {}, item.message)))
-        : h('div', { class: 'hint' }, 'No warnings.'),
-      h('h4', {}, 'Provenance rules'),
-      h(
-        'div',
-        { class: 'hint' },
-        'GSI direct facts > manual > vision > inferred/rules. Missing or estimated values always carry a source and confidence badge; manual overrides are persisted by the sidecar and never written to browser storage.'
-      )
-    );
-  }
-
-  function sessionsCard(st) {
-    if (!st.sessions.length) {
-      return h(
-        'section',
-        { class: 'card econ-card econ-sessions-card' },
-        h('div', { class: 'econ-card-head' }, h('h3', {}, 'Recent sessions')),
-        h('div', { class: 'econ-empty' }, st.sessionsLoading ? 'Loading sessions…' : st.sessionsLoaded ? 'No persisted sessions yet.' : 'Session list not loaded yet.')
-      );
-    }
-    return h(
-      'section',
-      { class: 'card econ-card econ-sessions-card' },
-      h('div', { class: 'econ-card-head' }, h('h3', {}, 'Recent sessions')),
-      h(
-        'div',
-        { class: 'econ-session-list' },
-        ...st.sessions.slice(0, 8).map(session => {
-          const active =
-            session.active === true ||
-            (shaped?.sessionId && session.sessionId === shaped.sessionId) ||
-            (st.status?.sessionId && session.sessionId === st.status.sessionId);
-          return h(
-            'div',
-            { class: `econ-session-row${active ? ' is-active' : ''}` },
-            h('b', {}, session.sessionId || 'session'),
-            h('span', {}, session.mapName || session.map ? displayMap(session.mapName || session.map) : 'Unknown map'),
-            h('span', {}, session.mode || ''),
-            h('span', {}, `Rounds ${session.roundsSeen ?? '—'}`),
-            h('span', {}, `Payloads ${session.payloadCount ?? '—'}`),
-            h(
-              'span',
-              {},
-              session.lastPayloadAtMs
-                ? Shape
-                  ? Shape.formatAge(session.lastPayloadAtMs)
-                  : '—'
-                : session.updatedAtMs
-                  ? Shape
-                    ? Shape.formatAge(session.updatedAtMs)
-                    : '—'
-                  : '—'
-            ),
-            active ? h('span', { class: 'pill ok' }, 'Active') : null
-          );
-        })
       )
     );
   }
@@ -998,11 +817,13 @@ const EconomyLiveSections = (() => {
           h('div', { class: 'econ-team-grid' }, teamCard(friendly || teams[0]), teamCard(enemy || teams[1])),
           manualForm(st)
         ),
-        projectionsCard(st),
-        suggestionsCard(st),
-        enemyEstimatesCard(st),
-        unknownsCard(st),
-        sessionsCard(st)
+        Detail.projectionsCard(st),
+        Detail.roundHistoryCard(st),
+        Detail.replayCard(st),
+        Detail.suggestionsCard(st),
+        Detail.enemyEstimatesCard(st),
+        Detail.unknownsCard(st),
+        Detail.sessionsCard(st)
       ),
       h(
         'div',
@@ -1012,6 +833,18 @@ const EconomyLiveSections = (() => {
       )
     );
   }
+
+    const Detail = EconomyLiveDetail.create({
+      badges,
+      kvRow,
+      statusPill,
+      store,
+      paint,
+      displayMap,
+      openReplay,
+      closeReplay,
+      openMemberEditor
+    });
 
     return {
       badges,
@@ -1024,12 +857,8 @@ const EconomyLiveSections = (() => {
       localCard,
       teamCard,
       manualForm,
-      projectionsCard,
-      suggestionsCard,
-      enemyEstimatesCard,
-      unknownsCard,
-      sessionsCard,
-      view
+      view,
+      detail: Detail
     };
   }
 

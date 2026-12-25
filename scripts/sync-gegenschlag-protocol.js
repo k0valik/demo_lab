@@ -11,6 +11,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const MIRROR_PROTOCOL = path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol');
 const MIRROR_GSI = path.join(root, 'tests', 'fixtures', 'gegenschlag-gsi');
+const MIRROR_PARITY = path.join(root, 'tests', 'fixtures', 'gegenschlag-parity');
 
 function parseArgs(argv) {
   const out = { check: false, engine: null };
@@ -55,6 +56,9 @@ function sourcePlan(engineDir) {
   for (const file of listFiles(path.join(engineDir, 'fixtures', 'gsi'))) {
     plan.set(`gsi/${file}`, path.join(engineDir, 'fixtures', 'gsi', file));
   }
+  for (const file of listFiles(path.join(engineDir, 'fixtures', 'parity'))) {
+    plan.set(`parity/${file}`, path.join(engineDir, 'fixtures', 'parity', file));
+  }
   for (const [name, rel] of [
     ['protocol.md', 'docs/protocol.md'],
     ['rules.md', 'docs/rules.md']
@@ -66,9 +70,9 @@ function sourcePlan(engineDir) {
 }
 
 function mirrorPath(relative) {
-  return relative.startsWith('gsi/')
-    ? path.join(MIRROR_GSI, relative.slice(4))
-    : path.join(MIRROR_PROTOCOL, relative);
+  if (relative.startsWith('gsi/')) return path.join(MIRROR_GSI, relative.slice(4));
+  if (relative.startsWith('parity/')) return path.join(MIRROR_PARITY, relative.slice(7));
+  return path.join(MIRROR_PROTOCOL, relative);
 }
 
 function syncMode(engineDir) {
@@ -85,12 +89,14 @@ function syncMode(engineDir) {
     }
   }
   // Remove stale mirrored protocol/gsi fixture files that no longer exist in the engine repo.
-  const wantedProtocol = new Set([...plan.keys()].filter(key => !key.startsWith('gsi/')));
+  const wantedProtocol = new Set([...plan.keys()].filter(key => !key.startsWith('gsi/') && !key.startsWith('parity/')));
   const wantedGsi = new Set([...plan.keys()].filter(key => key.startsWith('gsi/')).map(key => key.slice(4)));
+  const wantedParity = new Set([...plan.keys()].filter(key => key.startsWith('parity/')).map(key => key.slice(7)));
   const removed = [];
   for (const [dir, wanted, prefix] of [
     [MIRROR_PROTOCOL, wantedProtocol, ''],
-    [MIRROR_GSI, wantedGsi, 'gsi/']
+    [MIRROR_GSI, wantedGsi, 'gsi/'],
+    [MIRROR_PARITY, wantedParity, 'parity/']
   ]) {
     for (const file of listFiles(dir)) {
       if (!wanted.has(file)) {
@@ -138,12 +144,15 @@ function checkMode(engineDir) {
   }
   const mirrorProtocol = new Set(listFiles(MIRROR_PROTOCOL).filter(file => file !== 'SYNC.json'));
   const mirrorGsi = new Set(listFiles(MIRROR_GSI));
+  const mirrorParity = new Set(listFiles(MIRROR_PARITY));
   for (const relative of plan.keys()) {
-    if (!relative.startsWith('gsi/')) mirrorProtocol.delete(relative);
-    else mirrorGsi.delete(relative.slice(4));
+    if (relative.startsWith('gsi/')) mirrorGsi.delete(relative.slice(4));
+    else if (relative.startsWith('parity/')) mirrorParity.delete(relative.slice(7));
+    else mirrorProtocol.delete(relative);
   }
   for (const stale of mirrorProtocol) drift.push(`stale mirror ${stale}`);
   for (const stale of mirrorGsi) drift.push(`stale mirror gsi/${stale}`);
+  for (const stale of mirrorParity) drift.push(`stale mirror parity/${stale}`);
   if (drift.length) {
     console.error(`Gegenschlag fixture mirror drift (${engineDir}):`);
     for (const line of drift) console.error(`  - ${line}`);
@@ -170,4 +179,4 @@ function main() {
 
 if (require.main === module) process.exit(main());
 
-module.exports = { resolveEngineRepo, sourcePlan, mirrorPath, listFiles, MIRROR_PROTOCOL, MIRROR_GSI };
+module.exports = { resolveEngineRepo, sourcePlan, mirrorPath, listFiles, MIRROR_PROTOCOL, MIRROR_GSI, MIRROR_PARITY };

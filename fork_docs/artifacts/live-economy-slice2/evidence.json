@@ -1,0 +1,84 @@
+{
+  "ok": true,
+  "platform": "linux",
+  "electron": "",
+  "fixture": "tests/fixtures/gegenschlag-protocol/slice2.jsonl",
+  "screenshots": {
+    "1100x680": {
+      "dir": "fork_docs/artifacts/live-economy-slice2/1100x680",
+      "manifest": {
+        "timestamp": "1100x680",
+        "binary": "electron (direct .)",
+        "demosDir": "/home/k0valik/projects/demo_lab-live/demos",
+        "steamid": "76561198063336407",
+        "language": "en",
+        "systemLocale": null,
+        "pages": [
+          {
+            "name": "economy",
+            "file": "fork_docs/artifacts/live-economy-slice2/1100x680/economy.png",
+            "bytes": 180890
+          },
+          {
+            "name": "economy-detail",
+            "file": "fork_docs/artifacts/live-economy-slice2/1100x680/economy-detail.png",
+            "bytes": 148041
+          },
+          {
+            "name": "economy-replay",
+            "file": "fork_docs/artifacts/live-economy-slice2/1100x680/economy-replay.png",
+            "bytes": 157882
+          }
+        ],
+        "exitCode": 0,
+        "signal": null,
+        "log": "fork_docs/artifacts/live-economy-slice2/1100x680/run.log"
+      },
+      "log": "fork_docs/artifacts/live-economy-slice2/1100x680/screenshots.log"
+    },
+    "1920x1080": {
+      "dir": "fork_docs/artifacts/live-economy-slice2/1920x1080",
+      "manifest": {
+        "timestamp": "1920x1080",
+        "binary": "electron (direct .)",
+        "demosDir": "/home/k0valik/projects/demo_lab-live/demos",
+        "steamid": "76561198063336407",
+        "language": "en",
+        "systemLocale": null,
+        "pages": [
+          {
+            "name": "economy",
+            "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy.png",
+            "bytes": 339078
+          },
+          {
+            "name": "economy-detail",
+            "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy-detail.png",
+            "bytes": 403788
+          },
+          {
+            "name": "economy-replay",
+            "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy-replay.png",
+            "bytes": 325956
+          }
+        ],
+        "exitCode": 0,
+        "signal": null,
+        "log": "fork_docs/artifacts/live-economy-slice2/1920x1080/run.log"
+      },
+      "log": "fork_docs/artifacts/live-economy-slice2/1920x1080/screenshots.log"
+    }
+  },
+  "popout": {
+    "evidence": "fork_docs/artifacts/live-economy-slice2/popout/popout-evidence.json",
+    "log": "fork_docs/artifacts/live-economy-slice2/popout/popout-smoke.log",
+    "screenshot": "fork_docs/artifacts/live-economy-slice2/popout/popout.png",
+    "alwaysOnTop": true,
+    "boundsPersisted": {
+      "x": 513,
+      "y": 114,
+      "width": 480,
+      "height": 620
+    }
+  }
+}

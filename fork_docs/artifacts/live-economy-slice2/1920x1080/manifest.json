@@ -1,0 +1,28 @@
+{
+  "timestamp": "1920x1080",
+  "binary": "electron (direct .)",
+  "demosDir": "/home/k0valik/projects/demo_lab-live/demos",
+  "steamid": "76561198063336407",
+  "language": "en",
+  "systemLocale": null,
+  "pages": [
+    {
+      "name": "economy",
+      "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy.png",
+      "bytes": 339078
+    },
+    {
+      "name": "economy-detail",
+      "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy-detail.png",
+      "bytes": 403788
+    },
+    {
+      "name": "economy-replay",
+      "file": "fork_docs/artifacts/live-economy-slice2/1920x1080/economy-replay.png",
+      "bytes": 325956
+    }
+  ],
+  "exitCode": 0,
+  "signal": null,
+  "log": "fork_docs/artifacts/live-economy-slice2/1920x1080/run.log"
+}

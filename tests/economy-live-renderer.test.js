@@ -8,10 +8,21 @@ const EconomyShape = require('../src/renderer/economy-shape');
 const root = path.join(__dirname, '..');
 const liveSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live.js'), 'utf8');
 const liveSectionsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-sections.js'), 'utf8');
+const liveDetailSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-detail.js'), 'utf8');
 const popoutSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
 const NOW = 1766000005000;
+
+const slice2Records = fs
+  .readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol', 'slice2.jsonl'), 'utf8')
+  .trim()
+  .split('\n')
+  .map(line => JSON.parse(line));
+const slice2Response = id => slice2Records.find(record => record.dir === 's2c' && record.msg.id === id).msg.result;
+const slice2Snapshot = slice2Response(4);
+const slice2Replay = slice2Response(5);
+const slice2SessionId = slice2Snapshot.sessionId;
 
 function tv(value, source = 'gsi', confidence = 'high', assumptions) {
   const out = { value, source, confidence };
@@ -278,7 +289,7 @@ function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
     setTimeout,
     console
   });
-  vm.runInContext(`${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`, context);
+  vm.runInContext(`${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`, context);
   return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered };
 }
 
@@ -1390,6 +1401,31 @@ test('economy-live popout renderer draws compact live state, pin/close controls 
     snapshot: sampleSnapshot({ localPlayer: { ...sampleSnapshot().localPlayer, money: 9999 } })
   });
   assert.match(treeText({ children: rootEl.children }), /\$9,999/);
+
+  updateListener({
+    type: 'snapshot',
+    status: runningStatus({
+      engine: {
+        rulesetVersion: 'cs2-2025.12',
+        calibration: { version: 'calibration-2025.12', source: 'builtin' },
+        retention: { maxSessions: null }
+      }
+    }),
+    snapshot: slice2Snapshot
+  });
+  const slice2Text = treeText({ children: rootEl.children });
+  for (const expected of [
+    'Actual loadout',
+    'Affordability',
+    'Team force / save guidance',
+    'Prior buy',
+    'Prior money',
+    'Inferred/manual feeds calculations',
+    'calibration-2025.12',
+    'retention all'
+  ]) {
+    assert.ok(slice2Text.includes(expected), `popout slice 2 contains "${expected}"`);
+  }
 });
 
 test('index.html and app.js register the top-level Economy view without touching the match Economy tab', () => {
@@ -1407,3 +1443,243 @@ test('index.html and app.js register the top-level Economy view without touching
   assert.match(appSource, /\['economy', 'Economy'\]/, 'match-tab Economy stays untouched');
   assert.match(appSource, /state\.tab = 'scoreboard'/);
 });
+
+test('EconomyShape shapes Slice 2 loadout, round ledger/players, priors, suggestions inputs and replay frames', () => {
+  const shaped = EconomyShape.shapeSnapshot(slice2Snapshot, { now: NOW });
+  assert.equal(shaped.calibrationVersion, 'calibration-2025.12');
+  assert.equal(shaped.local.loadout.actual.tag, 'full');
+  assert.equal(shaped.local.loadout.actual.primaryCount, 0);
+  assert.equal(shaped.local.loadout.affordability.tag, 'half');
+  assert.equal(shaped.local.loadout.affordability.remainingFullCost, 3700);
+  assert.deepEqual(shaped.local.loadout.affordability.ownedItems, ['Defuse Kit', 'Helmet', 'Kevlar']);
+  assert.equal(shaped.friendly.actualBuyTag, 'full');
+  assert.equal(shaped.friendly.affordabilityBuyTag, 'half');
+  assert.equal(shaped.friendly.buyMetrics.knownPlayers, 1);
+  assert.equal(shaped.friendly.buyMetrics.actualTeamTag, 'full');
+  assert.equal(shaped.friendly.members[0].actualBuyTag, 'full');
+  assert.equal(shaped.friendly.members[0].affordabilityBuyTag, 'half');
+
+  assert.equal(shaped.projection.summary.roundsRecorded, 1);
+  assert.equal(shaped.projection.summary.totalEstimatedIncome, 3500);
+  assert.equal(shaped.projection.local.savedEquipmentValue, 5000);
+  assert.equal(shaped.projection.local.purchasingPower, 8500);
+  assert.equal(shaped.roundHistory.length, 1);
+  const round = shaped.roundHistory[0];
+  assert.equal(round.round, 5);
+  assert.equal(round.reason, 'bomb_defused');
+  assert.equal(round.planted, true);
+  assert.equal(round.defused, true);
+  assert.equal(round.bombState, 'defused');
+  assert.equal(round.players.length, 1);
+  assert.equal(round.players[0].label, 'alice');
+  assert.equal(round.players[0].estimatedIncome, 3500);
+  assert.equal(round.players[0].estimatedNextMoney, 7000);
+  assert.equal(round.players[0].reconciliation.difference, -2100);
+  assert.equal(round.reconciliation.difference, -1850);
+  assert.equal(round.incomeLines[0].label, 'Round win (bomb objective)');
+  assert.equal(round.assumptions.length, 1);
+
+  assert.equal(shaped.suggestions.length, 3);
+  assert.equal(shaped.suggestions[2].id, 'team-force');
+  assert.equal(shaped.suggestions[2].recommendation, 'half_buy');
+  assert.ok(shaped.suggestions[0].inputList.some(item => item.key === 'enemyPriorBuyTag' && item.value === 'force'));
+  assert.equal(shaped.suggestions[1].safetyBuffer, 4000);
+  assert.ok(shaped.suggestions[1].weaponPriority.includes('AWP'));
+
+  const estimate = shaped.enemyEstimates[0];
+  assert.equal(estimate.feedsCalculations, true);
+  assert.ok(estimate.feedsInto.includes('suggestions'));
+  assert.equal(estimate.priors.buyTag, 'force');
+  assert.equal(estimate.priors.averageMoney, 3600);
+  assert.equal(estimate.priors.moneyRange.min, 2400);
+  assert.equal(estimate.priors.moneyRange.max, 4800);
+  assert.equal(estimate.priors.buyProbabilities.length, 4);
+  assert.ok(estimate.priors.buyProbabilities.some(prob => prob.key === 'full' && prob.value === 0.35));
+  assert.equal(estimate.priors.modelVersion, 'calibration-2025.12');
+  assert.equal(shaped.enemy.priors.averageMoney, 3600);
+
+  const replay = EconomyShape.shapeReplay(slice2Replay, { now: NOW });
+  assert.equal(replay.sessionId, slice2SessionId);
+  assert.equal(replay.meta.mapName, 'de_dust2');
+  assert.equal(replay.payloadCount, 12);
+  assert.equal(replay.summary.frames, 12);
+  assert.equal(replay.summary.rounds.roundsObserved, 1);
+  assert.equal(replay.summary.rounds.totalEstimatedIncome, 3500);
+  assert.equal(replay.frames.length, 1);
+  assert.equal(replay.frames[0].seq, 1);
+  assert.equal(replay.frames[0].localSide, 'CT');
+  assert.deepEqual(replay.frames[0].events, ['payload.received', 'round.started']);
+  assert.equal(replay.events.length, 3);
+  assert.equal(replay.events[0].type, 'session.created');
+  assert.equal(replay.events[2].type, 'round.recorded');
+  assert.equal(replay.rounds.length, 1);
+  assert.equal(replay.snapshot.local.money, 3500);
+  assert.equal(replay.snapshot.roundHistory[0].players[0].label, 'alice');
+});
+
+test('EconomyShape manual drafts support teammate/enemyPlayer members, health and assumptions', () => {
+  const teammateDraft = EconomyShape.emptyManualDraft('teammate');
+  Object.assign(teammateDraft, {
+    playerKey: '76561198000000002',
+    label: 'bob',
+    side: 'CT',
+    money: '4100',
+    equipmentValue: '3000',
+    buyTag: 'full',
+    health: '85',
+    helmet: 'yes',
+    alive: 'yes',
+    notes: 'second entry',
+    assumptions: 'assumes rifle\nassumes armor'
+  });
+  const overrides = EconomyShape.draftToOverrides(teammateDraft, { localPlayer: { money: 3000 } });
+  assert.deepEqual(overrides.localPlayer, { money: 3000 });
+  assert.deepEqual(overrides.assumptions, ['assumes rifle', 'assumes armor']);
+  assert.equal(overrides.teammates['76561198000000002'].name, 'bob');
+  assert.equal(overrides.teammates['76561198000000002'].money, 4100);
+  assert.equal(overrides.teammates['76561198000000002'].health, 85);
+  assert.equal(overrides.teammates['76561198000000002'].defuseKit, undefined);
+  const roundtrip = EconomyShape.overridesToDraft(overrides, 'teammate', '76561198000000002');
+  assert.equal(roundtrip.target, 'teammate');
+  assert.equal(roundtrip.playerKey, '76561198000000002');
+  assert.equal(roundtrip.label, 'bob');
+  assert.equal(roundtrip.health, '85');
+  assert.equal(roundtrip.assumptions, 'assumes rifle\nassumes armor');
+
+  const enemyDraft = EconomyShape.emptyManualDraft('enemyPlayer');
+  Object.assign(enemyDraft, { playerKey: 'enemy-1', label: 'enemy-1', money: '4500', buyTag: 'force' });
+  const withEnemy = EconomyShape.draftToOverrides(enemyDraft, overrides);
+  assert.equal(withEnemy.enemyTeam.players['enemy-1'].name, 'enemy-1');
+  assert.equal(withEnemy.enemyTeam.players['enemy-1'].money, 4500);
+  assert.equal(withEnemy.teammates['76561198000000002'].name, 'bob');
+  const enemyRoundtrip = EconomyShape.overridesToDraft(withEnemy, 'enemyPlayer', 'enemy-1');
+  assert.equal(enemyRoundtrip.label, 'enemy-1');
+  assert.equal(enemyRoundtrip.money, '4500');
+});
+
+test('EconomyLive renders and drives Slice 2 depth: loadout, round history, replay, priors, force/drop and uninstall', async () => {
+  const calls = [];
+  const sessions = {
+    sessions: [
+      {
+        sessionId: slice2SessionId,
+        mapName: 'de_dust2',
+        mode: 'competitive',
+        createdAtMs: NOW - 60000,
+        updatedAtMs: NOW,
+        lastPayloadAtMs: NOW,
+        payloadCount: 12,
+        roundsSeen: 5,
+        endedAtMs: null
+      }
+    ]
+  };
+  let uninstalled = false;
+  const api = {
+    economyLiveSessionReplay: async input => {
+      calls.push(['replay', input]);
+      return slice2Replay;
+    },
+    economyLiveUninstallGsi: async () => {
+      calls.push(['uninstall']);
+      uninstalled = true;
+      return { ...runningStatus().gsi, cfgInstalled: false, cfgMatchesCurrent: false, requiresCs2Restart: true, removed: true };
+    },
+    economyLiveStatus: async () => statusWithSlice2(uninstalled),
+    economyLiveSessionList: async () => sessions,
+    economyLivePopoutState: async () => ({ open: false, alwaysOnTop: true, bounds: null })
+  };
+  const status = statusWithSlice2();
+  const { live, state } = loadLiveApi({ api });
+  live.handleUpdate({ type: 'snapshot', status, snapshot: slice2Snapshot });
+  state.economyLive.sessions = sessions.sessions;
+  state.economyLive.sessionsLoaded = true;
+  const view = live.view();
+  const text = treeText(view);
+  for (const expected of [
+    'Observed loadout vs affordability',
+    'Actual loadout tag',
+    'Affordability tag',
+    'Remaining full buy',
+    'Round history & player ledger',
+    '1 rounds · 1W/0L',
+    'Round 5',
+    'bomb defused',
+    'Reconciliation diff',
+    'Buy / drop suggestions',
+    'Team force / save guidance',
+    'Team drop guidance',
+    'Inputs used',
+    'Enemy estimates',
+    'Calibrated prior (inferred)',
+    'Inferred/manual feeds calculations',
+    'Buy probabilities',
+    'Session retention',
+    'Keep all local sessions',
+    'Calibration',
+    'calibration-2025.12 (builtin)',
+    'Uninstall GSI config',
+    'Team member override',
+    'Enemy player override',
+    'Health (0–100)',
+    'Assumptions (one per line)',
+    'Recent sessions',
+    'Replay'
+  ]) {
+    assert.ok(text.includes(expected), `slice2 page contains "${expected}"`);
+  }
+
+  live.openReplay(slice2SessionId);
+  await flushAsync();
+  assert.deepEqual(plain(calls.find(call => call[0] === 'replay')[1]), { sessionId: slice2SessionId });
+  const replayText = treeText(live.view());
+  for (const expected of ['Session replay', 'Payload frames (1)', 'Derived events (3)', 'session.created', 'round.recorded']) {
+    assert.ok(replayText.includes(expected), `replay view contains "${expected}"`);
+  }
+
+  live.openMemberEditor('teammate', '76561198000000002');
+  assert.equal(state.economyLive.form.target, 'teammate');
+  assert.equal(state.economyLive.form.playerKey, '76561198000000002');
+  assert.match(treeText(live.view()), /Player key \(SteamID or label\)/);
+
+  live.uninstallGsi();
+  await flushAsync();
+  assert.ok(calls.some(call => call[0] === 'uninstall'));
+  assert.equal(state.economyLive.status.gsi.cfgInstalled, false);
+  assert.match(state.economyLive.notice, /GSI config removed/);
+
+  live.closeReplay();
+  assert.equal(state.economyLive.replay, null);
+});
+
+function statusWithSlice2(uninstalled = false) {
+  return runningStatus({
+    gsi: {
+      ...runningStatus().gsi,
+      ...(uninstalled ? { cfgInstalled: false, cfgMatchesCurrent: false, requiresCs2Restart: true } : {})
+    },
+    engine: {
+      rulesetVersion: 'cs2-2025.12',
+      calibration: { version: 'calibration-2025.12', source: 'builtin', rulesetVersion: 'cs2-2025.12' },
+      retention: { maxSessions: null }
+    },
+    hello: {
+      engine: 'gegenschlag-engine',
+      engineVersion: '0.1.0',
+      protocol: 0,
+      rulesetVersion: 'cs2-2025.12',
+      features: [
+        'gsi',
+        'sessions',
+        'economy-ledger',
+        'suggestions',
+        'manual-overrides',
+        'vision-stub',
+        'rules-parity',
+        'replay-frames',
+        'enemy-priors',
+        'calibration'
+      ]
+    }
+  });
+}

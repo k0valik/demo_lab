@@ -93,6 +93,20 @@ const PAGE_DEFS = [
     timeout: 30000,
     wait: 1800
   },
+  {
+    name: 'economy-detail',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-history-card')?.scrollIntoView({ block: 'start' }), 500)",
+    waitFor: 'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-history-card")',
+    timeout: 30000,
+    wait: 1800
+  },
+  {
+    name: 'economy-replay',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-replay-card')?.scrollIntoView({ block: 'start' }), 700)",
+    waitFor: 'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-replay-card")',
+    timeout: 30000,
+    wait: 1800
+  },
   { name: 'settings', eval: "showView('settings')", wait: 1000 },
   { name: 'themes', eval: "showView('themes')", wait: 1500 },
   {
@@ -164,6 +178,9 @@ const DEFAULT_PAGE_NAMES = [
 if (hasFlag('--help') || hasFlag('-h')) {
   console.log(`Usage: pnpm run screenshots -- [options]
   --no-build          use existing dist/linux-unpacked instead of rebuilding
+  --direct            run local electron devDependency against this repo instead of dist/linux-unpacked
+  --economy-fixture <jsonl>  inject protocol fixture snapshot/replay into Economy shots (screenshots only)
+  --out <dir>         write screenshots/manifest directly into this folder
   --pages a,b,c       pages to capture (default: ${DEFAULT_PAGE_NAMES.join(', ')}; extras: ${PAGE_DEFS.map(p => p.name)
     .filter(n => !DEFAULT_PAGE_NAMES.includes(n))
     .join(', ')})
@@ -234,6 +251,122 @@ function runBuild(runDir) {
   console.log('Built dist/linux-unpacked');
 }
 
+const economyFixturePath = argValue('--economy-fixture');
+const directMode = hasFlag('--direct');
+const outOverride = argValue('--out');
+
+function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
+  const lines = fs
+    .readFileSync(fixturePath, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line));
+  const s2c = id => lines.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
+  const snapshot = s2c(4);
+  const replay = s2c(5);
+  const sessionList = s2c(11) || {
+    sessions: [
+      {
+        sessionId: snapshot.sessionId,
+        mapName: snapshot.match.map.value,
+        mode: snapshot.match.mode.value,
+        createdAtMs: 1766657000000,
+        updatedAtMs: 1766657699500,
+        lastPayloadAtMs: 1766657699500,
+        payloadCount: snapshot.gsi.payloadCount,
+        roundsSeen: 5,
+        localSteamId: snapshot.localPlayer.steamId.value,
+        side: snapshot.localPlayer.side.value,
+        endedAtMs: null,
+        rulesetVersion: snapshot.rulesetVersion,
+        engineVersion: snapshot.engineVersion
+      }
+    ]
+  };
+  const status = {
+    phase: 'running',
+    running: true,
+    started: true,
+    hello: {
+      engine: 'gegenschlag-engine',
+      engineVersion: snapshot.engineVersion,
+      protocol: snapshot.protocol,
+      rulesetVersion: snapshot.rulesetVersion,
+      features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration']
+    },
+    engine: {
+      engineVersion: snapshot.engineVersion,
+      protocol: snapshot.protocol,
+      rulesetVersion: snapshot.rulesetVersion,
+      calibration: {
+        version: snapshot.calibrationVersion || 'calibration-2025.12',
+        source: snapshot.calibrationSource || 'builtin',
+        rulesetVersion: snapshot.rulesetVersion,
+        priceTableVersion: 'cs2-prices-2025.12'
+      },
+      retention: { maxSessions: null }
+    },
+    gsi: {
+      running: true,
+      port: 3791,
+      boundAddr: '127.0.0.1:3791',
+      cfgPath: '/home/demo/Counter-Strike Global Offensive/game/csgo/cfg/gamestate_integration_Gegenschlag.cfg',
+      cfgInstalled: true,
+      cfgMatchesCurrent: true,
+      requiresCs2Restart: false,
+      observerMode: false,
+      localPlayerSteamId: snapshot.localPlayer.steamId.value,
+      lastPayloadAtMs: snapshot.gsi.lastPayloadAtMs,
+      payloadCount: snapshot.gsi.payloadCount,
+      connected: true,
+      sessionId: snapshot.sessionId,
+      warnings: []
+    },
+    warnings: [],
+    overrides: {},
+    restart: null,
+    snapshotAtMs: snapshot.atMs,
+    sessionId: snapshot.sessionId
+  };
+  return `(() => {
+  const __status = ${JSON.stringify(status)};
+  const __snapshot = ${JSON.stringify(snapshot)};
+  const __sessions = ${JSON.stringify(sessionList)};
+  const __replay = ${JSON.stringify(includeReplay ? replay : null)};
+  state.economyLive = {
+    active: false,
+    started: true,
+    loading: false,
+    busy: '',
+    status: null,
+    snapshot: null,
+    shaped: null,
+    sessions: [],
+    sessionsLoaded: true,
+    sessionsLoading: false,
+    sessionsError: '',
+    overrides: {},
+    form: EconomyShape.emptyManualDraft('local'),
+    error: '',
+    notice: '',
+    lastWarning: null,
+    popoutState: { open: false, alwaysOnTop: true, bounds: null },
+    config: { port: '3791', observerMode: false },
+    configTouched: false,
+    replay: __replay && EconomyShape.shapeReplay ? EconomyShape.shapeReplay(__replay) : null,
+    replayLoading: false,
+    replayError: '',
+    replaySessionId: __replay ? __replay.sessionId : '',
+    lastUpdatedAt: 0,
+    lastActivateAt: Date.now()
+  };
+  showView('economy');
+  EconomyLive.handleUpdate({ type: 'snapshot', status: __status, snapshot: __snapshot });
+  state.economyLive.sessions = __sessions.sessions || [];
+  EconomyLive.handleUpdate({ type: 'state', status: __status, snapshot: __snapshot });
+})();`;
+}
+
 const pagesArg = argValue('--pages');
 const selectedNames = pagesArg
   ? pagesArg
@@ -246,11 +379,21 @@ if (unknown.length) {
   console.error(`Unknown page(s): ${unknown.join(', ')}. Known: ${DEFAULT_PAGE_NAMES.join(', ')}`);
   process.exit(1);
 }
-const pages = selectedNames.map(n => PAGE_DEFS.find(p => p.name === n));
+const pages = selectedNames.map(n => {
+  const def = PAGE_DEFS.find(p => p.name === n);
+  if (!economyFixturePath || !n.startsWith('economy')) return def;
+  const injection = buildEconomyFixtureEval(path.resolve(economyFixturePath), { includeReplay: n === 'economy-replay' });
+  const followUp = (def.eval || '').replace(/^\s*showView\('economy'\);?\s*/, '');
+  return {
+    ...def,
+    eval: `${injection}\n;${followUp}`,
+    waitFor: n === 'economy' ? 'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-history-card")' : def.waitFor
+  };
+});
 
 const screenshotsRoot = path.join(root, 'screenshots');
 const userData = path.join(screenshotsRoot, '.userdata');
-const runDir = uniqueDir(path.join(screenshotsRoot, timestamp()));
+const runDir = outOverride ? path.resolve(outOverride) : uniqueDir(path.join(screenshotsRoot, timestamp()));
 fs.mkdirSync(runDir, { recursive: true });
 
 if (hasFlag('--fresh')) fs.rmSync(userData, { recursive: true, force: true });
@@ -275,11 +418,28 @@ const settings = {
 };
 fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify(settings, null, 2));
 
-if (!hasFlag('--no-build')) runBuild(runDir);
-const binary = path.join(root, 'dist', 'linux-unpacked', 'cs2-demolab');
-if (!fs.existsSync(binary)) {
-  console.error(`Built app not found: ${path.relative(root, binary)}. Run without --no-build or run: pnpm run dist -- --dir`);
-  process.exit(1);
+let binary;
+if (directMode) {
+  const localBinary = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
+  binary = fs.existsSync(localBinary) ? localBinary : null;
+  if (!binary) {
+    try {
+      binary = require('electron');
+    } catch {
+      binary = null;
+    }
+  }
+  if (typeof binary !== 'string' || !fs.existsSync(binary)) {
+    console.error('Direct Electron mode needs the local electron devDependency binary.');
+    process.exit(1);
+  }
+} else {
+  if (!hasFlag('--no-build')) runBuild(runDir);
+  binary = path.join(root, 'dist', 'linux-unpacked', 'cs2-demolab');
+  if (!fs.existsSync(binary)) {
+    console.error(`Built app not found: ${path.relative(root, binary)}. Run without --no-build or run: pnpm run dist -- --dir`);
+    process.exit(1);
+  }
 }
 
 const plan = { out: runDir, shots: pages };
@@ -294,7 +454,9 @@ if (!/^\d+x\d+$/.test(size)) {
   process.exit(1);
 }
 console.log(`Starting built app headless (${size}) → ${path.relative(root, runDir)}`);
-const child = spawn(binary, ['--no-sandbox', '--ozone-platform=headless'], {
+const spawnArgs = [...(directMode ? [root] : []), '--no-sandbox', '--ozone-platform=headless'];
+if (process.env.DEMOLAB_SCREENSHOTS_DISPLAY) spawnArgs.push('--disable-gpu');
+const child = spawn(binary, spawnArgs, {
   cwd: root,
   env: {
     ...process.env,
@@ -331,7 +493,7 @@ child.on('close', (code, signal) => {
   const missing = results.filter(r => !r.bytes);
   const manifest = {
     timestamp: path.basename(runDir),
-    binary: path.relative(root, binary),
+    binary: directMode ? 'electron (direct .)' : path.relative(root, binary),
     demosDir: fs.existsSync(demosDir) ? demosDir : null,
     steamid,
     language: language || 'system',

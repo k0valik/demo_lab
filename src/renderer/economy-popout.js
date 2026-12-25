@@ -231,7 +231,18 @@ const EconomyPopoutUI = (() => {
         kvRow('Armor', local.armor !== null ? String(local.armor) : '', local.fields.armor),
         kvRow('Helmet', local.helmet === null ? '' : local.helmet ? 'Yes' : 'No', local.fields.helmet),
         kvRow('Kit', local.kit === null ? '' : local.kit ? 'Yes' : 'No', local.fields.kit),
-        kvRow('Alive', local.alive === null ? '' : local.alive ? 'Yes' : 'No', local.fields.alive)
+        kvRow('Alive', local.alive === null ? '' : local.alive ? 'Yes' : 'No', local.fields.alive),
+        local.roundKills !== null && local.roundKills !== undefined ? kvRow('Round kills', String(local.roundKills), null) : null,
+        local.loadout?.actual ? kvRow('Actual loadout', local.loadout.actual.tag || '', local.loadout.actual.tagInfo) : null,
+        local.loadout?.affordability
+          ? kvRow(
+              'Affordability',
+              local.loadout.affordability.remainingFullCost !== null
+                ? `${local.loadout.affordability.tag || ''} · full ${Shape.formatMoney(local.loadout.affordability.remainingFullCost)}`
+                : local.loadout.affordability.tag || '',
+              local.loadout.affordability.tagInfo
+            )
+          : null
       ),
       local.notes ? el('div', { class: 'pop-note' }, `Notes: ${local.notes}`) : null
     );
@@ -266,6 +277,27 @@ const EconomyPopoutUI = (() => {
                 kvRow('Buy tag', team.buyTag || '', team.fields.buyTag)
               )
             : el('div', { class: 'pop-note' }, 'Economy unknown from live GSI — add manual estimates in the main Economy tab.'),
+          team.actualBuyTag || team.affordabilityBuyTag
+            ? el(
+                'div',
+                { class: 'pop-kv' },
+                team.actualBuyTag ? kvRow('Actual', team.actualBuyTag, team.fields?.actualBuyTag) : null,
+                team.affordabilityBuyTag ? kvRow('Afford', team.affordabilityBuyTag, team.fields?.affordabilityBuyTag) : null
+              )
+            : null,
+          team.priors
+            ? el(
+                'div',
+                { class: 'pop-kv' },
+                kvRow('Prior buy', team.priors.buyTag || '', team.priors.buyTagInfo),
+                kvRow(
+                  'Prior money',
+                  team.priors.averageMoney !== null ? Shape.formatMoney(team.priors.averageMoney) : '',
+                  team.priors.moneyInfo
+                ),
+                el('span', { class: 'pop-feed' }, `Inferred/manual feeds calculations${team.priors.modelVersion ? ` · ${team.priors.modelVersion}` : ''}`)
+              )
+            : null,
           team.notes ? el('div', { class: 'pop-note' }, `Notes: ${team.notes}`) : null
         )
       )
@@ -281,15 +313,29 @@ const EconomyPopoutUI = (() => {
     if (!projection && !suggestions.length && !enemyEstimates.length) return null;
     const next = projection?.nextRound;
     const local = projection?.local;
+    const summary = projection?.summary;
     const children = [el('h2', {}, 'Economy & estimates')];
+    if (summary)
+      children.push(
+        el(
+          'div',
+          { class: 'pop-kv' },
+          kvRow('Rounds W/L', `${summary.wins ?? '—'}/${summary.losses ?? '—'}`, summary.fields?.wins),
+          kvRow(
+            'Est. income',
+            summary.totalEstimatedIncome !== null ? Shape.formatMoney(summary.totalEstimatedIncome) : '',
+            summary.fields?.totalEstimatedIncome
+          )
+        )
+      );
     if (local)
       children.push(
         el(
           'div',
           { class: 'pop-kv' },
-          kvRow('Purchasing power', local.purchasingPower !== null ? Shape.formatMoney(local.purchasingPower) : '', local.info),
-          kvRow('If win', local.nextRoundMoneyIfWin !== null ? Shape.formatMoney(local.nextRoundMoneyIfWin) : '', local.info),
-          kvRow('If loss', local.nextRoundMoneyIfLoss !== null ? Shape.formatMoney(local.nextRoundMoneyIfLoss) : '', local.info),
+          kvRow('Purchasing power', local.purchasingPower !== null ? Shape.formatMoney(local.purchasingPower) : '', local.fields?.purchasingPower || local.info),
+          kvRow('If win', local.nextRoundMoneyIfWin !== null ? Shape.formatMoney(local.nextRoundMoneyIfWin) : '', local.fields?.nextRoundMoneyIfWin || local.info),
+          kvRow('If loss', local.nextRoundMoneyIfLoss !== null ? Shape.formatMoney(local.nextRoundMoneyIfLoss) : '', local.fields?.nextRoundMoneyIfLoss || local.info),
           kvRow('Buy guidance', local.buyGuidance || '', { ...local.info, source: local.info?.source || 'rules' })
         )
       );
@@ -302,31 +348,63 @@ const EconomyPopoutUI = (() => {
           kvRow('Next loss', next.lossIncome !== null ? Shape.formatMoney(next.lossIncome) : '', { source: 'rules', confidence: 'medium', sourceLabel: 'Rules', confidenceLabel: 'Medium' })
         )
       );
-    for (const item of suggestions.slice(0, 2)) {
+    for (const item of suggestions.slice(0, 3)) {
       children.push(
         el(
           'div',
           { class: 'pop-team' },
-          el('div', { class: 'pop-team-head' }, el('b', {}, item.title), badge(item.info)),
+          el(
+            'div',
+            { class: 'pop-team-head' },
+            el('b', {}, item.title),
+            item.recommendation ? el('span', { class: 'pop-rec' }, String(item.recommendation).replace(/_/g, ' ')) : null,
+            badge(item.recommendationInfo || item.info)
+          ),
           el('div', { class: 'pop-note' }, item.text || '')
         )
       );
     }
     const estimate = enemyEstimates[0];
     if (estimate) {
-      const empty = estimate.money === null && estimate.equipmentValue === null && !estimate.buyTag;
+      const empty = estimate.money === null && estimate.equipmentValue === null && !estimate.buyTag && !estimate.priors;
       children.push(
         el(
           'div',
           { class: 'pop-team' },
-          el('div', { class: 'pop-team-head' }, el('b', {}, estimate.label), badge(estimate.info)),
+          el(
+            'div',
+            { class: 'pop-team-head' },
+            el('b', {}, estimate.label),
+            badge(estimate.info),
+            estimate.feedsCalculations
+              ? el('span', { class: 'pop-feed' }, 'Inferred/manual feeds calculations')
+              : null
+          ),
           empty
             ? el('div', { class: 'pop-note' }, 'Enemy economy unknown.')
             : el(
                 'div',
                 { class: 'pop-kv' },
-                kvRow('Enemy money', estimate.money !== null ? Shape.formatMoney(estimate.money) : '', estimate.info),
-                kvRow('Enemy buy', estimate.buyTag || '', estimate.info)
+                estimate.priors
+                  ? kvRow(
+                      'Prior buy',
+                      estimate.priors.buyTag || '',
+                      estimate.priors.buyTagInfo
+                    )
+                  : null,
+                estimate.priors
+                  ? kvRow(
+                      'Prior money',
+                      estimate.priors.averageMoney !== null ? Shape.formatMoney(estimate.priors.averageMoney) : '',
+                      estimate.priors.moneyInfo
+                    )
+                  : null,
+                estimate.money !== null || !estimate.priors
+                  ? kvRow('Enemy money', estimate.money !== null ? Shape.formatMoney(estimate.money) : '', estimate.info)
+                  : null,
+                estimate.buyTag || !estimate.priors
+                  ? kvRow('Enemy buy', estimate.buyTag || '', estimate.info)
+                  : null
               )
         )
       );
@@ -341,11 +419,21 @@ const EconomyPopoutUI = (() => {
       : [];
     const unknowns = shaped?.unknowns || [];
     const conflicts = shaped?.conflicts || [];
-    if (!warnings.length && !unknowns.length && !conflicts.length) return null;
+    const engineInfo = state.status?.engine || {};
+    const calibration = engineInfo.calibration?.version || shaped?.calibrationVersion || '';
+    const retention = engineInfo.retention || null;
+    if (!warnings.length && !unknowns.length && !conflicts.length && !calibration) return null;
     return el(
       'section',
       { class: 'pop-card' },
       el('h2', {}, 'Unknowns & warnings'),
+      calibration
+        ? el(
+            'div',
+            { class: 'pop-note' },
+            `Ruleset ${shaped?.rulesetVersion || state.status?.hello?.rulesetVersion || '—'} · ${calibration} · retention ${retention?.maxSessions === null || retention?.maxSessions === undefined ? 'all' : retention.maxSessions}`
+          )
+        : null,
       ...conflicts.map(line => el('div', { class: 'pop-warn' }, `Conflict: ${line}`)),
       warnings.length
         ? el('ul', { class: 'pop-list' }, ...warnings.map(w => el('li', {}, w.message)))

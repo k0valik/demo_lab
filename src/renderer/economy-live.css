@@ -492,3 +492,171 @@
 .econ-page .spinner {
   vertical-align: -3px;
 }
+
+/* Slice 2: loadout/affordability, round history, replay frames, suggestions/priors */
+.econ-feed-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+  white-space: nowrap;
+}
+.econ-context-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+}
+.econ-context-chip {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+.econ-loadout,
+.econ-team-metrics,
+.econ-priors {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.econ-priors {
+  border-top-style: dashed;
+}
+.econ-loadout h4 {
+  margin-top: 4px;
+}
+.econ-round-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.econ-round-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--bg-2) 70%, transparent);
+  min-width: 0;
+}
+.econ-round-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.econ-round-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.econ-round-metrics {
+  margin: 4px 0 6px;
+}
+.econ-ledger-player {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+.econ-ledger-player-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.econ-player-line,
+.econ-round-line {
+  margin-left: 8px;
+}
+.econ-reconcile-note {
+  margin: 4px 0 6px;
+}
+.econ-replay-section {
+  margin-top: 10px;
+}
+.econ-frame-list,
+.econ-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.econ-frame-row,
+.econ-event-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-2);
+  min-width: 0;
+}
+.econ-frame-row b,
+.econ-event-row b {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.econ-suggestion-parties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.econ-suggestion-meta {
+  margin: 6px 0;
+}
+.econ-inputs {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.econ-input-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+.econ-input-row span:first-child {
+  color: var(--muted);
+  min-width: 130px;
+}
+.econ-session-row.is-selected {
+  outline: 1px solid color-mix(in srgb, var(--ct) 55%, transparent);
+}
+.econ-estimate {
+  min-width: 0;
+}
+.econ-summary-grid {
+  margin-bottom: 8px;
+}
+@media (max-width: 1180px) {
+  .econ-grid {
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  }
+}
