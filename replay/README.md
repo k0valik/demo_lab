@@ -35,12 +35,17 @@ to play at 0.25× through 8×.
 
 ## Build and check
 
-The launcher builds the executable if absent. For a fresh **Windows** build, install Rust stable
+The launcher builds the executable if absent. Linux and Windows builds are checked by CI
+(`.github/workflows/replay.yml`, pinned Rust `1.100.1` from `replay/rust-toolchain.toml`): formatting,
+Clippy, non-ignored unit tests and a release build; ignored tests that need a local demo, installed
+CS2 assets or a GPU stay opt-in (CI needs no CS2 install or GPU). For a fresh **Windows** build, install Rust stable
 with the MSVC toolchain and Visual Studio C++ Build Tools, then run these commands from `replay`:
 
 ```powershell
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --release
-cargo test --locked --release
+cargo test --locked
 $env:DUST_TEST_DEMO = 'D:\Demos\dust2.dem'
 $env:CS2_GAME_DIR = 'D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\csgo'
 $env:DUST_MUTE = '1'
@@ -48,19 +53,26 @@ cargo test --locked --release -- --ignored
 .\target\release\dust-replay.exe --benchmark --window-pos '-1900,380' "$env:DUST_TEST_DEMO"
 ```
 
-For **Linux (Ubuntu)** install Rust stable, the linker and ALSA development headers (the audio
+For **Linux (Ubuntu)** install Rust stable, the linker and the ALSA development headers (the audio
 backend uses cpal/ALSA), then run these commands from `replay`:
 
 ```bash
-sudo apt install -y build-essential pkg-config libasound2-dev
+sudo apt install -y build-essential pkg-config libasound2-dev xvfb
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --release
-cargo test --locked --release
+cargo test --locked
 export DUST_TEST_DEMO=/path/to/dust2.dem
 export CS2_GAME_DIR="$HOME/snap/steam/common/.local/share/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo"
 export DUST_MUTE=1
 cargo test --locked --release -- --ignored
 ./target/release/dust-replay --benchmark "$DUST_TEST_DEMO"
 ```
+
+CI installs `pkg-config`, `libasound2-dev`, `libx11-dev`, `libxkbcommon-dev` and `libwayland-dev`
+on Ubuntu; X11/Wayland are loaded dynamically by `eframe`/`glutin` at runtime. `pnpm run dist` requires
+the release binary (`replay/target/release/dust-replay.exe` on Windows, `dust-replay` on Linux) and
+fails with a clear message if it is missing; the Windows release workflow builds it before packaging.
 
 The viewer builds with both X11 and Wayland (`eframe` features `x11` and `wayland`), so it runs on
 Ubuntu's Wayland desktop and under XWayland/X11. Cross-compiling for Windows needs the MSVC target;

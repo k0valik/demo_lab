@@ -10,10 +10,10 @@ use eframe::egui::{
 use glam::{Mat4, Vec3};
 #[path = "hud.rs"]
 mod hud;
-#[path = "stats.rs"]
-mod stats;
 #[path = "overlay.rs"]
 mod overlay;
+#[path = "stats.rs"]
+mod stats;
 pub use hud::init as init_hud;
 use std::{sync::Arc, time::Instant};
 
@@ -109,10 +109,27 @@ impl Shots {
                 let (name, rest) = e.trim().split_once('=')?;
                 let mut parts = rest.splitn(4, ':');
                 let tick: f32 = parts.next()?.trim().parse().ok()?;
-                let n: Vec<f32> = parts.next()?.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                let n: Vec<f32> = parts
+                    .next()?
+                    .split(',')
+                    .filter_map(|x| x.trim().parse().ok())
+                    .collect();
                 let player = parts.next().map(str::to_owned).filter(|p| !p.is_empty());
                 let from = parts.next().and_then(|f| f.trim().parse().ok());
-                (n.len() == 5).then(|| (name.to_string(), tick, Pose { xyz: [n[0], n[1], n[2]], pitch: n[3], yaw: n[4], ..Pose::default() }, player, from))
+                (n.len() == 5).then(|| {
+                    (
+                        name.to_string(),
+                        tick,
+                        Pose {
+                            xyz: [n[0], n[1], n[2]],
+                            pitch: n[3],
+                            yaw: n[4],
+                            ..Pose::default()
+                        },
+                        player,
+                        from,
+                    )
+                })
             })
             .collect();
         named.reverse();
@@ -122,16 +139,44 @@ impl Shots {
         let _ = std::fs::create_dir_all(&dir);
         let cam = std::env::var("DUST_SHOT_CAM").ok().and_then(|v| {
             let n: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-            (n.len() == 5).then(|| Pose { xyz: [n[0], n[1], n[2]], pitch: n[3], yaw: n[4], ..Pose::default() })
+            (n.len() == 5).then(|| Pose {
+                xyz: [n[0], n[1], n[2]],
+                pitch: n[3],
+                yaw: n[4],
+                ..Pose::default()
+            })
         });
-        let from = std::env::var("DUST_SHOT_FROM").ok().and_then(|f| f.trim().parse().ok());
-        Some(Self { dir, ticks, named, at: None, cam, name: None, from, base: None, player: None })
+        let from = std::env::var("DUST_SHOT_FROM")
+            .ok()
+            .and_then(|f| f.trim().parse().ok());
+        Some(Self {
+            dir,
+            ticks,
+            named,
+            at: None,
+            cam,
+            name: None,
+            from,
+            base: None,
+            player: None,
+        })
     }
 }
 fn save_png(path: &std::path::Path, image: &egui::ColorImage) -> anyhow::Result<()> {
     let [w, h] = image.size;
-    let rgb: Vec<u8> = image.pixels.iter().flat_map(|px| { let [r, g, b, _] = px.to_array(); [r, g, b] }).collect();
-    let mut png = png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(path)?), w as u32, h as u32);
+    let rgb: Vec<u8> = image
+        .pixels
+        .iter()
+        .flat_map(|px| {
+            let [r, g, b, _] = px.to_array();
+            [r, g, b]
+        })
+        .collect();
+    let mut png = png::Encoder::new(
+        std::io::BufWriter::new(std::fs::File::create(path)?),
+        w as u32,
+        h as u32,
+    );
     png.set_color(png::ColorType::Rgb);
     png.set_depth(png::BitDepth::Eight);
     png.write_header()?.write_image_data(&rgb)?;
@@ -176,7 +221,10 @@ impl Viewer {
             player,
             free: None,
             last: Instant::now(),
-            cap: match std::env::var("DUST_FPS_CAP").ok().and_then(|v| v.parse::<f32>().ok()) {
+            cap: match std::env::var("DUST_FPS_CAP")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+            {
                 Some(c) => (c > 0.).then_some(c),
                 None => (bench || std::env::var_os("DUST_SHOTS").is_some()).then_some(60.),
             },
@@ -195,7 +243,7 @@ impl Viewer {
     pub fn prepare_scene(&mut self, renderer: &Renderer) {
         self.scorches = crate::grenades::Scorch::collect(&self.d, &renderer.surfaces);
         self.clouds = crate::smoke::prepare(&self.d, &renderer.surfaces);
-        self.impacts = crate::impacts::collect(&self.d,&renderer.surfaces);
+        self.impacts = crate::impacts::collect(&self.d, &renderer.surfaces);
         self.corpses = renderer.models.corpses(&self.d, &renderer.surfaces);
         self.cues = crate::sound::cues(&self.d, &renderer.surfaces);
         renderer.models.animation_cues(&self.d, &mut self.cues);
@@ -211,8 +259,16 @@ impl Viewer {
         }
         if let Some(i) = player.and_then(|who| {
             let id = who.parse::<u64>().ok();
-            self.d.tracks.iter().position(|p| Some(p.id) == id)
-                .or_else(|| self.d.tracks.iter().position(|p| p.name.eq_ignore_ascii_case(who)))
+            self.d
+                .tracks
+                .iter()
+                .position(|p| Some(p.id) == id)
+                .or_else(|| {
+                    self.d
+                        .tracks
+                        .iter()
+                        .position(|p| p.name.eq_ignore_ascii_case(who))
+                })
         }) {
             self.player = i;
             self.free = None;
@@ -232,7 +288,12 @@ impl Viewer {
         if last.tick < self.d.rounds[self.d.round_at(t)].start {
             return None;
         }
-        let kill = self.d.kills.iter().rev().find(|k| k.victim == track.id && k.tick > last.tick && k.tick as f32 <= t);
+        let kill = self
+            .d
+            .kills
+            .iter()
+            .rev()
+            .find(|k| k.victim == track.id && k.tick > last.tick && k.tick as f32 <= t);
         Some(kill.map_or(last.tick + 1, |k| k.tick))
     }
     /// Who CS2's spectator shows at `t` when it started on track `i`: a dead player's death cam
@@ -242,14 +303,22 @@ impl Viewer {
     fn observed(&self, mut i: usize, t: f32) -> usize {
         let n = self.d.tracks.len();
         for _ in 0..n {
-            let Some(died) = self.death_tick(i, t) else { return i };
+            let Some(died) = self.death_tick(i, t) else {
+                return i;
+            };
             let at = died as f32 + DEATH_HOLD * self.d.hz;
             if t < at {
                 return i;
             }
             let id = self.d.tracks[i].id;
             let alive = |j: usize| self.d.tracks[j].at(at).is_some_and(|p| p.hp > 0);
-            let killer = self.d.kills.iter().rev().find(|k| k.victim == id && k.tick == died).map(|k| k.killer);
+            let killer = self
+                .d
+                .kills
+                .iter()
+                .rev()
+                .find(|k| k.victim == id && k.tick == died)
+                .map(|k| k.killer);
             let next = killer
                 .filter(|&k| k != id && k != 0)
                 .and_then(|k| self.d.tracks.iter().position(|p| p.id == k))
@@ -396,7 +465,9 @@ impl Viewer {
         p.scoped = false;
         p.punch = None;
         p.fov = 90.;
-        let (pelvis, limbs) = renderer.models.corpse_origin(&self.d, self.t, self.player, &self.corpses)
+        let (pelvis, limbs) = renderer
+            .models
+            .corpse_origin(&self.d, self.t, self.player, &self.corpses)
             .unwrap_or((p.pos() + Vec3::Z * 8., vec![]));
         let origin = pelvis + Vec3::Z * DEAD_VIEW_HEIGHT;
         let back = -p.forward();
@@ -431,7 +502,10 @@ impl Viewer {
             return 0.;
         }
         let id = self.d.tracks[self.player].id;
-        let lo = self.d.hurts.partition_point(|h| (h.0 as f32) < self.t - secs * self.d.hz);
+        let lo = self
+            .d
+            .hurts
+            .partition_point(|h| (h.0 as f32) < self.t - secs * self.d.hz);
         self.d.hurts[lo..]
             .iter()
             .take_while(|h| h.0 as f32 <= self.t)
@@ -452,7 +526,10 @@ impl Viewer {
         }
         let id = self.d.tracks[self.player].id;
         let hz = self.d.hz;
-        let lo = self.d.shots.partition_point(|s| (s.0 as f32) < self.t - hz * 0.4);
+        let lo = self
+            .d
+            .shots
+            .partition_point(|s| (s.0 as f32) < self.t - hz * 0.4);
         let kick: f32 = self.d.shots[lo..]
             .iter()
             .take_while(|s| s.0 as f32 <= self.t)
@@ -548,12 +625,16 @@ impl Viewer {
             });
         });
         egui::TopBottomPanel::bottom("transport")
-            .frame(egui::Frame::none().fill(Color::from_rgb(14, 16, 19)).inner_margin(egui::Margin::symmetric(0., 4.)))
+            .frame(
+                egui::Frame::none()
+                    .fill(Color::from_rgb(14, 16, 19))
+                    .inner_margin(egui::Margin::symmetric(0., 4.)),
+            )
             .show(ctx, |ui| {
-            ui.add_space(6.);
-            self.timeline(ui);
-            ui.add_space(7.);
-        });
+                ui.add_space(6.);
+                self.timeline(ui);
+                ui.add_space(7.);
+            });
         open
     }
     /// CS2 demo-playback panel: whole-match scrub bar with round dividers, winner marks and
@@ -562,32 +643,59 @@ impl Viewer {
         let d = &self.d;
         let (first, last) = (d.rounds[0].start as f32, d.end());
         let span = (last - first).max(1.);
-        let (rect, res) = ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::click_and_drag());
+        let (rect, res) =
+            ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::click_and_drag());
         let bar = rect.shrink2(vec2(10., 11.));
         let x = |t: f32| bar.left() + bar.width() * ((t - first) / span).clamp(0., 1.);
         let paint = ui.painter().clone();
         paint.rect_filled(bar, 1., Color::from_rgb(58, 62, 68));
-        paint.rect_filled(Rect::from_min_max(bar.min, pos2(x(self.t), bar.bottom())), 1., Color::from_rgb(214, 214, 214));
+        paint.rect_filled(
+            Rect::from_min_max(bar.min, pos2(x(self.t), bar.bottom())),
+            1.,
+            Color::from_rgb(214, 214, 214),
+        );
         let ri = d.round_at(self.t);
         for (i, r) in d.rounds.iter().enumerate() {
             let x0 = x(r.start as f32);
             if i > 0 {
-                paint.line_segment([pos2(x0, bar.top() - 4.), pos2(x0, bar.bottom() + 4.)], Stroke::new(1_f32, Color::from_black_alpha(200)));
+                paint.line_segment(
+                    [pos2(x0, bar.top() - 4.), pos2(x0, bar.bottom() + 4.)],
+                    Stroke::new(1_f32, Color::from_black_alpha(200)),
+                );
             }
             let x1 = x(r.end as f32);
             let win = if r.ct { hud::CT_TEXT } else { hud::T_TEXT };
             paint.circle_filled(pos2(x1, bar.top() - 5.), 2.5, win);
             if i == ri {
                 let next = d.rounds.get(i + 1).map_or(last, |n| n.start as f32);
-                paint.rect_stroke(Rect::from_min_max(pos2(x0, bar.top() - 2.), pos2(x(next), bar.bottom() + 2.)), 1., Stroke::new(1_f32, Color::from_white_alpha(90)));
+                paint.rect_stroke(
+                    Rect::from_min_max(pos2(x0, bar.top() - 2.), pos2(x(next), bar.bottom() + 2.)),
+                    1.,
+                    Stroke::new(1_f32, Color::from_white_alpha(90)),
+                );
             }
         }
         let mut hovered = None;
         for k in &d.kills {
             let kx = x(k.tick as f32);
-            paint.line_segment([pos2(kx, bar.bottom() + 1.), pos2(kx, bar.bottom() + 6.)], Stroke::new(1_f32, Color::from_rgb(220, 70, 60)));
-            if res.hover_pos().is_some_and(|p| (p.x - kx).abs() < 2.5 && p.y > bar.center().y) {
-                hovered = Some((k.tick, k.killer, format!("{}   ›   {}   ·   {}", d.name(k.killer), d.name(k.victim), k.item)));
+            paint.line_segment(
+                [pos2(kx, bar.bottom() + 1.), pos2(kx, bar.bottom() + 6.)],
+                Stroke::new(1_f32, Color::from_rgb(220, 70, 60)),
+            );
+            if res
+                .hover_pos()
+                .is_some_and(|p| (p.x - kx).abs() < 2.5 && p.y > bar.center().y)
+            {
+                hovered = Some((
+                    k.tick,
+                    k.killer,
+                    format!(
+                        "{}   ›   {}   ·   {}",
+                        d.name(k.killer),
+                        d.name(k.victim),
+                        k.item
+                    ),
+                ));
             }
         }
         let hz = d.hz;
@@ -609,7 +717,13 @@ impl Viewer {
         let live = self.d.rounds[ri].live as f32;
         let status = {
             let (d, r) = (&self.d, &self.d.rounds[ri]);
-            format!("Round {}   {}   Tick {} / {}", r.num, clock((self.t - r.start as f32) / d.hz), self.t as i32, d.end() as i32)
+            format!(
+                "Round {}   {}   Tick {} / {}",
+                r.num,
+                clock((self.t - r.start as f32) / d.hz),
+                self.t as i32,
+                d.end() as i32
+            )
         };
         const SHORTCUTS: &str = "Space   Play / pause
 ← →   Seek 5 s   ·   Shift for one tick
@@ -620,7 +734,11 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
         ui.horizontal(|ui| {
             ui.add_space(6.);
             ui.spacing_mut().item_spacing.x = 2.;
-            let glyph = |ui: &mut egui::Ui, s: &str, tip: &str| ui.add_sized([34., 26.], egui::Button::new(RichText::new(s).size(15.))).on_hover_text(tip).clicked();
+            let glyph = |ui: &mut egui::Ui, s: &str, tip: &str| {
+                ui.add_sized([34., 26.], egui::Button::new(RichText::new(s).size(15.)))
+                    .on_hover_text(tip)
+                    .clicked()
+            };
             if glyph(ui, "⏮", "Previous round   ·   ↓") {
                 let i = ri.saturating_sub(if self.t - live < self.d.hz * 2. { 1 } else { 0 });
                 self.t = self.d.rounds[i].live as f32;
@@ -628,7 +746,11 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
             if glyph(ui, "⏪", "Back 5 s   ·   ←") {
                 self.t -= self.d.hz * 5.;
             }
-            if glyph(ui, if self.playing { "⏸" } else { "▶" }, "Play / pause   ·   Space") {
+            if glyph(
+                ui,
+                if self.playing { "⏸" } else { "▶" },
+                "Play / pause   ·   Space",
+            ) {
                 self.toggle_play()
             }
             if glyph(ui, "⏩", "Forward 5 s   ·   →") {
@@ -642,7 +764,13 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
             ui.add_space(12.);
             for sp in [0.25, 0.5, 1., 2., 4., 8.] {
                 let label = RichText::new(format!("{sp}x")).size(13.);
-                if ui.add_sized([40., 26.], egui::Button::new(label).selected(self.speed == sp)).clicked() {
+                if ui
+                    .add_sized(
+                        [40., 26.],
+                        egui::Button::new(label).selected(self.speed == sp),
+                    )
+                    .clicked()
+                {
                     self.speed = sp
                 }
             }
@@ -650,7 +778,8 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
             ui.label(RichText::new(status).monospace().color(MUTED));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.);
-                ui.label(RichText::new("Shortcuts ?").color(MUTED)).on_hover_text(SHORTCUTS);
+                ui.label(RichText::new("Shortcuts ?").color(MUTED))
+                    .on_hover_text(SHORTCUTS);
             });
         });
     }
@@ -667,7 +796,10 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
         }
         hud::setup(ctx, &mut self.hud_ready, &mut self.textures);
         // Debug: DUST_CAPTURE_UI=<dir> saves whole-window screenshots (HUD included) in benchmark mode.
-        if let (Some(dir), Some(n)) = (std::env::var_os("DUST_CAPTURE_UI"), self.bench.as_ref().map(Vec::len)) {
+        if let (Some(dir), Some(n)) = (
+            std::env::var_os("DUST_CAPTURE_UI"),
+            self.bench.as_ref().map(Vec::len),
+        ) {
             if n % 90 == 60 {
                 ctx.send_viewport_cmd(ViewportCommand::Screenshot);
             }
@@ -680,7 +812,10 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                         for px in &image.pixels {
                             out.extend(px.to_array());
                         }
-                        let _ = std::fs::write(std::path::Path::new(&dir).join(format!("ui{n}.rgba")), out);
+                        let _ = std::fs::write(
+                            std::path::Path::new(&dir).join(format!("ui{n}.rgba")),
+                            out,
+                        );
                     }
                 }
             });
@@ -732,26 +867,45 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                     .iter()
                     .position(|p| p.id == event.killer)
                     .unwrap_or(0);
-                let victim = std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "victim" || v == "hit");
+                let victim =
+                    std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "victim" || v == "hit");
                 if victim {
                     // Look at the body after the kill.
-                    self.t = event.tick as f32 + if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "hit") {
-                        (i % 90) as f32 * self.d.hz / 600.
-                    } else { (i % 90) as f32 * self.d.hz / 45. };
+                    self.t = event.tick as f32
+                        + if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "hit") {
+                            (i % 90) as f32 * self.d.hz / 600.
+                        } else {
+                            (i % 90) as f32 * self.d.hz / 45.
+                        };
                 }
                 let subject = if victim {
-                    self.d.tracks.iter().find(|p| p.id == event.victim).and_then(|p| p.at(event.tick as f32 - 1.))
+                    self.d
+                        .tracks
+                        .iter()
+                        .find(|p| p.id == event.victim)
+                        .and_then(|p| p.at(event.tick as f32 - 1.))
                 } else {
                     self.d.tracks[self.player].at(self.t)
                 };
                 if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "smoke")
-                    && let Some((tick,center)) = self.d.detonations.iter().filter_map(|&(at,p,k)| {
-                        if k != 2 { return None }
-                        self.d.effects.iter().filter(|e| e.smoke && e.start <= at && at < e.end)
-                            .map(|e| Vec3::from(e.pos) + Vec3::Z * 78.)
-                            .find(|&c| Vec3::from(p).distance(c) < 185.)
-                            .map(|c| (at,c))
-                    }).cycle().nth(i / 270)
+                    && let Some((tick, center)) = self
+                        .d
+                        .detonations
+                        .iter()
+                        .filter_map(|&(at, p, k)| {
+                            if k != 2 {
+                                return None;
+                            }
+                            self.d
+                                .effects
+                                .iter()
+                                .filter(|e| e.smoke && e.start <= at && at < e.end)
+                                .map(|e| Vec3::from(e.pos) + Vec3::Z * 78.)
+                                .find(|&c| Vec3::from(p).distance(c) < 185.)
+                                .map(|c| (at, c))
+                        })
+                        .cycle()
+                        .nth(i / 270)
                 {
                     // Same camera before, during and after a nearby blast.
                     let phase = [-0.75, -0.22, 1.36][(i / 90) % 3];
@@ -760,36 +914,65 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                         // Prefer an unobstructed angle, including in the tunnels.
                         let mut best = 0.;
                         for n in 0..12 {
-                            let mut camera = Pose { yaw: n as f32 * 30., pitch: 14., ..Pose::default() };
+                            let mut camera = Pose {
+                                yaw: n as f32 * 30.,
+                                pitch: 14.,
+                                ..Pose::default()
+                            };
                             let dir = -camera.forward();
-                            let distance = renderer.surfaces.cast(center,dir,380.)
+                            let distance = renderer
+                                .surfaces
+                                .cast(center, dir, 380.)
                                 .map_or(380., |hit| hit.pos.distance(center));
                             if distance > best {
-                                camera.xyz = (center + dir * (distance-12.).max(1.)).into();
+                                camera.xyz = (center + dir * (distance - 12.).max(1.)).into();
                                 self.free = Some(camera);
                                 best = distance;
                             }
-                            if best >= 380. { break }
+                            if best >= 380. {
+                                break;
+                            }
                         }
                     }
-                } else if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v=="burst") && !self.d.detonations.is_empty() {
-                    let (tick,pos,kind) = self.d.detonations[(i/90*7)%self.d.detonations.len()];
-                    self.t=tick as f32+(i%90) as f32*self.d.hz/if kind==1 {780.}else{420.};
-                    self.free=Some(Pose { xyz:(Vec3::from(pos)+Vec3::new(-245.,-106.,82.)).into(),
-                        yaw:24.,pitch:14.,..Pose::default() });
+                } else if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "burst")
+                    && !self.d.detonations.is_empty()
+                {
+                    let (tick, pos, kind) =
+                        self.d.detonations[(i / 90 * 7) % self.d.detonations.len()];
+                    self.t = tick as f32
+                        + (i % 90) as f32 * self.d.hz / if kind == 1 { 780. } else { 420. };
+                    self.free = Some(Pose {
+                        xyz: (Vec3::from(pos) + Vec3::new(-245., -106., 82.)).into(),
+                        yaw: 24.,
+                        pitch: 14.,
+                        ..Pose::default()
+                    });
                 } else if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "fire")
-                    && let Some(e) = self.d.effects.iter().filter(|e| !e.smoke).cycle().nth(i / 90)
+                    && let Some(e) = self
+                        .d
+                        .effects
+                        .iter()
+                        .filter(|e| !e.smoke)
+                        .cycle()
+                        .nth(i / 90)
                 {
                     self.t = e.start as f32 + (i % 90) as f32 * self.d.hz / 45.;
                     self.free = Some(Pose {
                         xyz: (Vec3::from(e.pos) + Vec3::new(-235., -104., 99.)).into(),
-                        yaw: 24., pitch: 16., ..Pose::default()
+                        yaw: 24.,
+                        pitch: 16.,
+                        ..Pose::default()
                     });
-                } else if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "nade") && !self.d.flights.is_empty() {
+                } else if std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "nade")
+                    && !self.d.flights.is_empty()
+                {
                     // Follow a grenade: pick a throw, step through its flight.
                     let f = &self.d.flights;
                     let s = &f[((i / 90) * 7919) % f.len()];
-                    let path: Vec<_> = f.iter().filter(|p| p.3 == s.3 && (p.0 - s.0).abs() < 64 * 6).collect();
+                    let path: Vec<_> = f
+                        .iter()
+                        .filter(|p| p.3 == s.3 && (p.0 - s.0).abs() < 64 * 6)
+                        .collect();
                     let k = path[(i % 90 * path.len() / 90).min(path.len() - 1)];
                     self.t = k.0 as f32;
                     if std::env::var_os("DUST_BENCH_LANDED").is_some() {
@@ -797,12 +980,25 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                         let end = path.last().unwrap();
                         self.t = end.0 as f32 + (i % 90) as f32 * self.d.hz / 45.;
                     }
-                    if let Some(mut c) = self.d.tracks[0].at(self.d.tracks[0].poses[0].tick as f32) {
-                        let at = if std::env::var_os("DUST_BENCH_LANDED").is_some() { path.last().unwrap().1 } else { k.1 };
-                        let back = if std::env::var_os("DUST_BENCH_LANDED").is_some() { Vec3::new(-260., -110., 90.) } else { Vec3::new(-45., -20., 2.) };
+                    if let Some(mut c) = self.d.tracks[0].at(self.d.tracks[0].poses[0].tick as f32)
+                    {
+                        let at = if std::env::var_os("DUST_BENCH_LANDED").is_some() {
+                            path.last().unwrap().1
+                        } else {
+                            k.1
+                        };
+                        let back = if std::env::var_os("DUST_BENCH_LANDED").is_some() {
+                            Vec3::new(-260., -110., 90.)
+                        } else {
+                            Vec3::new(-45., -20., 2.)
+                        };
                         c.xyz = (Vec3::from(at) + back - Vec3::Z * c.eye).into();
                         c.yaw = 24.;
-                        c.pitch = if std::env::var_os("DUST_BENCH_LANDED").is_some() { 14. } else { 0. };
+                        c.pitch = if std::env::var_os("DUST_BENCH_LANDED").is_some() {
+                            14.
+                        } else {
+                            0.
+                        };
                         c.scoped = false;
                         self.free = Some(c);
                     }
@@ -812,7 +1008,8 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                     // Debug chase camera: look at the killer's body from behind-right.
                     let (sn, cs) = c.yaw.to_radians().sin_cos();
                     let back = c.pos() - Vec3::new(cs, sn, 0.) * 95. + Vec3::new(sn, -cs, 0.) * 35.;
-                    let top = std::env::var("DUST_BENCH_CHASE").is_ok_and(|v| v == "top" || v == "victim");
+                    let top = std::env::var("DUST_BENCH_CHASE")
+                        .is_ok_and(|v| v == "top" || v == "victim");
                     c.xyz = (back + Vec3::Z * if top { 160. } else { 0. }).into();
                     c.pitch = if top { 50. } else { 14. };
                     c.yaw -= 15.;
@@ -851,16 +1048,39 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
             self.ambience_tick = None;
         }
         if self.playing && self.speed <= 2. {
-            let view = self.free.or_else(|| self.d.tracks.get(self.player).and_then(|p| p.at(self.t)));
+            let view = self
+                .free
+                .or_else(|| self.d.tracks.get(self.player).and_then(|p| p.at(self.t)));
             if let Some(p) = view {
                 let right = p.forward().cross(Vec3::Z).normalize_or_zero();
-                crate::sound::ambience(&self.d, self.ambience_tick, self.t, p.eyes(), right, self.speed);
+                crate::sound::ambience(
+                    &self.d,
+                    self.ambience_tick,
+                    self.t,
+                    p.eyes(),
+                    right,
+                    self.speed,
+                );
                 self.ambience_tick = Some(self.t);
                 if !seek && transport.0 && self.t > before {
-                    let pov = if self.free.is_some() { 0 } else { self.d.tracks[self.player].id };
+                    let pov = if self.free.is_some() {
+                        0
+                    } else {
+                        self.d.tracks[self.player].id
+                    };
                     let first = self.cues.partition_point(|c| c.tick as f32 <= before);
-                    for c in self.cues[first..].iter().take_while(|c| c.tick as f32 <= self.t) {
-                        crate::sound::play(c, p.eyes(), right, pov, self.speed, p.ct == self.d.rounds[self.d.round_at(c.tick as f32)].ct);
+                    for c in self.cues[first..]
+                        .iter()
+                        .take_while(|c| c.tick as f32 <= self.t)
+                    {
+                        crate::sound::play(
+                            c,
+                            p.eyes(),
+                            right,
+                            pov,
+                            self.speed,
+                            p.ct == self.d.rounds[self.d.round_at(c.tick as f32)].ct,
+                        );
                     }
                 }
             }
@@ -885,7 +1105,11 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                     p.yaw -= res.drag_delta().x * 0.2;
                     p.pitch = (p.pitch + res.drag_delta().y * 0.2).clamp(-89., 89.);
                 }
-                let dead = if self.free.is_none() { self.death_cam(renderer) } else { None };
+                let dead = if self.free.is_none() {
+                    self.death_cam(renderer)
+                } else {
+                    None
+                };
                 let Some(p) = self.free.or(dead.map(|d| d.0)).or(poses[self.player]) else {
                     ui.painter().text(
                         rect.center(),
@@ -901,15 +1125,24 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                 let eye = p.eyes();
                 let fov = p.fov.clamp(5., 120.);
                 let vfov = 2. * ((fov.to_radians() * 0.5).tan() * 0.75).atan();
-                let camera = Mat4::from_rotation_z(roll.to_radians()) * Mat4::look_to_rh(eye, forward, Vec3::Z);
+                let camera = Mat4::from_rotation_z(roll.to_radians())
+                    * Mat4::look_to_rh(eye, forward, Vec3::Z);
                 let vp = Mat4::perspective_rh_gl(vfov, rect.aspect_ratio(), 1.5, 11000.) * camera;
                 let mut dynamic = Vec::with_capacity(3);
                 let smokes = crate::smoke::frame(&self.d, &self.clouds, self.t);
-                let mut sprites = actors::sprites(&self.d,self.t);
+                let mut sprites = actors::sprites(&self.d, self.t);
                 let mut lights = vec![];
                 crate::grenades::append(&mut sprites, &mut lights, &self.d, self.t, &self.scorches);
-                crate::impacts::append(&mut sprites,&self.impacts,&self.d,self.t,eye);
-                let draws=renderer.models.draws(&self.d,self.t,&poses,&self.corpses,(self.free.is_none() && dead.is_none()).then_some(self.player),Some(self.player),eye);
+                crate::impacts::append(&mut sprites, &self.impacts, &self.d, self.t, eye);
+                let draws = renderer.models.draws(
+                    &self.d,
+                    self.t,
+                    &poses,
+                    &self.corpses,
+                    (self.free.is_none() && dead.is_none()).then_some(self.player),
+                    Some(self.player),
+                    eye,
+                );
                 // Fill only untouched depth pixels with a horizon gradient.
                 let slope = (vfov * 0.5).tan() * forward.truncate().length();
                 for [x, y] in [[-1., -1.], [3., -1.], [-1., 3.]] {
@@ -931,8 +1164,12 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                         eye,
                         dynamic,
                         draws,
-                        hands: Mat4::perspective_rh_gl(2. * ((68_f32.to_radians() * 0.5).tan() * 0.75).atan(), rect.aspect_ratio(), 0.5, 400.)
-                            * camera,
+                        hands: Mat4::perspective_rh_gl(
+                            2. * ((68_f32.to_radians() * 0.5).tan() * 0.75).atan(),
+                            rect.aspect_ratio(),
+                            0.5,
+                            400.,
+                        ) * camera,
                         hands_model: Mat4::from_translation(eye)
                             * Mat4::from_rotation_z(p.yaw.to_radians())
                             * Mat4::from_rotation_y(p.pitch.to_radians())
@@ -947,10 +1184,17 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                             let r = &self.d.rounds[self.d.round_at(self.t)];
                             crate::render::freeze_grey(r.start as f32, r.live as f32, self.t)
                         },
-                        capture: self.bench.as_ref().filter(|s| s.len() % 90 == 60).and_then(|s| {
-                            let dir = std::env::var_os("DUST_CAPTURE")?;
-                            Some(std::path::Path::new(&dir).join(format!("frame{}.rgba", s.len())))
-                        }),
+                        capture: self
+                            .bench
+                            .as_ref()
+                            .filter(|s| s.len() % 90 == 60)
+                            .and_then(|s| {
+                                let dir = std::env::var_os("DUST_CAPTURE")?;
+                                Some(
+                                    std::path::Path::new(&dir)
+                                        .join(format!("frame{}.rgba", s.len())),
+                                )
+                            }),
                     },
                 );
                 let paint = ui.painter();
@@ -966,11 +1210,17 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                     let surfaces = &renderer.surfaces;
                     let veil = crate::grenades::veil(&self.d, self.t, eye, forward, |p| {
                         let to = p - eye;
-                        surfaces.cast(eye, to.normalize_or_zero(), (to.length() - 8.).max(0.)).is_none()
+                        surfaces
+                            .cast(eye, to.normalize_or_zero(), (to.length() - 8.).max(0.))
+                            .is_none()
                     });
                     if veil > 0.003 {
                         let [r, g, b] = crate::grenades::VEIL_COLOR;
-                        paint.rect_filled(rect, 0., Color::from_rgba_unmultiplied(r, g, b, (veil * 255.) as u8));
+                        paint.rect_filled(
+                            rect,
+                            0.,
+                            Color::from_rgba_unmultiplied(r, g, b, (veil * 255.) as u8),
+                        );
                     }
                 }
                 if self.free.is_none() && dead.is_none() {
@@ -983,9 +1233,9 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                         })
                         .map(|(t, _, s)| {
                             let age = (self.t - *t as f32) / self.d.hz;
-                            let left = ((s-age)/s.clamp(0.01,1.8)).clamp(0.,1.);
-                            let strength = (s/0.75).clamp(0.,1.);
-                            (255.*strength*left*left*(3.-2.*left)) as u8
+                            let left = ((s - age) / s.clamp(0.01, 1.8)).clamp(0., 1.);
+                            let strength = (s / 0.75).clamp(0., 1.);
+                            (255. * strength * left * left * (3. - 2. * left)) as u8
                         })
                         .max()
                         .unwrap_or(0);
@@ -1023,7 +1273,9 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                 if !self.clean {
                     crate::render::spectator_fade(paint, rect);
                     self.hud(ui, rect, &poses);
-                    if ctx.input(|i| i.key_down(Key::Tab)) || std::env::var_os("DUST_SCOREBOARD").is_some() {
+                    if ctx.input(|i| i.key_down(Key::Tab))
+                        || std::env::var_os("DUST_SCOREBOARD").is_some()
+                    {
                         self.scoreboard(ui, rect, &poses)
                     }
                 }
@@ -1038,10 +1290,12 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
     fn shoot(&mut self, ctx: &egui::Context) {
         let Some(s) = &mut self.shots else { return };
         if let Some((tick, _, true)) = s.at {
-            let image = ctx.input(|i| i.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                _ => None,
-            }));
+            let image = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            });
             let Some(image) = image else { return };
             let path = match s.name.take() {
                 Some(n) => s.dir.join(format!("shot_{n}.png")),
@@ -1060,7 +1314,12 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                 s.cam = Some(cam);
                 s.at = Some((tick, 0, false));
                 s.from = from;
-                s.player = player.and_then(|who| self.d.tracks.iter().position(|p| p.name.eq_ignore_ascii_case(&who)));
+                s.player = player.and_then(|who| {
+                    self.d
+                        .tracks
+                        .iter()
+                        .position(|p| p.name.eq_ignore_ascii_case(&who))
+                });
             } else if let Some(tick) = s.ticks.pop() {
                 s.at = Some((tick, 0, false));
             } else {
@@ -1082,7 +1341,13 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
         if std::env::var_os("DUST_SHOT_CINEMA").is_some() {
             self.transport = false;
         }
-        let Some(Shots { at: Some((_, frames, requested)), .. }) = &mut self.shots else { return };
+        let Some(Shots {
+            at: Some((_, frames, requested)),
+            ..
+        }) = &mut self.shots
+        else {
+            return;
+        };
         *frames += 1;
         let ready = self.hud_ready && hud::font_ready();
         if !*requested && ready && *frames > 8 {
@@ -1169,27 +1434,51 @@ mod tests {
         let mut d = fixture().d;
         for tr in &mut d.tracks {
             tr.poses = vec![
-                Pose { tick: 120, hp: 100, ct: tr.id == 2, ..Pose::default() },
-                Pose { tick: 220, hp: 100, ct: tr.id != 2, ..Pose::default() },
+                Pose {
+                    tick: 120,
+                    hp: 100,
+                    ct: tr.id == 2,
+                    ..Pose::default()
+                },
+                Pose {
+                    tick: 220,
+                    hp: 100,
+                    ct: tr.id != 2,
+                    ..Pose::default()
+                },
             ];
         }
         d.hurts = vec![
             (121, 2, 2, 15, false), // self
             (122, 2, 3, 30, false),
-            (122, 2, 1, 200, true), // 55 health left
+            (122, 2, 1, 200, true),  // 55 health left
             (124, 3, 1, 100, false), // teammate
             (221, 2, 1, 140, false), // fresh health after switching sides
         ];
         d.kills.push(crate::demo::Kill {
-            tick: 122, killer: 1, victim: 2, item: String::new(), head: true, assister: 3,
-            flash_assist: false, noscope: false, wallbang: false, smoke: false,
+            tick: 122,
+            killer: 1,
+            victim: 2,
+            item: String::new(),
+            head: true,
+            assister: 3,
+            flash_assist: false,
+            noscope: false,
+            wallbang: false,
+            smoke: false,
         });
         let scores = stats::History::new(&d);
         assert_eq!(scores.at(1, 221).damage, 155);
         assert_eq!(scores.at(1, 121), stats::Score::default());
-        assert_eq!(scores.at(1, 124), stats::Score {
-            kills: 1, headshots: 1, damage: 55, ..Default::default()
-        });
+        assert_eq!(
+            scores.at(1, 124),
+            stats::Score {
+                kills: 1,
+                headshots: 1,
+                damage: 55,
+                ..Default::default()
+            }
+        );
         assert_eq!(scores.at(3, 122).assists, 1);
         assert_eq!(scores.at(3, 122).damage, 30);
         assert_eq!(scores.at(2, 122).deaths, 1);
@@ -1199,14 +1488,24 @@ mod tests {
     #[test]
     fn smoke_wake_and_blast_recover_on_seek() {
         let mut d = fixture().d;
-        d.effects.push(crate::demo::Effect { start: 100, end: 600, pos: [0.; 3], incendiary: false, smoke: true, flames: vec![] });
+        d.effects.push(crate::demo::Effect {
+            start: 100,
+            end: 600,
+            pos: [0.; 3],
+            incendiary: false,
+            smoke: true,
+            flames: vec![],
+        });
         let center = Vec3::Z * 78.;
         d.flights.push((200, center.into(), 2, 1));
         d.detonations.push((250, center.into(), 2));
         let clouds = crate::smoke::prepare(&d, &Default::default());
         let obscured = |tick| {
             let volumes = crate::smoke::frame(&d, &clouds, tick);
-            volumes[0].holes.iter().all(|h| center.distance(Vec3::from_slice(h)) >= h[3])
+            volumes[0]
+                .holes
+                .iter()
+                .all(|h| center.distance(Vec3::from_slice(h)) >= h[3])
         };
         assert!(crate::smoke::frame(&d, &clouds, 132.).is_empty());
         assert!(crate::smoke::frame(&d, &clouds, 600.).is_empty());
@@ -1222,7 +1521,12 @@ mod tests {
     fn smoke_channels_follow_recorded_impacts_and_refill_on_seek() {
         let mut d = fixture().d;
         d.effects.push(crate::demo::Effect {
-            start: 100, end: 600, pos: [0.; 3], smoke: true, incendiary: false, flames: vec![],
+            start: 100,
+            end: 600,
+            pos: [0.; 3],
+            smoke: true,
+            incendiary: false,
+            flames: vec![],
         });
         d.items.push("ak47".into());
         let shooter = &mut d.tracks[0].poses[0];
@@ -1247,15 +1551,33 @@ mod tests {
         let mut d = fixture().d;
         d.rounds[0].end = 990;
         d.rounds.truncate(1);
-        d.bomb = vec![(110, "finish_plant".into(), [1.; 3]), (700, "defuse".into(), [1.; 3])];
+        d.bomb = vec![
+            (110, "finish_plant".into(), [1.; 3]),
+            (700, "defuse".into(), [1.; 3]),
+        ];
         let tr = &mut d.tracks[0];
-        tr.poses = (115..701).map(|tick| Pose {
-            tick, hp: 100, ct: true, kit: true, air_since: -1,
-            defuse_since: match tick { 121..150 => Some(121), 380..700 => Some(380), _ => None },
-            ..Default::default()
-        }).collect();
+        tr.poses = (115..701)
+            .map(|tick| Pose {
+                tick,
+                hp: 100,
+                ct: true,
+                kit: true,
+                air_since: -1,
+                defuse_since: match tick {
+                    121..150 => Some(121),
+                    380..700 => Some(380),
+                    _ => None,
+                },
+                ..Default::default()
+            })
+            .collect();
         let cues = crate::sound::cues(&d, &Default::default());
-        let ticks = |name| cues.iter().filter(|c| c.events[0] == name).map(|c| c.tick).collect::<Vec<_>>();
+        let ticks = |name| {
+            cues.iter()
+                .filter(|c| c.events[0] == name)
+                .map(|c| c.tick)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(ticks("c4.disarmstart"), [121, 380]);
         assert_eq!(ticks("c4.disarmfinish"), [700]);
         let beeps = ticks("C4.PlantSoundB");
@@ -1307,13 +1629,30 @@ mod tests {
         let death = [Some(120), None, Some(160)];
         for (track, died) in v.d.tracks.iter_mut().zip(death) {
             track.poses = (100..200)
-                .map(|tick| Pose { tick, eye: 64., hp: if died.is_some_and(|d| tick >= d) { 0 } else { 100 }, ..Pose::default() })
+                .map(|tick| Pose {
+                    tick,
+                    eye: 64.,
+                    hp: if died.is_some_and(|d| tick >= d) {
+                        0
+                    } else {
+                        100
+                    },
+                    ..Pose::default()
+                })
                 .collect();
         }
         for (tick, killer, victim) in [(120, 3, 1), (160, 2, 3)] {
             v.d.kills.push(crate::demo::Kill {
-                tick, killer, victim, item: String::new(), head: false, assister: 0,
-                flash_assist: false, noscope: false, wallbang: false, smoke: false,
+                tick,
+                killer,
+                victim,
+                item: String::new(),
+                head: false,
+                assister: 0,
+                flash_assist: false,
+                noscope: false,
+                wallbang: false,
+                smoke: false,
             });
         }
         // Hold is DEATH_HOLD * hz = 30.9 ticks after the kill.

@@ -5,33 +5,32 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 ## Constraints
 
 - The app is Electron + native Windows addon (`demoparser2.win32-x64-msvc.node`), `koffi`/Steam GC (retained), HLAE/CS2/ffmpeg and Windows-specific paths (`%APPDATA%`, `tasklist/taskkill`, PowerShell). Linux cannot run the full recording path.
-- Tests are `node:test` files in `tests/`; run with `pnpm test` (182 tests currently).
-- Dependencies are installed with pnpm; the app itself is not built/run in CI yet.
+- Tests are `node:test` files in `tests/`; run with `pnpm test` (487 tests currently: 485 pass + 2 skipped; plus Rust viewer tests in `replay/`, see below).
+- Dependencies are installed with pnpm; the Electron app is not packaged in the push CI yet (Windows NSIS is built in `release.yml`; the Rust viewer is built and validated on Linux + Windows by `replay.yml`).
 
 ## Implemented baseline
 
 - `.github/workflows/ci.yml`: matrix `ubuntu-latest` + `windows-latest`, Node `22.12.0`, `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
 - Actions pinned by commit SHA: `actions/checkout@v7.0.1`, `pnpm/action-setup@v6.1.1`, `actions/setup-node@v7.2.0`.
-- Steps: `pnpm install --frozen-lockfile` (verifies lockfile against the 7-day release-age policy), then `pnpm run check` (oxlint, oxfmt check, 182 `node:test` tests).
-- Installer build is not in CI yet; `pnpm run dist` needs ffmpeg + electron-builder.
-- Separate `audit` job runs `pnpm audit --audit-level high` (currently clean); Dependabot handles update/security PRs.
+- Steps: `pnpm install --frozen-lockfile` (verifies lockfile against the 7-day release-age policy), then `pnpm run check` (oxlint, oxfmt check, `node:test` suite).
+- Installer build is not in push CI; `pnpm run dist` needs the electron-builder toolchain and now requires a built `replay` release binary (see below). `release.yml` builds the Windows installer on tags/dry-run.
+- Separate `audit` job runs `pnpm audit --audit-level high` (currently clean); Dependabot handles update/security PRs (npm, Cargo `/replay`, GitHub Actions).
 - `CodeQL` workflow (JavaScript/TypeScript, public repo) and `Dependency review` workflow (blocks high-severity dependency changes on PRs) are also configured.
 
-## Added public-repo workflows
+## Rust 3D replay viewer CI (`replay/`)
 
-- `CodeQL` (JavaScript/TypeScript, `build-mode: none`, push/PR/weekly).
-- `Dependency review` (PRs, fails on high severity).
-
-## Possible later additions
-
-- `actionlint` / workflow security linting if workflows grow.
-- Rust `replay/` is now active first-party intended work (unfrozen 2026-12-25): add Linux + Windows Cargo CI for fmt/check/test/build (`replay/`); full asset/GPU replay validation can remain opt-in, while compile/test/build checks gate changes.
-- Windows build CI + tagged GitHub Release with GitHub OIDC verified build/attestation once packaging is stabilized (ADR-0018).
+- `.github/workflows/replay.yml` runs on relevant `replay/**`, `src/lib/replay3d.js`, `scripts/replay-shots.js`, `scripts/dist.js`, `tests/replay*.test.js`, `package.json` and workflow changes (push/PR) plus manual `workflow_dispatch`. Matrix: `ubuntu-latest` and `windows-latest`, `fail-fast: false`.
+- Exact Rust toolchain pin `1.100.1` in both `env.RUST_TOOLCHAIN` and `replay/rust-toolchain.toml` (components `rustfmt`, `clippy`), installed explicitly with rustup like `parser.yml`/`recording-engine.yml`; build cached with pinned `Swatinem/rust-cache@e9d7b9f...` (`workspaces: 'replay -> target'`).
+- Linux runner installs system libs: `pkg-config`, `libasound2-dev` (cpal/ALSA compile-time dependency), `libx11-dev`, `libxkbcommon-dev`, `libwayland-dev`. Windows uses the preinstalled MSVC toolchain and builds `dust-replay.exe`. No CS2 install, GPU/display, HLAE or real demo is needed in CI.
+- Steps from `replay/`: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (non-ignored unit tests), `cargo build --locked --release`, binary presence check, and optional release artifact upload (`dust-replay-linux-x64` / `dust-replay-windows-x64`, 7-day retention).
+- GPU/CS2-asset/real-demo tests remain opt-in `#[ignore]` tests (run manually with `DUST_TEST_DEMO`, `CS2_GAME_DIR`, `DUST_MUTE`, `cargo test --locked --release -- --ignored`); headless screenshot comparison (`pnpm run replay:shots`) needs installed CS2 files and Xvfb/hidden desktop and is not part of CI.
+- Release packaging: `.github/workflows/release.yml` builds the Windows viewer (`cargo build --locked --release` in `replay/`, Rust `1.100.1`, cached with the sidecar workspace) and verifies `replay/target/release/dust-replay.exe` before `pnpm run dist`; `scripts/dist.js` fails clearly if the platform viewer binary is missing. `package.json` packages `dust-replay.exe` on Windows and `dust-replay` on Linux under `resources/replay/`.
+- Local Linux validation on 2026-12-25: `cargo test --locked` passed 42 tests (6 ignored) using temporary/extracted `pkg-config` + `libasound2-dev` headers because this laptop lacks the system dev packages; release build, Clippy and Windows compile are delegated to pushed CI. Default Ubuntu CI installs the packages explicitly.
 
 ## Windows build CI and tagged releases (implemented, ADR-0018; `v1.0.0` released)
 
-- `.github/workflows/release.yml` on `v*` tags (and build-only `workflow_dispatch`) on `windows-latest`: verify tag/version, run `pnpm check` + audit, build NSIS installer with exact-pinned `electron-builder`, generate `SHA256SUMS`, publish GitHub Release on `k0valik/demo_lab`.
-- FFmpeg is fetched at build time from its exact pinned FFmpeg-Builds release and SHA-256 verified; HLAE `v2.193.2` archive is staged and bundled; demoparser `.node` hashes are checked against `vendor/demoparser2/SHA256SUMS`; 3D viewer packaging remains open.
+- `.github/workflows/release.yml` on `v*` tags (and build-only `workflow_dispatch`) on `windows-latest`: verify tag/version, run `pnpm check` + audit, build the pinned FragLight sidecar and recording helper, build the first-party Rust 3D viewer (`replay/target/release/dust-replay.exe`, pinned Rust `1.100.1`), build NSIS installer with exact-pinned `electron-builder`, generate `SHA256SUMS`, publish GitHub Release on `k0valik/demo_lab`.
+- FFmpeg and HLAE are runtime-managed from the vetted manifest (`vendor/recording-assets/PIN.json`); they are not bundled/downloaded at build time. The demoparser `.node` hashes are checked against `vendor/demoparser2/SHA256SUMS`; `dust-replay.exe`/`dust-replay` packaging is wired for Windows and Linux.
 - Artifacts are attested with GitHub OIDC build provenance (`id-token: write`, `attestations: write`, `contents: write` scoped to release job) tying them to repo/workflow/commit/tag on GitHub runners; verification uses `gh attestation verify`. The updater requires GitHub's SHA-256 asset digest.
 - No Authenticode requirement for the initial goal (optional/deferred; OIDC provenance does not remove SmartScreen warnings).
 - `scripts/release.js` tags/pushes `v<version>`; no local build/publish. Version `1.0.0` was released as [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0) on 2026-12-22 (after a successful dry run); release asset checksum and `gh attestation verify` passed.
@@ -60,4 +59,4 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 - Windows installer build is planned in GitHub Actions on tagged releases (ADR-0018); exact signing/attestation/artifact details are open (GitHub OIDC provenance is the baseline).
 - How do we validate HLAE/CS2 recording in CI? (Probably not automatable; manual smoke test on Windows host, deferred per ADR-0017.)
 - What Windows Docker image/harness should parse `/demos/` and output inspectable normalized facts? (Needs Windows host/runner with Windows containers enabled.)
-- Do we keep Rust `replay/` and add `cargo check/build` to CI? It stays as an inherited feature; no Cargo CI by default unless we touch it.
+- Real 3D viewer GPU/CS2-asset playback and screenshot comparison remain manual/opt-in (needs installed CS2 and GPU/display/Xvfb with llvmpipe); multi-map adaptation remains open.

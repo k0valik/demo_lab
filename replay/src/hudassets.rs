@@ -38,24 +38,39 @@ pub fn load(dir: PathBuf) {
         if let Ok(pak) = Vpk::open(&src, "pak01_dir.vpk") {
             let image = |path: &str| crate::world::rgba(&pak.read_file(&src, path).ok()?).ok();
             radar = image("panorama/images/overheadmaps/de_dust2_radar_psd.vtex_c");
-            for name in ["hud/radar/icon-on-map", "hud/radar/icon-selected", "hud/radar/icon-direction-indicator", "hud/radar/c4_sml", "hud/healtharmor/icon-shield", "hud/teamcounter/teamcounter_skull"] {
+            for name in [
+                "hud/radar/icon-on-map",
+                "hud/radar/icon-selected",
+                "hud/radar/icon-direction-indicator",
+                "hud/radar/c4_sml",
+                "hud/healtharmor/icon-shield",
+                "hud/teamcounter/teamcounter_skull",
+            ] {
                 if let Some(img) = image(&format!("panorama/images/{name}_png.vtex_c")) {
                     images.insert(name.to_owned(), img);
                 }
             }
             for n in 1..=15 {
-                if let Some((w, h, px)) = image(&format!("panorama/images/avatars/avatar_sub_{n:02}_psd.vtex_c")) {
+                if let Some((w, h, px)) = image(&format!(
+                    "panorama/images/avatars/avatar_sub_{n:02}_psd.vtex_c"
+                )) {
                     portraits.push(egui::ColorImage::from_rgba_unmultiplied([w, h], &px));
                 }
             }
             for e in pak.entries() {
                 let path = e.path();
-                let Some(rest) = path.strip_prefix("panorama/images/") else { continue };
-                if !(rest.starts_with("icons/equipment/") || rest.starts_with("hud/")) || e.ext() != "vsvg_c" {
+                let Some(rest) = path.strip_prefix("panorama/images/") else {
+                    continue;
+                };
+                if !(rest.starts_with("icons/equipment/") || rest.starts_with("hud/"))
+                    || e.ext() != "vsvg_c"
+                {
                     continue;
                 }
                 let Ok(raw) = pak.read(&src, e) else { continue };
-                let (Some(a), Some(b)) = (find(&raw, b"<svg"), rfind(&raw, b"</svg>")) else { continue };
+                let (Some(a), Some(b)) = (find(&raw, b"<svg"), rfind(&raw, b"</svg>")) else {
+                    continue;
+                };
                 let svg: Arc<[u8]> = Arc::from(&raw[a..b + 6]);
                 let key = rest.trim_end_matches(".vsvg_c");
                 if let Some(name) = key.strip_prefix("icons/equipment/") {
@@ -74,7 +89,12 @@ pub fn load(dir: PathBuf) {
                 }
             }
         }
-        let text = |k: &str| files.get(k).map(|b| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
+        let text = |k: &str| {
+            files
+                .get(k)
+                .map(|b| String::from_utf8_lossy(b).into_owned())
+                .unwrap_or_default()
+        };
         let lang = Lang::new(&text("loc"), &text("en"), &text("items"));
         let font = std::fs::read(dir.join("panorama/fonts/notosans-bold.ttf")).ok();
         let windir = std::env::var_os("WINDIR").map_or(PathBuf::from("C:/Windows"), PathBuf::from);
@@ -92,8 +112,21 @@ pub fn load(dir: PathBuf) {
         if let Some(f) = font.clone().and_then(|raw| FontVec::try_from_vec(raw).ok()) {
             faces.push(f);
         }
-        eprintln!("HUD: {} icons, {} portraits, {} strings", icons.len(), portraits.len(), lang.loc.len());
-        let _ = ASSETS.set(Assets { icons, font, radar, images, portraits, lang, faces });
+        eprintln!(
+            "HUD: {} icons, {} portraits, {} strings",
+            icons.len(),
+            portraits.len(),
+            lang.loc.len()
+        );
+        let _ = ASSETS.set(Assets {
+            icons,
+            font,
+            radar,
+            images,
+            portraits,
+            lang,
+            faces,
+        });
     });
 }
 fn find(h: &[u8], n: &[u8]) -> Option<usize> {
@@ -106,12 +139,18 @@ fn rfind(h: &[u8], n: &[u8]) -> Option<usize> {
 /// CS2's language from the Steam app manifest next to the game (steamapps/appmanifest_730.acf).
 fn steam_language(game: &Path) -> String {
     game.ancestors()
-        .find(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("steamapps")))
+        .find(|p| {
+            p.file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case("steamapps"))
+        })
         .and_then(|apps| std::fs::read_to_string(apps.join("appmanifest_730.acf")).ok())
         .and_then(|acf| {
-            let line = acf.lines().find(|l| l.trim_start().starts_with("\"language\""))?;
+            let line = acf
+                .lines()
+                .find(|l| l.trim_start().starts_with("\"language\""))?;
             let value = line.split('"').nth(3)?.trim().to_ascii_lowercase();
-            (!value.is_empty() && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(value)
+            (!value.is_empty() && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+                .then_some(value)
         })
         .unwrap_or_else(|| "english".into())
 }
@@ -151,7 +190,10 @@ fn kv_tokens(s: &str) -> impl Iterator<Item = &str> {
                 Some(&s[start + 1..(i - 1).max(start + 1)])
             }
             _ => {
-                while i < b.len() && !b[i].is_ascii_whitespace() && !matches!(b[i], b'{' | b'}' | b'"') {
+                while i < b.len()
+                    && !b[i].is_ascii_whitespace()
+                    && !matches!(b[i], b'{' | b'}' | b'"')
+                {
                     i += 1;
                 }
                 Some(&s[start..i])
@@ -213,7 +255,10 @@ impl Lang {
         for text in [en, loc] {
             kv_walk(text, |path, k, v| {
                 if path.last() == Some(&"Tokens") {
-                    map.insert(k.to_ascii_lowercase(), v.replace("\\\"", "\"").replace("\\n", " "));
+                    map.insert(
+                        k.to_ascii_lowercase(),
+                        v.replace("\\\"", "\"").replace("\\n", " "),
+                    );
                 }
             });
         }
@@ -254,7 +299,8 @@ impl Lang {
             }
             // Collection lists ("set_nuke_2_uncommon") hold the item's real grade.
             ["items_game", "client_loot_lists", list] if k.starts_with('[') => {
-                if let (Some(kit), Some(grade)) = (k[1..].split(']').next(), list.rsplit('_').next())
+                if let (Some(kit), Some(grade)) =
+                    (k[1..].split(']').next(), list.rsplit('_').next())
                     && list.starts_with("set_")
                 {
                     loot_rarity.entry(kit).or_insert(grade);
@@ -265,12 +311,18 @@ impl Lang {
             }
             _ => {}
         });
-        fn resolve<'a>(prefabs: &HashMap<&'a str, (Option<&'a str>, Option<&'a str>)>, mut prefab: Option<&'a str>, mut name: Option<&'a str>) -> Option<String> {
+        fn resolve<'a>(
+            prefabs: &HashMap<&'a str, (Option<&'a str>, Option<&'a str>)>,
+            mut prefab: Option<&'a str>,
+            mut name: Option<&'a str>,
+        ) -> Option<String> {
             for _ in 0..8 {
                 if name.is_some() {
                     break;
                 }
-                let Some(p) = prefab.and_then(|p| prefabs.get(p)) else { break };
+                let Some(p) = prefab.and_then(|p| prefabs.get(p)) else {
+                    break;
+                };
                 (prefab, name) = (p.0, p.1);
             }
             name.map(|n| n.trim_start_matches('#').to_owned())
@@ -292,16 +344,35 @@ impl Lang {
             .filter_map(|(id, (name, tag))| {
                 // Collection grade when listed, else one above the finish's own rarity.
                 let rarity = name
-                    .and_then(|n| loot_rarity.get(n).and_then(|r| rarity_value.get(r)).copied())
-                    .or_else(|| name.and_then(|n| kit_rarity.get(n)).and_then(|r| rarity_value.get(r)).map(|r| r + 1))
+                    .and_then(|n| {
+                        loot_rarity
+                            .get(n)
+                            .and_then(|r| rarity_value.get(r))
+                            .copied()
+                    })
+                    .or_else(|| {
+                        name.and_then(|n| kit_rarity.get(n))
+                            .and_then(|r| rarity_value.get(r))
+                            .map(|r| r + 1)
+                    })
                     .unwrap_or(2);
-                Some((id.parse().ok()?, ((*tag)?.trim_start_matches('#').to_owned(), rarity.min(7))))
+                Some((
+                    id.parse().ok()?,
+                    ((*tag)?.trim_start_matches('#').to_owned(), rarity.min(7)),
+                ))
             })
             .collect();
-        Lang { loc: map, weapons, by_def, kits }
+        Lang {
+            loc: map,
+            weapons,
+            by_def,
+            kits,
+        }
     }
     pub fn tr(&self, token: &str) -> Option<&str> {
-        self.loc.get(&token.trim_start_matches('#').to_ascii_lowercase()).map(String::as_str)
+        self.loc
+            .get(&token.trim_start_matches('#').to_ascii_lowercase())
+            .map(String::as_str)
     }
     /// Display name of a demo weapon ("usp_silencer", "m4a4", "knife_default_ct").
     pub fn weapon(&self, item: &str, def: Option<u16>) -> String {
@@ -389,9 +460,17 @@ impl Typer {
     }
     /// Width in points of `text` at cap height `cap` (points).
     pub fn width(&self, ctx: &egui::Context, face: Face, cap: f32, text: &str) -> f32 {
-        self.line(ctx, face, cap, text, |l| l.size[0]).unwrap_or(0.) * face.stretch() / ctx.pixels_per_point()
+        self.line(ctx, face, cap, text, |l| l.size[0]).unwrap_or(0.) * face.stretch()
+            / ctx.pixels_per_point()
     }
-    fn line<R>(&self, ctx: &egui::Context, face: Face, cap: f32, text: &str, f: impl FnOnce(&Line) -> R) -> Option<R> {
+    fn line<R>(
+        &self,
+        ctx: &egui::Context,
+        face: Face,
+        cap: f32,
+        text: &str,
+        f: impl FnOnce(&Line) -> R,
+    ) -> Option<R> {
         let ppp = ctx.pixels_per_point();
         let px = (cap * ppp * 8.).round() as u32;
         let key = (text.to_owned(), face, px);
@@ -401,27 +480,50 @@ impl Typer {
             let main = a.faces.get(face.index()).or_else(|| a.faces.last())?;
             let fallback = a.faces.last()?;
             let (image, size, baseline) = rasterize(main, fallback, px as f32 / 8., text)?;
-            let tex = ctx.load_texture(format!("txt:{text}:{px}:{}", face as u8), image, egui::TextureOptions::LINEAR);
-            lines.insert(key.clone(), Line { tex, size, baseline, used: 0 });
+            let tex = ctx.load_texture(
+                format!("txt:{text}:{px}:{}", face as u8),
+                image,
+                egui::TextureOptions::LINEAR,
+            );
+            lines.insert(
+                key.clone(),
+                Line {
+                    tex,
+                    size,
+                    baseline,
+                    used: 0,
+                },
+            );
         }
         let l = lines.get_mut(&key)?;
         l.used = self.frame.get();
         Some(f(l))
     }
     /// Paints `text` so that its cap-height box (baseline to top of capitals) is anchored at `at`.
-    pub fn paint(&self, ui: &egui::Ui, face: Face, cap: f32, text: &str, at: egui::Pos2, align: egui::Align2, color: Color) -> Option<egui::Rect> {
+    pub fn paint(
+        &self,
+        ui: &egui::Ui,
+        face: Face,
+        cap: f32,
+        text: &str,
+        at: egui::Pos2,
+        align: egui::Align2,
+        color: Color,
+    ) -> Option<egui::Rect> {
         if text.is_empty() {
             return None;
         }
         let ctx = ui.ctx();
         let ppp = ctx.pixels_per_point();
-        let (tex, size, baseline) = self.line(ctx, face, cap, text, |l| (l.tex.id(), l.size, l.baseline))?;
+        let (tex, size, baseline) =
+            self.line(ctx, face, cap, text, |l| (l.tex.id(), l.size, l.baseline))?;
         let w = size[0] * face.stretch() / ppp;
         let cap_box = align.anchor_size(at, egui::vec2(w, cap));
         let top = cap_box.bottom() - baseline / ppp;
         let x = cap_box.left();
         let min = egui::pos2((x * ppp).round() / ppp, (top * ppp).round() / ppp);
-        let rect = egui::Rect::from_min_size(min, egui::vec2(size[0] * face.stretch(), size[1]) / ppp);
+        let rect =
+            egui::Rect::from_min_size(min, egui::vec2(size[0] * face.stretch(), size[1]) / ppp);
         let uv = egui::Rect::from_min_max(egui::pos2(0., 0.), egui::pos2(1., 1.));
         ui.painter().image(tex, rect, uv, color);
         Some(cap_box)
@@ -430,7 +532,12 @@ impl Typer {
 
 /// Lays out one line with kerning and returns white RGBA coverage, its pixel size and the
 /// baseline's offset from the top. `cap` is the cap height in pixels.
-fn rasterize(font: &FontVec, fallback: &FontVec, cap: f32, text: &str) -> Option<(egui::ColorImage, [f32; 2], f32)> {
+fn rasterize(
+    font: &FontVec,
+    fallback: &FontVec,
+    cap: f32,
+    text: &str,
+) -> Option<(egui::ColorImage, [f32; 2], f32)> {
     // Cap height as a fraction of the pixel scale, measured on a rasterized 'H'.
     let scale_for = |f: &FontVec| {
         let ratio = f
@@ -451,13 +558,20 @@ fn rasterize(font: &FontVec, fallback: &FontVec, cap: f32, text: &str) -> Option
     for c in text.chars() {
         let id = font.glyph_id(c);
         let primary = id.0 != 0 || c == ' ';
-        let (id, sf) = if primary { (id, &main) } else { (fallback.glyph_id(c), &alt) };
+        let (id, sf) = if primary {
+            (id, &main)
+        } else {
+            (fallback.glyph_id(c), &alt)
+        };
         if let Some((p, same)) = prev
             && same == primary
         {
             x += sf.kern(p, id);
         }
-        glyphs.push((id.with_scale_and_position(sf.scale(), point(x, pad + ascent)), primary));
+        glyphs.push((
+            id.with_scale_and_position(sf.scale(), point(x, pad + ascent)),
+            primary,
+        ));
         x += sf.h_advance(id);
         prev = Some((id, primary));
     }
@@ -465,7 +579,11 @@ fn rasterize(font: &FontVec, fallback: &FontVec, cap: f32, text: &str) -> Option
     let h = (ascent - descent + 2. * pad).ceil().clamp(1., 1024.) as usize;
     let mut cov = vec![0f32; w * h];
     for (g, primary) in glyphs {
-        let outlined = if primary { font.outline_glyph(g) } else { fallback.outline_glyph(g) };
+        let outlined = if primary {
+            font.outline_glyph(g)
+        } else {
+            fallback.outline_glyph(g)
+        };
         let Some(o) = outlined else { continue };
         let b = o.px_bounds();
         o.draw(|gx, gy, c| {
@@ -476,8 +594,14 @@ fn rasterize(font: &FontVec, fallback: &FontVec, cap: f32, text: &str) -> Option
             }
         });
     }
-    let pixels = cov.iter().map(|c| Color::from_white_alpha((c * 255.).round() as u8)).collect();
-    let image = egui::ColorImage { size: [w, h], pixels };
+    let pixels = cov
+        .iter()
+        .map(|c| Color::from_white_alpha((c * 255.).round() as u8))
+        .collect();
+    let image = egui::ColorImage {
+        size: [w, h],
+        pixels,
+    };
     Some((image, [w as f32, h as f32], pad + ascent))
 }
 
@@ -496,7 +620,11 @@ fn demo_lab_avatars_dir() -> Option<PathBuf> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").filter(|v| !v.is_empty()).map(|h| PathBuf::from(h).join(".config")))?;
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .filter(|v| !v.is_empty())
+                .map(|h| PathBuf::from(h).join(".config"))
+        })?;
     Some(config.join("cs2-demolab").join("avatars"))
 }
 
@@ -507,21 +635,45 @@ pub fn request_avatars(ids: Vec<u64>) {
     std::thread::spawn(move || {
         let mut out = HashMap::new();
         let dir = demo_lab_avatars_dir();
-        let index = dir.as_ref().and_then(|d| std::fs::read_to_string(d.join("index.json")).ok()).unwrap_or_default();
+        let index = dir
+            .as_ref()
+            .and_then(|d| std::fs::read_to_string(d.join("index.json")).ok())
+            .unwrap_or_default();
         for id in ids {
-            let Some(at) = index.find(&format!("\"{id}\"")) else { continue };
+            let Some(at) = index.find(&format!("\"{id}\"")) else {
+                continue;
+            };
             let entry = &index[at..];
             let entry = &entry[..entry.find('}').unwrap_or(entry.len())];
             let field = |k: &str| {
                 let i = entry.find(&format!("\"{k}\""))? + k.len() + 2;
-                let rest = entry[i..].trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+                let rest = entry[i..]
+                    .trim_start()
+                    .strip_prefix(':')?
+                    .trim_start()
+                    .strip_prefix('"')?;
                 Some(rest[..rest.find('"')?].to_owned())
             };
             let file = field("pic").or_else(|| field("hash").map(|h| format!("{h}.jpg")));
-            let Some(path) = file.filter(|f| !f.contains(['/', '\\'])).and_then(|f| Some(dir.as_ref()?.join(f))) else { continue };
-            let Ok(img) = std::fs::read(&path).map_err(|_| ()).and_then(|b| image::load_from_memory(&b).map_err(|_| ())) else { continue };
-            let img = img.resize_exact(128, 128, image::imageops::FilterType::Triangle).to_rgba8();
-            out.insert(id, egui::ColorImage::from_rgba_unmultiplied([128, 128], img.as_raw()));
+            let Some(path) = file
+                .filter(|f| !f.contains(['/', '\\']))
+                .and_then(|f| Some(dir.as_ref()?.join(f)))
+            else {
+                continue;
+            };
+            let Ok(img) = std::fs::read(&path)
+                .map_err(|_| ())
+                .and_then(|b| image::load_from_memory(&b).map_err(|_| ()))
+            else {
+                continue;
+            };
+            let img = img
+                .resize_exact(128, 128, image::imageops::FilterType::Triangle)
+                .to_rgba8();
+            out.insert(
+                id,
+                egui::ColorImage::from_rgba_unmultiplied([128, 128], img.as_raw()),
+            );
         }
         eprintln!("HUD: {} Steam avatars from DemoLab's cache", out.len());
         if let Ok(mut g) = AVATARS.lock() {

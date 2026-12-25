@@ -1,0 +1,97 @@
+name: 3D replay
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'replay/**'
+      - 'src/lib/replay3d.js'
+      - 'scripts/replay-shots.js'
+      - 'scripts/dist.js'
+      - 'tests/replay*.test.js'
+      - 'package.json'
+      - '.github/workflows/replay.yml'
+  pull_request:
+    paths:
+      - 'replay/**'
+      - 'src/lib/replay3d.js'
+      - 'scripts/replay-shots.js'
+      - 'scripts/dist.js'
+      - 'tests/replay*.test.js'
+      - 'package.json'
+      - '.github/workflows/replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: replay-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: 1.100.1
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: dust-replay-linux-x64
+            binary: replay/target/release/dust-replay
+          - os: windows-latest
+            artifact: dust-replay-windows-x64
+            binary: replay/target/release/dust-replay.exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libx11-dev libxkbcommon-dev libwayland-dev
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt --component clippy --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: 'replay -> target'
+          cache-on-failure: true
+      - name: Format check
+        shell: bash
+        working-directory: replay
+        run: cargo fmt --check
+      - name: Clippy
+        shell: bash
+        working-directory: replay
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        shell: bash
+        working-directory: replay
+        run: cargo test --locked
+      - name: Build release
+        shell: bash
+        working-directory: replay
+        run: cargo build --locked --release
+      - name: Verify release binary
+        shell: bash
+        run: test -s "${{ matrix.binary }}"
+      - name: Upload release binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 7

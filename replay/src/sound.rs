@@ -29,8 +29,20 @@ pub struct Cue {
 }
 
 enum Cmd {
-    Play { events: Vec<String>, pos: Vec3, eye: Vec3, right: Vec3, own: bool, speed: f32, seed: usize, window: Option<LoopWindow> },
-    Transport { playing: bool, speed: f32 },
+    Play {
+        events: Vec<String>,
+        pos: Vec3,
+        eye: Vec3,
+        right: Vec3,
+        own: bool,
+        speed: f32,
+        seed: usize,
+        window: Option<LoopWindow>,
+    },
+    Transport {
+        playing: bool,
+        speed: f32,
+    },
     Mix(usize),
     Flush(Sender<usize>),
     Stop,
@@ -72,7 +84,8 @@ pub fn mix_benchmark(seconds: f32, flush: bool) {
     if flush {
         let (reply, result) = channel();
         if tx.send(Cmd::Flush(reply)).is_ok()
-            && let Ok(count) = result.recv_timeout(std::time::Duration::from_secs(2)) {
+            && let Ok(count) = result.recv_timeout(std::time::Duration::from_secs(2))
+        {
             eprintln!("Benchmark audio: {count} cues mixed");
         }
     }
@@ -84,18 +97,35 @@ pub fn transport(playing: bool, speed: f32) {
 }
 pub fn play(c: &Cue, eye: Vec3, right: Vec3, pov: u64, speed: f32, won: bool) {
     let own = c.owner == pov && pov != 0;
-    if c.local && !own { return }
+    if c.local && !own {
+        return;
+    }
     if let Some(tx) = AUDIO.get() {
         // A seek must not change the sample selected for the same cue.
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut h = DefaultHasher::new();
-        (c.tick, c.owner, &c.events, c.pos.to_array().map(f32::to_bits)).hash(&mut h);
+        (
+            c.tick,
+            c.owner,
+            &c.events,
+            c.pos.to_array().map(f32::to_bits),
+        )
+            .hash(&mut h);
         let seed = h.finish() as usize;
         let mut events = c.events.clone();
         if events[0] == "Music.WonRound.valve_cs2_01" && !won && pov != 0 {
             events[0] = "Music.LostRound.valve_cs2_01".into();
         }
-        let _ = tx.send(Cmd::Play { events, pos: c.pos, eye, right, own, speed, seed, window: None });
+        let _ = tx.send(Cmd::Play {
+            events,
+            pos: c.pos,
+            eye,
+            right,
+            own,
+            speed,
+            seed,
+            window: None,
+        });
     }
 }
 
@@ -112,7 +142,10 @@ fn fire_window(e: &Effect, prev: Option<f32>, now: f32, hz: f32) -> Option<LoopW
     if e.smoke || now < start || now >= end || prev.is_some_and(|t| t >= start) {
         return None;
     }
-    Some(LoopWindow { age: (now - start) / hz, left: (end - now) / hz })
+    Some(LoopWindow {
+        age: (now - start) / hz,
+        left: (end - now) / hz,
+    })
 }
 
 /// A missing previous tick means the old sinks were cleared, e.g. after a seek.
@@ -124,8 +157,14 @@ pub fn ambience(d: &Demo, prev: Option<f32>, now: f32, eye: Vec3, right: Vec3, s
     for e in &d.effects {
         if let Some(window) = fire_window(e, prev, now, d.hz) {
             let _ = tx.send(Cmd::Play {
-                events: vec!["Inferno.Loop".into()], pos: e.pos.into(), eye, right, own: false,
-                speed, seed: e.start as usize, window: Some(window),
+                events: vec!["Inferno.Loop".into()],
+                pos: e.pos.into(),
+                eye,
+                right,
+                own: false,
+                speed,
+                seed: e.start as usize,
+                window: Some(window),
             });
         }
     }
@@ -152,34 +191,60 @@ impl Clip {
             ),
             _ => (0, frames * ch),
         };
-        Self { samples, channels, rate, cursor, remaining }
+        Self {
+            samples,
+            channels,
+            rate,
+            cursor,
+            remaining,
+        }
     }
 }
 
 impl Iterator for Clip {
     type Item = f32;
     fn next(&mut self) -> Option<f32> {
-        if self.remaining == 0 { return None }
+        if self.remaining == 0 {
+            return None;
+        }
         let sample = self.samples[self.cursor];
         self.cursor += 1;
-        if self.cursor == self.samples.len() { self.cursor = 0; }
+        if self.cursor == self.samples.len() {
+            self.cursor = 0;
+        }
         self.remaining -= 1;
         Some(sample)
     }
 }
 
 impl Source for Clip {
-    fn current_frame_len(&self) -> Option<usize> { None }
-    fn channels(&self) -> u16 { self.channels }
-    fn sample_rate(&self) -> u32 { self.rate }
-    fn total_duration(&self) -> Option<Duration> { None }
+    fn current_frame_len(&self) -> Option<usize> {
+        None
+    }
+    fn channels(&self) -> u16 {
+        self.channels
+    }
+    fn sample_rate(&self) -> u32 {
+        self.rate
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
 }
 
 fn stereo(pos: Vec3, eye: Vec3, right: Vec3, volume: f32, own: bool) -> [f32; 2] {
     let to = pos - eye;
     let dist = to.length();
-    let gain = if own { 0.9 } else { volume.min(1.3) / (1. + (dist / 520.).powf(1.6)) };
-    let pan = if own || dist < 1. { 0. } else { to.normalize().dot(right).clamp(-1., 1.) * 0.8 };
+    let gain = if own {
+        0.9
+    } else {
+        volume.min(1.3) / (1. + (dist / 520.).powf(1.6))
+    };
+    let pan = if own || dist < 1. {
+        0.
+    } else {
+        to.normalize().dot(right).clamp(-1., 1.) * 0.8
+    };
     [1. - pan, 1. + pan].map(|v| v.sqrt() * gain * 0.6)
 }
 
@@ -205,15 +270,28 @@ fn collect(v: &Value) -> Option<Event> {
             volume = x.as_f64().unwrap_or(1.) as f32;
         }
     }
-    let distant = o.iter().filter(|(k,_)| k.starts_with("soundevent_"))
-        .flat_map(|(_,v)| v.as_array().unwrap_or_default()).filter_map(Value::as_str)
-        .map(str::to_ascii_lowercase).find(|s| s.ends_with("distant"));
-    Some(Event { files, base, volume, distant })
+    let distant = o
+        .iter()
+        .filter(|(k, _)| k.starts_with("soundevent_"))
+        .flat_map(|(_, v)| v.as_array().unwrap_or_default())
+        .filter_map(Value::as_str)
+        .map(str::to_ascii_lowercase)
+        .find(|s| s.ends_with("distant"));
+    Some(Event {
+        files,
+        base,
+        volume,
+        distant,
+    })
 }
 
 fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize> {
     let mute = benchmark || std::env::var_os("DUST_MUTE").is_some();
-    let output = if mute { None } else { Some(OutputStream::try_default()?) };
+    let output = if mute {
+        None
+    } else {
+        Some(OutputStream::try_default()?)
+    };
     let (input, mut mix) = rodio::dynamic_mixer::mixer::<f32>(2, MIX_RATE);
     let mut mixed = 0usize;
     let src = DirSource::new(dir);
@@ -257,7 +335,17 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
             }
             continue;
         }
-        let Cmd::Play { events: names, pos, eye, right, own, speed, seed, window } = cmd else {
+        let Cmd::Play {
+            events: names,
+            pos,
+            eye,
+            right,
+            own,
+            speed,
+            seed,
+            window,
+        } = cmd
+        else {
             sinks.clear();
             continue;
         };
@@ -267,9 +355,11 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
         // Resolve the first known event, following `base` for files it inherits.
         let Some((files, volume)) = names.iter().find_map(|name| {
             let mut key = name.to_ascii_lowercase();
-            if !own && dist >= 1500.
+            if !own
+                && dist >= 1500.
                 && let Some(far) = &events.get(&key)?.distant
-                && events.get(far).is_some_and(|ev| !ev.files.is_empty()) {
+                && events.get(far).is_some_and(|ev| !ev.files.is_empty())
+            {
                 key = far.clone();
             }
             let volume = events.get(&key)?.volume;
@@ -294,7 +384,9 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
             let samples: Vec<f32> = dec.convert_samples().collect();
             Some((ch, rate, samples.into()))
         });
-        let Some((ch, rate, data)) = clip.clone() else { continue };
+        let Some((ch, rate, data)) = clip.clone() else {
+            continue;
+        };
         if log {
             eprintln!("sound {} -> {file}", names[0]);
         }
@@ -303,7 +395,9 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
             continue;
         }
         let sink = if let Some((_, out)) = &output {
-            let Ok(sink) = Sink::try_new(out) else { continue };
+            let Ok(sink) = Sink::try_new(out) else {
+                continue;
+            };
             sink
         } else if benchmark {
             let (sink, source) = Sink::new_idle();
@@ -316,10 +410,16 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
         sink.set_speed(speed);
         if music {
             // Keep the music kit stereo. Limit the intro to a stinger and fade its tail.
-            let frames = (rate as usize * 4).min(data.len()/ch as usize);
-            let mut samples = data[..frames*ch as usize].to_vec();
-            for (i,frame) in samples.rchunks_exact_mut(ch as usize).take(rate as usize/3).enumerate() {
-                for sample in frame { *sample *= 3.*i as f32/rate as f32; }
+            let frames = (rate as usize * 4).min(data.len() / ch as usize);
+            let mut samples = data[..frames * ch as usize].to_vec();
+            for (i, frame) in samples
+                .rchunks_exact_mut(ch as usize)
+                .take(rate as usize / 3)
+                .enumerate()
+            {
+                for sample in frame {
+                    *sample *= 3. * i as f32 / rate as f32;
+                }
             }
             sink.set_volume(0.32);
             sink.append(SamplesBuffer::new(ch, rate, samples));
@@ -327,13 +427,15 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
             let src = Clip::new(data, ch, rate, window);
             let spatial = rodio::source::ChannelVolume::new(src, levels.to_vec());
             if window.is_some() {
-                sink.append(spatial.periodic_access(Duration::from_millis(25), move |s| {
-                    if let Ok(listener) = LISTENER.try_lock() {
-                        let [l, r] = stereo(pos, listener.0, listener.1, volume, false);
-                        s.set_volume(0, l);
-                        s.set_volume(1, r);
-                    }
-                }));
+                sink.append(
+                    spatial.periodic_access(Duration::from_millis(25), move |s| {
+                        if let Ok(listener) = LISTENER.try_lock() {
+                            let [l, r] = stereo(pos, listener.0, listener.1, volume, false);
+                            s.set_volume(0, l);
+                            s.set_volume(1, r);
+                        }
+                    }),
+                );
             } else {
                 sink.append(spatial);
             }
@@ -349,8 +451,12 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
 
 fn weapon_events(item: &str) -> Vec<String> {
     let name = match item {
-        "m4a1_silencer" | "m4a1s" => return vec!["Weapon_M4A1.Silenced".into(), "Weapon_M4A1S.Single".into()],
-        "usp_silencer" | "usp" => return vec!["Weapon_USP.SilencedShot".into(), "Weapon_USP.Single".into()],
+        "m4a1_silencer" | "m4a1s" => {
+            return vec!["Weapon_M4A1.Silenced".into(), "Weapon_M4A1S.Single".into()];
+        }
+        "usp_silencer" | "usp" => {
+            return vec!["Weapon_USP.SilencedShot".into(), "Weapon_USP.Single".into()];
+        }
         "m4a1" | "m4a4" => "M4A1",
         "glock" | "glock18" => "Glock",
         "deagle" => "DEagle",
@@ -362,7 +468,12 @@ fn weapon_events(item: &str) -> Vec<String> {
         "p250" => "P250",
         "revolver" => "Revolver",
         s if s.starts_with("knife") || s == "bayonet" => return vec!["Weapon_Knife.Slash".into()],
-        s => return vec![format!("Weapon_{}.Single", s.to_ascii_uppercase()), format!("Weapon_{s}.Single")],
+        s => {
+            return vec![
+                format!("Weapon_{}.Single", s.to_ascii_uppercase()),
+                format!("Weapon_{s}.Single"),
+            ];
+        }
     };
     vec![format!("Weapon_{name}.Single")]
 }
@@ -371,72 +482,167 @@ fn weapon_events(item: &str) -> Vec<String> {
 pub fn cues(d: &Demo, map: &crate::surfaces::Surfaces) -> Vec<Cue> {
     let mut out = vec![];
     for round in &d.rounds {
-        for (tick,kind) in [(round.start,"StartRound"),(round.end,"WonRound")] {
-            out.push(Cue { local:false, tick, events:vec![format!("Music.{kind}.valve_cs2_01")],
-                pos:Vec3::ZERO, owner:0 });
+        for (tick, kind) in [(round.start, "StartRound"), (round.end, "WonRound")] {
+            out.push(Cue {
+                local: false,
+                tick,
+                events: vec![format!("Music.{kind}.valve_cs2_01")],
+                pos: Vec3::ZERO,
+                owner: 0,
+            });
         }
     }
     let track = |id: u64| d.tracks.iter().find(|t| t.id == id);
     for &(tick, id) in &d.shots {
-        let Some(p) = track(id).and_then(|t| t.at(tick as f32)) else { continue };
+        let Some(p) = track(id).and_then(|t| t.at(tick as f32)) else {
+            continue;
+        };
         let item = d.items.get(p.item as usize).map_or("", String::as_str);
-        if GRENADES.iter().any(|g| item.contains(&g[..4])) || item.contains("grenade") || item == "c4" {
+        if GRENADES.iter().any(|g| item.contains(&g[..4]))
+            || item.contains("grenade")
+            || item == "c4"
+        {
             continue;
         }
-        out.push(Cue { local: false, tick, events: weapon_events(item), pos: p.eyes(), owner: id });
+        out.push(Cue {
+            local: false,
+            tick,
+            events: weapon_events(item),
+            pos: p.eyes(),
+            owner: id,
+        });
     }
     for k in &d.kills {
-        let Some(p) = track(k.victim).and_then(|t| t.at(k.tick as f32 - 1.)) else { continue };
-        let hit = if k.head && p.helmet {
-            vec!["Player.DeathHeadShotArmor.Onlooker".into(), "Player.DeathHeadShot.Dink".into()]
-        } else if k.head {
-            vec!["Player.DeathHeadShot.Onlooker".into(), "Player.DeathHeadShot.Dink".into()]
-        } else {
-            vec!["Player.DeathBody.Onlooker".into(), "Player.DeathBody.Flesh".into()]
+        let Some(p) = track(k.victim).and_then(|t| t.at(k.tick as f32 - 1.)) else {
+            continue;
         };
-        out.push(Cue { local: false, tick: k.tick, events: hit, pos: p.eyes(), owner: 0 });
-        out.push(Cue { local: false, tick: k.tick, events: vec!["Player.Death".into()], pos: p.eyes(), owner: k.victim });
+        let hit = if k.head && p.helmet {
+            vec![
+                "Player.DeathHeadShotArmor.Onlooker".into(),
+                "Player.DeathHeadShot.Dink".into(),
+            ]
+        } else if k.head {
+            vec![
+                "Player.DeathHeadShot.Onlooker".into(),
+                "Player.DeathHeadShot.Dink".into(),
+            ]
+        } else {
+            vec![
+                "Player.DeathBody.Onlooker".into(),
+                "Player.DeathBody.Flesh".into(),
+            ]
+        };
+        out.push(Cue {
+            local: false,
+            tick: k.tick,
+            events: hit,
+            pos: p.eyes(),
+            owner: 0,
+        });
+        out.push(Cue {
+            local: false,
+            tick: k.tick,
+            events: vec!["Player.Death".into()],
+            pos: p.eyes(),
+            owner: k.victim,
+        });
     }
     // Non-fatal hits: body thud or the helmet/head dink, heard from the victim.
     for &(tick, victim, _, _, head) in &d.hurts {
         if d.kills.iter().any(|k| k.tick == tick && k.victim == victim) {
             continue;
         }
-        let Some(p) = track(victim).and_then(|t| t.at(tick as f32)) else { continue };
-        let prior = track(victim).and_then(|t| t.at(tick as f32 - 1.)).unwrap_or(p);
+        let Some(p) = track(victim).and_then(|t| t.at(tick as f32)) else {
+            continue;
+        };
+        let prior = track(victim)
+            .and_then(|t| t.at(tick as f32 - 1.))
+            .unwrap_or(p);
         let events = if head && prior.helmet {
-            vec!["Player.DamageHeadShotArmor.Onlooker".into(), "Player.DamageHeadShot.Onlooker".into()]
+            vec![
+                "Player.DamageHeadShotArmor.Onlooker".into(),
+                "Player.DamageHeadShot.Onlooker".into(),
+            ]
         } else if head {
             vec!["Player.DamageHeadShot.Onlooker".into()]
         } else if prior.armor > 0 {
-            vec!["Player.DamageBodyArmor.Onlooker".into(), "Player.DamageBody.Onlooker".into()]
+            vec![
+                "Player.DamageBodyArmor.Onlooker".into(),
+                "Player.DamageBody.Onlooker".into(),
+            ]
         } else {
-            vec!["Player.DamageBody.Onlooker".into(), "Player.DamageBodyArmor.Onlooker".into(), "Player.DeathBody.Onlooker".into()]
+            vec![
+                "Player.DamageBody.Onlooker".into(),
+                "Player.DamageBodyArmor.Onlooker".into(),
+                "Player.DeathBody.Onlooker".into(),
+            ]
         };
-        out.push(Cue { local: false, tick, events, pos: p.eyes(), owner: 0 });
+        out.push(Cue {
+            local: false,
+            tick,
+            events,
+            pos: p.eyes(),
+            owner: 0,
+        });
     }
     // Footsteps: running players step twice per stride cycle; walking and crouching are silent.
     for t in &d.tracks {
         for p in t.poses.iter().filter(|p| p.defuse_since == Some(p.tick)) {
-            out.push(Cue { local: false, tick: p.tick, events: vec!["c4.disarmstart".into()], pos: p.pos(), owner: t.id });
+            out.push(Cue {
+                local: false,
+                tick: p.tick,
+                events: vec!["c4.disarmstart".into()],
+                pos: p.pos(),
+                owner: t.id,
+            });
         }
         for w in t.poses.windows(2) {
             let (a, b) = (w[0], w[1]);
-            if a.hp == 0 || b.hp == 0 || b.tick != a.tick + 1 { continue }
-            if a.air_since < 0 && b.air_since >= 0 && b.xyz[2] > a.xyz[2] {
-                out.push(Cue { local: false, tick: b.tick, events: vec!["Default.WalkJump".into()], pos: b.pos(), owner: t.id });
-            }
-            if a.air_since >= 0 && b.air_since < 0 {
-                out.push(Cue { local: false, tick: b.tick, events: vec![format!("Land_{}.StepLeft",map.ground(b.pos())), "Land_Concrete.StepLeft".into()], pos: b.pos(), owner: t.id });
+            if a.hp == 0 || b.hp == 0 || b.tick != a.tick + 1 {
                 continue;
             }
-            if b.hp == 0 || b.air_since >= 0 || b.eye < 60. || Vec2::from(b.velocity).length() < 135. {
+            if a.air_since < 0 && b.air_since >= 0 && b.xyz[2] > a.xyz[2] {
+                out.push(Cue {
+                    local: false,
+                    tick: b.tick,
+                    events: vec!["Default.WalkJump".into()],
+                    pos: b.pos(),
+                    owner: t.id,
+                });
+            }
+            if a.air_since >= 0 && b.air_since < 0 {
+                out.push(Cue {
+                    local: false,
+                    tick: b.tick,
+                    events: vec![
+                        format!("Land_{}.StepLeft", map.ground(b.pos())),
+                        "Land_Concrete.StepLeft".into(),
+                    ],
+                    pos: b.pos(),
+                    owner: t.id,
+                });
+                continue;
+            }
+            if b.hp == 0
+                || b.air_since >= 0
+                || b.eye < 60.
+                || Vec2::from(b.velocity).length() < 135.
+            {
                 continue;
             }
             if (a.cycle * 2.).floor() != (b.cycle * 2.).floor() {
                 let side = if b.ct { "CT" } else { "T" };
                 // CS2 only defines StepLeft events; each picks among many samples.
-                out.push(Cue { local: false, tick: b.tick, events: vec![format!("{side}_{}.StepLeft",map.ground(b.pos())), format!("{side}_Concrete.StepLeft")], pos: b.pos(), owner: t.id });
+                out.push(Cue {
+                    local: false,
+                    tick: b.tick,
+                    events: vec![
+                        format!("{side}_{}.StepLeft", map.ground(b.pos())),
+                        format!("{side}_Concrete.StepLeft"),
+                    ],
+                    pos: b.pos(),
+                    owner: t.id,
+                });
             }
         }
     }
@@ -456,38 +662,102 @@ pub fn cues(d: &Demo, map: &crate::surfaces::Surfaces) -> Vec<Cue> {
                 }
                 let (v1, v2) = (b - a, c - b);
                 let flip = v1.z < -0.5 && v2.z > 0.2;
-                let turn = v1.truncate().length() > 2. && v2.truncate().length() > 1. && v1.truncate().normalize().dot(v2.truncate().normalize()) < 0.3;
+                let turn = v1.truncate().length() > 2.
+                    && v2.truncate().length() > 1.
+                    && v1.truncate().normalize().dot(v2.truncate().normalize()) < 0.3;
                 if flip || turn {
-                    let ev = match w[1].2 { 0 => "SmokeGrenade.Bounce", 1 => "Flashbang.Bounce", 3 => "Molotov.Bounce", 4 => "IncGrenade.Bounce", 5 => "Flashbang.Bounce", _ => "HEGrenade.Bounce" };
-                    out.push(Cue { local: false, tick: w[1].0, events: vec![ev.into()], pos: b, owner: 0 });
+                    let ev = match w[1].2 {
+                        0 => "SmokeGrenade.Bounce",
+                        1 => "Flashbang.Bounce",
+                        3 => "Molotov.Bounce",
+                        4 => "IncGrenade.Bounce",
+                        5 => "Flashbang.Bounce",
+                        _ => "HEGrenade.Bounce",
+                    };
+                    out.push(Cue {
+                        local: false,
+                        tick: w[1].0,
+                        events: vec![ev.into()],
+                        pos: b,
+                        owner: 0,
+                    });
                 }
             }
         }
     }
-    for &(tick,pos,kind) in &d.detonations {
+    for &(tick, pos, kind) in &d.detonations {
         let events: &[&str] = match kind {
             1 => &["Flashbang.Explode"],
             2 => &["BaseGrenade.Explode", "HEGrenade.Detonate"],
             5 => &["Flashbang.Bounce"],
             _ => continue,
         };
-        out.push(Cue { local:false, tick, events:events.iter().map(|s|s.to_string()).collect(), pos:pos.into(), owner:0 });
+        out.push(Cue {
+            local: false,
+            tick,
+            events: events.iter().map(|s| s.to_string()).collect(),
+            pos: pos.into(),
+            owner: 0,
+        });
     }
     for decoy in &d.decoys {
-        let item = track(decoy.owner).and_then(|tr|tr.at(decoy.start as f32)).map(|p| {
-            let id = if p.primary!=0 {p.primary} else {p.secondary};
-            if id!=0 {d.items[id as usize].as_str()} else if p.ct {"hkp2000"} else {"glock"}
-        }).unwrap_or("glock");
+        let item = track(decoy.owner)
+            .and_then(|tr| tr.at(decoy.start as f32))
+            .map(|p| {
+                let id = if p.primary != 0 {
+                    p.primary
+                } else {
+                    p.secondary
+                };
+                if id != 0 {
+                    d.items[id as usize].as_str()
+                } else if p.ct {
+                    "hkp2000"
+                } else {
+                    "glock"
+                }
+            })
+            .unwrap_or("glock");
         for tick in decoy.pulses(d.hz) {
-            out.push(Cue {local:false,tick,events:weapon_events(item),pos:decoy.pos.into(),owner:0});
+            out.push(Cue {
+                local: false,
+                tick,
+                events: weapon_events(item),
+                pos: decoy.pos.into(),
+                owner: 0,
+            });
         }
     }
     for e in &d.effects {
-        let events: &[&str] = if e.smoke { &["BaseSmokeEffect.Sound", "SmokeGrenade.Detonate", "Smoke.Emit"] } else { &["Molotov.Start", "Inferno.Start"] };
-        out.push(Cue { local: false, tick: e.start, events: events.iter().map(|s| s.to_string()).collect(), pos: e.pos.into(), owner: 0 });
+        let events: &[&str] = if e.smoke {
+            &[
+                "BaseSmokeEffect.Sound",
+                "SmokeGrenade.Detonate",
+                "Smoke.Emit",
+            ]
+        } else {
+            &["Molotov.Start", "Inferno.Start"]
+        };
+        out.push(Cue {
+            local: false,
+            tick: e.start,
+            events: events.iter().map(|s| s.to_string()).collect(),
+            pos: e.pos.into(),
+            owner: 0,
+        });
         if e.end > e.start {
-            let end = if e.smoke { "SmokeGrenade.Clear" } else { "Inferno.FadeOut" };
-            out.push(Cue { local: false, tick: e.end, events: vec![end.into()], pos: e.pos.into(), owner: 0 });
+            let end = if e.smoke {
+                "SmokeGrenade.Clear"
+            } else {
+                "Inferno.FadeOut"
+            };
+            out.push(Cue {
+                local: false,
+                tick: e.end,
+                events: vec![end.into()],
+                pos: e.pos.into(),
+                owner: 0,
+            });
         }
     }
     for (tick, event, pos) in &d.bomb {
@@ -499,7 +769,13 @@ pub fn cues(d: &Demo, map: &crate::surfaces::Surfaces) -> Vec<Cue> {
             "begin_defuse" => &["c4.disarmstart", "C4.DisarmStart"],
             _ => continue,
         };
-        out.push(Cue { local: false, tick: *tick, events: events.iter().map(|s| s.to_string()).collect(), pos: (*pos).into(), owner: 0 });
+        out.push(Cue {
+            local: false,
+            tick: *tick,
+            events: events.iter().map(|s| s.to_string()).collect(),
+            pos: (*pos).into(),
+            owner: 0,
+        });
     }
     // Planted bomb beeps speed up from about once a second to ten a second over 40 s.
     for (i, (tick, event, pos)) in d.bomb.iter().enumerate() {
@@ -507,16 +783,29 @@ pub fn cues(d: &Demo, map: &crate::surfaces::Surfaces) -> Vec<Cue> {
             continue;
         }
         let round = d.round_at(*tick as f32);
-        let end = d.bomb[i + 1..].iter().find(|e| matches!(e.1.as_str(), "defuse" | "defused" | "exploded"))
-            .map_or(i32::MAX, |b| b.0).min(d.rounds[round].end);
+        let end = d.bomb[i + 1..]
+            .iter()
+            .find(|e| matches!(e.1.as_str(), "defuse" | "defused" | "exploded"))
+            .map_or(i32::MAX, |b| b.0)
+            .min(d.rounds[round].end);
         let mut s = 0f32;
         while s < 40. {
             let at = *tick + (s * d.hz) as i32;
             if at >= end {
                 break;
             }
-            let beep = if s >= 30. { "C4.PlantSoundB_10sec" } else { "C4.PlantSoundB" };
-            out.push(Cue { local: false, tick: at, events: vec![beep.into(), "C4.PlantSound".into()], pos: (*pos).into(), owner: 0 });
+            let beep = if s >= 30. {
+                "C4.PlantSoundB_10sec"
+            } else {
+                "C4.PlantSoundB"
+            };
+            out.push(Cue {
+                local: false,
+                tick: at,
+                events: vec![beep.into(), "C4.PlantSound".into()],
+                pos: (*pos).into(),
+                owner: 0,
+            });
             s += 0.1 + 0.9 * (1. - s / 40.).powf(1.5);
         }
     }
@@ -529,15 +818,34 @@ mod tests {
     use super::*;
     #[test]
     fn seeking_into_fire_resumes_once_and_stops_at_end() {
-        let e = Effect { start: 64, end: 384, pos: [0.; 3], incendiary: false, smoke: false, flames: vec![] };
-        assert_eq!(fire_window(&e, Some(63.), 64., 64.), Some(LoopWindow { age: 0., left: 5. }));
+        let e = Effect {
+            start: 64,
+            end: 384,
+            pos: [0.; 3],
+            incendiary: false,
+            smoke: false,
+            flames: vec![],
+        };
+        assert_eq!(
+            fire_window(&e, Some(63.), 64., 64.),
+            Some(LoopWindow { age: 0., left: 5. })
+        );
         assert_eq!(fire_window(&e, Some(64.), 65., 64.), None);
         assert_eq!(fire_window(&e, None, 384., 64.), None);
         let window = fire_window(&e, None, 272., 64.);
-        assert_eq!(window, Some(LoopWindow { age: 3.25, left: 1.75 }));
+        assert_eq!(
+            window,
+            Some(LoopWindow {
+                age: 3.25,
+                left: 1.75
+            })
+        );
         let samples = Arc::from([1., 2., 3., 4., 5., 6., 7., 8.]);
         let clip = Clip::new(samples, 2, 4, window);
-        assert_eq!(clip.collect::<Vec<_>>(), [3.,4.,5.,6.,7.,8.,1.,2.,3.,4.,5.,6.,7.,8.]);
+        assert_eq!(
+            clip.collect::<Vec<_>>(),
+            [3., 4., 5., 6., 7., 8., 1., 2., 3., 4., 5., 6., 7., 8.]
+        );
     }
 
     #[test]
@@ -552,21 +860,35 @@ mod tests {
     #[ignore = "Set CS2_GAME_DIR and DUST_MUTE to check installed audio"]
     fn installed_audio_variants() -> anyhow::Result<()> {
         assert!(std::env::var_os("DUST_MUTE").is_some());
-        let (tx,rx) = channel();
+        let (tx, rx) = channel();
         let names = [
-            ("Weapon_AK47.Single",100.), ("Weapon_AK47.Single",2400.),
-            ("CT_Sand.StepLeft",0.), ("T_Wood.StepLeft",0.), ("Land_SolidMetal.StepLeft",0.),
-            ("Music.StartRound.valve_cs2_01",0.), ("Music.WonRound.valve_cs2_01",0.),
-            ("Music.LostRound.valve_cs2_01",0.), ("Inferno.Loop",0.),
-            ("Inferno.FadeOut",0.), ("SmokeGrenade.Clear",0.)
+            ("Weapon_AK47.Single", 100.),
+            ("Weapon_AK47.Single", 2400.),
+            ("CT_Sand.StepLeft", 0.),
+            ("T_Wood.StepLeft", 0.),
+            ("Land_SolidMetal.StepLeft", 0.),
+            ("Music.StartRound.valve_cs2_01", 0.),
+            ("Music.WonRound.valve_cs2_01", 0.),
+            ("Music.LostRound.valve_cs2_01", 0.),
+            ("Inferno.Loop", 0.),
+            ("Inferno.FadeOut", 0.),
+            ("SmokeGrenade.Clear", 0.),
         ];
-        for (name,distance) in names {
-            tx.send(Cmd::Play { events:vec![name.into()], pos: Vec3::X*distance,
-                eye:Vec3::ZERO, right:Vec3::Y, own:false, speed:1.,seed:0, window:None })?;
+        for (name, distance) in names {
+            tx.send(Cmd::Play {
+                events: vec![name.into()],
+                pos: Vec3::X * distance,
+                eye: Vec3::ZERO,
+                right: Vec3::Y,
+                own: false,
+                speed: 1.,
+                seed: 0,
+                window: None,
+            })?;
         }
         drop(tx);
-        let count = run(std::env::var_os("CS2_GAME_DIR").unwrap().into(),rx,false)?;
-        assert_eq!(count,names.len());
+        let count = run(std::env::var_os("CS2_GAME_DIR").unwrap().into(), rx, false)?;
+        assert_eq!(count, names.len());
         Ok(())
     }
 }

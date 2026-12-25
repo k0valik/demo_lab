@@ -216,7 +216,10 @@ impl Grid {
         let inside = |q: IVec3| q.cmpge(IVec3::ZERO).all() && q.cmplt(SIZE).all();
         let open = |q: IVec3| inside(q) && self.open[index(q)];
         let center = |p: IVec3| p.as_vec3() + 0.5;
-        let Some(&origin) = self.seeds.iter().min_by_key(|&&s| (s - SOURCE).length_squared())
+        let Some(&origin) = self
+            .seeds
+            .iter()
+            .min_by_key(|&&s| (s - SOURCE).length_squared())
         else {
             return vec![0.; N];
         };
@@ -232,9 +235,8 @@ impl Grid {
                     }
                     let v = center(p) - o;
                     let samples = (v.length() * 3.).ceil() as i32;
-                    let seen = (1..samples).all(|i| {
-                        open((o + v * (i as f32 / samples as f32)).floor().as_ivec3())
-                    });
+                    let seen = (1..samples)
+                        .all(|i| open((o + v * (i as f32 / samples as f32)).floor().as_ivec3()));
                     if seen {
                         geo[index(p)] = v.length();
                         // Non-negative floats order like their bit patterns.
@@ -301,7 +303,10 @@ mod tests {
                 open[index(IVec3::new(SOURCE.x + 3, y, z))] = false;
             }
         }
-        let grid = Grid { seeds: vec![SOURCE], open };
+        let grid = Grid {
+            seeds: vec![SOURCE],
+            open,
+        };
         let detour = grid.detours();
         // Beside the source, in plain view: no detour.
         assert_eq!(detour[index(SOURCE + IVec3::new(0, -6, 0))], 0.);

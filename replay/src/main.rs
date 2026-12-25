@@ -1,13 +1,13 @@
 mod actors;
-mod grenades;
-mod smoke;
-mod impacts;
 mod anim;
-mod models;
 mod demo;
-mod hudinfo;
 mod glow;
+mod grenades;
+mod hudinfo;
+mod impacts;
+mod models;
 mod render;
+mod smoke;
 mod sound;
 mod surfaces;
 mod viewer;
@@ -137,8 +137,8 @@ impl App {
                                 viewer::init_hud(dir.clone());
                                 World::load(&dir)
                             }
-                                .context("Reading the local Dust II map")
-                                .map(Some)
+                            .context("Reading the local Dust II map")
+                            .map(Some)
                         } else {
                             Ok(None)
                         }
@@ -340,10 +340,8 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let path = std::env::temp_dir().join(format!(
-                "dust-replay-{name}-{}-{nonce}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("dust-replay-{name}-{}-{nonce}", std::process::id()));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }

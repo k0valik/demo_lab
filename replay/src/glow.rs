@@ -92,12 +92,20 @@ fn link(g: &gl::Context, vert: &str, frag: &str) -> Result<gl::Program> {
             let s = g.create_shader(kind).map_err(anyhow::Error::msg)?;
             g.shader_source(s, src);
             g.compile_shader(s);
-            ensure!(g.get_shader_compile_status(s), "{}", g.get_shader_info_log(s));
+            ensure!(
+                g.get_shader_compile_status(s),
+                "{}",
+                g.get_shader_info_log(s)
+            );
             g.attach_shader(program, s);
             g.delete_shader(s);
         }
         g.link_program(program);
-        ensure!(g.get_program_link_status(program), "{}", g.get_program_info_log(program));
+        ensure!(
+            g.get_program_link_status(program),
+            "{}",
+            g.get_program_info_log(program)
+        );
         Ok(program)
     }
 }
@@ -126,7 +134,11 @@ impl Glow {
             g.uniform_1_i32(g.get_uniform_location(models, "tiles").as_ref(), 0);
             g.uniform_1_i32(g.get_uniform_location(models, "depth").as_ref(), 7);
             g.uniform_1_i32(g.get_uniform_location(models, "scene").as_ref(), 9);
-            g.uniform_matrix_4_f32_slice(g.get_uniform_location(models, "model").as_ref(), false, &Mat4::IDENTITY.to_cols_array());
+            g.uniform_matrix_4_f32_slice(
+                g.get_uniform_location(models, "model").as_ref(),
+                false,
+                &Mat4::IDENTITY.to_cols_array(),
+            );
             let down = link(g, QUAD, DOWN)?;
             g.use_program(Some(down));
             g.uniform_1_i32(g.get_uniform_location(down, "mask").as_ref(), 7);
@@ -135,7 +147,9 @@ impl Glow {
             g.uniform_1_i32(g.get_uniform_location(blur, "src").as_ref(), 7);
             let (w, off) = weights();
             for (name, v) in [("w", w), ("off", off)] {
-                let at = g.get_uniform_location(blur, &format!("{name}[0]")).or_else(|| g.get_uniform_location(blur, name));
+                let at = g
+                    .get_uniform_location(blur, &format!("{name}[0]"))
+                    .or_else(|| g.get_uniform_location(blur, name));
                 g.uniform_1_f32_slice(at.as_ref(), &v);
             }
             let composite = link(g, QUAD, COMPOSITE)?;
@@ -145,7 +159,16 @@ impl Glow {
             g.use_program(None);
             let at = |p, n| g.get_uniform_location(p, n).unwrap();
             Ok(Self {
-                u: [at(models, "vp"), at(models, "bones[0]"), at(models, "mode"), at(models, "color"), at(models, "origin"), at(blur, "step"), at(composite, "origin"), at(composite, "size")],
+                u: [
+                    at(models, "vp"),
+                    at(models, "bones[0]"),
+                    at(models, "mode"),
+                    at(models, "color"),
+                    at(models, "origin"),
+                    at(blur, "step"),
+                    at(composite, "origin"),
+                    at(composite, "size"),
+                ],
                 empty: g.create_vertex_array().map_err(anyhow::Error::msg)?,
                 targets: Mutex::new(None),
                 models,
@@ -161,41 +184,91 @@ impl Glow {
             let texture = |w: i32, h: i32, format: u32, filter: u32| {
                 let t = g.create_texture().unwrap();
                 g.bind_texture(gl::TEXTURE_2D, Some(t));
-                g.tex_image_2d(gl::TEXTURE_2D, 0, format as i32, w, h, 0, gl::RGBA, gl::FLOAT, None);
-                for (k, v) in [(gl::TEXTURE_MIN_FILTER, filter), (gl::TEXTURE_MAG_FILTER, filter), (gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE), (gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE)] {
+                g.tex_image_2d(
+                    gl::TEXTURE_2D,
+                    0,
+                    format as i32,
+                    w,
+                    h,
+                    0,
+                    gl::RGBA,
+                    gl::FLOAT,
+                    None,
+                );
+                for (k, v) in [
+                    (gl::TEXTURE_MIN_FILTER, filter),
+                    (gl::TEXTURE_MAG_FILTER, filter),
+                    (gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE),
+                    (gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE),
+                ] {
                     g.tex_parameter_i32(gl::TEXTURE_2D, k, v as i32);
                 }
                 let f = g.create_framebuffer().unwrap();
                 g.bind_framebuffer(gl::FRAMEBUFFER, Some(f));
-                g.framebuffer_texture_2d(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, Some(t), 0);
+                g.framebuffer_texture_2d(
+                    gl::FRAMEBUFFER,
+                    gl::COLOR_ATTACHMENT0,
+                    gl::TEXTURE_2D,
+                    Some(t),
+                    0,
+                );
                 (f, t)
             };
             let (fbo, color) = texture(w, h, gl::RGBA8, gl::NEAREST);
             let depth_texture = || {
                 let t = g.create_texture().unwrap();
                 g.bind_texture(gl::TEXTURE_2D, Some(t));
-                g.tex_image_2d(gl::TEXTURE_2D, 0, gl::DEPTH_COMPONENT24 as i32, w, h, 0, gl::DEPTH_COMPONENT, gl::UNSIGNED_INT, None);
-                for (k, v) in [(gl::TEXTURE_MIN_FILTER, gl::NEAREST), (gl::TEXTURE_MAG_FILTER, gl::NEAREST)] {
+                g.tex_image_2d(
+                    gl::TEXTURE_2D,
+                    0,
+                    gl::DEPTH_COMPONENT24 as i32,
+                    w,
+                    h,
+                    0,
+                    gl::DEPTH_COMPONENT,
+                    gl::UNSIGNED_INT,
+                    None,
+                );
+                for (k, v) in [
+                    (gl::TEXTURE_MIN_FILTER, gl::NEAREST),
+                    (gl::TEXTURE_MAG_FILTER, gl::NEAREST),
+                ] {
                     g.tex_parameter_i32(gl::TEXTURE_2D, k, v as i32);
                 }
                 t
             };
             let depth = depth_texture();
-            g.framebuffer_texture_2d(gl::FRAMEBUFFER, gl::DEPTH_ATTACHMENT, gl::TEXTURE_2D, Some(depth), 0);
+            g.framebuffer_texture_2d(
+                gl::FRAMEBUFFER,
+                gl::DEPTH_ATTACHMENT,
+                gl::TEXTURE_2D,
+                Some(depth),
+                0,
+            );
             let scene = depth_texture();
             let (hw, hh) = ((w + 1) / 2, (h + 1) / 2);
             Targets {
                 size: (w, h),
                 mask: (fbo, color, depth),
                 scene,
-                half: [texture(hw, hh, gl::RGBA16F, gl::LINEAR), texture(hw, hh, gl::RGBA16F, gl::LINEAR)],
+                half: [
+                    texture(hw, hh, gl::RGBA16F, gl::LINEAR),
+                    texture(hw, hh, gl::RGBA16F, gl::LINEAR),
+                ],
             }
         }
     }
 
     /// Call after the opaque world and players, with the skinning VAO bound state free.
     /// Leaves `fbo` bound with the caller's viewport and no blending.
-    pub unsafe fn draw(&self, g: &gl::Context, fbo: Option<gl::Framebuffer>, skin_vao: gl::VertexArray, vp: Mat4, draws: &[Draw]) {
+    pub unsafe fn draw(
+        &self,
+        g: &gl::Context,
+        fbo: Option<gl::Framebuffer>,
+        skin_vao: gl::VertexArray,
+        vp: Mat4,
+        draws: &[Draw],
+    ) {
         if !draws.iter().any(|d| d.glow.is_some()) {
             return;
         }
@@ -246,7 +319,11 @@ impl Glow {
                 for d in draws {
                     let Some(c) = d.glow else { continue };
                     g.uniform_3_f32(Some(&self.u[3]), c[0], c[1], c[2]);
-                    g.uniform_matrix_4_f32_slice(Some(&self.u[1]), false, bytemuck::cast_slice(&d.matrices));
+                    g.uniform_matrix_4_f32_slice(
+                        Some(&self.u[1]),
+                        false,
+                        bytemuck::cast_slice(&d.matrices),
+                    );
                     g.draw_elements(gl::TRIANGLES, d.count, gl::UNSIGNED_INT, d.first * 4);
                 }
             };
@@ -292,7 +369,10 @@ impl Glow {
             g.use_program(Some(self.down));
             g.draw_arrays(gl::TRIANGLES, 0, 3);
             g.use_program(Some(self.blur));
-            for (i, step) in [[1. / hw as f32, 0.], [0., 1. / hh as f32]].into_iter().enumerate() {
+            for (i, step) in [[1. / hw as f32, 0.], [0., 1. / hh as f32]]
+                .into_iter()
+                .enumerate()
+            {
                 g.bind_framebuffer(gl::FRAMEBUFFER, Some(t.half[1 - i].0));
                 g.bind_texture(gl::TEXTURE_2D, Some(t.half[i].1));
                 g.uniform_2_f32(Some(&self.u[5]), step[0], step[1]);
@@ -337,10 +417,22 @@ fn bounds(vp: Mat4, draws: &[Draw], w: i32, h: i32) -> Option<[i32; 4]> {
         }
         let (rx, ry) = (radius * sx / c.w, radius * sy / c.w);
         let (x, y) = (c.x / c.w, c.y / c.w);
-        b = [b[0].min(x - rx), b[1].min(y - ry), b[2].max(x + rx), b[3].max(y + ry)];
+        b = [
+            b[0].min(x - rx),
+            b[1].min(y - ry),
+            b[2].max(x + rx),
+            b[3].max(y + ry),
+        ];
     }
-    let px = |v: f32, n: i32, pad: f32| ((v.clamp(-1., 1.) * 0.5 + 0.5) * n as f32 + pad).clamp(0., n as f32) as i32;
-    let r = [px(b[0], w, -64.), px(b[1], h, -64.), px(b[2], w, 64.), px(b[3], h, 64.)];
+    let px = |v: f32, n: i32, pad: f32| {
+        ((v.clamp(-1., 1.) * 0.5 + 0.5) * n as f32 + pad).clamp(0., n as f32) as i32
+    };
+    let r = [
+        px(b[0], w, -64.),
+        px(b[1], h, -64.),
+        px(b[2], w, 64.),
+        px(b[3], h, 64.),
+    ];
     (b[0] <= b[2] && r[0] < r[2] && r[1] < r[3]).then_some(r)
 }
 

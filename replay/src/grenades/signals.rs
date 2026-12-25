@@ -33,10 +33,21 @@ const VEIL_PEAK: f32 = 0.046;
 const VEIL_DECAY: f32 = 0.42;
 pub(crate) const VEIL_COLOR: [u8; 3] = [230, 241, 255];
 
-pub(crate) fn veil(d: &Demo, t: f32, eye: Vec3, forward: Vec3, clear: impl Fn(Vec3) -> bool) -> f32 {
-    let first = d.detonations.partition_point(|b| (b.0 as f32) < t - d.hz * 4.);
+pub(crate) fn veil(
+    d: &Demo,
+    t: f32,
+    eye: Vec3,
+    forward: Vec3,
+    clear: impl Fn(Vec3) -> bool,
+) -> f32 {
+    let first = d
+        .detonations
+        .partition_point(|b| (b.0 as f32) < t - d.hz * 4.);
     let mut v: f32 = 0.;
-    for &(at, pos, kind) in d.detonations[first..].iter().take_while(|b| b.0 as f32 <= t) {
+    for &(at, pos, kind) in d.detonations[first..]
+        .iter()
+        .take_while(|b| b.0 as f32 <= t)
+    {
         let age = (t - at as f32) / d.hz - DELAY;
         let to = Vec3::from(pos) - eye;
         let dist = to.length();
@@ -44,7 +55,15 @@ pub(crate) fn veil(d: &Demo, t: f32, eye: Vec3, forward: Vec3, clear: impl Fn(Ve
             continue;
         }
         let dot = forward.dot(to / dist.max(1.));
-        let facing = if dot >= 0.6 { 1. } else if dot >= 0.3 { 0.7 } else if dot >= -0.2 { 0.4 } else { 0.2 };
+        let facing = if dot >= 0.6 {
+            1.
+        } else if dot >= 0.3 {
+            0.7
+        } else if dot >= -0.2 {
+            0.4
+        } else {
+            0.2
+        };
         v = v.max(VEIL_PEAK * (1. - dist / VEIL_RANGE) * facing * (-age / VEIL_DECAY).exp());
     }
     v.min(0.9)
@@ -86,7 +105,10 @@ pub(super) fn decoys(o: &mut Out, d: &Demo, t: f32) {
     {
         let pos = Vec3::from(e.pos);
         // Don't start another simulated burst on top of the final pop.
-        for at in e.pulses(d.hz).take_while(|&n| n as f32 <= t && ((e.end - n) as f32) > d.hz * 0.12) {
+        for at in e
+            .pulses(d.hz)
+            .take_while(|&n| n as f32 <= t && ((e.end - n) as f32) > d.hz * 0.12)
+        {
             let age = (t - at as f32) / d.hz;
             sparks(o, pos, age, (at % 997) as f32);
         }

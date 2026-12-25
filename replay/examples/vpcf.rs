@@ -5,7 +5,10 @@ fn dump(v: &Value, depth: usize, out: &mut String) {
     let pad = "  ".repeat(depth);
     if let Some(o) = v.as_object() {
         for (k, x) in o.iter() {
-            if x.as_object().is_some() || x.as_array().is_some_and(|a| a.iter().any(|e| e.as_object().is_some())) {
+            if x.as_object().is_some()
+                || x.as_array()
+                    .is_some_and(|a| a.iter().any(|e| e.as_object().is_some()))
+            {
                 out.push_str(&format!("{pad}{k}:\n"));
                 dump(x, depth + 1, out);
             } else {
@@ -24,8 +27,18 @@ fn dump(v: &Value, depth: usize, out: &mut String) {
 fn short(v: &Value) -> String {
     let s = if let Some(a) = v.as_array() {
         format!("[{}]", a.iter().map(short).collect::<Vec<_>>().join(", "))
-    } else if let Some(s) = v.as_str() { s.to_string() } else { format!("{v:?}") };
-    s.replace("Float(", "").replace("Int(", "").replace("Bool(", "").replace(')', "").chars().take(400).collect()
+    } else if let Some(s) = v.as_str() {
+        s.to_string()
+    } else {
+        format!("{v:?}")
+    };
+    s.replace("Float(", "")
+        .replace("Int(", "")
+        .replace("Bool(", "")
+        .replace(')', "")
+        .chars()
+        .take(400)
+        .collect()
 }
 fn main() -> anyhow::Result<()> {
     let mut a = std::env::args().skip(1);
@@ -34,8 +47,13 @@ fn main() -> anyhow::Result<()> {
     let mut todo: Vec<String> = a.collect();
     let mut seen = std::collections::HashSet::new();
     while let Some(name) = todo.pop() {
-        if !seen.insert(name.clone()) { continue }
-        let Ok(b) = pak.read_file(&src, &format!("{name}_c")) else { println!("### {name}: missing"); continue };
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let Ok(b) = pak.read_file(&src, &format!("{name}_c")) else {
+            println!("### {name}: missing");
+            continue;
+        };
         let r = Resource::parse(&b)?;
         let data = r.data().unwrap()?;
         let mut out = String::new();
@@ -43,7 +61,9 @@ fn main() -> anyhow::Result<()> {
         println!("### {name}\n{out}");
         if let Some(c) = data.get("m_Children").and_then(|c| c.as_array()) {
             for c in c.iter().rev() {
-                if let Some(p) = c.get("m_ChildRef").and_then(Value::as_str) { todo.push(p.to_string()) }
+                if let Some(p) = c.get("m_ChildRef").and_then(Value::as_str) {
+                    todo.push(p.to_string())
+                }
             }
         }
     }

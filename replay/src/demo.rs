@@ -17,15 +17,15 @@ pub struct Pose {
     pub fov: f32,
     pub duck: f32,
     pub punch: Option<[f32; 3]>,
-    pub velocity: [f32;2],
-    pub cycle:f32,
-    pub air_since:i32,
-    pub reload_since:i32,
+    pub velocity: [f32; 2],
+    pub cycle: f32,
+    pub air_since: i32,
+    pub reload_since: i32,
     pub silent_reload: bool,
     pub defuse_since: Option<i32>,
     pub clip: Option<u8>,
     pub blinded: bool,
-    pub equipped_since:i32,
+    pub equipped_since: i32,
     pub ct: bool,
     pub hp: u8,
     pub armor: u8,
@@ -84,8 +84,10 @@ impl Track {
                 if let (Some(x), Some(y)) = (a.punch, b.punch) {
                     a.punch = Some(Vec3::from(x).lerp(y.into(), f).into());
                 }
-                a.cycle+=(b.cycle-a.cycle)*f;
-                for (u,v) in a.velocity.iter_mut().zip(b.velocity){ *u+=(v-*u)*f; }
+                a.cycle += (b.cycle - a.cycle) * f;
+                for (u, v) in a.velocity.iter_mut().zip(b.velocity) {
+                    *u += (v - *u) * f;
+                }
             }
         }
         Some(a)
@@ -152,10 +154,17 @@ fn infernos(parser: &Parser) -> Result<HashMap<(i32, u32), Inferno>> {
             if !e.active || &*e.class_name != "CInferno" {
                 continue;
             }
-            let Some(ser) = ctx.serializers().get(&e.class_name) else { continue };
+            let Some(ser) = ctx.serializers().get(&e.class_name) else {
+                continue;
+            };
             let (count, kind, positions) = keys.get_or_insert_with(|| {
-                let pos: [_; 64] = std::array::from_fn(|i| ser.resolve_field_key(&format!("m_firePositions.{i}")));
-                (ser.resolve_field_key("m_fireCount"), ser.resolve_field_key("m_nInfernoType"), pos)
+                let pos: [_; 64] =
+                    std::array::from_fn(|i| ser.resolve_field_key(&format!("m_firePositions.{i}")));
+                (
+                    ser.resolve_field_key("m_fireCount"),
+                    ser.resolve_field_key("m_nInfernoType"),
+                    pos,
+                )
             });
             let n = (e.get_i64(*count).max(0) as usize).min(positions.len());
             let fire: &mut Inferno = out.entry((e.index, e.serial)).or_default();
@@ -169,9 +178,13 @@ fn infernos(parser: &Parser) -> Result<HashMap<(i32, u32), Inferno>> {
             // m_fireCount grows as new spots ignite. Do not insert placeholder
             // zero vectors when older serializers omit individual array entries.
             for &key in positions.iter().take(n).skip(fire.spots.len()) {
-                if e.field_value(key).is_none() { break; }
+                if e.field_value(key).is_none() {
+                    break;
+                }
                 let p = e.get_vector3(key);
-                if !Vec3::from(p).is_finite() { break; }
+                if !Vec3::from(p).is_finite() {
+                    break;
+                }
                 fire.spots.push((ctx.tick(), p));
             }
         }
@@ -179,11 +192,29 @@ fn infernos(parser: &Parser) -> Result<HashMap<(i32, u32), Inferno>> {
     Ok(out)
 }
 /// Grenade model ids (weapons/models/grenade/<id>/), indexed by flight kind.
-pub const GRENADES: [&str; 6] = ["smokegrenade", "flashbang", "hegrenade", "molotov", "incendiary", "decoy"];
+pub const GRENADES: [&str; 6] = [
+    "smokegrenade",
+    "flashbang",
+    "hegrenade",
+    "molotov",
+    "incendiary",
+    "decoy",
+];
 fn grenade_kind(t: &str) -> u8 {
     let t = t.to_ascii_lowercase();
-    if t.contains("smoke") { 0 } else if t.contains("flash") { 1 } else if t.contains("molotov") { 3 }
-    else if t.contains("inc") { 4 } else if t.contains("decoy") { 5 } else { 2 }
+    if t.contains("smoke") {
+        0
+    } else if t.contains("flash") {
+        1
+    } else if t.contains("molotov") {
+        3
+    } else if t.contains("inc") {
+        4
+    } else if t.contains("decoy") {
+        5
+    } else {
+        2
+    }
 }
 /// Something lying on the ground: a dropped weapon or grenade, a defuse kit, or the C4.
 #[derive(Serialize, Deserialize, Clone)]
@@ -199,21 +230,23 @@ pub struct Drop {
 pub struct Decoy {
     pub start: i32,
     pub end: i32,
-    pub pos: [f32;3],
+    pub pos: [f32; 3],
     pub owner: u64,
 }
 impl Decoy {
     /// The demo marks activation and expiry, but omits individual simulated shots.
-    pub fn pulses(&self, hz:f32) -> impl Iterator<Item=i32> + '_ {
-        (0..).map(move |i| {
-            let time = (i/3) as f32 * 1.24 + (i%3) as f32 * 0.105;
-            self.start + (time*hz).round() as i32
-        }).take_while(|&tick| tick<self.end)
+    pub fn pulses(&self, hz: f32) -> impl Iterator<Item = i32> + '_ {
+        (0..)
+            .map(move |i| {
+                let time = (i / 3) as f32 * 1.24 + (i % 3) as f32 * 0.105;
+                self.start + (time * hz).round() as i32
+            })
+            .take_while(|&tick| tick < self.end)
     }
 }
 #[derive(Serialize, Deserialize)]
 pub struct Demo {
-    pub detonations: Vec<(i32,[f32;3],u8)>,
+    pub detonations: Vec<(i32, [f32; 3], u8)>,
     pub decoys: Vec<Decoy>,
     pub hz: f32,
     pub tracks: Vec<Track>,
@@ -222,7 +255,7 @@ pub struct Demo {
     pub kills: Vec<Kill>,
     pub effects: Vec<Effect>,
     pub smoke_data: Vec<crate::smoke::network::Recording>,
-    pub impacts: Vec<(i32, [f32;3])>,
+    pub impacts: Vec<(i32, [f32; 3])>,
     pub shots: Vec<(i32, u64)>,
     /// Knife heavy attacks (right click): tick, attacker. They send no weapon_fire, only
     /// their CS_UM_WeaponSound ("Weapon_Knife.Swish.Heavy" / ".Stab"). Sorted by tick.
@@ -258,10 +291,13 @@ impl Extend<PlayerState> for Segment {
             }
             let mut index = |item: Option<&'static str>| {
                 let item = item.unwrap_or("");
-                self.items.iter().position(|v| *v == item).unwrap_or_else(|| {
-                    self.items.push(item);
-                    self.items.len() - 1
-                }) as u16
+                self.items
+                    .iter()
+                    .position(|v| *v == item)
+                    .unwrap_or_else(|| {
+                        self.items.push(item);
+                        self.items.len() - 1
+                    }) as u16
             };
             let item = index(r.active_weapon);
             let (primary, secondary) = (index(r.primary_weapon), index(r.secondary_weapon));
@@ -278,15 +314,22 @@ impl Extend<PlayerState> for Segment {
                 fov: if r.is_scoped { 40. } else { 90. },
                 duck: if r.is_crouched { 1. } else { 0. },
                 punch: None,
-                velocity:[r.velocity_x.unwrap_or_default(),r.velocity_y.unwrap_or_default()],
-                cycle:0.,
-                air_since:if r.is_jumping {r.tick}else{-1},
-                reload_since:if r.is_reloading==Some(true) {r.tick}else{-1},
+                velocity: [
+                    r.velocity_x.unwrap_or_default(),
+                    r.velocity_y.unwrap_or_default(),
+                ],
+                cycle: 0.,
+                air_since: if r.is_jumping { r.tick } else { -1 },
+                reload_since: if r.is_reloading == Some(true) {
+                    r.tick
+                } else {
+                    -1
+                },
                 silent_reload: r.is_silent_reloading == Some(true),
                 defuse_since: r.is_defusing.then_some(r.tick),
                 clip: None,
                 blinded: r.is_blinded,
-                equipped_since:r.tick,
+                equipped_since: r.tick,
                 ct: side == "counter-terrorist",
                 hp: r.health.clamp(0, 100) as u8,
                 armor: r.armor.clamp(0, 100) as u8,
@@ -297,7 +340,14 @@ impl Extend<PlayerState> for Segment {
                 money: r.money.clamp(0, 65535) as u16,
                 primary,
                 secondary,
-                nades: [r.fire_grenades, r.smoke_grenades, r.he_grenades, r.flashbangs, r.decoy_grenades].map(|n| n.clamp(0, 255) as u8),
+                nades: [
+                    r.fire_grenades,
+                    r.smoke_grenades,
+                    r.he_grenades,
+                    r.flashbangs,
+                    r.decoy_grenades,
+                ]
+                .map(|n| n.clamp(0, 255) as u8),
                 item,
             });
         }
@@ -314,8 +364,14 @@ fn agents_at(parser: &Parser, tick: i32) -> Result<Controllers> {
         let character = schema.resolve_field_key("m_nPawnCharacterDefIndex");
         let color = schema.resolve_field_key("m_iCompTeammateColor");
         let clan = schema.resolve_field_key("m_szClan");
-        for (_, entity) in ctx.entities().iter().filter(|(_,e)| e.class_name.as_ref() == "CCSPlayerController") {
-            let Some(id) = entity.get_u64(steam).filter(|id| *id != 0) else { continue };
+        for (_, entity) in ctx
+            .entities()
+            .iter()
+            .filter(|(_, e)| e.class_name.as_ref() == "CCSPlayerController")
+        {
+            let Some(id) = entity.get_u64(steam).filter(|id| *id != 0) else {
+                continue;
+            };
             if let Ok(def @ 1..=65534) = u16::try_from(entity.get_u32(character)) {
                 agents.insert(id, def);
             }
@@ -341,24 +397,35 @@ fn weapon_sound(payload: &[u8]) -> Option<([f32; 3], &str)> {
             let b = *payload.get(*at)?;
             *at += 1;
             v |= u64::from(b & 0x7f) << shift;
-            if b < 0x80 { return Some(v) }
+            if b < 0x80 {
+                return Some(v);
+            }
         }
         None
     };
     while at < payload.len() {
         let key = varint(&mut at)?;
         match key & 7 {
-            0 => { varint(&mut at)?; }
+            0 => {
+                varint(&mut at)?;
+            }
             1 => at += 8,
             2 => {
                 let n = varint(&mut at)? as usize;
                 let bytes = payload.get(at..at + n)?;
-                if key >> 3 == 5 { sound = std::str::from_utf8(bytes).ok(); }
+                if key >> 3 == 5 {
+                    sound = std::str::from_utf8(bytes).ok();
+                }
                 at += n;
             }
             5 => {
                 let v = f32::from_le_bytes(payload.get(at..at + 4)?.try_into().ok()?);
-                if let Some(slot) = (key >> 3).checked_sub(2).and_then(|f| pos.get_mut(f as usize)) { *slot = v; }
+                if let Some(slot) = (key >> 3)
+                    .checked_sub(2)
+                    .and_then(|f| pos.get_mut(f as usize))
+                {
+                    *slot = v;
+                }
                 at += 4;
             }
             _ => return None,
@@ -366,9 +433,17 @@ fn weapon_sound(payload: &[u8]) -> Option<([f32; 3], &str)> {
     }
     Some((pos, sound?))
 }
-fn event_position(event: &awpy::GameEvent) -> Option<[f32;3]> {
-    let get = |key| event.keys.iter().find(|(k,_)| k==key)?.1.parse::<f32>().ok();
-    let pos = [get("x")?,get("y")?,get("z")?];
+fn event_position(event: &awpy::GameEvent) -> Option<[f32; 3]> {
+    let get = |key| {
+        event
+            .keys
+            .iter()
+            .find(|(k, _)| k == key)?
+            .1
+            .parse::<f32>()
+            .ok()
+    };
+    let pos = [get("x")?, get("y")?, get("z")?];
     pos.iter().all(|n| n.is_finite()).then_some(pos)
 }
 impl Demo {
@@ -379,7 +454,8 @@ impl Demo {
             use std::hash::{DefaultHasher, Hash, Hasher};
             let mut h = DefaultHasher::new();
             (path.canonicalize().ok(), meta.len(), meta.modified().ok()).hash(&mut h);
-            d.cache_dir().join(format!("v16-inferno2-smoke1-{:016x}.bin", h.finish()))
+            d.cache_dir()
+                .join(format!("v16-inferno2-smoke1-{:016x}.bin", h.finish()))
         });
         if let Some(file) = &cache
             && let Ok(raw) = fs::read(file)
@@ -419,7 +495,8 @@ impl Demo {
             })
             .collect();
         ensure!(!rounds.is_empty(), "No playable rounds found");
-        let agents: std::collections::BTreeSet<_> = rounds.iter().flat_map(|r| r.agents.values()).collect();
+        let agents: std::collections::BTreeSet<_> =
+            rounds.iter().flat_map(|r| r.agents.values()).collect();
         eprintln!("Recorded character definitions: {agents:?}");
         let first = rounds[0].start;
         let last = rounds.last().unwrap().end + (hz * 5.) as i32;
@@ -441,8 +518,12 @@ impl Demo {
                 smoke: k.thrusmoke,
             })
             .collect();
-        let impacts = parser.events_shared()?.iter().filter(|e| e.name=="bullet_impact")
-            .filter_map(|e| Some((e.tick,event_position(e)?))).collect();
+        let impacts = parser
+            .events_shared()?
+            .iter()
+            .filter(|e| e.name == "bullet_impact")
+            .filter_map(|e| Some((e.tick, event_position(e)?)))
+            .collect();
         let shots = events
             .shots
             .iter()
@@ -452,7 +533,15 @@ impl Demo {
             .damages
             .iter()
             .filter(|h| h.tick >= first)
-            .filter_map(|h| Some((h.tick, h.victim_steamid?, h.attacker_steamid.unwrap_or_default(), h.dmg_health.clamp(0, 255) as u8, h.hitgroup == 1)))
+            .filter_map(|h| {
+                Some((
+                    h.tick,
+                    h.victim_steamid?,
+                    h.attacker_steamid.unwrap_or_default(),
+                    h.dmg_health.clamp(0, 255) as u8,
+                    h.hitgroup == 1,
+                ))
+            })
             .collect();
         hurts.sort_by_key(|h| h.0);
         let flashes = events
@@ -477,7 +566,11 @@ impl Demo {
             .collect();
         // Awpy's bomb dataset omits detonation. Derive it from the actual
         // round result, never from an assumed 40 second timer.
-        for r in input.rounds().iter().filter(|r| r.reason_name == "target_bombed") {
+        for r in input
+            .rounds()
+            .iter()
+            .filter(|r| r.reason_name == "target_bombed")
+        {
             if let Some((_, _, pos)) = bomb.iter().rev().find(|(t, event, _)| {
                 *t >= r.start_tick.unwrap_or(first) && *t <= r.end_tick && event == "finish_plant"
             }) {
@@ -497,17 +590,26 @@ impl Demo {
         });
         // Both fire grenades use CMolotovProjectile. The weapon_fire event
         // distinguishes them even when a player picked up the other side's kit.
-        let throws: Vec<_> = events.shots.iter().filter_map(|s| {
-            let ct = match s.weapon.trim_start_matches("weapon_") {
-                "incgrenade" | "incendiary" => true,
-                "molotov" => false,
-                _ => return None,
-            };
-            Some((s.tick, s.steamid?, ct))
-        }).collect();
+        let throws: Vec<_> = events
+            .shots
+            .iter()
+            .filter_map(|s| {
+                let ct = match s.weapon.trim_start_matches("weapon_") {
+                    "incgrenade" | "incendiary" => true,
+                    "molotov" => false,
+                    _ => return None,
+                };
+                Some((s.tick, s.steamid?, ct))
+            })
+            .collect();
         let fire_kind = |tick: i32, owner: Option<u64>| {
-            throws.iter().rev().find(|&&(at, id, _)| Some(id) == owner
-                && at <= tick + 2 && tick - at <= (hz * 4.) as i32).map(|t| t.2)
+            throws
+                .iter()
+                .rev()
+                .find(|&&(at, id, _)| {
+                    Some(id) == owner && at <= tick + 2 && tick - at <= (hz * 4.) as i32
+                })
+                .map(|t| t.2)
         };
         let effects: Vec<_> = projectiles
             .smokes
@@ -521,17 +623,29 @@ impl Demo {
                 flames: vec![],
             })
             .chain(projectiles.fires.iter().map(|s| {
-                let fire = fires.remove(&(s.entity_id, s.entity_serial)).unwrap_or_default();
+                let fire = fires
+                    .remove(&(s.entity_id, s.entity_serial))
+                    .unwrap_or_default();
                 Effect {
                     start: s.start_tick,
                     end: s.end_tick,
                     pos: [s.x, s.y, s.z],
                     smoke: false,
-                    incendiary: fire.incendiary.or_else(|| fire_kind(s.start_tick, s.thrower_steamid))
-                        .unwrap_or_else(|| s.thrower_side.as_deref().is_some_and(|x| x.eq_ignore_ascii_case("ct"))),
+                    incendiary: fire
+                        .incendiary
+                        .or_else(|| fire_kind(s.start_tick, s.thrower_steamid))
+                        .unwrap_or_else(|| {
+                            s.thrower_side
+                                .as_deref()
+                                .is_some_and(|x| x.eq_ignore_ascii_case("ct"))
+                        }),
                     // The entity can appear a few ticks before inferno_startburn.
-                    flames: fire.spots.into_iter().filter(|(at, _)| *at <= s.end_tick)
-                        .map(|(at, p)| (at.max(s.start_tick), p)).collect(),
+                    flames: fire
+                        .spots
+                        .into_iter()
+                        .filter(|(at, _)| *at <= s.end_tick)
+                        .map(|(at, p)| (at.max(s.start_tick), p))
+                        .collect(),
                 }
             }))
             .collect();
@@ -543,9 +657,13 @@ impl Demo {
             .iter()
             .map(|s| {
                 let next = flight_ids.len() as i32;
-                let id = flight_ids.entry((s.entity_id, s.entity_serial, s.start_tick)).or_insert(next);
+                let id = flight_ids
+                    .entry((s.entity_id, s.entity_serial, s.start_tick))
+                    .or_insert(next);
                 let mut kind = grenade_kind(&s.grenade_type);
-                if matches!(kind, 3 | 4) && let Some(ct) = fire_kind(s.start_tick, s.thrower_steamid) {
+                if matches!(kind, 3 | 4)
+                    && let Some(ct) = fire_kind(s.start_tick, s.thrower_steamid)
+                {
                     kind = if ct { 4 } else { 3 };
                 }
                 (s.tick, [s.x, s.y, s.z], kind, *id)
@@ -555,49 +673,89 @@ impl Demo {
         let raw = parser.events_shared()?;
         let mut detonations = vec![];
         let mut decoys = vec![];
-        let entity = |e:&awpy::GameEvent| e.keys.iter().find(|(k,_)| k=="entityid")?.1.parse::<i32>().ok();
-        for (i,e) in raw.iter().enumerate() {
+        let entity = |e: &awpy::GameEvent| {
+            e.keys
+                .iter()
+                .find(|(k, _)| k == "entityid")?
+                .1
+                .parse::<i32>()
+                .ok()
+        };
+        for (i, e) in raw.iter().enumerate() {
             let kind = match e.name.as_str() {
                 "flashbang_detonate" => 1,
                 "hegrenade_detonate" => 2,
                 "decoy_detonate" => 5,
                 "decoy_started" => {
-                    let (Some(pos),Some(id)) = (event_position(e),entity(e)) else {continue};
-                    let limit = e.tick + (18.*hz) as i32;
-                    let end = raw[i+1..].iter().take_while(|ev| ev.tick<=limit)
-                        .find(|ev| ev.name=="decoy_detonate" && entity(ev)==Some(id))
-                        .map_or(e.tick+(15.*hz) as i32, |ev| ev.tick);
-                    let flight = projectiles.grenades.iter().filter(|g| g.entity_id==id
-                        && g.start_tick<=e.tick && grenade_kind(&g.grenade_type)==5)
+                    let (Some(pos), Some(id)) = (event_position(e), entity(e)) else {
+                        continue;
+                    };
+                    let limit = e.tick + (18. * hz) as i32;
+                    let end = raw[i + 1..]
+                        .iter()
+                        .take_while(|ev| ev.tick <= limit)
+                        .find(|ev| ev.name == "decoy_detonate" && entity(ev) == Some(id))
+                        .map_or(e.tick + (15. * hz) as i32, |ev| ev.tick);
+                    let flight = projectiles
+                        .grenades
+                        .iter()
+                        .filter(|g| {
+                            g.entity_id == id
+                                && g.start_tick <= e.tick
+                                && grenade_kind(&g.grenade_type) == 5
+                        })
                         .max_by_key(|g| g.start_tick);
                     if let Some(g) = flight
-                        && let Some(&slot) = flight_ids.get(&(g.entity_id,g.entity_serial,g.start_tick)) {
-                        flights.retain(|f| f.3!=slot || f.0<e.tick);
+                        && let Some(&slot) =
+                            flight_ids.get(&(g.entity_id, g.entity_serial, g.start_tick))
+                    {
+                        flights.retain(|f| f.3 != slot || f.0 < e.tick);
                     }
-                    let owner = flight.and_then(|g|g.thrower_steamid).unwrap_or_default();
-                    decoys.push(Decoy { start:e.tick, end, pos, owner });
-                    continue
+                    let owner = flight.and_then(|g| g.thrower_steamid).unwrap_or_default();
+                    decoys.push(Decoy {
+                        start: e.tick,
+                        end,
+                        pos,
+                        owner,
+                    });
+                    continue;
                 }
                 _ => continue,
             };
-            if let Some(pos) = event_position(e) {detonations.push((e.tick,pos,kind));}
+            if let Some(pos) = event_position(e) {
+                detonations.push((e.tick, pos, kind));
+            }
         }
-        let mut heavy: Vec<(i32, [f32; 3])> = raw.iter().filter(|e| e.name == "CS_UM_WeaponSound")
+        let mut heavy: Vec<(i32, [f32; 3])> = raw
+            .iter()
+            .filter(|e| e.name == "CS_UM_WeaponSound")
             .filter_map(|e| weapon_sound(&e.payload).map(|(pos, sound)| (e.tick, pos, sound)))
-            .filter(|(_, _, sound)| sound.starts_with("Weapon_Knife.") && (sound.contains("Heavy") || sound.ends_with(".Stab")))
-            .map(|(tick, pos, _)| (tick, pos)).collect();
+            .filter(|(_, _, sound)| {
+                sound.starts_with("Weapon_Knife.")
+                    && (sound.contains("Heavy") || sound.ends_with(".Stab"))
+            })
+            .map(|(tick, pos, _)| (tick, pos))
+            .collect();
         heavy.dedup_by(|a, b| a.0 == b.0 && Vec3::from(a.1).distance(Vec3::from(b.1)) < 1.);
         // Older recordings may lack the named detonation events.
-        for kind in [1,2] {
-            if detonations.iter().any(|e| e.2==kind) {continue}
+        for kind in [1, 2] {
+            if detonations.iter().any(|e| e.2 == kind) {
+                continue;
+            }
             let mut last = HashMap::new();
-            for &(tick,p,k,id) in &flights {
-                if k==kind { last.insert(id,(tick,p,k)); }
+            for &(tick, p, k, id) in &flights {
+                if k == kind {
+                    last.insert(id, (tick, p, k));
+                }
             }
             detonations.extend(last.into_values());
         }
         detonations.sort_by_key(|e| e.0);
-        eprintln!("{} detonations, {} deployed decoys",detonations.len(),decoys.len());
+        eprintln!(
+            "{} detonations, {} deployed decoys",
+            detonations.len(),
+            decoys.len()
+        );
         let mut players = HashMap::new();
         let mut items = vec![String::new()];
         for segment in
@@ -635,7 +793,11 @@ impl Demo {
         ensure!(!tracks.is_empty(), "No player perspectives in this demo");
         tracks.sort_by_key(|p| p.id);
         for tr in &mut tracks {
-            let mut fired = events.shots.iter().filter(|s| s.steamid == Some(tr.id)).peekable();
+            let mut fired = events
+                .shots
+                .iter()
+                .filter(|s| s.steamid == Some(tr.id))
+                .peekable();
             let mut clips = vec![None; items.len()];
             // The snapshot exposes duck as a bit. Ease the height over a few ticks.
             let mut prev = Pose::default();
@@ -664,13 +826,17 @@ impl Demo {
                     }
                     p.eye = prev.eye + (p.eye - prev.eye).clamp(-2., 2.);
                     p.duck = (64. - p.eye) / 18.;
-                    let speed=glam::Vec2::from(p.velocity).length();
+                    let speed = glam::Vec2::from(p.velocity).length();
                     // Integrate stride phase once, independent of render rate or seeks.
-                    p.cycle=prev.cycle+(speed/136.).clamp(0.,1.35)/hz;
-                    if p.air_since>=0 && prev.air_since>=0 {p.air_since=prev.air_since}
-                    if p.item==prev.item && prev.hp>0 {
-                        p.equipped_since=prev.equipped_since;
-                        if p.reload_since>=0 && prev.reload_since>=0{p.reload_since=prev.reload_since}
+                    p.cycle = prev.cycle + (speed / 136.).clamp(0., 1.35) / hz;
+                    if p.air_since >= 0 && prev.air_since >= 0 {
+                        p.air_since = prev.air_since
+                    }
+                    if p.item == prev.item && prev.hp > 0 {
+                        p.equipped_since = prev.equipped_since;
+                        if p.reload_since >= 0 && prev.reload_since >= 0 {
+                            p.reload_since = prev.reload_since
+                        }
                     }
                 }
                 prev = *p;
@@ -679,11 +845,23 @@ impl Demo {
         if let Err(e) = camera::read(&parser, &mut tracks, hz, last) {
             eprintln!("Using estimated camera motion for unavailable samples: {e}");
         }
-        let next_round = |tick: i32| rounds.iter().find(|r| r.start > tick).map_or(last, |r| r.start);
-        let feet = |id: u64, tick: i32| tracks.iter().find(|t| t.id == id).and_then(|t| t.at(tick as f32));
+        let next_round = |tick: i32| {
+            rounds
+                .iter()
+                .find(|r| r.start > tick)
+                .map_or(last, |r| r.start)
+        };
+        let feet = |id: u64, tick: i32| {
+            tracks
+                .iter()
+                .find(|t| t.id == id)
+                .and_then(|t| t.at(tick as f32))
+        };
         let mut drops = vec![];
         for (i, e) in item_events.iter().enumerate() {
-            let (Some(x), Some(y), Some(z)) = (e.x, e.y, e.z) else { continue };
+            let (Some(x), Some(y), Some(z)) = (e.x, e.y, e.z) else {
+                continue;
+            };
             if e.action != "drop" || e.item == "c4" {
                 continue;
             }
@@ -699,7 +877,9 @@ impl Demo {
                 .find(|p| {
                     p.action == "pickup"
                         && p.item == e.item
-                        && p.x.zip(p.y).is_some_and(|(px, py)| (px - pos.x).hypot(py - pos.y) < 160.)
+                        && p.x
+                            .zip(p.y)
+                            .is_some_and(|(px, py)| (px - pos.x).hypot(py - pos.y) < 160.)
                 })
                 .map_or(i32::MAX, |p| p.tick)
                 .min(next_round(e.tick));
@@ -715,7 +895,9 @@ impl Demo {
         // A CT carrying a kit drops it on death; it lies there until someone else's kit appears nearby.
         for k in &kills {
             let k: &Kill = k;
-            let Some(p) = feet(k.victim, k.tick - 1) else { continue };
+            let Some(p) = feet(k.victim, k.tick - 1) else {
+                continue;
+            };
             if !p.kit {
                 continue;
             }
@@ -733,7 +915,14 @@ impl Demo {
                 })
                 .min()
                 .unwrap_or(end);
-            drops.push(Drop { start: k.tick, end: taken, item: "defuser".into(), pos: p.xyz, yaw: p.yaw + 35., planted: false });
+            drops.push(Drop {
+                start: k.tick,
+                end: taken,
+                item: "defuser".into(),
+                pos: p.xyz,
+                yaw: p.yaw + 35.,
+                planted: false,
+            });
         }
         for (i, (tick, event, pos)) in bomb.iter().enumerate() {
             let planted = event == "finish_plant" || event == "plant";
@@ -741,25 +930,50 @@ impl Demo {
                 continue;
             }
             let end = if planted {
-                bomb[i+1..].iter().find(|b| matches!(b.1.as_str(), "defuse" | "exploded"))
-                    .map_or(i32::MAX, |b| b.0).min(next_round(*tick))
+                bomb[i + 1..]
+                    .iter()
+                    .find(|b| matches!(b.1.as_str(), "defuse" | "exploded"))
+                    .map_or(i32::MAX, |b| b.0)
+                    .min(next_round(*tick))
             } else {
-                bomb[i + 1..].iter().map(|b| b.0).next().unwrap_or(i32::MAX).min(next_round(*tick))
+                bomb[i + 1..]
+                    .iter()
+                    .map(|b| b.0)
+                    .next()
+                    .unwrap_or(i32::MAX)
+                    .min(next_round(*tick))
             };
-            drops.push(Drop { start: *tick, end, item: "c4".into(), pos: *pos, yaw: 0., planted });
+            drops.push(Drop {
+                start: *tick,
+                end,
+                item: "c4".into(),
+                pos: *pos,
+                yaw: 0.,
+                planted,
+            });
         }
         drops.extend(decoys.iter().map(|e| Drop {
             start: e.start,
             end: e.end + (crate::grenades::DECOY_CASING_TAIL * hz).round() as i32,
-            item: "decoy".into(), pos: e.pos, yaw: 0., planted: false
+            item: "decoy".into(),
+            pos: e.pos,
+            yaw: 0.,
+            planted: false,
         }));
         drops.sort_by_key(|d| d.start);
         // The sound plays at the attacker's origin: the nearest pawn is the attacker.
-        let stabs = heavy.iter().filter_map(|&(tick, pos)| {
-            let at = Vec3::from(pos);
-            tracks.iter().filter_map(|t| Some((t.id, t.at(tick as f32)?.pos().distance(at))))
-                .filter(|(_, d)| *d < 48.).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(id, _)| (tick, id))
-        }).collect();
+        let stabs = heavy
+            .iter()
+            .filter_map(|&(tick, pos)| {
+                let at = Vec3::from(pos);
+                tracks
+                    .iter()
+                    .filter_map(|t| Some((t.id, t.at(tick as f32)?.pos().distance(at))))
+                    .filter(|(_, d)| *d < 48.)
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map(|(id, _)| (tick, id))
+            })
+            .collect();
         let demo = Demo {
             smoke_data: crate::smoke::network::read(&parser, &effects, last).unwrap_or_else(|e| {
                 eprintln!("Using map-derived smoke fields: {e}");
@@ -906,15 +1120,25 @@ mod tests {
             assert!(e.flames.windows(2).all(|f| f[0].0 <= f[1].0));
             assert!(e.flames.iter().all(|(tick, p)| (e.start..=e.end).contains(tick) && Vec3::from(*p).is_finite()));
         }
-        eprintln!("{} infernos, {} with positions, {} incendiaries", fires.len(),
+        eprintln!(
+            "{} infernos, {} with positions, {} incendiaries",
+            fires.len(),
             fires.iter().filter(|e| !e.flames.is_empty()).count(),
-            fires.iter().filter(|e| e.incendiary).count());
-        assert!(d.tracks.iter().flat_map(|t| &t.poses).any(|p| p.clip.is_some_and(|n| n > 0)));
+            fires.iter().filter(|e| e.incendiary).count()
+        );
+        assert!(
+            d.tracks
+                .iter()
+                .flat_map(|t| &t.poses)
+                .any(|p| p.clip.is_some_and(|n| n > 0))
+        );
         let poses = || d.tracks.iter().flat_map(|t| &t.poses);
         assert!(poses().all(|p| (5.0..=120.0).contains(&p.fov) && (0.0..=1.0).contains(&p.duck)));
         let deep = poses().filter(|p| p.scoped && p.fov < 30.).count();
         let partial = poses().filter(|p| p.duck > 0. && p.duck < 1.).count();
-        let punch = poses().filter(|p| p.punch.is_some_and(|a| a[0].abs() > 0.1)).count();
+        let punch = poses()
+            .filter(|p| p.punch.is_some_and(|a| a[0].abs() > 0.1))
+            .count();
         eprintln!("{deep} high zoom, {partial} intermediate crouch, {punch} view punch samples");
         let mut paths = HashMap::new();
         for &(tick, _, kind, id) in &d.flights {
@@ -923,9 +1147,17 @@ mod tests {
                 assert!(tick >= prev && tick - prev <= 64);
             }
         }
-        eprintln!("{} throws, {} input shots, {} plants, {} defuse attempts", paths.len(),
-            d.shots.len(), d.bomb.iter().filter(|e| e.1 == "finish_plant").count(),
-            d.tracks.iter().flat_map(|t| &t.poses).filter(|p| p.defuse_since == Some(p.tick)).count());
+        eprintln!(
+            "{} throws, {} input shots, {} plants, {} defuse attempts",
+            paths.len(),
+            d.shots.len(),
+            d.bomb.iter().filter(|e| e.1 == "finish_plant").count(),
+            d.tracks
+                .iter()
+                .flat_map(|t| &t.poses)
+                .filter(|p| p.defuse_since == Some(p.tick))
+                .count()
+        );
         for tr in &d.tracks {
             assert!(tr.poses.windows(2).all(|p| p[0].tick <= p[1].tick));
             assert!(tr.poses.iter().all(|p| (p.item as usize) < d.items.len()));

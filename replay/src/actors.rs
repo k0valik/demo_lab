@@ -1,7 +1,4 @@
-use crate::{
-    demo::Demo,
-    render::Sprite,
-};
+use crate::{demo::Demo, render::Sprite};
 use glam::Vec3;
 
 /// Tracers and muzzle flashes. Grenade effects live in grenades.rs.

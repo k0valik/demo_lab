@@ -14,12 +14,25 @@ const fs = require('fs');
 const path = require('path');
 const { ensureStagedRecordingEngine } = require('./recording-engine');
 const { ensureStagedRecordingHelper } = require('./recording-helper');
+const { binaryName } = require('../src/lib/replay3d');
 
 const root = path.join(__dirname, '..');
 const isWindows = process.platform === 'win32';
 const dirOnly = process.argv.includes('--dir') || process.env.DEMOLAB_DIST_DIR === '1';
 
+function ensureReplayBinary() {
+  const binary = path.join(root, 'replay', 'target', 'release', binaryName(process.platform));
+  if (!fs.existsSync(binary) || !fs.statSync(binary).isFile() || fs.statSync(binary).size === 0) {
+    console.error(`3D replay viewer binary missing: ${path.relative(root, binary)}`);
+    console.error('Build it first: cd replay && cargo build --locked --release');
+    process.exit(1);
+  }
+  return binary;
+}
+
 async function main() {
+  const replay = ensureReplayBinary();
+  console.log('replay:', path.relative(root, replay), `(${fs.statSync(replay).size} bytes)`);
   const engine = ensureStagedRecordingEngine({ platform: process.platform, requireBinary: isWindows });
   if (engine) {
     const commit = engine.commit ? `${engine.commit.slice(0, 12)}…` : 'unrecorded';

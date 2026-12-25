@@ -2,9 +2,17 @@
 use awpy::Parser;
 fn walk(s: &awpy::Serializer, prefix: &str, pats: &[String], depth: usize) {
     for f in &s.fields {
-        let node = f.send_node.as_deref().filter(|n| !n.is_empty()).map(|n| format!("{n}.")).unwrap_or_default();
+        let node = f
+            .send_node
+            .as_deref()
+            .filter(|n| !n.is_empty())
+            .map(|n| format!("{n}."))
+            .unwrap_or_default();
         let path = format!("{prefix}{node}{}", f.var_name);
-        if pats.iter().all(|p| path.to_lowercase().contains(&p.to_lowercase())) {
+        if pats
+            .iter()
+            .all(|p| path.to_lowercase().contains(&p.to_lowercase()))
+        {
             println!("  {path}: {}", f.var_type);
         }
         if let Some(c) = &f.field_serializer

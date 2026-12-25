@@ -68,8 +68,18 @@ pub(super) fn read(parser: &Parser, tracks: &mut [Track], hz: f32, last: i32) ->
         return Ok(());
     };
     let steam = controller.resolve_field_key("m_steamID");
-    let [owner, eye, duck, fov, start, time, rate, angles, tick, gloves] =
-        FIELDS.map(|field| pawn.resolve_field_key(field));
+    let [
+        owner,
+        eye,
+        duck,
+        fov,
+        start,
+        time,
+        rate,
+        angles,
+        tick,
+        gloves,
+    ] = FIELDS.map(|field| pawn.resolve_field_key(field));
     let filter = parser.tick_property_filter(vec![
         (PAWN, FIELDS.map(String::from).to_vec()),
         (CONTROLLER, vec!["m_steamID".into()]),

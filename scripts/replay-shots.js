@@ -14,6 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { binaryName } = require('../src/lib/replay3d');
 
 const root = path.join(__dirname, '..');
 const replayDir = path.join(root, 'replay');
@@ -92,7 +93,7 @@ function defaultTicks(demo) {
   }
 }
 
-const exe = path.join(replayDir, 'target', 'release', process.platform === 'win32' ? 'dust-replay.exe' : 'dust-replay');
+const exe = path.join(replayDir, 'target', 'release', binaryName(process.platform));
 if (!hasFlag('--no-build')) {
   const build = spawnSync('cargo', ['build', '--locked', '--release'], { cwd: replayDir, encoding: 'utf8' });
   if (build.status !== 0) {

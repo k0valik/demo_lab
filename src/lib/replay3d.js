@@ -9,16 +9,22 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const MAPS = ['de_dust2'];
-const EXE = process.platform === 'win32' ? 'dust-replay.exe' : 'dust-replay';
-const SUPPORTED = new Set(['win32', 'linux']);
-const supportedPlatform = () => SUPPORTED.has(process.platform);
+const SUPPORTED_PLATFORMS = ['win32', 'linux'];
+const BINARY_NAMES = { win32: 'dust-replay.exe', linux: 'dust-replay' };
+const binaryName = (platform = process.platform) => BINARY_NAMES[platform] || 'dust-replay';
+const supportedPlatform = (platform = process.platform) => SUPPORTED_PLATFORMS.includes(platform);
 const UNSUPPORTED = 'The 3D replay is only supported on Windows and Linux.';
 
 class Replay3d {
   // root: the project folder (replay/ lives there in a checkout); resources: process.resourcesPath.
-  constructor({ root, resources, log = () => {} }) {
+  constructor({ root, resources, log = () => {}, platform = process.platform, spawn: spawnProcess = spawn }) {
+    this.platform = platform;
+    this.spawn = spawnProcess;
     this.src = path.join(root, 'replay');
-    this.paths = [resources && path.join(resources, 'replay', EXE), path.join(this.src, 'target', 'release', EXE)].filter(Boolean);
+    const exe = binaryName(platform);
+    this.paths = [resources && path.join(resources, 'replay', exe), path.join(this.src, 'target', 'release', exe)].filter(
+      Boolean
+    );
     this.log = log;
     this.child = null;
     this.building = null;
@@ -29,10 +35,11 @@ class Replay3d {
   }
 
   status(map) {
+    const supported = supportedPlatform(this.platform) && MAPS.includes(map);
     return {
       maps: MAPS,
-      platformSupported: supportedPlatform(),
-      supported: supportedPlatform() && MAPS.includes(map),
+      platformSupported: supportedPlatform(this.platform),
+      supported,
       ready: !!this.exe(),
       buildable: fs.existsSync(path.join(this.src, 'Cargo.toml')),
       building: !!this.building,
@@ -41,8 +48,9 @@ class Replay3d {
   }
 
   // Starts the viewer on a demo. One viewer at a time: opening another moment replaces it.
-  open({ demo, map, tick, steamid }) {
-    if (!supportedPlatform()) throw new Error(UNSUPPORTED);
+  // csgo optionally points the viewer at the installed CS2 game/csgo folder (--csgo).
+  open({ demo, map, tick, steamid, csgo }) {
+    if (!supportedPlatform(this.platform)) throw new Error(UNSUPPORTED);
     if (!MAPS.includes(map)) throw new Error('The 3D replay covers Dust II only for now');
     const exe = this.exe();
     if (!exe) throw new Error('The 3D viewer is not built yet');
@@ -51,8 +59,9 @@ class Replay3d {
     const args = [demo];
     if (Number.isFinite(tick)) args.push('--tick', String(Math.round(tick)));
     if (/^\d{17}$/.test(String(steamid || ''))) args.push('--player', String(steamid));
+    if (csgo) args.push('--csgo', String(csgo));
     this.log('replay3d: open', path.basename(demo), args.slice(1).join(' '));
-    const child = spawn(exe, args, { cwd: path.dirname(exe), stdio: 'ignore', windowsHide: false });
+    const child = this.spawn(exe, args, { cwd: path.dirname(exe), stdio: 'ignore', windowsHide: false });
     child.on('error', e => this.log('replay3d:', e.message));
     child.on('exit', code => {
       if (this.child === child) this.child = null;
@@ -65,11 +74,11 @@ class Replay3d {
   // cargo build --release in replay/, at low priority so a game running alongside keeps its frames.
   // onLine gets cargo's progress lines ("Compiling heatel v0.2.1" ...).
   build(onLine = () => {}) {
-    if (!supportedPlatform()) return Promise.reject(new Error(UNSUPPORTED));
+    if (!supportedPlatform(this.platform)) return Promise.reject(new Error(UNSUPPORTED));
     if (this.building) return this.building;
     if (!fs.existsSync(path.join(this.src, 'Cargo.toml'))) return Promise.reject(new Error('The 3D viewer source (replay/) is not here'));
     this.building = new Promise((resolve, reject) => {
-      const child = spawn('cargo', ['build', '--locked', '--release'], { cwd: this.src, windowsHide: true });
+      const child = this.spawn('cargo', ['build', '--locked', '--release'], { cwd: this.src, windowsHide: true });
       try {
         os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW);
       } catch {}
@@ -95,4 +104,4 @@ class Replay3d {
   }
 }
 
-module.exports = { Replay3d, MAPS };
+module.exports = { Replay3d, MAPS, SUPPORTED_PLATFORMS, binaryName, supportedPlatform };

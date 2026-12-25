@@ -5,7 +5,11 @@ fn main() -> anyhow::Result<()> {
     let src = DirSource::new(a.next().unwrap());
     let pak = Vpk::open(&src, &a.next().unwrap())?;
     match a.next() {
-        None => for e in pak.entries() { println!("{}", e.path()) },
+        None => {
+            for e in pak.entries() {
+                println!("{}", e.path())
+            }
+        }
         Some(p) => {
             let b = pak.read_file(&src, &p)?;
             let r = Resource::parse(&b)?;

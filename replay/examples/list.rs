@@ -7,7 +7,9 @@ fn main() -> anyhow::Result<()> {
     let pats: Vec<String> = a.collect();
     for e in pak.entries() {
         let p = e.path();
-        if pats.iter().all(|s| p.contains(s.as_str())) { println!("{p}") }
+        if pats.iter().all(|s| p.contains(s.as_str())) {
+            println!("{p}")
+        }
     }
     Ok(())
 }

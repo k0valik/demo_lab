@@ -77,7 +77,9 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
-          workspaces: '_fraglight -> target'
+          workspaces: |
+            _fraglight -> target
+            replay -> target
           cache-on-failure: true
       - name: Verify pinned FragLight revision
         shell: bash
@@ -114,6 +116,13 @@ jobs:
           test "$node_version" = "v$(node -p "require('./vendor/node/PIN.json').version")"
           node --check build/recording-helper/scripts/hud.cjs
           node -e "require('./build/recording-helper/node_modules/@laihoe/demoparser2'); console.log('staged helper parser load OK')"
+      - name: Build 3D replay viewer
+        shell: bash
+        working-directory: replay
+        run: cargo build --locked --release
+      - name: Verify 3D replay viewer
+        shell: bash
+        run: test -s replay/target/release/dust-replay.exe
       - name: Build Windows installer
         run: pnpm run dist
       - name: Create SHA256SUMS

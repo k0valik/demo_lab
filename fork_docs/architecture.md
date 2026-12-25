@@ -92,13 +92,13 @@ Key implications:
 
 ## Build / release / tests
 
-- `scripts/dist.js` — electron-builder Windows/Linux package; stages/ensures the pinned FragLight sidecar and recording helper and packages `vendor/recording-assets/**` (manifest/licenses). HLAE/FFmpeg are not bundled or downloaded at build time; they are runtime-installed by the sidecar on explicit user action into managed `<userData>` folders. `scripts/check-recording-assets.js` is a read-only maintainer pin check.
+- `scripts/dist.js` — electron-builder Windows/Linux package; requires the built `replay/target/release/dust-replay(.exe)`; stages/ensures the pinned FragLight sidecar and recording helper and packages `vendor/recording-assets/**` (manifest/licenses). HLAE/FFmpeg are not bundled or downloaded at build time; they are runtime-installed by the sidecar on explicit user action into managed `<userData>` folders. `scripts/check-recording-assets.js` is a read-only maintainer pin check.
 - `scripts/release.js` — creates and pushes tag `v<version>`; `.github/workflows/release.yml` builds the installer on `windows-latest`, attests it with GitHub OIDC, and publishes the GitHub Release on `k0valik/demo_lab` (first release `v1.0.0` published 2026-12-22).
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
-- `tests/` — 481+ `node:test` tests; many load renderer source slices with `vm`; run with `pnpm test`.
-- `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`/`rodio`/`egui_extras`) vendored from upstream `origin/feat/linux-3d-replay`; separate `Start 3D Replay.bat` / Linux `dust-replay`; **unfrozen/first-party intended work** (not inherited/frozen) and primitive base for first-party 3D preview integration; Dust II only currently, headless screenshots via `pnpm run replay:shots`; Linux/Windows Cargo CI buildability next.
+- `tests/` — 487 `node:test` tests (485 pass, 2 skipped); many load renderer source slices with `vm`; run with `pnpm test`.
+- `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`/`rodio`/`egui_extras`) vendored from upstream `origin/feat/linux-3d-replay`; separate `Start 3D Replay.bat` / Linux `dust-replay`; **unfrozen/first-party intended work** (not inherited/frozen) and primitive base for first-party 3D preview integration; Dust II only currently, headless screenshots via `pnpm run replay:shots`; Linux/Windows Cargo CI (`.github/workflows/replay.yml`), packaging (`resources/replay/`), and launcher seams (`replay3d.js`) in place; preview integration seams documented in `replay-and-maps.md`.
 
 ## Network surface
 

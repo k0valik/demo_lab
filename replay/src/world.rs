@@ -35,7 +35,7 @@ pub struct Batch {
 pub struct World {
     pub surfaces: crate::surfaces::Surfaces,
     pub smoke: crate::smoke::Material,
-    pub models:crate::models::Assets,
+    pub models: crate::models::Assets,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub batches: Vec<Batch>,
@@ -72,30 +72,66 @@ impl ParticleSheet {
             "explosions_fx/explosion_hegrenade_embers",
             "inferno_fx/incen_explosion_child_sprays",
             "explosions_fx/explosion_hegrenade",
-        ].map(|name| Self::load(a, name).map_err(|e| eprintln!("Particle fallback for {name}: {e:#}")).ok())
+        ]
+        .map(|name| {
+            Self::load(a, name)
+                .map_err(|e| eprintln!("Particle fallback for {name}: {e:#}"))
+                .ok()
+        })
     }
 
     fn load(a: &Archive, name: &str) -> Result<Self> {
         let effect = a.kv(&format!("particles/{name}.vpcf"))?;
-        let renderer = array(&effect, "m_Renderers").first().context("Missing particle renderer")?;
-        let path = array(renderer, "m_vecTexturesInput").first()
-            .and_then(|v| v.get("m_hTexture")).and_then(Value::as_str)
+        let renderer = array(&effect, "m_Renderers")
+            .first()
+            .context("Missing particle renderer")?;
+        let path = array(renderer, "m_vecTexturesInput")
+            .first()
+            .and_then(|v| v.get("m_hTexture"))
+            .and_then(Value::as_str)
             .context("Missing particle texture")?;
         let tex = a.texture(path)?;
         let sequences = if let Some(sheet) = tex.sheet() {
-            sheet.sequences.iter().filter(|s| !s.frames.is_empty()).map(|s| {
-                s.frames.iter().map(|f| ParticleFrame { uv: f.uncropped, bounds: f.cropped }).collect()
-            }).collect::<Vec<_>>()
+            sheet
+                .sequences
+                .iter()
+                .filter(|s| !s.frames.is_empty())
+                .map(|s| {
+                    s.frames
+                        .iter()
+                        .map(|f| ParticleFrame {
+                            uv: f.uncropped,
+                            bounds: f.cropped,
+                        })
+                        .collect()
+                })
+                .collect::<Vec<_>>()
         } else {
             let full = [0., 0., 1., 1.];
-            vec![vec![ParticleFrame { uv: full, bounds: full }]]
+            vec![vec![ParticleFrame {
+                uv: full,
+                bounds: full,
+            }]]
         };
         ensure!(!sequences.is_empty(), "Empty particle sheet");
         let format = tex.format();
-        ensure!(matches!(format, PixelFormat::Bc1 | PixelFormat::Bc3 | PixelFormat::Bc6h | PixelFormat::Bc7),
-            "Unsupported particle format {format:?}");
-        let image = Lightmap { w: tex.width() as i32, h: tex.height() as i32, data: tex.mips()[0].clone() };
-        Ok(Self { image, format, sequences })
+        ensure!(
+            matches!(
+                format,
+                PixelFormat::Bc1 | PixelFormat::Bc3 | PixelFormat::Bc6h | PixelFormat::Bc7
+            ),
+            "Unsupported particle format {format:?}"
+        );
+        let image = Lightmap {
+            w: tex.width() as i32,
+            h: tex.height() as i32,
+            data: tex.mips()[0].clone(),
+        };
+        Ok(Self {
+            image,
+            format,
+            sequences,
+        })
     }
 }
 #[derive(Debug)]
@@ -127,21 +163,35 @@ impl Lighting {
 
     fn read(archive: &Archive, entities: Option<&Value>) -> Self {
         let mut settings = Self {
-            exposure: 1., white: 1.65, curve: [0., 0.0009, 0.0009, 1., 1., 1.], fog: [512., 9000., 1.3, 0.5],
+            exposure: 1.,
+            white: 1.65,
+            curve: [0., 0.0009, 0.0009, 1., 1., 1.],
+            fog: [512., 9000., 1.3, 0.5],
             sunlight: Vec3::new(2.5, 1.84, 1.29),
-            lamps: [[0.; 4]; 4], sky_gain: 1., correction: None,
+            lamps: [[0.; 4]; 4],
+            sky_gain: 1.,
+            correction: None,
         };
-        let Some(root) = entities else { return settings };
+        let Some(root) = entities else {
+            return settings;
+        };
         let number = |v: &Value, k: &str, fallback| {
-            v.get(k).and_then(Value::as_f64).map_or(fallback, |x| x as f32)
+            v.get(k)
+                .and_then(Value::as_f64)
+                .map_or(fallback, |x| x as f32)
         };
         for e in array(root, "m_entityKeyValues") {
-            let Some(v) = e.get("keyValues3Data").and_then(|d| d.get("values")) else { continue };
-            if v.get("StartDisabled").and_then(Value::as_bool) == Some(true) { continue }
+            let Some(v) = e.get("keyValues3Data").and_then(|d| d.get("values")) else {
+                continue;
+            };
+            if v.get("StartDisabled").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
             match v.get("classname").and_then(Value::as_str) {
                 Some("light_environment") => {
                     let color = vec3(v, "color", Vec3::new(255., 222., 189.)) / 255.;
-                    settings.sunlight = color.powf(2.2) * number(v, "brightness", 2.5)
+                    settings.sunlight = color.powf(2.2)
+                        * number(v, "brightness", 2.5)
                         * number(v, "brightnessscale", 1.);
                 }
                 Some("light_barn") if v.get("enabled").and_then(Value::as_bool) != Some(false) => {
@@ -154,35 +204,54 @@ impl Lighting {
                     let color = vec3(v, "color", Vec3::splat(255.)) / 255.;
                     // Brightness is logarithmic. The reference wall and floor give
                     // a fitted intensity of about 110,000 at the first lamp's 3.15 stops.
-                    let power = number(v, "brightness", 0.).exp2() * number(v, "brightnessscale", 1.)
-                        * 128_f32.powi(2) * 0.76;
+                    let power = number(v, "brightness", 0.).exp2()
+                        * number(v, "brightnessscale", 1.)
+                        * 128_f32.powi(2)
+                        * 0.76;
                     settings.lamps[i] = pos.extend(number(v, "range", 0.)).to_array();
                     settings.lamps[i + 1] = (color.powf(2.2) * power)
-                        .extend(number(v, "soft_x", 0.33)).to_array();
+                        .extend(number(v, "soft_x", 0.33))
+                        .to_array();
                 }
-                Some("post_processing_volume") if v.get("master").and_then(Value::as_bool) == Some(true) => {
+                Some("post_processing_volume")
+                    if v.get("master").and_then(Value::as_bool) == Some(true) =>
+                {
                     // Fixed geometric mean avoids adapting to unrelated frames when seeking.
                     if v.get("enableexposure").and_then(Value::as_bool) == Some(true) {
-                        settings.exposure = (number(v,"minexposure",1.) * number(v,"maxexposure",1.)).sqrt();
+                        settings.exposure =
+                            (number(v, "minexposure", 1.) * number(v, "maxexposure", 1.)).sqrt();
                     }
                     if let Some(path) = v.get("postprocessing").and_then(Value::as_str)
-                        && let Ok(post) = archive.kv(path) {
+                        && let Ok(post) = archive.kv(path)
+                    {
                         settings.correction = Self::correction(&post);
                         if post.get("m_bHasTonemapParams").and_then(Value::as_bool) == Some(true)
-                            && let Some(tone) = post.get("m_toneMapParams") {
-                            settings.exposure *= number(tone,"m_flExposureBias",0.).exp2();
-                            settings.white = number(tone,"m_flWhitePoint",settings.white).max(0.01);
-                            for (dst, key) in settings.curve.iter_mut().zip(["m_flShoulderStrength",
-                                "m_flLinearStrength","m_flLinearAngle","m_flToeStrength","m_flToeNum","m_flToeDenom"]) {
+                            && let Some(tone) = post.get("m_toneMapParams")
+                        {
+                            settings.exposure *= number(tone, "m_flExposureBias", 0.).exp2();
+                            settings.white =
+                                number(tone, "m_flWhitePoint", settings.white).max(0.01);
+                            for (dst, key) in settings.curve.iter_mut().zip([
+                                "m_flShoulderStrength",
+                                "m_flLinearStrength",
+                                "m_flLinearAngle",
+                                "m_flToeStrength",
+                                "m_flToeNum",
+                                "m_flToeDenom",
+                            ]) {
                                 *dst = number(tone, key, *dst);
                             }
                         }
                     }
                 }
                 Some("env_cubemap_fog") => {
-                    for (dst,key) in settings.fog.iter_mut().zip(["cubemapfogstartdistance",
-                        "cubemapfogenddistance","cubemapfogfalloffexponent","cubemapfogmaxopacity"]) {
-                        *dst = number(v,key,*dst);
+                    for (dst, key) in settings.fog.iter_mut().zip([
+                        "cubemapfogstartdistance",
+                        "cubemapfogenddistance",
+                        "cubemapfogfalloffexponent",
+                        "cubemapfogmaxopacity",
+                    ]) {
+                        *dst = number(v, key, *dst);
                     }
                 }
                 _ => {}
@@ -206,9 +275,11 @@ pub(crate) struct Archive {
     pub pak: Vpk,
 }
 impl Archive {
-    pub fn kv(&self,name:&str)->Result<Value>{
-        let b=self.read(name)?;
-        Ok(Resource::parse(&b)?.data().context("Missing DATA block")??)
+    pub fn kv(&self, name: &str) -> Result<Value> {
+        let b = self.read(name)?;
+        Ok(Resource::parse(&b)?
+            .data()
+            .context("Missing DATA block")??)
     }
     pub fn read(&self, name: &str) -> Result<Vec<u8>> {
         Ok(heatel::read_from(
@@ -221,7 +292,11 @@ impl Archive {
     fn cube(&self, name: &str) -> Result<Lightmap> {
         let (w, h, format, faces, data) = level0(&self.read(name)?)?;
         ensure!(format == 19 && faces == 6, "Unexpected sky format {format}");
-        Ok(Lightmap { w: w as i32, h: h as i32, data })
+        Ok(Lightmap {
+            w: w as i32,
+            h: h as i32,
+            data,
+        })
     }
     fn texture(&self, name: &str) -> Result<Texture> {
         let mut bytes = self.read(name)?;
@@ -264,7 +339,11 @@ impl Archive {
         ensure!(tex.format() == fmt, "Unexpected {name} encoding");
         // Full resolution: half-size irradiance bleeds light into corners and
         // flattens the contact shadows CS2 shows.
-        let mip = if tex.width() > 8192 && tex.mips().len() > 1 { 1 } else { 0 };
+        let mip = if tex.width() > 8192 && tex.mips().len() > 1 {
+            1
+        } else {
+            0
+        };
         Ok(Lightmap {
             w: (tex.width() >> mip) as i32,
             h: (tex.height() >> mip) as i32,
@@ -325,7 +404,11 @@ pub fn level0(bytes: &[u8]) -> Result<(usize, usize, u8, usize, Vec<u8>)> {
     let volume = u16_at(2) & 0x20 != 0;
     let faces = if volume {
         u16_at(24) as usize
-    } else if u16_at(2) & 0x10 != 0 { 6 } else { 1 };
+    } else if u16_at(2) & 0x10 != 0 {
+        6
+    } else {
+        1
+    };
     let (w, h) = (u16_at(20) as usize, u16_at(22) as usize);
     let (format, mips) = (data[26], data[27] as usize);
     let block = match format {
@@ -337,7 +420,12 @@ pub fn level0(bytes: &[u8]) -> Result<(usize, usize, u8, usize, Vec<u8>)> {
     let level_size = |l: usize| {
         let (lw, lh) = ((w >> l).max(1), (h >> l).max(1));
         let slices = if volume { (faces >> l).max(1) } else { faces };
-        slices * if block == 0 { lw * lh * 4 } else { lw.div_ceil(4) * lh.div_ceil(4) * block }
+        slices
+            * if block == 0 {
+                lw * lh * 4
+            } else {
+                lw.div_ceil(4) * lh.div_ceil(4) * block
+            }
     };
     ensure!(mips >= 1, "No texture levels");
     let (list, count) = (32 + u32_at(32) as usize, u32_at(36) as usize);
@@ -349,7 +437,10 @@ pub fn level0(bytes: &[u8]) -> Result<(usize, usize, u8, usize, Vec<u8>)> {
         if kind == 4 {
             // The entry's size covers its 12-byte header; the per-level sizes follow it.
             let p = data.get(at + 4 + off..).context("Mip table")?;
-            let rd = |i: usize| p.get(i..i + 4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()));
+            let rd = |i: usize| {
+                p.get(i..i + 4)
+                    .map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()))
+            };
             lz4 = rd(0) == 1;
             for (l, s) in stored.iter_mut().enumerate().take(mips.min(rd(8) as usize)) {
                 *s = rd(12 + 4 * l) as usize;
@@ -358,7 +449,9 @@ pub fn level0(bytes: &[u8]) -> Result<(usize, usize, u8, usize, Vec<u8>)> {
     }
     let raw = res.trailing();
     let skip: usize = stored[1..].iter().sum();
-    let part = raw.get(skip..skip + stored[0]).context("Texture data truncated")?;
+    let part = raw
+        .get(skip..skip + stored[0])
+        .context("Texture data truncated")?;
     let full = level_size(0);
     let level = if part.len() >= full {
         part[..full].to_vec()
@@ -420,7 +513,11 @@ fn transform(v: Option<&Value>) -> Mat4 {
     for i in 0..3 {
         let row = if rows.len() == 12 {
             &rows[i * 4..i * 4 + 4]
-        } else if let Some(row) = rows.get(i).and_then(Value::as_array).filter(|r| r.len() == 4) {
+        } else if let Some(row) = rows
+            .get(i)
+            .and_then(Value::as_array)
+            .filter(|r| r.len() == 4)
+        {
             row
         } else {
             return Mat4::IDENTITY;
@@ -491,7 +588,12 @@ pub(crate) struct Surface {
     modulation: f32,
     softness: f32,
 }
-pub(crate) fn surface(archive: &Archive, path: &str, textures: &mut Vec<String>, map: bool) -> Result<Option<Surface>> {
+pub(crate) fn surface(
+    archive: &Archive,
+    path: &str,
+    textures: &mut Vec<String>,
+    map: bool,
+) -> Result<Option<Surface>> {
     if path.starts_with("materials/tools/")
         || path.contains("blocklight")
         || path.contains("nodraw")
@@ -523,30 +625,46 @@ pub(crate) fn surface(archive: &Archive, path: &str, textures: &mut Vec<String>,
         textures.push(name.clone());
         textures.len() - 1
     });
-    let detail = m.textures.iter()
-        .find(|(k, _)| matches!(k.as_str(), "g_tLayer1NormalRoughness" | "g_tNormalRoughness" | "g_tNormal"))
-        .filter(|(_,name)| map && !name.starts_with("materials/default/"))
+    let detail = m
+        .textures
+        .iter()
+        .find(|(k, _)| {
+            matches!(
+                k.as_str(),
+                "g_tLayer1NormalRoughness" | "g_tNormalRoughness" | "g_tNormal"
+            )
+        })
+        .filter(|(_, name)| map && !name.starts_with("materials/default/"))
         .map_or(-1., |(_, name)| {
             textures.iter().position(|p| p == name).unwrap_or_else(|| {
                 textures.push(name.clone());
                 textures.len() - 1
             }) as f32
         });
-    let mut index = |key: &str| m.textures.iter()
-        .find(|(k, _)| k == key)
-        .filter(|_| map && m.int("F_LAYERS") > 0)
-        .map_or(-1., |(_, name)| {
-            textures.iter().position(|p| p == name).unwrap_or_else(|| {
-                textures.push(name.clone());
-                textures.len() - 1
-            }) as f32
-        });
+    let mut index = |key: &str| {
+        m.textures
+            .iter()
+            .find(|(k, _)| k == key)
+            .filter(|_| map && m.int("F_LAYERS") > 0)
+            .map_or(-1., |(_, name)| {
+                textures.iter().position(|p| p == name).unwrap_or_else(|| {
+                    textures.push(name.clone());
+                    textures.len() - 1
+                }) as f32
+            })
+    };
     let layer2 = index("g_tLayer2Color");
-    let modulation = if layer2 >= 0. { index("g_tBlendModulation") } else { -1. };
+    let modulation = if layer2 >= 0. {
+        index("g_tBlendModulation")
+    } else {
+        -1.
+    };
     let color = |k| Vec4::from_array(m.vector(k).unwrap_or([1.; 4])).truncate();
-    let prop = array(&v,"m_stringAttributes").iter()
-        .find(|a| a.get("m_name").and_then(Value::as_str)==Some("PhysicsSurfaceProperties"))
-        .and_then(|a| a.get("m_value")?.as_str()).unwrap_or("concrete");
+    let prop = array(&v, "m_stringAttributes")
+        .iter()
+        .find(|a| a.get("m_name").and_then(Value::as_str) == Some("PhysicsSurfaceProperties"))
+        .and_then(|a| a.get("m_value")?.as_str())
+        .unwrap_or("concrete");
     Ok(Some(Surface {
         step: crate::surfaces::step_name(prop),
         detail,
@@ -574,23 +692,31 @@ fn source([y, z, x]: [f32; 3]) -> Vec3 {
 // uses UV1 for material detail on some props, including the mudbrick towers.
 // Match MDAT against the selected mesh because a model can also embed other LODs.
 fn lightmap_flags(resource: &Resource, mesh: &heatel::model::Mesh) -> Option<Vec<bool>> {
-    resource.blocks().iter().filter(|b| &b.kind == b"MDAT").find_map(|block| {
-        let data = heatel::kv3::decode(resource.bytes(block)).ok()?.root;
-        let calls = array(&data, "m_sceneObjects").iter()
-            .flat_map(|obj| array(obj, "m_drawCalls"));
-        let mut flags = Vec::new();
-        for (i, call) in calls.enumerate() {
-            let draw = mesh.primitives.get(i)?;
-            if call.get("m_material")?.as_str()? != draw.material
-                || call.get("m_nIndexCount")?.as_u64()? != draw.indices.len() as u64
-            {
-                return None;
+    resource
+        .blocks()
+        .iter()
+        .filter(|b| &b.kind == b"MDAT")
+        .find_map(|block| {
+            let data = heatel::kv3::decode(resource.bytes(block)).ok()?.root;
+            let calls = array(&data, "m_sceneObjects")
+                .iter()
+                .flat_map(|obj| array(obj, "m_drawCalls"));
+            let mut flags = Vec::new();
+            for (i, call) in calls.enumerate() {
+                let draw = mesh.primitives.get(i)?;
+                if call.get("m_material")?.as_str()? != draw.material
+                    || call.get("m_nIndexCount")?.as_u64()? != draw.indices.len() as u64
+                {
+                    return None;
+                }
+                flags.push(
+                    call.get("m_bHasBakedLightingFromLightMap")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                );
             }
-            flags.push(call.get("m_bHasBakedLightingFromLightMap")
-                .and_then(Value::as_bool).unwrap_or(false));
-        }
-        (flags.len() == mesh.primitives.len()).then_some(flags)
-    })
+            (flags.len() == mesh.primitives.len()).then_some(flags)
+        })
 }
 
 impl Geometry {
@@ -615,10 +741,14 @@ impl Geometry {
                     let Some(Some(s)) = materials.get(&draw.material) else {
                         continue;
                     };
-                    let material = self.names.iter().position(|&n| n==s.step).unwrap_or_else(|| {
-                        self.names.push(s.step);
-                        self.names.len()-1
-                    }) as u8;
+                    let material =
+                        self.names
+                            .iter()
+                            .position(|&n| n == s.step)
+                            .unwrap_or_else(|| {
+                                self.names.push(s.step);
+                                self.names.len() - 1
+                            }) as u8;
                     let vb = &mesh.vertices[draw.vertices];
                     // CS2 often splits positions and material attributes into two streams.
                     let attrs = if vb.uvs.is_empty() {
@@ -633,11 +763,15 @@ impl Geometry {
                         continue;
                     }
                     let index = p.draw.unwrap_or(0) + offset;
-                    let lm = attrs.uvs.last().filter(|_| {
-                        attrs.uvs.len() > 1 && flags.as_ref().is_none_or(|f| f[index])
-                    });
+                    let lm = attrs
+                        .uvs
+                        .last()
+                        .filter(|_| attrs.uvs.len() > 1 && flags.as_ref().is_none_or(|f| f[index]));
                     // Hammer's vertex paint (VertexPaintBlendParams): x blends towards layer 2.
-                    let paint = attrs.extra.iter().chain(&vb.extra)
+                    let paint = attrs
+                        .extra
+                        .iter()
+                        .chain(&vb.extra)
                         .find(|a| a.name == "_TEXCOORD_4" && a.values.len() == vb.positions.len())
                         .filter(|_| s.layer2 >= 0.);
                     let tint =
@@ -668,12 +802,14 @@ impl Geometry {
                                     light,
                                     tint: [r, g, b, 255],
                                     layer: if s.alpha { -1. - s.layer } else { s.layer },
-                                    blend: paint.map_or([0; 4], |a| [
-                                        s.layer2 as u16 + 1,
-                                        (s.modulation + 1.) as u16,
-                                        (a.values[i][0].clamp(0., 1.) * 65535.) as u16,
-                                        (s.softness * 65535.) as u16,
-                                    ]),
+                                    blend: paint.map_or([0; 4], |a| {
+                                        [
+                                            s.layer2 as u16 + 1,
+                                            (s.modulation + 1.) as u16,
+                                            (a.values[i][0].clamp(0., 1.) * 65535.) as u16,
+                                            (s.softness * 65535.) as u16,
+                                        ]
+                                    }),
                                 });
                             }
                             out[j] = remap[i];
@@ -715,7 +851,12 @@ impl Geometry {
     }
 }
 impl World {
-    fn decode_mesh(a: &Archive, world: &Value, node: &Value, mut textures: Vec<String>) -> Result<cache::Mesh> {
+    fn decode_mesh(
+        a: &Archive,
+        world: &Value,
+        node: &Value,
+        mut textures: Vec<String>,
+    ) -> Result<cache::Mesh> {
         let scale = world
             .get("m_worldLightingInfo")
             .and_then(|v| array(v, "m_vLightmapUvScale").first())
@@ -746,9 +887,21 @@ impl World {
         let names = std::mem::take(&mut geometry.names);
         let (vertices, indices, batches) = geometry.finish();
         ensure!(!indices.is_empty(), "No textured Dust II geometry decoded");
-        let details: std::collections::HashSet<_> = materials.values().flatten()
-            .filter(|s| s.detail >= 0.).map(|s| s.detail as usize).collect();
-        Ok(cache::Mesh { vertices, indices, batches, steps, names, textures, details })
+        let details: std::collections::HashSet<_> = materials
+            .values()
+            .flatten()
+            .filter(|s| s.detail >= 0.)
+            .map(|s| s.detail as usize)
+            .collect();
+        Ok(cache::Mesh {
+            vertices,
+            indices,
+            batches,
+            steps,
+            names,
+            textures,
+            details,
+        })
     }
     pub fn load(dir: &Path) -> Result<Self> {
         let now = Instant::now();
@@ -774,41 +927,75 @@ impl World {
                 eprintln!("Map geometry cache loaded in {:.2?}", now.elapsed());
                 (m, false)
             }
-            None => (Self::decode_mesh(&a, &data("vwrld_c")?, &data("vwnod_c")?, Vec::new())?, true),
+            None => (
+                Self::decode_mesh(&a, &data("vwrld_c")?, &data("vwnod_c")?, Vec::new())?,
+                true,
+            ),
         };
         // Build the surface index independently of the models. On first load
         // overlap compression with both and avoid cloning the large buffers.
         let mut textures = mesh.textures.clone();
         let ((surfaces, models), ()) = rayon::join(
-            || rayon::join(
-                || crate::surfaces::Surfaces::build(&mesh.vertices, &mesh.indices, mesh.steps.clone(), mesh.names.clone()),
-                || crate::models::Assets::load(&a, &mut textures),
-            ),
             || {
-                if save && let Some(cache) = cache && let Err(e) = cache.write(&mesh) {
+                rayon::join(
+                    || {
+                        crate::surfaces::Surfaces::build(
+                            &mesh.vertices,
+                            &mesh.indices,
+                            mesh.steps.clone(),
+                            mesh.names.clone(),
+                        )
+                    },
+                    || crate::models::Assets::load(&a, &mut textures),
+                )
+            },
+            || {
+                if save
+                    && let Some(cache) = cache
+                    && let Err(e) = cache.write(&mesh)
+                {
                     eprintln!("Map cache unavailable: {e:#}");
                 }
             },
         );
         let models = models?;
-        let cache::Mesh { mut vertices, mut indices, batches, mut details, .. } = mesh;
-        let skybox = Skybox::load(dir, &mut vertices, &mut indices, &mut textures, &mut details)
-            .map_err(|e| eprintln!("Using sky texture alone: {e:#}")).ok();
+        let cache::Mesh {
+            mut vertices,
+            mut indices,
+            batches,
+            mut details,
+            ..
+        } = mesh;
+        let skybox = Skybox::load(
+            dir,
+            &mut vertices,
+            &mut indices,
+            &mut textures,
+            &mut details,
+        )
+        .map_err(|e| eprintln!("Using sky texture alone: {e:#}"))
+        .ok();
         let indirect = a.light("maps/de_dust2", "irradiance", PixelFormat::Bc6h)?;
         let sun = a.light("maps/de_dust2", "direct_light_shadows", PixelFormat::Bc7)?;
         let entities = data("vents_c").ok();
         let mut lighting = Lighting::read(&a, entities.as_ref());
         let probes = entities.as_ref().and_then(|root| {
             probes::Atlas::read(&a, root)
-                .map_err(|e| eprintln!("Using fallback model lighting: {e:#}")).ok()
+                .map_err(|e| eprintln!("Using fallback model lighting: {e:#}"))
+                .ok()
         });
         let sky = a
             .kv("materials/skybox/sky_de_dust2.vmat")
             .ok()
             .and_then(|m| {
-                let bias: f32 = array(&m, "m_floatParams").iter()
-                    .filter(|p| matches!(p.get("m_name").and_then(Value::as_str),
-                        Some("g_flBrightnessExposureBias" | "g_flRenderOnlyExposureBias")))
+                let bias: f32 = array(&m, "m_floatParams")
+                    .iter()
+                    .filter(|p| {
+                        matches!(
+                            p.get("m_name").and_then(Value::as_str),
+                            Some("g_flBrightnessExposureBias" | "g_flRenderOnlyExposureBias")
+                        )
+                    })
                     .filter_map(|p| p.get("m_flValue")?.as_f64().map(|x| x as f32))
                     .sum();
                 lighting.sky_gain = bias.exp2();
@@ -818,13 +1005,18 @@ impl World {
                     .and_then(|p| p.get("m_pValue")?.as_str().map(str::to_owned))
             })
             .and_then(|path| a.cube(&path).map_err(|e| eprintln!("Sky: {e:#}")).ok());
-        eprintln!("Exposure {:.3}, sky gain {:.3}, LUT {}³, {} normal maps",
-            lighting.exposure, lighting.sky_gain, lighting.correction.as_ref().map_or(0, |c| c.0), details.len());
+        eprintln!(
+            "Exposure {:.3}, sky gain {:.3}, LUT {}³, {} normal maps",
+            lighting.exposure,
+            lighting.sky_gain,
+            lighting.correction.as_ref().map_or(0, |c| c.0),
+            details.len()
+        );
         let colors = textures
             .par_iter()
             .enumerate()
-            .map(|(i,n)| match a.color(n) {
-                Err(_) if details.contains(&i) => Ok([128,128,255,255].repeat(SIDE*SIDE)),
+            .map(|(i, n)| match a.color(n) {
+                Err(_) if details.contains(&i) => Ok([128, 128, 255, 255].repeat(SIDE * SIDE)),
                 result => result.with_context(|| n.clone()),
             })
             .collect::<Result<Vec<_>>>()?;
@@ -869,26 +1061,42 @@ mod tests {
             ("agg_merge_dust_mudbrick_tower_02_plaster_1.vmdl_c", false),
             ("agg_nomerge_dust_mudbrick_edges_0.vmdl_c", true),
         ] {
-            let entry = map.entries().find(|e| e.path().ends_with(suffix)).context(suffix)?;
+            let entry = map
+                .entries()
+                .find(|e| e.path().ends_with(suffix))
+                .context(suffix)?;
             let bytes = map.read(&src, entry)?;
             let resource = Resource::parse(&bytes)?;
             let model = Model::read(&resource)?;
             let mesh = model.meshes.first().context("Missing prop mesh")?;
             assert!(mesh.vertices.iter().any(|v| v.uvs.len() == 2));
             let flags = lightmap_flags(&resource, mesh).context("Missing draw metadata")?;
-            assert!(!flags.is_empty() && flags.iter().all(|&f| f == baked), "{suffix}");
+            assert!(
+                !flags.is_empty() && flags.iter().all(|&f| f == baked),
+                "{suffix}"
+            );
         }
         Ok(())
     }
 
     #[test]
     fn miniature_prop_transform_matches_standalone_rows() {
-        let values = [0., -0.0625, 0., 160., 0.0625, 0., 0., -350., 0., 0., 0.0625, 205.]
-            .map(Value::Float);
-        let nested = Value::Array(values.chunks_exact(4).map(|r| Value::Array(r.to_vec())).collect());
+        let values = [
+            0., -0.0625, 0., 160., 0.0625, 0., 0., -350., 0., 0., 0.0625, 205.,
+        ]
+        .map(Value::Float);
+        let nested = Value::Array(
+            values
+                .chunks_exact(4)
+                .map(|r| Value::Array(r.to_vec()))
+                .collect(),
+        );
         let flat = Value::Array(values.to_vec());
         let m = transform(Some(&flat));
         assert_eq!(m, transform(Some(&nested)));
-        assert_eq!(m.transform_point3(Vec3::new(16., 32., 48.)), Vec3::new(158., -349., 208.));
+        assert_eq!(
+            m.transform_point3(Vec3::new(16., 32., 48.)),
+            Vec3::new(158., -349., 208.)
+        );
     }
 }

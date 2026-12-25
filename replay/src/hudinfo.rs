@@ -14,7 +14,11 @@ use std::{
 
 const PAWN: &str = "CCSPlayerPawn";
 const CONTROLLER: &str = "CCSPlayerController";
-const PAWN_FIELDS: [&str; 3] = ["m_hController", "m_szLastPlaceName", "m_pWeaponServices.m_hActiveWeapon"];
+const PAWN_FIELDS: [&str; 3] = [
+    "m_hController",
+    "m_szLastPlaceName",
+    "m_pWeaponServices.m_hActiveWeapon",
+];
 const CONTROLLER_FIELDS: [&str; 3] = ["m_steamID", "m_iCompTeammateColor", "m_szClan"];
 const ATTRS: usize = 6;
 
@@ -89,7 +93,12 @@ pub fn load(path: PathBuf) {
                 Some(info)
             })
             .unwrap_or_default();
-        eprintln!("HUD info: {} players, {} places in {:.2?}", info.players.len(), info.places.len(), now.elapsed());
+        eprintln!(
+            "HUD info: {} players, {} places in {:.2?}",
+            info.players.len(),
+            info.places.len(),
+            now.elapsed()
+        );
         if let Ok(mut g) = INFO.lock() {
             *g = Some(Arc::new(info));
         }
@@ -102,7 +111,10 @@ fn cache_file(path: &Path) -> Option<PathBuf> {
     let mut h = DefaultHasher::new();
     (path.canonicalize().ok(), meta.len(), meta.modified().ok()).hash(&mut h);
     let dirs = directories::ProjectDirs::from("", "", "DustReplay")?;
-    Some(dirs.cache_dir().join(format!("hud2-{:016x}.bin", h.finish())))
+    Some(
+        dirs.cache_dir()
+            .join(format!("hud2-{:016x}.bin", h.finish())),
+    )
 }
 
 struct WeaponKeys {
@@ -114,7 +126,9 @@ struct WeaponKeys {
 }
 const ITEM: &str = "m_AttributeManager.m_Item";
 fn weapon_fields() -> Vec<String> {
-    let mut v: Vec<String> = ["m_iClip1", "m_pReserveAmmo.0", "m_nFallbackPaintKit"].map(String::from).into();
+    let mut v: Vec<String> = ["m_iClip1", "m_pReserveAmmo.0", "m_nFallbackPaintKit"]
+        .map(String::from)
+        .into();
     v.push(format!("{ITEM}.m_iItemDefinitionIndex"));
     for list in ["m_NetworkedDynamicAttributes", "m_AttributeList"] {
         for i in 0..ATTRS {
@@ -137,14 +151,25 @@ pub fn read(path: &Path) -> Result<Info> {
     let fields = weapon_fields();
     let mut weapons: HashMap<String, WeaponKeys> = HashMap::new();
     for (name, s) in schema.iter() {
-        if s.resolve_field_key("m_pReserveAmmo.0").is_none() || s.resolve_field_key(&fields[3]).is_none() {
+        if s.resolve_field_key("m_pReserveAmmo.0").is_none()
+            || s.resolve_field_key(&fields[3]).is_none()
+        {
             continue;
         }
         let k = |f: &str| s.resolve_field_key(f);
-        let attrs = fields[4..].chunks(2).map(|c| (k(&c[0]), k(&c[1]))).collect();
+        let attrs = fields[4..]
+            .chunks(2)
+            .map(|c| (k(&c[0]), k(&c[1])))
+            .collect();
         weapons.insert(
             name.to_owned(),
-            WeaponKeys { def: k(&fields[3]), clip: k(&fields[0]), reserve: k(&fields[1]), fallback: k(&fields[2]), attrs },
+            WeaponKeys {
+                def: k(&fields[3]),
+                clip: k(&fields[0]),
+                reserve: k(&fields[1]),
+                fallback: k(&fields[2]),
+                attrs,
+            },
         );
     }
     let mut query = vec![
@@ -157,15 +182,29 @@ pub fn read(path: &Path) -> Result<Info> {
     let filter = parser.tick_property_filter(query)?;
     let mut classes: HashSet<&str> = weapons.keys().map(String::as_str).collect();
     classes.extend([PAWN, CONTROLLER]);
-    let mut info = Info { places: vec![String::new()], ..Default::default() };
+    let mut info = Info {
+        places: vec![String::new()],
+        ..Default::default()
+    };
     let mut place_ids: HashMap<String, u16> = HashMap::new();
     let mut last: HashMap<u64, Sample> = HashMap::new();
     parser.decode_segment_with_properties(None, i32::MAX, &classes, filter.as_ref(), |ctx| {
         let ents = ctx.entities();
-        for (_, e) in ents.iter().filter(|(_, e)| e.active && e.class_name.as_ref() == PAWN) {
-            let Some(c) = e.get_handle(owner).and_then(|h| ents.get_by_handle(h)) else { continue };
-            let Some(id) = c.get_u64(steam).filter(|id| *id != 0) else { continue };
-            let p = info.players.entry(id).or_insert(Player { color: -1, clan: String::new(), slot: c.index });
+        for (_, e) in ents
+            .iter()
+            .filter(|(_, e)| e.active && e.class_name.as_ref() == PAWN)
+        {
+            let Some(c) = e.get_handle(owner).and_then(|h| ents.get_by_handle(h)) else {
+                continue;
+            };
+            let Some(id) = c.get_u64(steam).filter(|id| *id != 0) else {
+                continue;
+            };
+            let p = info.players.entry(id).or_insert(Player {
+                color: -1,
+                clan: String::new(),
+                slot: c.index,
+            });
             p.slot = c.index;
             if c.fields.contains_key(&color.unwrap_or(u64::MAX)) {
                 p.color = c.get_i64(color).clamp(-1, 9) as i8;
@@ -173,7 +212,10 @@ pub fn read(path: &Path) -> Result<Info> {
             if let Some(tag) = c.get_string(clan) {
                 p.clan = tag;
             }
-            let mut s = Sample { tick: ctx.tick(), ..Default::default() };
+            let mut s = Sample {
+                tick: ctx.tick(),
+                ..Default::default()
+            };
             if let Some(name) = e.get_string(place).filter(|n| !n.is_empty()) {
                 let next = place_ids.len() as u16 + 1;
                 s.place = *place_ids.entry(name.clone()).or_insert_with(|| {
@@ -195,7 +237,9 @@ pub fn read(path: &Path) -> Result<Info> {
                     .unwrap_or(w.get_i64(k.fallback).clamp(0, 65535) as u16);
             }
             let prev = last.entry(id).or_default();
-            if (s.place, s.def, s.clip, s.reserve, s.paint) != (prev.place, prev.def, prev.clip, prev.reserve, prev.paint) {
+            if (s.place, s.def, s.clip, s.reserve, s.paint)
+                != (prev.place, prev.def, prev.clip, prev.reserve, prev.paint)
+            {
                 *prev = s;
                 info.timeline.entry(id).or_default().push(s);
             }
@@ -214,7 +258,14 @@ mod tests {
         eprintln!("places: {:?}", info.places);
         for (id, p) in &info.players {
             let t = &info.timeline[id];
-            eprintln!("{id} slot {} color {} clan {:?} samples {} e.g. {:?}", p.slot, p.color, p.clan, t.len(), t.iter().find(|s| s.paint > 0));
+            eprintln!(
+                "{id} slot {} color {} clan {:?} samples {} e.g. {:?}",
+                p.slot,
+                p.color,
+                p.clan,
+                t.len(),
+                t.iter().find(|s| s.paint > 0)
+            );
         }
         assert!(info.places.len() > 5);
         Ok(())

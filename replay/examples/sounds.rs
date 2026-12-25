@@ -8,11 +8,18 @@ fn main() -> anyhow::Result<()> {
     for e in pak.entries().filter(|e| e.ext() == "vsndevts_c") {
         let b = pak.read(&src, e)?;
         let Ok(r) = Resource::parse(&b) else { continue };
-        let Ok(evs) = read_sound_events(&r, &mut Budget::default()) else { continue };
+        let Ok(evs) = read_sound_events(&r, &mut Budget::default()) else {
+            continue;
+        };
         for ev in evs {
             let n = ev.name.to_lowercase();
             if pats.is_empty() || pats.iter().any(|p| n.contains(p)) {
-                println!("{}\t{}\t{}", e.path(), ev.name, ev.files.first().map_or("", |s| s.as_str()));
+                println!(
+                    "{}\t{}\t{}",
+                    e.path(),
+                    ev.name,
+                    ev.files.first().map_or("", |s| s.as_str())
+                );
             }
         }
     }

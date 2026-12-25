@@ -1,5 +1,5 @@
-use crate::world::{Batch, SIDE, Vertex, World};
 use crate::models::{Draw, Library, SkinVertex};
+use crate::world::{Batch, SIDE, Vertex, World};
 use anyhow::{Context, Result, ensure};
 use eframe::{
     egui, egui_glow,
@@ -299,12 +299,20 @@ fn link(g: &gl::Context, vert: &str, frag: &str) -> Result<gl::Program> {
             let s = g.create_shader(kind).map_err(anyhow::Error::msg)?;
             g.shader_source(s, src);
             g.compile_shader(s);
-            ensure!(g.get_shader_compile_status(s), "{}", g.get_shader_info_log(s));
+            ensure!(
+                g.get_shader_compile_status(s),
+                "{}",
+                g.get_shader_info_log(s)
+            );
             g.attach_shader(program, s);
             g.delete_shader(s);
         }
         g.link_program(program);
-        ensure!(g.get_program_link_status(program), "{}", g.get_program_info_log(program));
+        ensure!(
+            g.get_program_link_status(program),
+            "{}",
+            g.get_program_info_log(program)
+        );
         Ok(program)
     }
 }
@@ -577,7 +585,11 @@ void main(){
 /// How much CS2 desaturates the screen at tick `t` of a round that starts at
 /// `start` and goes live at `live` (freeze time).
 pub fn freeze_grey(start: f32, live: f32, t: f32) -> f32 {
-    if t >= start && t < live { FREEZE_GREY } else { 0. }
+    if t >= start && t < live {
+        FREEZE_GREY
+    } else {
+        0.
+    }
 }
 const FREEZE_GREY: f32 = 1.;
 /// Full-screen desaturation, used during freeze time.
@@ -676,7 +688,12 @@ fn planes(m: Mat4) -> [Vec4; 6] {
     .map(|p| p / p.truncate().length())
 }
 /// Uniforms of the shared GRADE block, for the program in use.
-unsafe fn set_grade(g: &gl::Context, program: gl::Program, l: &crate::world::Lighting, has_sky: bool) {
+unsafe fn set_grade(
+    g: &gl::Context,
+    program: gl::Program,
+    l: &crate::world::Lighting,
+    has_sky: bool,
+) {
     unsafe {
         let at = |name| g.get_uniform_location(program, name);
         g.uniform_2_f32(at("tone").as_ref(), l.exposure, l.white);
@@ -689,7 +706,10 @@ unsafe fn set_grade(g: &gl::Context, program: gl::Program, l: &crate::world::Lig
         g.uniform_1_i32(at("has_sky").as_ref(), has_sky as i32);
         g.uniform_1_f32(at("sky_gain").as_ref(), l.sky_gain);
         g.uniform_1_i32(at("correction").as_ref(), 6);
-        g.uniform_1_f32(at("lut_size").as_ref(), l.correction.as_ref().map_or(0., |c| c.0 as f32));
+        g.uniform_1_f32(
+            at("lut_size").as_ref(),
+            l.correction.as_ref().map_or(0., |c| c.0 as f32),
+        );
     }
 }
 impl Renderer {
@@ -709,8 +729,10 @@ impl Renderer {
                 Ok(program)
             };
             let program = lit_program(VERT, FRAG)?;
-            g.uniform_4_f32_slice(g.get_uniform_location(program, "lamps[0]").as_ref(),
-                world.lighting.lamps.as_flattened());
+            g.uniform_4_f32_slice(
+                g.get_uniform_location(program, "lamps[0]").as_ref(),
+                world.lighting.lamps.as_flattened(),
+            );
             g.use_program(Some(program));
             let matrix = g.get_uniform_location(program, "vp").unwrap();
             let array = || -> Result<_> {
@@ -737,7 +759,14 @@ impl Renderer {
                     );
                 }
                 g.enable_vertex_attrib_array(6);
-                g.vertex_attrib_pointer_f32(6, 4, gl::UNSIGNED_SHORT, false, size_of::<Vertex>() as i32, 36);
+                g.vertex_attrib_pointer_f32(
+                    6,
+                    4,
+                    gl::UNSIGNED_SHORT,
+                    false,
+                    size_of::<Vertex>() as i32,
+                    36,
+                );
                 Ok((vao, buf))
             };
             let (map, _) = array()?;
@@ -825,13 +854,26 @@ impl Renderer {
             };
             let lighting = |irradiance, sun, format| -> Result<_> {
                 Ok([
-                    lightmap(1, "irradiance", irradiance, gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT)?,
+                    lightmap(
+                        1,
+                        "irradiance",
+                        irradiance,
+                        gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT,
+                    )?,
                     lightmap(2, "shadows", sun, format)?,
                 ])
             };
-            textures[1..].copy_from_slice(&lighting(world.indirect, world.sun, gl::COMPRESSED_RGBA_BPTC_UNORM)?);
+            textures[1..].copy_from_slice(&lighting(
+                world.indirect,
+                world.sun,
+                gl::COMPRESSED_RGBA_BPTC_UNORM,
+            )?);
             let skyline = if let Some(s) = world.skybox {
-                Some(Skyline { start: s.start, count: s.count, lighting: lighting(s.indirect, s.sun, gl::COMPRESSED_RED_RGTC1)? })
+                Some(Skyline {
+                    start: s.start,
+                    count: s.count,
+                    lighting: lighting(s.indirect, s.sun, gl::COMPRESSED_RED_RGTC1)?,
+                })
             } else {
                 None
             };
@@ -846,8 +888,17 @@ impl Renderer {
                     g.active_texture(gl::TEXTURE8);
                     let t = gl::TEXTURE_2D_ARRAY;
                     g.bind_texture(t, Some(tex));
-                    g.compressed_tex_image_3d(t, 0, gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT as i32,
-                        w, h, depth, 0, atlas.data.len() as i32, &atlas.data);
+                    g.compressed_tex_image_3d(
+                        t,
+                        0,
+                        gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT as i32,
+                        w,
+                        h,
+                        depth,
+                        0,
+                        atlas.data.len() as i32,
+                        &atlas.data,
+                    );
                     g.tex_parameter_i32(t, gl::TEXTURE_MIN_FILTER, gl::LINEAR as i32);
                     eprintln!("{} ambient light volumes", atlas.volumes.len());
                     Some((tex, atlas.volumes))
@@ -860,7 +911,11 @@ impl Renderer {
                 let buf = g.create_buffer().map_err(anyhow::Error::msg)?;
                 g.bind_buffer(gl::ARRAY_BUFFER, Some(buf));
                 let b = &world.models.buffers;
-                g.buffer_data_u8_slice(gl::ARRAY_BUFFER, bytemuck::cast_slice(&b.vertices), gl::STATIC_DRAW);
+                g.buffer_data_u8_slice(
+                    gl::ARRAY_BUFFER,
+                    bytemuck::cast_slice(&b.vertices),
+                    gl::STATIC_DRAW,
+                );
                 let stride = size_of::<SkinVertex>() as i32;
                 for (i, n, ty, offset) in [
                     (0, 3, gl::FLOAT, 0),
@@ -874,8 +929,15 @@ impl Renderer {
                 }
                 g.enable_vertex_attrib_array(4);
                 g.vertex_attrib_pointer_i32(4, 4, gl::UNSIGNED_SHORT, stride, 36);
-                g.bind_buffer(gl::ELEMENT_ARRAY_BUFFER, Some(g.create_buffer().map_err(anyhow::Error::msg)?));
-                g.buffer_data_u8_slice(gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&b.indices), gl::STATIC_DRAW);
+                g.bind_buffer(
+                    gl::ELEMENT_ARRAY_BUFFER,
+                    Some(g.create_buffer().map_err(anyhow::Error::msg)?),
+                );
+                g.buffer_data_u8_slice(
+                    gl::ELEMENT_ARRAY_BUFFER,
+                    bytemuck::cast_slice(&b.indices),
+                    gl::STATIC_DRAW,
+                );
                 g.bind_vertex_array(None);
                 g.uniform_1_i32(g.get_uniform_location(program, "statics").as_ref(), 3);
                 g.uniform_1_i32(g.get_uniform_location(program, "players").as_ref(), 4);
@@ -887,7 +949,10 @@ impl Renderer {
                     depth_only: g.get_uniform_location(program, "depth_only").unwrap(),
                     static_light: g.get_uniform_location(program, "static_light").unwrap(),
                     player_light: g.get_uniform_location(program, "player_light").unwrap(),
-                    bones: g.get_uniform_location(program, "bones[0]").or_else(|| g.get_uniform_location(program, "bones")).unwrap(),
+                    bones: g
+                        .get_uniform_location(program, "bones[0]")
+                        .or_else(|| g.get_uniform_location(program, "bones"))
+                        .unwrap(),
                     program,
                     vao,
                 }
@@ -898,8 +963,12 @@ impl Renderer {
                 g.uniform_1_i32(g.get_uniform_location(program, "frame").as_ref(), 7);
                 Grey {
                     vao: g.create_vertex_array().map_err(anyhow::Error::msg)?,
-                    origin: g.get_uniform_location(program, "origin").context("origin")?,
-                    amount: g.get_uniform_location(program, "amount").context("amount")?,
+                    origin: g
+                        .get_uniform_location(program, "origin")
+                        .context("origin")?,
+                    amount: g
+                        .get_uniform_location(program, "amount")
+                        .context("amount")?,
                     frame: Default::default(),
                     program,
                 }
@@ -920,12 +989,22 @@ impl Renderer {
                 g.bind_vertex_array(None);
                 let u = ["vp", "right", "up"].map(|n| g.get_uniform_location(program, n).unwrap());
                 g.use_program(Some(program));
-                let names = ["molotov", "incendiary", "blast_smoke", "blast_fire", "spray", "flare"];
+                let names = [
+                    "molotov",
+                    "incendiary",
+                    "blast_smoke",
+                    "blast_fire",
+                    "spray",
+                    "flare",
+                ];
                 let mut sheets = std::array::from_fn(|_| None);
                 for (i, sheet) in world.particles.into_iter().enumerate() {
                     use heatel::texture::PixelFormat;
                     let unit = 6 + i as u32;
-                    g.uniform_1_i32(g.get_uniform_location(program, names[i]).as_ref(), unit as i32);
+                    g.uniform_1_i32(
+                        g.get_uniform_location(program, names[i]).as_ref(),
+                        unit as i32,
+                    );
                     let Some(sheet) = sheet else { continue };
                     let format = match sheet.format {
                         PixelFormat::Bc1 => 0x83f0, // COMPRESSED_RGB_S3TC_DXT1_EXT
@@ -938,20 +1017,51 @@ impl Renderer {
                     let image = sheet.image;
                     g.active_texture(gl::TEXTURE0 + unit);
                     g.bind_texture(gl::TEXTURE_2D, Some(tex));
-                    g.compressed_tex_image_2d(gl::TEXTURE_2D, 0, format as i32, image.w, image.h,
-                        0, image.data.len() as i32, &image.data);
+                    g.compressed_tex_image_2d(
+                        gl::TEXTURE_2D,
+                        0,
+                        format as i32,
+                        image.w,
+                        image.h,
+                        0,
+                        image.data.len() as i32,
+                        &image.data,
+                    );
                     g.tex_parameter_i32(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::LINEAR as i32);
                     sheets[i] = Some((tex, sheet.sequences));
                 }
-                g.uniform_1_i32(g.get_uniform_location(program, "scene").as_ref(), SPRITE_DEPTH_UNIT as i32);
+                g.uniform_1_i32(
+                    g.get_uniform_location(program, "scene").as_ref(),
+                    SPRITE_DEPTH_UNIT as i32,
+                );
                 let depth = g.create_texture().map_err(anyhow::Error::msg)?;
-                let soft = ["inv_vp", "eye", "origin"].map(|n| g.get_uniform_location(program, n).unwrap());
-                Sprites { program, vao, buf, u, sheets, depth, depth_size: Default::default(), soft }
+                let soft = ["inv_vp", "eye", "origin"]
+                    .map(|n| g.get_uniform_location(program, n).unwrap());
+                Sprites {
+                    program,
+                    vao,
+                    buf,
+                    u,
+                    sheets,
+                    depth,
+                    depth_size: Default::default(),
+                    soft,
+                }
             };
             let shadow = |size: i32| -> Result<Shadow> {
                 let depth = g.create_texture().map_err(anyhow::Error::msg)?;
                 g.bind_texture(gl::TEXTURE_2D, Some(depth));
-                g.tex_image_2d(gl::TEXTURE_2D, 0, gl::DEPTH_COMPONENT24 as i32, size, size, 0, gl::DEPTH_COMPONENT, gl::UNSIGNED_INT, None);
+                g.tex_image_2d(
+                    gl::TEXTURE_2D,
+                    0,
+                    gl::DEPTH_COMPONENT24 as i32,
+                    size,
+                    size,
+                    0,
+                    gl::DEPTH_COMPONENT,
+                    gl::UNSIGNED_INT,
+                    None,
+                );
                 for (k, v) in [
                     (gl::TEXTURE_MIN_FILTER, gl::LINEAR),
                     (gl::TEXTURE_MAG_FILTER, gl::LINEAR),
@@ -964,30 +1074,53 @@ impl Renderer {
                 }
                 let fbo = g.create_framebuffer().map_err(anyhow::Error::msg)?;
                 g.bind_framebuffer(gl::FRAMEBUFFER, Some(fbo));
-                g.framebuffer_texture_2d(gl::FRAMEBUFFER, gl::DEPTH_ATTACHMENT, gl::TEXTURE_2D, Some(depth), 0);
+                g.framebuffer_texture_2d(
+                    gl::FRAMEBUFFER,
+                    gl::DEPTH_ATTACHMENT,
+                    gl::TEXTURE_2D,
+                    Some(depth),
+                    0,
+                );
                 g.draw_buffer(gl::NONE);
                 g.read_buffer(gl::NONE);
-                ensure!(g.check_framebuffer_status(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE, "Shadow framebuffer incomplete");
+                ensure!(
+                    g.check_framebuffer_status(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE,
+                    "Shadow framebuffer incomplete"
+                );
                 g.bind_framebuffer(gl::FRAMEBUFFER, None);
                 Ok(Shadow { fbo, depth, size })
             };
             let statics = shadow(STATIC_SIZE)?;
             let players = shadow(PLAYER_SIZE)?;
-            let (lo, hi) = world.batches.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), b| {
-                (lo.min(b.center - b.radius), hi.max(b.center + b.radius))
-            });
+            let (lo, hi) = world.batches.iter().fold(
+                (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+                |(lo, hi), b| (lo.min(b.center - b.radius), hi.max(b.center + b.radius)),
+            );
             let static_light = light_matrix((lo + hi) * 0.5, (hi - lo).truncate().length() * 0.5);
             g.use_program(Some(program));
             g.uniform_1_i32(g.get_uniform_location(program, "players").as_ref(), 4);
             g.uniform_1_i32(g.get_uniform_location(program, "statics").as_ref(), 3);
-            g.uniform_matrix_4_f32_slice(g.get_uniform_location(program, "static_light").as_ref(),
-                false, &static_light.to_cols_array());
+            g.uniform_matrix_4_f32_slice(
+                g.get_uniform_location(program, "static_light").as_ref(),
+                false,
+                &static_light.to_cols_array(),
+            );
             let map_player_light = g.get_uniform_location(program, "player_light").unwrap();
             let map_inv_vp = g.get_uniform_location(program, "inv_vp").unwrap();
             let correction = if let Some((dim, data)) = world.lighting.correction {
                 let t = create(gl::TEXTURE_3D, "correction", 6)?;
-                g.tex_image_3d(gl::TEXTURE_3D, 0, gl::RGBA8 as i32, dim, dim, dim, 0,
-                    gl::RGBA, gl::UNSIGNED_BYTE, Some(&data));
+                g.tex_image_3d(
+                    gl::TEXTURE_3D,
+                    0,
+                    gl::RGBA8 as i32,
+                    dim,
+                    dim,
+                    dim,
+                    0,
+                    gl::RGBA,
+                    gl::UNSIGNED_BYTE,
+                    Some(&data),
+                );
                 g.tex_parameter_i32(gl::TEXTURE_3D, gl::TEXTURE_MIN_FILTER, gl::LINEAR as i32);
                 Some(t)
             } else {
@@ -1000,9 +1133,24 @@ impl Renderer {
                     g.bind_texture(gl::TEXTURE_CUBE_MAP, Some(t));
                     let face = cube.data.len() / 6;
                     for i in 0..6 {
-                        g.compressed_tex_image_2d(gl::TEXTURE_CUBE_MAP_POSITIVE_X + i as u32, 0, gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT as i32, cube.w, cube.h, 0, face as i32, &cube.data[i * face..(i + 1) * face]);
+                        g.compressed_tex_image_2d(
+                            gl::TEXTURE_CUBE_MAP_POSITIVE_X + i as u32,
+                            0,
+                            gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT as i32,
+                            cube.w,
+                            cube.h,
+                            0,
+                            face as i32,
+                            &cube.data[i * face..(i + 1) * face],
+                        );
                     }
-                    for (k, v) in [(gl::TEXTURE_MIN_FILTER, gl::LINEAR), (gl::TEXTURE_MAG_FILTER, gl::LINEAR), (gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE), (gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE), (gl::TEXTURE_WRAP_R, gl::CLAMP_TO_EDGE)] {
+                    for (k, v) in [
+                        (gl::TEXTURE_MIN_FILTER, gl::LINEAR),
+                        (gl::TEXTURE_MAG_FILTER, gl::LINEAR),
+                        (gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE),
+                        (gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE),
+                        (gl::TEXTURE_WRAP_R, gl::CLAMP_TO_EDGE),
+                    ] {
                         g.tex_parameter_i32(gl::TEXTURE_CUBE_MAP, k, v as i32);
                     }
                     g.enable(gl::TEXTURE_CUBE_MAP_SEAMLESS);
@@ -1018,12 +1166,15 @@ impl Renderer {
                 "Map upload failed ({err:#x}). OpenGL 4.2 with BPTC texture compression is required."
             );
             Ok(Arc::new(Self {
-                effect_uniforms: [program,skin.program].map(|p| ["effect_count", "effect_lights[0]"]
-                    .map(|name| g.get_uniform_location(p, name).unwrap())),
+                effect_uniforms: [program, skin.program].map(|p| {
+                    ["effect_count", "effect_lights[0]"]
+                        .map(|name| g.get_uniform_location(p, name).unwrap())
+                }),
                 skyline,
                 grey,
                 glow: crate::glow::Glow::new(g, SKIN_VERT)?,
-                cameras: [program,skin.program].map(|p| g.get_uniform_location(p,"camera").unwrap()),
+                cameras: [program, skin.program]
+                    .map(|p| g.get_uniform_location(p, "camera").unwrap()),
                 sprites,
                 skin,
                 smoke,
@@ -1049,13 +1200,22 @@ impl Renderer {
     }
     pub fn paint(self: &Arc<Self>, ui: &egui::Ui, rect: egui::Rect, view: View) {
         let renderer = self.clone();
-        let cb = egui_glow::CallbackFn::new(move |_, painter| renderer.draw(painter.gl(), painter.intermediate_fbo(), &view));
+        let cb = egui_glow::CallbackFn::new(move |_, painter| {
+            renderer.draw(painter.gl(), painter.intermediate_fbo(), &view)
+        });
         ui.painter().add(egui::PaintCallback {
             rect,
             callback: Arc::new(cb),
         });
     }
-    unsafe fn shadow_pass(&self, g: &gl::Context, target: &Shadow, light: Mat4, map: bool, draws: &[Draw]) {
+    unsafe fn shadow_pass(
+        &self,
+        g: &gl::Context,
+        target: &Shadow,
+        light: Mat4,
+        map: bool,
+        draws: &[Draw],
+    ) {
         unsafe {
             g.bind_framebuffer(gl::FRAMEBUFFER, Some(target.fbo));
             g.viewport(0, 0, target.size, target.size);
@@ -1074,11 +1234,19 @@ impl Renderer {
                 g.use_program(Some(self.skin.program));
                 g.uniform_1_i32(Some(&self.skin.depth_only), 1);
                 g.uniform_matrix_4_f32_slice(Some(&self.skin.vp), false, &light.to_cols_array());
-                g.uniform_matrix_4_f32_slice(Some(&self.skin.model), false, &Mat4::IDENTITY.to_cols_array());
+                g.uniform_matrix_4_f32_slice(
+                    Some(&self.skin.model),
+                    false,
+                    &Mat4::IDENTITY.to_cols_array(),
+                );
                 g.bind_vertex_array(Some(self.skin.vao));
                 let casters = planes(light);
                 for d in draws.iter().filter(|d| !d.view && d.visible(&casters)) {
-                    g.uniform_matrix_4_f32_slice(Some(&self.skin.bones), false, bytemuck::cast_slice(&d.matrices));
+                    g.uniform_matrix_4_f32_slice(
+                        Some(&self.skin.bones),
+                        false,
+                        bytemuck::cast_slice(&d.matrices),
+                    );
                     g.draw_elements(gl::TRIANGLES, d.count, gl::UNSIGNED_INT, d.first * 4);
                 }
                 g.uniform_1_i32(Some(&self.skin.depth_only), 0);
@@ -1099,14 +1267,23 @@ impl Renderer {
         // The small HE halo overlays its own puffs but still depth-tests against the map.
         let depth = |s: &Sprite| {
             let d = s.pos.distance_squared(v.eye);
-            if s.kind == 17 && s.seed == 1. { (d.sqrt() - s.size).max(0.).powi(2) } else { d }
+            if s.kind == 17 && s.seed == 1. {
+                (d.sqrt() - s.size).max(0.).powi(2)
+            } else {
+                d
+            }
         };
         order.sort_by(|a, b| depth(b).total_cmp(&depth(a)));
         let mut verts = Vec::with_capacity(order.len());
         for s in order {
             let sheet = match s.kind {
-                0 => Some(0), 9 => Some(1), 8 | 13 => Some(2), 10 => Some(3),
-                11 | 12 => Some(4), 7 => Some(5), _ => None,
+                0 => Some(0),
+                9 => Some(1),
+                8 | 13 => Some(2),
+                10 => Some(3),
+                11 | 12 => Some(4),
+                7 => Some(5),
+                _ => None,
             };
             let mut cell = s.axis.extend(0.).to_array();
             let mut bounds = [0.; 4];
@@ -1116,8 +1293,13 @@ impl Renderer {
                 cell = frame.uv;
                 bounds = frame.bounds;
             }
-            verts.push(SpriteInstance { center: s.pos.into(), cell, bounds,
-                params: [s.size, s.kind as f32, s.age, s.seed], alpha: s.alpha });
+            verts.push(SpriteInstance {
+                center: s.pos.into(),
+                cell,
+                bounds,
+                params: [s.size, s.kind as f32, s.age, s.seed],
+                alpha: s.alpha,
+            });
         }
         unsafe {
             let s = &self.sprites;
@@ -1130,7 +1312,11 @@ impl Renderer {
             }
             g.bind_vertex_array(Some(s.vao));
             g.bind_buffer(gl::ARRAY_BUFFER, Some(s.buf));
-            g.buffer_data_u8_slice(gl::ARRAY_BUFFER, bytemuck::cast_slice(&verts), gl::STREAM_DRAW);
+            g.buffer_data_u8_slice(
+                gl::ARRAY_BUFFER,
+                bytemuck::cast_slice(&verts),
+                gl::STREAM_DRAW,
+            );
             g.uniform_matrix_4_f32_slice(Some(&s.u[0]), false, &v.vp.to_cols_array());
             g.uniform_3_f32(Some(&s.u[1]), right.x, right.y, right.z);
             g.uniform_3_f32(Some(&s.u[2]), up.x, up.y, up.z);
@@ -1142,8 +1328,17 @@ impl Renderer {
             g.bind_texture(gl::TEXTURE_2D, Some(s.depth));
             let mut size = s.depth_size.lock().unwrap_or_else(|e| e.into_inner());
             if *size != [vp[2], vp[3]] {
-                g.tex_image_2d(gl::TEXTURE_2D, 0, gl::DEPTH_COMPONENT24 as i32, vp[2], vp[3], 0,
-                    gl::DEPTH_COMPONENT, gl::UNSIGNED_INT, None);
+                g.tex_image_2d(
+                    gl::TEXTURE_2D,
+                    0,
+                    gl::DEPTH_COMPONENT24 as i32,
+                    vp[2],
+                    vp[3],
+                    0,
+                    gl::DEPTH_COMPONENT,
+                    gl::UNSIGNED_INT,
+                    None,
+                );
                 for p in [gl::TEXTURE_MIN_FILTER, gl::TEXTURE_MAG_FILTER] {
                     g.tex_parameter_i32(gl::TEXTURE_2D, p, gl::NEAREST as i32);
                 }
@@ -1152,7 +1347,13 @@ impl Renderer {
             g.copy_tex_sub_image_2d(gl::TEXTURE_2D, 0, 0, 0, vp[0], vp[1], vp[2], vp[3]);
             g.uniform_matrix_4_f32_slice(Some(&s.soft[0]), false, &inv.to_cols_array());
             g.uniform_3_f32(Some(&s.soft[1]), v.eye.x, v.eye.y, v.eye.z);
-            g.uniform_4_f32(Some(&s.soft[2]), vp[0] as f32, vp[1] as f32, vp[2] as f32, vp[3] as f32);
+            g.uniform_4_f32(
+                Some(&s.soft[2]),
+                vp[0] as f32,
+                vp[1] as f32,
+                vp[2] as f32,
+                vp[3] as f32,
+            );
             g.enable(gl::BLEND);
             g.blend_func(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
             g.depth_mask(false);
@@ -1170,14 +1371,26 @@ impl Renderer {
             let mut frame = self.grey.frame.lock().unwrap_or_else(|e| e.into_inner());
             g.active_texture(gl::TEXTURE7);
             match *frame {
-                Some((t, w, h)) if (w, h) == (vp[2], vp[3]) => g.bind_texture(gl::TEXTURE_2D, Some(t)),
+                Some((t, w, h)) if (w, h) == (vp[2], vp[3]) => {
+                    g.bind_texture(gl::TEXTURE_2D, Some(t))
+                }
                 _ => {
                     if let Some((t, ..)) = frame.take() {
                         g.delete_texture(t);
                     }
                     let Ok(t) = g.create_texture() else { return };
                     g.bind_texture(gl::TEXTURE_2D, Some(t));
-                    g.tex_image_2d(gl::TEXTURE_2D, 0, gl::RGBA8 as i32, vp[2], vp[3], 0, gl::RGBA, gl::UNSIGNED_BYTE, None);
+                    g.tex_image_2d(
+                        gl::TEXTURE_2D,
+                        0,
+                        gl::RGBA8 as i32,
+                        vp[2],
+                        vp[3],
+                        0,
+                        gl::RGBA,
+                        gl::UNSIGNED_BYTE,
+                        None,
+                    );
                     for p in [gl::TEXTURE_MIN_FILTER, gl::TEXTURE_MAG_FILTER] {
                         g.tex_parameter_i32(gl::TEXTURE_2D, p, gl::NEAREST as i32);
                     }
@@ -1223,7 +1436,10 @@ impl Renderer {
             g.disable(gl::BLEND);
             g.active_texture(gl::TEXTURE0);
             g.bind_texture(gl::TEXTURE_2D_ARRAY, Some(self.textures[0]));
-            if !self.static_ready.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            if !self
+                .static_ready
+                .swap(true, std::sync::atomic::Ordering::Relaxed)
+            {
                 self.shadow_pass(g, &self.statics, self.static_light, true, &[]);
             }
             self.shadow_pass(g, &self.players, player_light, false, &v.draws);
@@ -1238,9 +1454,17 @@ impl Renderer {
             }
             g.use_program(Some(self.program));
             upload_lights(0);
-            g.uniform_3_f32_slice(Some(&self.cameras[0]),&v.eye.to_array());
-            g.uniform_matrix_4_f32_slice(Some(&self.map_player_light), false, &player_light.to_cols_array());
-            g.uniform_matrix_4_f32_slice(Some(&self.map_inv_vp), false, &v.vp.inverse().to_cols_array());
+            g.uniform_3_f32_slice(Some(&self.cameras[0]), &v.eye.to_array());
+            g.uniform_matrix_4_f32_slice(
+                Some(&self.map_player_light),
+                false,
+                &player_light.to_cols_array(),
+            );
+            g.uniform_matrix_4_f32_slice(
+                Some(&self.map_inv_vp),
+                false,
+                &v.vp.inverse().to_cols_array(),
+            );
             if let Some(sky) = self.sky {
                 g.active_texture(gl::TEXTURE5);
                 g.bind_texture(gl::TEXTURE_CUBE_MAP, Some(sky));
@@ -1251,9 +1475,17 @@ impl Renderer {
             }
             g.use_program(Some(self.skin.program));
             upload_lights(1);
-            g.uniform_3_f32_slice(Some(&self.cameras[1]),&v.eye.to_array());
-            g.uniform_matrix_4_f32_slice(Some(&self.skin.static_light), false, &self.static_light.to_cols_array());
-            g.uniform_matrix_4_f32_slice(Some(&self.skin.player_light), false, &player_light.to_cols_array());
+            g.uniform_3_f32_slice(Some(&self.cameras[1]), &v.eye.to_array());
+            g.uniform_matrix_4_f32_slice(
+                Some(&self.skin.static_light),
+                false,
+                &self.static_light.to_cols_array(),
+            );
+            g.uniform_matrix_4_f32_slice(
+                Some(&self.skin.player_light),
+                false,
+                &player_light.to_cols_array(),
+            );
         }
         let frustum = planes(v.vp);
         let mut visible: Vec<_> = self
@@ -1328,7 +1560,8 @@ impl Renderer {
                 for pass in [false, true] {
                     if pass {
                         self.draw_sprites(g, v);
-                        self.smoke.draw(g, v, viewport, self.static_light, self.correction, fbo);
+                        self.smoke
+                            .draw(g, v, viewport, self.static_light, self.correction, fbo);
                         self.glow.draw(g, fbo, self.skin.vao, v.vp, &v.draws);
                         g.use_program(Some(self.skin.program));
                         g.bind_vertex_array(Some(self.skin.vao));
@@ -1336,19 +1569,40 @@ impl Renderer {
                         // Arms and weapon never clip into walls: own depth range.
                         g.clear(gl::DEPTH_BUFFER_BIT);
                     }
-                    let (vp, model) = if pass { (v.hands, v.hands_model) } else { (v.vp, Mat4::IDENTITY) };
+                    let (vp, model) = if pass {
+                        (v.hands, v.hands_model)
+                    } else {
+                        (v.vp, Mat4::IDENTITY)
+                    };
                     g.uniform_matrix_4_f32_slice(Some(&self.skin.vp), false, &vp.to_cols_array());
-                    g.uniform_matrix_4_f32_slice(Some(&self.skin.model), false, &model.to_cols_array());
-                    for d in v.draws.iter().filter(|d| d.view == pass && (pass || d.visible(&frustum))) {
+                    g.uniform_matrix_4_f32_slice(
+                        Some(&self.skin.model),
+                        false,
+                        &model.to_cols_array(),
+                    );
+                    for d in v
+                        .draws
+                        .iter()
+                        .filter(|d| d.view == pass && (pass || d.visible(&frustum)))
+                    {
                         if let Some((_, volumes)) = &self.skin.probes {
                             let point = if pass { v.eye } else { d.sphere().0 };
-                            let params = volumes.iter().find(|p| p.contains(point)).map_or(
-                                [Vec3::ZERO; 4],
-                                |p| [p.low, p.size / (p.high - p.low), p.offset, p.size],
+                            let params = volumes
+                                .iter()
+                                .find(|p| p.contains(point))
+                                .map_or([Vec3::ZERO; 4], |p| {
+                                    [p.low, p.size / (p.high - p.low), p.offset, p.size]
+                                });
+                            g.uniform_3_f32_slice(
+                                Some(&self.skin.volume),
+                                params.map(|v| v.to_array()).as_flattened(),
                             );
-                            g.uniform_3_f32_slice(Some(&self.skin.volume), params.map(|v| v.to_array()).as_flattened());
                         }
-                        g.uniform_matrix_4_f32_slice(Some(&self.skin.bones), false, bytemuck::cast_slice(&d.matrices));
+                        g.uniform_matrix_4_f32_slice(
+                            Some(&self.skin.bones),
+                            false,
+                            bytemuck::cast_slice(&d.matrices),
+                        );
                         g.draw_elements(gl::TRIANGLES, d.count, gl::UNSIGNED_INT, d.first * 4);
                     }
                 }
@@ -1361,7 +1615,15 @@ impl Renderer {
                 let mut vp = [0i32; 4];
                 g.get_parameter_i32_slice(gl::VIEWPORT, &mut vp);
                 let mut px = vec![0u8; (vp[2] * vp[3] * 4) as usize];
-                g.read_pixels(vp[0], vp[1], vp[2], vp[3], gl::RGBA, gl::UNSIGNED_BYTE, gl::PixelPackData::Slice(&mut px));
+                g.read_pixels(
+                    vp[0],
+                    vp[1],
+                    vp[2],
+                    vp[3],
+                    gl::RGBA,
+                    gl::UNSIGNED_BYTE,
+                    gl::PixelPackData::Slice(&mut px),
+                );
                 let mut out = Vec::with_capacity(px.len() + 8);
                 out.extend((vp[2] as u32).to_le_bytes());
                 out.extend((vp[3] as u32).to_le_bytes());
@@ -1383,7 +1645,14 @@ impl Renderer {
 /// Draw in display space so it also covers effects and the viewmodel.
 pub fn spectator_fade(painter: &egui::Painter, rect: egui::Rect) {
     let mut mesh = egui::Mesh::default();
-    for (y, alpha) in [(640., 0), (700., 19), (760., 46), (820., 77), (880., 120), (900., 141)] {
+    for (y, alpha) in [
+        (640., 0),
+        (700., 19),
+        (760., 46),
+        (820., 77),
+        (880., 120),
+        (900., 141),
+    ] {
         let y = rect.top() + rect.height() * (y / 900.);
         let color = egui::Color32::from_black_alpha(alpha);
         let i = mesh.vertices.len() as u32;
@@ -1405,7 +1674,11 @@ fn light_matrix(center: Vec3, r: f32) -> Mat4 {
     // The light follows the camera. Snap a fixed world point, since the
     // moving center is always at (0, 0) in this view.
     let c = view.transform_point3(Vec3::ZERO);
-    let snap = Mat4::from_translation(Vec3::new((c.x / texel).round() * texel - c.x, (c.y / texel).round() * texel - c.y, 0.));
+    let snap = Mat4::from_translation(Vec3::new(
+        (c.x / texel).round() * texel - c.x,
+        (c.y / texel).round() * texel - c.y,
+        0.,
+    ));
     Mat4::orthographic_rh_gl(-r, r, -r, r, 100., 12000.) * snap * view
 }
 
