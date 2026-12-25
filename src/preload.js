@@ -160,6 +160,7 @@ contextBridge.exposeInMainWorld('api', {
   utilityReadCode: text => call('utility:readCode', text),
   utilityImport: list => call('utility:import', list),
   listClips: () => call('clips:list'),
+  exportEditorHandoff: (folder, opts) => call('clips:exportHandoff', folder, opts || {}),
   deleteClip: id => call('clips:delete', id),
   reveal: file => call('shell:reveal', file),
   open: file => call('shell:open', file),

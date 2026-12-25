@@ -17,6 +17,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`prior-art-moviemaking-features.md`](prior-art-moviemaking-features.md) — clean-room matrix of moviemaking/highlight ideas from SourceMVM (MIT concepts only), CS2-insight-agent (reference-only), takesense (AGPL reference-only) and FragLight: feature evidence, semantic value, feasibility (preset-only / clean-room pinned HLAE / custom-hook / never), risk and phase.
 - [`windows-runtime-validation.md`](windows-runtime-validation.md) — pending manual Windows/CS2/HLAE validation checklist for packed/unpacked launch, recording queue, POV/spec lock, effects/camera presets (4D), keepRaw/failure preservation, cancel/shutdown, explicit asset updates and helper staging.
 - [`review-workflow.md`](review-workflow.md) — end-to-end friend workflow: local demo ingestion, review UI, clip queue, editor-oriented handoff.
+- [`editor-handoff.md`](editor-handoff.md) — implemented local editor-oriented handoff bundle: edit sheet (Markdown/self-contained HTML), JSON schema/CSV, acts/roles/groups/edit notes, duplicate/overlap flags, Clips UI + CLI export.
 - [`replay-and-maps.md`](replay-and-maps.md) — 2D radar replay/map coverage, inherited 3D viewer status, geometry/visibility caveats.
 - [`architecture.md`](architecture.md) — brief map of the current codebase and runtime architecture.
 - [`rebranding.md`](rebranding.md) — detaching from upstream and k0valik naming.
