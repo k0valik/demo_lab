@@ -70,6 +70,7 @@ pub struct Viewer {
     /// Per flight: thrower side (CT) and first tick.
     trail_sides: std::collections::HashMap<i32, (bool, i32)>,
 }
+type NamedShot = (String, f32, Pose, Option<String>, Option<f32>);
 /// DUST_SHOTS=<dir> with DUST_SHOT_TICKS=a,b,c: paused screenshots at fixed ticks, then exit.
 struct Shots {
     dir: std::path::PathBuf,
@@ -78,7 +79,7 @@ struct Shots {
     /// DUST_SHOT_CAMS=name=tick:x,y,z,pitch,yaw[:player[:from]];... : named shots, each with its
     /// own free camera, optionally the spectated player (HUD) and the tick the CS2 recording
     /// started from.
-    named: Vec<(String, f32, Pose, Option<String>, Option<f32>)>,
+    named: Vec<NamedShot>,
     /// DUST_SHOT_FROM=<tick>: the tick the CS2 reference recording started from (its last demo
     /// skip); seek-dependent HUD such as the round-1 alert counts from there. Default: each shot.
     from: Option<f32>,
@@ -756,10 +757,10 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
             if glyph(ui, "⏩", "Forward 5 s   ·   →") {
                 self.t += self.d.hz * 5.;
             }
-            if glyph(ui, "⏭", "Next round   ·   ↑") {
-                if let Some(n) = self.d.rounds.get(ri + 1) {
-                    self.t = n.live as f32;
-                }
+            if glyph(ui, "⏭", "Next round   ·   ↑")
+                && let Some(n) = self.d.rounds.get(ri + 1)
+            {
+                self.t = n.live as f32;
             }
             ui.add_space(12.);
             for sp in [0.25, 0.5, 1., 2., 4., 8.] {

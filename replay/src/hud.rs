@@ -346,6 +346,7 @@ impl L<'_> {
         Rect::from_min_max(self.p(x0, y0), self.p(x1, y1))
     }
     /// Text whose capital height is `cap` 900p pixels, anchored by its cap box.
+    #[allow(clippy::too_many_arguments)]
     fn text(
         &self,
         face: Face,
@@ -358,6 +359,7 @@ impl L<'_> {
     ) -> Rect {
         self.text_shadow(face, cap, s, x, y, align, color, 0.)
     }
+    #[allow(clippy::too_many_arguments)]
     fn text_shadow(
         &self,
         face: Face,
@@ -663,6 +665,7 @@ impl Viewer {
     }
 
     /// One 46 px wide card of the team bar.
+    #[allow(clippy::too_many_arguments)]
     fn card(
         &self,
         l: &L,
@@ -1443,6 +1446,7 @@ impl Viewer {
     }
 
     /// Top right: kill notices with clan tags, weapon and modifier icons.
+    #[allow(clippy::type_complexity)]
     fn kill_feed(&self, l: &L, info: Option<&hudinfo::Info>) {
         let d = &self.d;
         let r = &d.rounds[d.round_at(self.t)];

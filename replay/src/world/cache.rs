@@ -69,7 +69,7 @@ impl Cache {
         ensure!(
             (1..=8_000_000).contains(&h.vertices)
                 && (3..=30_000_000).contains(&h.indices)
-                && h.indices % 3 == 0
+                && h.indices.is_multiple_of(3)
                 && !h.batches.is_empty(),
             "Invalid cached mesh sizes"
         );

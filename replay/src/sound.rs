@@ -309,7 +309,8 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
         }
     }
     eprintln!("Audio: {} sound events", events.len());
-    let mut decoded: HashMap<String, Option<(u16, u32, std::sync::Arc<[f32]>)>> = HashMap::new();
+    type Decoded = Option<(u16, u32, std::sync::Arc<[f32]>)>;
+    let mut decoded: HashMap<String, Decoded> = HashMap::new();
     let mut sinks: Vec<Sink> = vec![];
     // DUST_MUTE: resolve and decode everything but play silently (testing). DUST_AUDIO_LOG: print each cue.
     let log = std::env::var_os("DUST_AUDIO_LOG").is_some();

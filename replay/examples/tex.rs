@@ -19,10 +19,10 @@ fn main() -> anyhow::Result<()> {
                 ),
                 Err(e) => println!("err {e}"),
             }
-            if let Ok(r) = heatel::Resource::parse(&b) {
-                if let Some(d) = r.block(b"DATA") {
-                    println!("DATA head {:?}", &d[..d.len().min(40)]);
-                }
+            if let Ok(r) = heatel::Resource::parse(&b)
+                && let Some(d) = r.block(b"DATA")
+            {
+                println!("DATA head {:?}", &d[..d.len().min(40)]);
             }
         }
     }

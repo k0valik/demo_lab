@@ -262,8 +262,9 @@ impl Lang {
                 }
             });
         }
+        type Defs<'a> = HashMap<&'a str, (Option<&'a str>, Option<&'a str>, Option<&'a str>)>;
         let mut prefabs: HashMap<&str, (Option<&str>, Option<&str>)> = HashMap::new();
-        let mut defs: HashMap<&str, (Option<&str>, Option<&str>, Option<&str>)> = HashMap::new();
+        let mut defs: Defs<'_> = HashMap::new();
         let mut kit_names: HashMap<&str, (Option<&str>, Option<&str>)> = HashMap::new();
         let mut kit_rarity: HashMap<&str, &str> = HashMap::new();
         let mut rarity_value: HashMap<&str, u8> = HashMap::new();
@@ -500,6 +501,7 @@ impl Typer {
         Some(f(l))
     }
     /// Paints `text` so that its cap-height box (baseline to top of capitals) is anchored at `at`.
+    #[allow(clippy::too_many_arguments)]
     pub fn paint(
         &self,
         ui: &egui::Ui,

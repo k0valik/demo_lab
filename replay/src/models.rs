@@ -657,25 +657,24 @@ impl Assets {
                 Err(e) => eprintln!("Skipping {id}: {e:#}"),
             }
         }
-        for (id, path) in [("defuser", "weapons/models/defuser/defuser.vmdl")] {
-            let mut load = || -> Result<Mesh> {
-                let model = Model::read(&Resource::parse(&a.read(path)?)?)?;
-                buffers.append(a, &model, None, textures, |_| true)
-            };
-            match load() {
-                Ok(mesh) => {
-                    items.insert(
-                        id.to_owned(),
-                        Item {
-                            mesh,
-                            kind: 2,
-                            view: Actions::default(),
-                            world: Actions::default(),
-                        },
-                    );
-                }
-                Err(e) => eprintln!("Skipping {id}: {e:#}"),
+        let (id, path) = ("defuser", "weapons/models/defuser/defuser.vmdl");
+        let mut load = || -> Result<Mesh> {
+            let model = Model::read(&Resource::parse(&a.read(path)?)?)?;
+            buffers.append(a, &model, None, textures, |_| true)
+        };
+        match load() {
+            Ok(mesh) => {
+                items.insert(
+                    id.to_owned(),
+                    Item {
+                        mesh,
+                        kind: 2,
+                        view: Actions::default(),
+                        world: Actions::default(),
+                    },
+                );
             }
+            Err(e) => eprintln!("Skipping {id}: {e:#}"),
         }
         eprintln!(
             "AnimGraph 2: {} item models, {} skinned vertices",
@@ -786,6 +785,7 @@ impl Library {
         cues.sort_by_key(|cue| cue.tick);
     }
     /// `observed`: the spectated player, who gets no X-ray glow even in a free camera (as in CS2).
+    #[allow(clippy::too_many_arguments)]
     pub fn draws(
         &self,
         d: &Demo,

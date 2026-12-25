@@ -1087,7 +1087,9 @@ mod tests {
         .map(Value::Float);
         let nested = Value::Array(
             values
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|r| Value::Array(r.to_vec()))
                 .collect(),
         );
