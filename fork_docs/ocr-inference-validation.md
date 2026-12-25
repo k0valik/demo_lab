@@ -135,6 +135,17 @@ result counts, exact recognized texts, confidence within `0.05` absolute, and
 bbox x/y/w/h within `2` px. Timings/raw JSON go to `eval/ocr/results/*.json` for
 inspection only.
 
+**Fresh-clone verification evidence (2026-12-25):** a clean
+`git clone --branch ggsc/ocr-runbook --depth 1 https://github.com/k0valik/demo_lab.git`
+was tested on this machine. `scripts/ocr/validate-ocr.sh --quick` auto-fetched
+the sparse fork (`prior-art/ocr-rs`, 134 MB, pinned commit verified), downloaded
+the verified MNN prebuilt and crates, compiled the probe from scratch in
+~5m03s, matched golden cases and ended with `validation assertions passed`.
+The full run also passed in the same fresh clone (`medium_labels`, `small_blank`,
+`small_hud`, `small_killfeed_rgba`, `small_labels`). A fresh pinned HF download
+via `fetch-hf-models.sh` plus `SKIP_DOWNLOAD=1` re-verification also passed for
+all four repos; missing prerequisites/HF files produced clear error guidance.
+
 ## Pinned baseline and provenance
 
 Authoritative machine-readable version: `scripts/ocr/MODEL_PINS.json`.

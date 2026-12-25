@@ -189,11 +189,18 @@ PY
 
 # 4. Build the probe with committed exact Cargo.lock and run golden cases.
 mkdir -p "$PROBE_DIR/src" "$RESULTS_DIR"
-cp "$ROOT/scripts/ocr/probe/Cargo.toml" "$PROBE_DIR/Cargo.toml"
-cp "$ROOT/scripts/ocr/probe/Cargo.lock" "$PROBE_DIR/Cargo.lock"
-cp "$ROOT/scripts/ocr/probe/src/main.rs" "$PROBE_DIR/src/main.rs"
+sync_file() {
+  local src="$1" dst="$2"
+  if [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; then
+    cp "$src" "$dst"
+  fi
+}
+sync_file "$ROOT/scripts/ocr/probe/Cargo.toml" "$PROBE_DIR/Cargo.toml"
+sync_file "$ROOT/scripts/ocr/probe/Cargo.lock" "$PROBE_DIR/Cargo.lock"
+sync_file "$ROOT/scripts/ocr/probe/src/main.rs" "$PROBE_DIR/src/main.rs"
 # Rewrite the generated probe manifest to the selected OCR_RS checkout so
-# OCR_RS=/tmp/... works even when prior-art/ocr-rs is absent.
+# OCR_RS=/tmp/... works even when prior-art/ocr-rs is absent. Only touch the
+# file when content changes so repeated validation runs do not trigger rebuilds.
 "$PYTHON_BIN" - "$PROBE_DIR/Cargo.toml" "$OCR_RS" <<'PY'
 import json, pathlib, re, sys
 manifest = pathlib.Path(sys.argv[1])
@@ -206,7 +213,8 @@ updated, count = re.subn(
 )
 if count != 1:
     raise SystemExit(f"error: could not rewrite ocr-rs path dependency in {manifest}")
-manifest.write_text(updated)
+if updated != text:
+    manifest.write_text(updated)
 PY
 cargo build --release --locked --manifest-path "$PROBE_DIR/Cargo.toml" --target-dir "$PROBE_TARGET_DIR"
 BIN="$PROBE_TARGET_DIR/release/ocr-probe"
