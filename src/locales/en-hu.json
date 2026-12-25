@@ -1508,8 +1508,8 @@
       "hu": "0.85 alatt"
     },
     "rounds_with_a_kill_assist_survival_or_trade": {
-      "en": "Rounds with a Kill, Assist, Survival or Trade",
-      "hu": "Roundok kill-lel, assziszttal, túléléssel vagy trade-del"
+      "en": "Rounds with a Kill, Regular Assist, Survival or Traded Death (flash assists count separately)",
+      "hu": "Roundok kill-lel, normál assziszttal, túléléssel vagy trade-elt halállal (a flash asszisztok külön számolódnak)"
     },
     "kills": {
       "en": "Kills",
@@ -1540,8 +1540,8 @@
       "hu": "A killek mekkora része volt headshot"
     },
     "approximation_of_hltv_rating_2_0_hltv_does_not_publi": {
-      "en": "Approximation of HLTV Rating 2.0 (HLTV does not publish its formula; usually within ±0.02)",
-      "hu": "A HLTV Rating 2.0 közelítése (a HLTV nem publikálja a képletet; általában ±0.02-n belül)"
+      "en": "Community reconstruction of HLTV Rating 2.0 (flashed.gg formula; 1.00 = average; current HLTV uses Rating 3.0)",
+      "hu": "A HLTV Rating 2.0 közösségi helyreállítása (flashed.gg képlet; 1.00 = átlag; a HLTV jelenleg Rating 3.0-t használ)"
     },
     "first_kills_opening_duels_won": {
       "en": "First kills (opening duels won)",
@@ -3005,8 +3005,8 @@
       "hu": "{n} sebzés {rounds} roundban"
     },
     "rounds_with_a_kill_assist_survival_or_trade": {
-      "en": "Rounds with a kill, assist, survival or trade",
-      "hu": "Roundok kill-lel, assziszttal, túléléssel vagy trade-del"
+      "en": "Rounds with a kill, regular assist, survival or traded death (flash assists count separately)",
+      "hu": "Roundok kill-lel, normál assziszttal, túléléssel vagy trade-elt halállal (a flash asszisztok külön számolódnak)"
     },
     "var_headshot_kills": {
       "en": "{n} headshot kills",

@@ -1770,7 +1770,8 @@ const teamLabel = t => (t.mine ? 'Your team' : 'Opponents');
 const pick = steamid => () => {
   if (state.analysis?.player?.steamid !== steamid) openDemo(state.demo, steamid);
 };
-const ratingClass = r => (r == null ? '' : r >= 1.15 ? 'good' : r < 0.85 ? 'bad' : '');
+// Same bands as RATING_LEVELS (Good >= 1.08, Below average < 0.95).
+const ratingClass = r => (r == null ? '' : r >= 1.08 ? 'good' : r < 0.95 ? 'bad' : '');
 
 // [header, tooltip, sort value, display (optional), cell class (optional)]
 // The compact view shows the first SB_BASIC columns plus Rating.
@@ -1782,10 +1783,10 @@ const SB_COLS = [
   ['K/D', 'Kills per death', p => p.kd, p => p.kd.toFixed(2)],
   ['ADR', 'Average damage per round', p => p.adr, p => p.adr.toFixed(1)],
   ['HS%', 'Share of kills that were headshots', p => p.hsPct, p => p.hsPct + '%'],
-  ['KAST', 'Rounds with a Kill, Assist, Survival or Trade', p => p.kast, p => p.kast.toFixed(0) + '%'],
+  ['KAST', 'Rounds with a Kill, Regular Assist, Survival or Traded Death (flash assists count separately)', p => p.kast, p => p.kast.toFixed(0) + '%'],
   [
     'Rating',
-    'Approximation of HLTV Rating 2.0 (HLTV does not publish its formula; usually within ±0.02)',
+    'Community reconstruction of HLTV Rating 2.0 (flashed.gg formula; 1.00 = average; current HLTV uses Rating 3.0)',
     p => p.rating ?? 0,
     p => (p.rating == null ? '—' : p.rating.toFixed(2)),
     p => ratingClass(p.rating)
@@ -6018,7 +6019,7 @@ function scorePanel(t, last10, list, layout = OverviewLayout.normalize(state.set
     winRate: ['Win rate', `${wr}%`, wr / 100, `${t.won} won · ${t.lost} lost${t.tied ? ` · ${t.tied} tied` : ''}`],
     kd: ['K/D', t.kd.toFixed(2), t.kd / 2, `${fmtNum(t.kills)} kills · ${fmtNum(t.deaths)} deaths`],
     adr: ['ADR', t.adr.toFixed(0), t.adr / 120, `${fmtNum(t.damage)} damage in ${fmtNum(t.rounds)} rounds`],
-    kast: ['KAST', `${kast.toFixed(0)}%`, kast / 100, 'Rounds with a kill, assist, survival or trade'],
+    kast: ['KAST', `${kast.toFixed(0)}%`, kast / 100, 'Rounds with a kill, regular assist, survival or traded death (flash assists count separately)'],
     headshot: ['Headshot %', `${hs.toFixed(0)}%`, hs / 100, `${fmtNum(t.hs)} headshot kills`]
   };
   const scales = { kills: 1.2, deaths: 1.2, opening: 100, multi: 100, reaction: 1000, damageTime: 1000, utility: 30, flashed: 1 };
@@ -6052,7 +6053,7 @@ function scorePanel(t, last10, list, layout = OverviewLayout.normalize(state.set
       { class: 'ov-score-head' },
       h(
         'div',
-        { class: 'sp-k', title: 'Approximation of HLTV Rating 2.0 (HLTV does not publish its formula; usually within ±0.02)' },
+        { class: 'sp-k', title: 'Community reconstruction of HLTV Rating 2.0 (flashed.gg formula; 1.00 = average; current HLTV uses Rating 3.0)' },
         'Rating ≈ HLTV 2.0'
       ),
       h('div', { class: 'sp-v' }, r == null ? '—' : r.toFixed(2)),

@@ -872,7 +872,7 @@ function deathsOf(id, steamid) {
 //    tradeKills, utilityDamage, enemiesFlashed, multi-kill rounds, clutches won, clutches played, won (1/0),
 //    death tags {tag: n} or null when the round facts aren't there yet, utility (UTIL_FIELDS of
 //    lib/utilityStats.js) or null, rank type (11 Premier, 12 Competitive, 7 Wingman, 0 none), rank]
-const LOBBY_VERSION = 2;
+const LOBBY_VERSION = 3;
 function lobbyOf(id) {
   const key = `lob|${id}`;
   const hasFacts = !!store.readExtra(store.roundsFile(id), ROUNDS_VERSION);
