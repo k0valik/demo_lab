@@ -521,6 +521,7 @@ function aimRank(s, v) {
 }
 
 let cmpCloseMenu = null;
+let cmpRefreshMenu = null;
 let cmpMenuId = 0;
 function cmpFilterIcon(key, value) {
   let svg;
@@ -543,7 +544,10 @@ function cmpFilterIcon(key, value) {
 
 // Also the menu behind every long select() in the app: cls styles the button, noun names what the search looks for.
 function cmpMenu({ value, items, onpick, trigger, search = false, right = false, cls, noun = 'players' }) {
-  const selected = items.find(p => p.value === value);
+  // `items` may be a thunk: the Compare player picker then only asks for the player/benchmark list
+  // when the menu actually opens instead of fetching and re-rendering the page on every load.
+  const itemList = typeof items === 'function' ? items : () => items;
+  const selected = typeof items === 'function' && trigger ? null : itemList().find(p => p.value === value);
   const players = search && !cls;
   const btn = h(
     'button',
@@ -590,7 +594,8 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
     const focus = input || list;
     let visible = [],
       rows = [],
-      active = -1;
+      active = -1,
+      allItems = itemList();
     const highlight = i => {
       active = i;
       rows.forEach((row, n) => row.classList.toggle('active', n === active));
@@ -605,7 +610,7 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
     };
     const draw = () => {
       const query = (input?.value || '').trim().toLocaleLowerCase();
-      visible = items.filter(
+      visible = allItems.filter(
         p =>
           (!p.hideUntilSearch || query || p.value === value) &&
           `${p.group || ''} ${p.label} ${p.search || ''}`.toLocaleLowerCase().includes(query)
@@ -687,6 +692,10 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
         pick(visible[active]);
       }
     };
+    const refreshItems = () => {
+      allItems = itemList();
+      draw();
+    };
     const view = btn.closest('.view') || $('#overlay'); // pickers in dialogs live in the overlay
     const gone = () => !btn.isConnected || (view.id === 'overlay' ? view.classList.contains('hidden') : !view.classList.contains('active'));
     const observer = new MutationObserver(() => {
@@ -702,10 +711,12 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
       btn.setAttribute('aria-expanded', 'false');
       btn.removeAttribute('aria-controls');
       if (cmpCloseMenu === close) cmpCloseMenu = null;
+      if (cmpRefreshMenu === refreshItems) cmpRefreshMenu = null;
       close = null;
       if (restore && btn.isConnected) btn.focus({ preventScroll: true });
     };
     cmpCloseMenu = close;
+    cmpRefreshMenu = refreshItems;
     btn.setAttribute('aria-expanded', 'true');
     btn.setAttribute('aria-controls', id);
     document.body.append(menu);
@@ -787,27 +798,30 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
     ];
   };
   const players = bench ? 'Players in your demos' : undefined;
-  const extra = [
-    ...(lobby
-      ? [
-          {
-            value: 'lobby',
-            label: 'Your lobbies (the median player)',
-            group: bench ? 'Your lobbies' : undefined,
-            content: () => [
-              h('span', { class: 'cmp-menu-lobby' }, icon(CMP_ICONS.chart, 'aria-hidden="true"')),
-              h('span', { class: 'cmp-menu-name' }, 'Your lobbies (the median player)')
-            ]
-          }
-        ]
-      : []),
-    ...(bench ? benchItems() : []),
-    ...(you ? [{ ...self, group: players }] : [])
-  ];
+  const menuItems = () => {
+    const extra = [
+      ...(lobby
+        ? [
+            {
+              value: 'lobby',
+              label: 'Your lobbies (the median player)',
+              group: bench ? 'Your lobbies' : undefined,
+              content: () => [
+                h('span', { class: 'cmp-menu-lobby' }, icon(CMP_ICONS.chart, 'aria-hidden="true"')),
+                h('span', { class: 'cmp-menu-name' }, 'Your lobbies (the median player)')
+              ]
+            }
+          ]
+        : []),
+      ...(bench ? benchItems() : []),
+      ...(you ? [{ ...self, group: players }] : [])
+    ];
+    return opts(value, extra);
+  };
   value = value || me;
   return cmpMenu({
     value,
-    items: opts(value, extra),
+    items: menuItems,
     search: true,
     right,
     onpick,
@@ -843,7 +857,9 @@ function benchData() {
         c.bench = { ref: null, hltv: null };
       })
       .finally(() => {
-        if (state.view === 'compare') renderCompare();
+        // Refresh an open picker in place; only re-render the page if a benchmark is already selected.
+        if (cmpRefreshMenu) cmpRefreshMenu();
+        else if (state.view === 'compare' && isBench(state.cmp.b)) renderCompare();
       });
   }
   return c.bench;

@@ -162,10 +162,12 @@ const sessions = new Cs2SessionManager({
       width: s().hlae.width,
       height: s().hlae.height,
       ffmpegPath: ffmpegFound || 'ffmpeg',
-      log: m => log('watch:', m)
+      log: m => log('watch:', m),
+      onChange: () => syncFinishKey()
     }),
   startupWaitMs: () => s().timing.startupWait * 1000,
-  log: m => log('watch:', m)
+  log: m => log('watch:', m),
+  onChange: () => syncFinishKey()
 });
 function isCs2Running() {
   return cs2Ownership.isBusy() || sessions.isActive() || hlae.cs2Pids().length > 0;
@@ -1447,8 +1449,11 @@ function candidatePoolSync(id, core) {
   const aim = aimFactsOf(id);
   const baseline = aim ? baselineSync() : null;
   // Keep the perf-friendly base key for cached list lookups, but include community-baseline/aim
-  // review inputs so flag merges invalidate correctly when those derived facts change.
-  const key = `${info.key}|${REVIEW_FLAGS_VERSION}|${BASELINE_VERSION}|${baselineCache.key || '-'}|${aim ? 'a' : '-'}`;
+  // review inputs so flag merges invalidate correctly when those derived facts change. Without aim
+  // facts no baseline flags are merged, so building the baseline cache elsewhere (Match tab) must
+  // not invalidate every already-built candidate pool.
+  const baselineKey = aim && baseline ? baselineCache.key || '-' : '-';
+  const key = `${info.key}|${REVIEW_FLAGS_VERSION}|${BASELINE_VERSION}|${baselineKey}|${aim ? 'a' : '-'}`;
   const hit = candidatePools.get(id);
   if (hit?.key === key) return hit.pool;
   const events = store.readEvents(id);
@@ -1756,6 +1761,7 @@ async function startTraining(req) {
   }
   const run = { plan, cancelled: false, status: { drill, map, phase: 'starting', gsiNew } };
   training = run;
+  syncFinishKey();
   const status = st => {
     run.status = { ...run.status, ...st, drill, map };
     send('training:update', run.status);
@@ -1776,6 +1782,7 @@ async function startTraining(req) {
       // the practice server setup (lineups) has to be applied again after this
       sessions.viewer.map = null;
       sessions.viewer.demo = null;
+      syncFinishKey();
       if (!res) return status({ phase: 'cancelled' });
       status({ phase: 'analyzing', message: 'Reading the training demo…' });
       status({ phase: 'done', result: await finishTraining(plan, res) });
@@ -1784,6 +1791,7 @@ async function startTraining(req) {
       status({ phase: 'error', error: e.message });
     } finally {
       training = null;
+      syncFinishKey();
       cs2Ownership.release('training');
       send('training:update', run.status);
     }
@@ -1834,6 +1842,7 @@ async function startRecorder(map) {
     status: { drill, map, phase: 'starting', gsiNew }
   };
   training = run;
+  syncFinishKey();
   run.update = st => {
     run.status = { ...run.status, ...st, drill, map, list: run.rec.bots.map(b => ({ crouch: b.crouch, weapon: b.weapon })) };
     send('training:update', run.status);
@@ -1866,6 +1875,7 @@ async function startRecorder(map) {
       });
       sessions.viewer.map = null;
       sessions.viewer.demo = null;
+      syncFinishKey();
       if (!res || run.discard) return run.update({ phase: 'cancelled' });
       if (!res.bots.length) return run.update({ phase: 'recorded', scenario: null });
       const draft = {
@@ -1901,6 +1911,7 @@ async function startRecorder(map) {
         }
       }
       training = null;
+      syncFinishKey();
       cs2Ownership.release('scenarioRecord');
       // The terminal update was already sent above. Replaying it would reopen the editor.
     }
@@ -2973,6 +2984,7 @@ function registerIpc() {
           await new Promise(r => setTimeout(r, 3000));
           sessions.viewer.demo = file;
           sessions.viewer.map = null;
+          syncFinishKey();
         }
         const data = await parseDemo(file);
         if (tick == null) tick = data.rounds[0]?.startTick ?? 1;
@@ -3019,6 +3031,7 @@ function registerIpc() {
           await new Promise(r => setTimeout(r, 2500));
           sessions.viewer.map = map;
           sessions.viewer.demo = null;
+          syncFinishKey();
         }
         await session.send(preparePracticeGotoCommands({ from, angle, type, side }));
       })();
@@ -3845,7 +3858,7 @@ function findExisting(m) {
 
 app.whenReady().then(() => {
   perf.mark('main:app-ready');
-  setInterval(syncFinishKey, 1000);
+  syncFinishKey();
   // Installed builds: the Start menu shortcut carries this ID, which Windows needs to show notifications.
   if (app.isPackaged) app.setAppUserModelId('com.demolab.cs2');
   settings = new Settings(app.getPath('userData'));

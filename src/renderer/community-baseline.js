@@ -419,6 +419,19 @@ const CommunityBaselineUI = (() => {
     ];
   }
 
+  // Only the local-baseline part of the Compare page changes when its cached IPC request returns;
+  // replace this section in place instead of rebuilding the whole comparison DOM.
+  let activeCompare = null;
+  function onCompareChanged() {
+    if (state.view !== 'compare') return;
+    if (!refreshCompareSection()) renderCompare();
+  }
+  function refreshCompareSection() {
+    const active = activeCompare;
+    if (!active?.host?.isConnected) return false;
+    active.host.replaceChildren(...buildCompareNodes(active.params));
+    return true;
+  }
   function ensureCompare(steamid, demoIds) {
     const cb = cbState();
     const key = `${steamid}|${(demoIds || []).slice().sort().join(',')}`;
@@ -429,16 +442,16 @@ const CommunityBaselineUI = (() => {
       .baselineCompare(steamid, { demoIds })
       .then(data => {
         cb.compare.set(key, { loading: false, data, error: null });
-        if (state.view === 'compare') renderCompare();
+        onCompareChanged();
       })
       .catch(e => {
         cb.compare.set(key, { loading: false, data: null, error: e.message });
-        if (state.view === 'compare') renderCompare();
+        onCompareChanged();
       });
     return entry;
   }
 
-  function compareSection({ aId, aName, aDemoIds = null, bId = null, bName = null, bDemoIds = null, benchMode = false } = {}) {
+  function buildCompareNodes({ aId, aName, aDemoIds = null, bId = null, bName = null, bDemoIds = null, benchMode = false } = {}) {
     const head = h(
       'div',
       { class: 'section-head cb-section-head' },
@@ -474,6 +487,14 @@ const CommunityBaselineUI = (() => {
       h('div', { class: 'cb-grid cb-grid-compare' }, ...cards),
       caveatsBlock()
     ];
+  }
+
+  function compareSection(params = {}) {
+    // display: contents keeps the wrapper out of layout while giving the section a replaceable root.
+    const host = h('div', { class: 'cb-compare', style: { display: 'contents' } });
+    activeCompare = { host, params };
+    host.replaceChildren(...buildCompareNodes(params));
+    return [host];
   }
 
   function flagClass(hl) {

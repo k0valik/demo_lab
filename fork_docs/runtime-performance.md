@@ -15,7 +15,7 @@ Scope: Electron main + renderer runtime snappiness, navigation/render cost, avoi
 
 1. **Renderer i18n on every text node** (`src/lib/i18n.js`, `src/renderer/i18n.js`): every `h()` string child called `I18n.tr`; exact English strings went through i18next and unknown strings scanned all ~593 `{placeholder}` template regexes. Replaced with direct per-language translation maps (same catalog/fallback), a literal-prefix/suffix template index with specificity order preserved, and a cache invalidated on language change. This was the largest single renderer win across **all** pages (profile: `tr` dominated Compare/scoreboard/maps/themes/highlights).
 2. **Full page DOM rebuilds / forced reflow** (`src/renderer/app.js` `renderContent`, `icon`, formatters):
-   - `renderContent` read `scrollTop` back after `replaceChildren`, forcing synchronous layout of the new DOM. It now reads old offsets before replacing and assigns without reading back.
+   - `renderContent` read `scrollTop` back after `replaceChildren`, forcing synchronous layout of the new DOM. It was changed to read old offsets before replacing; the follow-up pass below replaced that read/write with scroll-event memory and zero-skip writes.
    - SVG icons are parsed once and cloned (`iconTemplates`) instead of `innerHTML` per icon/button.
    - `Intl.NumberFormat`/`DateTimeFormat` instances are reused and formatted dates/numbers have small bounded caches; cache clears on language switch.
    - Status/player-card DOM only updates when the visible signature/language actually changed.
@@ -63,6 +63,115 @@ Evaluated replacing bundled Node.js `22.12.0` (82.8 MB `node.exe`) with the app'
 - **Compatibility evidence (Linux only; no Windows runtime validation claimed):** Electron `44.9.1` runs as Node `24.22.0` / N-API `10`; the vendored N-API `demoparser2` binary loads and parses real demos, and `scripts/hud.cjs` produced byte-identical JSON on a real demo. `ELECTRON_RUN_AS_NODE=1` also works on the packaged Linux app executable. The pinned FragLight sidecar would still need a change to set `ELECTRON_RUN_AS_NODE=1` when spawning its helper (and RunAsNode fuse/Windows packaged-exe validation would be required).
 - **Runtime measurements (same real demo `hud.cjs hud/keys` workload, Linux):** Electron-as-node used ~5–8 % more user CPU time (52.3/52.9 s vs 48.2/50.7 s), ~45 MB more peak RSS (504 MB vs 459 MB), ~+20 ms per trivial launch (10 launches 0.76 s vs 0.56 s) and ~+41 MB trivial RSS (97 MB vs 56 MB).
 - **Recommendation: do not switch.** Disk/bundle savings are explicitly out of scope, and every runtime metric is equal or worse; the sidecar/packaging/security surface would grow for no runtime benefit. Keep the pinned Node `22.12.0` helper as-is. Revisit only if a future Node/Electron runtime maintenance reason outweighs this evidence.
+
+## Follow-up pass: 12-demo corpus, 1080p/1440p (2026-12-25)
+
+Scope: full 12-demo local corpus (`demos/`, gitignored) parsed cache seeded into a fresh temp userData per
+run (empty `derived.json`, same omitted aim/track extras as before). Benchmarks were run headless through
+`scripts/perf-bench.js --xvfb --screen 1920x1080` and `--screen 2560x1440` (the harness now defaults to
+1920x1080, supports `--xvfb` to force Xvfb even when `DISPLAY` is set, and records `meta.xvfbScreen` plus
+the actual `window` / `screen` / `dpr`). At 1920x1080 the app window was 1690x972 (dpr 1); at 2560x1440 it was
+1959x1127 (dpr 1.15 from Xvfb/Chromium scaling). Local raw JSON: gitignored `eval/perf/`
+(`baseline-12-1920x1080.json`, `after-12-1920x1080.json`, `baseline-12-startup-1920x1080.json`,
+`after-12-startup-1920x1080.json`, plus the 2560x1440 interactive pair and profiling logs).
+
+### What changed
+
+1. **Eliminated layout-forcing scroll reads/writes on page navigation** (`src/renderer/app.js`, `scene.js`, `highlights.js`):
+   - `renderContent` was still writing `scrollTop = 0` / `scrollLeft = 0` after every render, which forces a
+     synchronous layout of the new page (40-100 ms on Compare/Themes/Highlights), and reading the old offsets could
+     flush the previous page's layout too. It now uses a `scrollMemory` WeakMap fed by one passive capture scroll
+     listener: same-key renders restore only non-zero remembered offsets, new-key renders reset only when non-zero,
+     and a top-of-page render touches no scroll property at all.
+   - `navScrollSnapshot` / `navApplyScroll`, `renderDetail`, and the Highlight studio sidebar use the same remembered
+     offsets instead of reading `scrollTop`/`scrollLeft` during renders. `Scene.follow` no longer probes
+     `scrollHeight`/`clientHeight` on every navigation (that alone was ~30 ms on Highlights); it follows the known
+     view/detail scroller and its remembered offset.
+2. **Render only offscreen cards/groups when scrolled** (`src/renderer/styles.css`):
+   - `content-visibility: auto` + `contain-intrinsic-size` on `.hl-card` (long Highlight queues), `.cmp-group`
+     (Compare columns below the fold) and `.theme-prev` (smaller-window Theme galleries). No render-skip signatures
+     or state-dependent DOM branches; content stays in the DOM and behaves the same when scrolled into view.
+     Intrinsic sizes approximate the rendered card/row height so scrollbars stay close and then refine per card.
+3. **Compare page: one initial render, incremental local baseline, no eager benchmark fetch**
+   (`src/renderer/review.js`, `community-baseline.js`):
+   - `cmpMenu` accepts a lazy item thunk; the Compare bench picker fetches `bench:get` only when its menu opens instead
+     of triggering a full Compare re-render during page load.
+   - `CommunityBaselineUI.compareSection` updates its own `display: contents` host when `baseline:compare` resolves
+     instead of calling `renderCompare()` again for the whole page. Compare now renders once on first open.
+   - `candidatePoolSync` (`src/main.js`) no longer includes `baselineCache.key` in cached pool keys when a demo has no
+     aim facts (no baseline flags can be merged then). Building the baseline cache from another tab used to
+     invalidate and rebuild all 12 candidate pools on the first `highlights:queue` call.
+4. **`syncFinishKey` is event-driven** (`src/main.js`, `src/lib/hlaeSession.js`):
+   - Removed the unconditional 1 s main-process interval. `Cs2SessionManager` and `HlaeSession` report state
+     changes through an `onChange` callback (session start/stop, console socket connect/close); training/scenario/
+     practice/watch paths call `syncFinishKey()` when they change `training` or `sessions.viewer`. F3 registration
+     still follows the same `want` predicate, with zero idle timer wakeups.
+5. **Heavy one-time worker passes profiled separately** (no UI-loop change needed):
+   - `extractTrack` and `extractIntegrity` run inside the existing serialized `parseWorker` queue, only on first
+     Radar/Integrity/Aim demand (never during startup/UI loop). Measured on the largest local demos on this old
+     laptop while another local CPU build was running (so conservative): `vitality-vs-mouz-m3-dust2.dem` (442 MB)
+     track ~60 s, integrity/aim ~49 s; `natus-vincere-vs-furia-m3-inferno.dem` (366 MB) track ~55 s. Result
+     serialization on the main thread is small for integrity/aim (~15 KB + ~240 KB JSON, <10 ms here) and the track
+     artifact is written as a ~2 MB packed binary; the expensive tick work stays off the main thread and serialized
+     with parsing/other passes. Keep these demand-only; no startup prefetch was added.
+
+### Measured results (12-demo corpus, headless Xvfb 1920x1080, 2 startup runs + interactive pass)
+
+Baseline = `HEAD` before this pass; after = this commit. All timings are ms unless noted. Headless software
+rendering and host load vary; the large DOM/scroll improvements are consistent across both 1080p and 1440p runs.
+
+| Area | Before (1080p) | After (1080p) |
+| --- | --- | --- |
+| Startup wall to page / boot-ready (2 runs) | 2.90-3.44 s / 5.30-5.97 s | **1.99-1.99 s / 3.31-3.44 s** |
+| Startup summaries settle wait | 825-922 ms | **356-376 ms** |
+| Startup `renderOverview` total (5 calls, max) | 594-642 (max 265-284) | **96-109 (max 43-44)** |
+| Startup `rerender` / `renderDemoList` total | 250-259 / 106-108 | **49-63 / 41-45** |
+| Startup `demos:list` main IPC | 3.8-4.8 | **2.7-2.8** |
+| Cold page switch `applyPageView` (overview/matches/highlights/aim/maps/compare/clips/training/downloads/settings/themes) | 46.2 / 46.4 / 79.4 / 32.4 / 48.3 / 205.1 / 5.7 / 4.1 / 8.2 / 49.7 / 106.5 | **13.9 / 3.2 / 8.7 / 1.7 / 4.0 / 32.1 / 0.9 / 1.2 / 1.1 / 5.1 / 13.3** |
+| Compare cold `renderCompare` (3 calls, max) | 481 (max ~205) | **31 (1 call)** |
+| Compare warm `renderCompare` | 135.3 | **19.4** |
+| Compare warm page switch action / task | 237.1 / 153.8 | **121.6 / 103.0** |
+| Theme cold `renderThemes` | 105.0 | **12.5** |
+| Theme warm `renderThemes` | 27.9 | **3.7** |
+| Highlights cold `renderHighlights` (4 calls, max) | 429.4 (max ~205) | **56.8 (max ~20)** |
+| Highlights warm `renderHighlights` (2 calls) | 115.9 | **23.5** |
+| Highlight search 4 keystrokes: debounced render / long task | 49.6 ms / 50 ms | **12.7-19 ms per render**; the 12-demo pass overlapped an unrelated players-list rerender (2 renders, one 67 ms paint task); isolated run 0 long tasks |
+| Main `highlights:queue` (8 calls, total / max) | 450.1 / 378.3 | **71.5 / 11.6** |
+| Match tab renders (scoreboard/deaths/duels/economy/weapons/heatmap/highlights) | 5.2 / 2.8 / 4.6 / 7.4 / 10.1 / 4.0 / 6.1 | **4.0 / 2.0 / 3.2 / 7.4 / 7.2 / 2.1 / 3.3** |
+| Rapid nav 40 switches: action / renderer task / long tasks | 7.30 s / 5.91 s / 30 (3.45 s) | **3.22 s / 1.65 s / 6 (0.54 s)** |
+| Rapid nav layout / style recalc | 2.21 s / 1.65 s | **0.40 s / 0.37 s** |
+| Theme switch (2 changes): action / JS `applyTheme` / long task | 181.6 / 1.5 / 258 | ~173 / 1.2 / ~155 (software paint variance; see below) |
+| Idle 10 s renderer task | 438 | **161** (0 poll IPC, 0 long tasks both) |
+| Electron tree RSS | ~1.03 GB | ~1.03 GB (no regression) |
+
+At 2560x1440 (same harness, `--screen 2560x1440`), key before -> after numbers: Compare cold
+`renderCompare` 523.3 -> 43.9, warm 153.7 -> 16.6; Theme cold `renderThemes` 102.0 -> 13.2; Highlights cold
+`renderHighlights` 420.7 -> 52.1; rapid nav action 5.92 s -> 3.47 s (long tasks 23 / 2.36 s -> 10 / 0.97 s);
+main `highlights:queue` total 453 -> 68 (max 364 -> 13). Startup was not re-run at 1440p (renderer/UI scaling
+dominates; 1080p startup table above is the reference).
+
+### Remaining / caveats from this pass
+
+- First Theme render JS is now ~12.5 ms (was ~105 ms), but the Theme gallery still contains ~44 live previews
+  with SVG pattern masks and team-logo SVG filters. Under software Xvfb the first paint and theme-switch paint
+  still produce occasional ~60-150 ms style/paint tasks (`RecalcStyleDuration` ~50-80 ms) with a large variance between
+  runs; `applyTheme` JS itself is ~1 ms. This is a software-raster/GPU-bound paint cost, not JS/DOM building;
+  validate on a real desktop/GPU and Windows before changing the visual filter design. `content-visibility` on
+  `.theme-prev` helps smaller windows/more rows but nearly all previews are in view at 1080p.
+- Offscreen intrinsic sizes are estimates (card/group height fallback); scrollbars may adjust slightly as
+  offscreen cards/groups render on scroll. No behavior/UI semantics changed; if undesired, remove the single CSS
+  rule per selector.
+- Startup after-pass shows 3 long tasks (~270-279 ms total) while wall-to-boot-ready fell by ~2 s: layout/style
+  work that the old synchronous scroll writes pulled into `renderOverview` is now done as normal later tasks.
+  Total renderer task/layout time fell; this is mostly first-paint cost under software Xvfb and should be checked on
+  a desktop/GPU/Windows host.
+- Cold one-time main derived aggregates (`profile:get` ~150 ms, `lobby:get` ~250 ms, `weapons:all` ~110-155 ms)
+  are still computed on first launch and persisted in `derived.json`; subsequent launches read the cache. They are
+  unrelated to the renderer wins above and remain candidates for a future background precompute/chunking pass.
+- Heavy one-time Radar/Integrity/Aim worker passes remain 50-60 s on the largest 442 MB demo on this host
+  (single-threaded demand-only passes inside the serialized parse queue); they never run on the UI startup loop.
+- Theme-switch real GPU/Windows paint, Windows `tasklist`/env polling idle impact and real-machine startup/RSS remain
+  deferred under the Windows runtime validation item in `TODO.md`.
 
 ## Follow-ups / known remaining costs
 

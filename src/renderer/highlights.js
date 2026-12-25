@@ -1364,7 +1364,7 @@ function renderHighlights(check = true) {
   } else body = h('div', { class: 'hl-grid' }, ...shown.map(hlCard));
 
   const oldSide = view.querySelector('.hl-side');
-  const sideTop = oldSide?.scrollTop || 0;
+  const sideTop = (oldSide && scrollMemory.get(oldSide)?.top) || 0;
   const pageNode = h(
     'div',
     { class: 'page hl-page' },
@@ -1495,6 +1495,9 @@ function renderHighlights(check = true) {
     }
   }
   const newSide = view.querySelector('.hl-side');
-  if (newSide && oldSide) newSide.scrollTop = sideTop;
+  if (newSide) {
+    if (oldSide && sideTop) newSide.scrollTop = sideTop;
+    rememberScroll(newSide, oldSide ? sideTop : 0, 0);
+  }
   navConsumePendingScroll();
 }

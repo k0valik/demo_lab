@@ -329,20 +329,25 @@ const Scene = (() => {
   let target = 0,
     cur = 0,
     raf = 0;
+  const scrollPositions = new WeakMap();
   document.addEventListener(
     'scroll',
     e => {
       const s = e.target;
-      if (!(s instanceof Element) || s.clientHeight < innerHeight * 0.45 || s.closest('.demo-list')) return;
+      if (!(s instanceof Element)) return;
+      scrollPositions.set(s, s.scrollTop);
+      if (s.clientHeight < innerHeight * 0.45 || s.closest('.demo-list')) return;
       target = s.scrollTop;
       kick();
     },
     { capture: true, passive: true }
   );
-  // After switching pages: follow the scroll position of the page now showing.
+  // After switching pages: follow the scroll position of the page now showing. Use the known
+  // scroll container and the last observed offset instead of probing scrollHeight/clientHeight,
+  // which forced a synchronous layout of the just-rendered page on every navigation.
   function follow(view) {
-    const s = [view, ...view.querySelectorAll('.detail-scroll')].find(x => x.scrollHeight > x.clientHeight + 1);
-    target = s ? s.scrollTop : 0;
+    const s = view && view.id === 'view-matches' ? view.querySelector('.detail-scroll') : view;
+    target = (s && scrollPositions.get(s)) || 0;
     kick();
   }
   function kick() {

@@ -530,3 +530,39 @@ test('Cs2SessionManager clears state on stop errors and reports starting as busy
   assert.equal(manager.isActive(), false);
   assert.equal(manager.isBusy(), false);
 });
+
+test('Cs2SessionManager notifies onChange when session state becomes active or stops', async () => {
+  const events = [];
+  const fake = {
+    sock: { write() {} },
+    async start() {
+      return { launched: false };
+    },
+    async send() {},
+    async quit() {
+      fake.sock = null;
+    }
+  };
+  const manager = new Cs2SessionManager({
+    createSession: () => fake,
+    startupWaitMs: 0,
+    onChange: () => events.push(manager.isActive())
+  });
+  const session = await manager.session();
+  assert.equal(session, fake);
+  assert.deepEqual(events, [true]);
+  assert.equal(await manager.stop({ timeoutMs: 10 }), true);
+  assert.deepEqual(events, [true, false]);
+  assert.equal(manager.isActive(), false);
+});
+
+test('HlaeSession reports socket connect and close via onChange', async () => {
+  const changes = [];
+  const netImpl = fakeNet();
+  const session = makeSession({ netImpl, onChange: () => changes.push(Boolean(session.sock)) });
+  await session.start();
+  assert.deepEqual(changes, [true]);
+  netImpl.connections[0].destroy();
+  assert.equal(session.sock, null);
+  assert.deepEqual(changes, [true, false]);
+});

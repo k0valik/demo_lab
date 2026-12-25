@@ -38,6 +38,8 @@ const usage = () => {
   --runs <n>         cold startup runs (default: 2)
   --scenarios <s>    all | startup | interactive (default: all)
   --electron <bin>   Electron binary override (default: require('electron'))
+  --screen <WxH>     Xvfb screen size for headless Linux runs (default: 1920x1080)
+  --xvfb             force Xvfb on Linux even when DISPLAY is set (reproducible screen target)
   --timeout <ms>     per-step/boot timeout (default: 30000)
   --help             show this help
 Notes: needs a local Electron binary + Linux Xvfb/xvfb-run for headless runs; no app code is
@@ -56,6 +58,11 @@ if (!['all', 'startup', 'interactive'].includes(scenarios)) {
 }
 const runs = Math.max(1, Number(arg('--runs', 2)) || 2);
 const bootTimeout = Number(arg('--timeout', 30000)) || 30000;
+const screen = arg('--screen', '1920x1080');
+if (!/^\d+x\d+$/.test(screen)) {
+  console.error(`Unknown --screen: ${screen} (expected WxH, e.g. 1920x1080)`);
+  process.exit(1);
+}
 const demosDir = path.resolve(
   arg('--demos') || process.env.DEMOLAB_DEMO_DIR || (fs.existsSync(path.join(root, 'demos')) ? path.join(root, 'demos') : '')
 );
@@ -159,8 +166,9 @@ async function launch(runId) {
   const env = { ...process.env, DEMOLAB_USERDATA: userData, DEMOLAB_PERF: '1' };
   delete env.DEMOLAB_HIDDEN;
   const electronArgs = [electron, '.', '--no-sandbox', `--remote-debugging-port=${port}`];
-  const cmd = process.platform === 'linux' && !process.env.DISPLAY ? 'xvfb-run' : electron;
-  const cmdArgs = cmd === 'xvfb-run' ? ['-a', ...electronArgs] : electronArgs.slice(1);
+  const useXvfb = process.platform === 'linux' && (hasFlag('--xvfb') || !process.env.DISPLAY);
+  const cmd = useXvfb ? 'xvfb-run' : electron;
+  const cmdArgs = useXvfb ? ['-a', '-s', `-screen 0 ${screen}x24`, ...electronArgs] : electronArgs.slice(1);
   const t0 = Date.now();
   const child = spawn(cmd, cmdArgs, { cwd: root, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   activeChild = child;
@@ -343,8 +351,15 @@ async function scenarioStartup(runId) {
     )
     .then(JSON.parse);
   const rss = psTreeRss(app.child.pid);
+  const windowInfo = await app
+    .js(
+      `return JSON.stringify({ width: innerWidth, height: innerHeight, screenWidth: screen.width, screenHeight: screen.height, dpr: devicePixelRatio });`
+    )
+    .then(JSON.parse)
+    .catch(() => null);
   const closed = await app.close();
   return {
+    window: windowInfo,
     wallToPageMs: app.wallToPageMs,
     wallToBootReadyMs: app.wallToBootReadyMs,
     summariesWaitMs: app.summariesWaitMs,
@@ -379,9 +394,15 @@ const PAGE_READY = {
 
 async function scenarioInteractive() {
   const app = await launch('interactive');
+  const windowInfo = await app
+    .js(
+      `return JSON.stringify({ width: innerWidth, height: innerHeight, screenWidth: screen.width, screenHeight: screen.height, dpr: devicePixelRatio });`
+    )
+    .then(JSON.parse)
+    .catch(() => null);
   const base = await app.perfSnapshot();
   const baseMetrics = await app.metrics();
-  const result = { baseMemory: { ...baseMetrics, perf: base.memory }, idleRss: psTreeRss(app.child.pid) };
+  const result = { window: windowInfo, baseMemory: { ...baseMetrics, perf: base.memory }, idleRss: psTreeRss(app.child.pid) };
   const navPass = async () => {
     const rows = [];
     for (const page of PAGES) {
@@ -571,6 +592,7 @@ async function scenarioInteractive() {
       node: process.version,
       electron: JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).devDependencies.electron,
       platform: process.platform,
+      xvfbScreen: process.platform === 'linux' && (hasFlag('--xvfb') || !process.env.DISPLAY) ? screen : null,
       demos: fs.readdirSync(demosDir).filter(name => /\.dem$/i.test(name)).sort()
     }
   };

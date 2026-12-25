@@ -48,7 +48,8 @@ class HlaeSession {
     pids = defaultCs2Pids,
     missingFiles = directory => hlaeMissingFiles(directory, platform),
     startTimeoutMs = 240000,
-    startPollMs = 2000
+    startPollMs = 2000,
+    onChange = () => {}
   }) {
     Object.assign(this, {
       dir,
@@ -67,7 +68,8 @@ class HlaeSession {
       pids,
       missingFiles,
       startTimeoutMs,
-      startPollMs
+      startPollMs,
+      onChange
     });
     this.sock = null;
     this.buf = '';
@@ -89,12 +91,16 @@ class HlaeSession {
       s.once('error', () => resolve(false));
       s.once('connect', () => {
         this.sock = s;
+        this.onChange();
         s.on('data', d => {
           this.buf = (this.buf + d).slice(-2_000_000);
           this.seen += d.length;
         });
         s.on('close', () => {
-          if (this.sock === s) this.sock = null;
+          if (this.sock === s) {
+            this.sock = null;
+            this.onChange();
+          }
         });
         s.on('error', () => {});
         resolve(true);
@@ -197,6 +203,7 @@ class HlaeSession {
     }
     this.sock?.destroy();
     this.sock = null;
+    this.onChange();
   }
 }
 
@@ -279,9 +286,9 @@ function preparePracticeGotoCommands({ from, angle, type, side }) {
 // Owns the shared Watch/Practice/training/scenario HLAE session state ({ session, demo, map }),
 // lazily starting it with the startup wait and spec-lock script, and awaiting quit on stop.
 class Cs2SessionManager {
-  constructor({ createSession, startupWaitMs = 0, log = () => {}, sleep = defaultSleep } = {}) {
+  constructor({ createSession, startupWaitMs = 0, log = () => {}, sleep = defaultSleep, onChange = () => {} } = {}) {
     if (typeof createSession !== 'function') throw new Error('Cs2SessionManager needs a createSession factory.');
-    Object.assign(this, { createSession, startupWaitMs, log, sleep });
+    Object.assign(this, { createSession, startupWaitMs, log, sleep, onChange });
     this.state = { session: null, demo: null, map: null };
     this.pending = null;
     this.stopping = false;
@@ -303,6 +310,7 @@ class Cs2SessionManager {
       const session = this.createSession();
       const { launched } = await session.start(isCancelled);
       this.state = { session, demo: null, map: null };
+      this.onChange();
       const wait = typeof this.startupWaitMs === 'function' ? this.startupWaitMs() : this.startupWaitMs;
       if (launched && wait > 0) await this.sleep(wait);
       await session.send(['mirv_script_load "mirv_script_spec_lock.js"']).catch(() => {});
@@ -320,6 +328,7 @@ class Cs2SessionManager {
     const session = this.state.session;
     this.state = { session: null, demo: null, map: null };
     if (!session) return false;
+    this.onChange();
     this.stopping = true;
     try {
       await session.quit(timeoutMs === undefined ? {} : { timeoutMs });

@@ -7452,6 +7452,9 @@ textarea:focus {
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--sw-base), #fff 14%);
   background: radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, var(--sw-accent) 16%, transparent), transparent 70%), var(--sw-base);
+  /* The gallery has 39 previews; skip style/layout/paint of the rows below the fold until scrolled. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px auto 82px;
   transition:
     border-color 0.15s,
     transform 0.15s;
@@ -9196,6 +9199,9 @@ table.sb.sb-score th.wide {
     color-mix(in srgb, var(--card-bg) 94%, transparent),
     color-mix(in srgb, var(--card-bg) 82%, transparent)
   );
+  /* Groups lower down the Compare page are skipped until they approach the viewport. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px auto 458px;
 }
 .cmp-group .dcard-head {
   display: grid;
@@ -12920,6 +12926,9 @@ button.sc-prev-wrap:hover::after {
   transition:
     border-color 0.15s,
     transform 0.15s;
+  /* Long queues have dozens of cards below the fold; render only the cards in view until scrolled. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px auto 381px;
 }
 .hl-card:hover {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));

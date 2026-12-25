@@ -6,23 +6,32 @@
 let UI_LOCALE = 'en-GB';
 const $ = sel => document.querySelector(sel);
 const renderKeys = new WeakMap();
+// Last observed scroll offsets per page container, updated by the passive scroll listener below.
+// Reading scrollTop/scrollLeft during a render flushes layout of the previous page synchronously;
+// writing them back after replaceChildren forces layout of the new page even for an unchanged 0.
+const scrollMemory = new WeakMap();
+function rememberScroll(el, top, left) {
+  if (el?.nodeType !== 1) return;
+  scrollMemory.set(el, { top: top ?? el.scrollTop, left: left ?? el.scrollLeft });
+}
+document.addEventListener('scroll', e => rememberScroll(e.target), { capture: true, passive: true });
 // Replaces a scrolling page's content and keeps its scroll position while the page stays on the
 // same logical view (key). A different key means a new subpage and starts at the top.
 function renderContent(el, key, ...nodes) {
   if (!el) return;
   const prevKey = renderKeys.get(el);
-  // Read the old scroll offsets before replacing content; never read them back afterwards, which
-  // would force synchronous layout of the freshly inserted DOM (the largest render self-time).
-  const top = el.scrollTop,
-    left = el.scrollLeft;
+  const pos = scrollMemory.get(el),
+    top = pos?.top || 0,
+    left = pos?.left || 0;
   el.replaceChildren(...nodes);
   if (prevKey === key) {
-    el.scrollTop = top;
-    el.scrollLeft = left;
-  } else {
+    if (top) el.scrollTop = top;
+    if (left) el.scrollLeft = left;
+  } else if (top || left) {
     el.scrollTop = 0;
     el.scrollLeft = 0;
   }
+  scrollMemory.set(el, prevKey === key ? { top, left } : { top: 0, left: 0 });
   renderKeys.set(el, key);
 }
 function h(tag, attrs = {}, ...children) {
@@ -369,19 +378,25 @@ function navRestoreHighlight(snap) {
   st.queueOpen = !!snap.queueOpen;
   st.director = !!snap.director;
 }
+// Reads the scroll offsets remembered from scroll events instead of touching scrollTop/Left:
+// the latter forces synchronous layout of the page that was just rendered.
 function navScrollSnapshot() {
   const snap = {};
   const active = document.querySelector('.view.active');
-  if (active && (active.scrollTop || active.scrollLeft)) snap.view = [active.scrollTop, active.scrollLeft];
+  const viewPos = active && scrollMemory.get(active);
+  if (viewPos && (viewPos.top || viewPos.left)) snap.view = [viewPos.top, viewPos.left];
   if (state.view === 'matches') {
     const detail = document.querySelector('.detail-scroll');
-    if (detail && (detail.scrollTop || detail.scrollLeft)) snap.detail = [detail.scrollTop, detail.scrollLeft];
+    const detailPos = detail && scrollMemory.get(detail);
+    if (detailPos && (detailPos.top || detailPos.left)) snap.detail = [detailPos.top, detailPos.left];
     const demos = $('#demos');
-    if (demos && (demos.scrollTop || demos.scrollLeft)) snap.demos = [demos.scrollTop, demos.scrollLeft];
+    const demosPos = demos && scrollMemory.get(demos);
+    if (demosPos && (demosPos.top || demosPos.left)) snap.demos = [demosPos.top, demosPos.left];
   }
   if (state.view === 'highlights') {
     const side = document.querySelector('.hl-side');
-    if (side && side.scrollTop) snap.hlSide = side.scrollTop;
+    const sidePos = side && scrollMemory.get(side);
+    if (sidePos && sidePos.top) snap.hlSide = sidePos.top;
   }
   return snap;
 }
@@ -391,12 +406,14 @@ function navApplyScroll(snap) {
   if (snap.view && active) {
     active.scrollTop = snap.view[0];
     active.scrollLeft = snap.view[1];
+    scrollMemory.set(active, { top: snap.view[0], left: snap.view[1] });
   }
   if (snap.detail) {
     const el = document.querySelector('.detail-scroll');
     if (el) {
       el.scrollTop = snap.detail[0];
       el.scrollLeft = snap.detail[1];
+      scrollMemory.set(el, { top: snap.detail[0], left: snap.detail[1] });
     }
   }
   if (snap.demos) {
@@ -404,11 +421,15 @@ function navApplyScroll(snap) {
     if (el) {
       el.scrollTop = snap.demos[0];
       el.scrollLeft = snap.demos[1];
+      scrollMemory.set(el, { top: snap.demos[0], left: snap.demos[1] });
     }
   }
   if (snap.hlSide) {
     const el = document.querySelector('.hl-side');
-    if (el) el.scrollTop = snap.hlSide[0];
+    if (el) {
+      el.scrollTop = snap.hlSide[0];
+      scrollMemory.set(el, { top: snap.hlSide[0], left: 0 });
+    }
   }
 }
 function navRoute() {
@@ -1123,7 +1144,9 @@ function openPlayer(steamid) {
   navBatch(() => {
     selectPlayer(steamid);
     applyPageView('overview');
-    $('#view-overview').scrollTop = 0;
+    const overview = $('#view-overview');
+    overview.scrollTop = 0;
+    scrollMemory.set(overview, { top: 0, left: 0 });
   });
 }
 
@@ -1721,14 +1744,15 @@ function renderDetail() {
                       ? integrityView()
                       : highlightsView(a);
   const scrollKey = `${d.id}|${a.player?.steamid || state.demoPov || ''}|${tab}`;
-  const prevScroll = el.querySelector('.detail-scroll');
-  const sameScroll = !!prevScroll && detailScrollKey === scrollKey;
-  const prevTop = sameScroll ? prevScroll.scrollTop : 0,
-    prevLeft = sameScroll ? prevScroll.scrollLeft : 0;
+  const prevScroll = detailScrollKey === scrollKey ? el.querySelector('.detail-scroll') : null;
+  const prevPos = prevScroll && scrollMemory.get(prevScroll);
+  const prevTop = prevPos?.top || 0,
+    prevLeft = prevPos?.left || 0;
   const scroll = h('div', { class: 'detail-scroll' }, hero, tabs, ...[body].flat());
   el.replaceChildren(scroll, ...(tab === 'highlights' ? [actionBar()] : []));
   if (prevTop) scroll.scrollTop = prevTop;
   if (prevLeft) scroll.scrollLeft = prevLeft;
+  rememberScroll(scroll, prevTop, prevLeft);
   detailScrollKey = scrollKey;
   navConsumePendingScroll();
 }

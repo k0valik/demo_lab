@@ -46,6 +46,7 @@ async function record({ me = { pos: [0, 0, 0], yaw: 0 }, bots = [{}], discard = 
     gsiServer: () => ({ start: async () => {}, install: () => false }),
     trainingDir: () => 'binds.json',
     log: () => {},
+    syncFinishKey: () => {},
     send: (_name, status) => {
       updates.push(status);
     },

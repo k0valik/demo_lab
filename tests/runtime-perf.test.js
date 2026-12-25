@@ -157,3 +157,84 @@ test('renderer perf instrumentation is a no-op without the opt-in query paramete
   context.__perf.mark('ignored');
   assert.deepEqual(JSON.parse(JSON.stringify(context.__perf.snapshot())), { enabled: false });
 });
+
+test('renderContent uses remembered scroll offsets and avoids zero-value scroll writes/reads', () => {
+  const start = appSource.indexOf('const renderKeys = new WeakMap();');
+  const end = appSource.indexOf('function h(tag', start);
+  assert.ok(start >= 0 && end > start, 'renderContent helper block is present');
+  let scrollHandler = null;
+  const context = vm.createContext({
+    WeakMap,
+    document: { addEventListener: (type, fn) => type === 'scroll' && (scrollHandler = fn) }
+  });
+  vm.runInContext(
+    `${appSource.slice(start, end)}\nthis.__rc = { renderContent, rememberScroll, scrollMemory };`,
+    context
+  );
+  const { renderContent, scrollMemory } = context.__rc;
+  const makeEl = () => {
+    const el = {
+      nodeType: 1,
+      _top: 0,
+      _left: 0,
+      reads: 0,
+      writes: [],
+      replaced: 0,
+      replaceChildren() {
+        this.replaced++;
+      }
+    };
+    Object.defineProperty(el, 'scrollTop', {
+      get() {
+        el.reads++;
+        return el._top;
+      },
+      set(v) {
+        el.writes.push(['top', v]);
+        el._top = v;
+      }
+    });
+    Object.defineProperty(el, 'scrollLeft', {
+      get() {
+        el.reads++;
+        return el._left;
+      },
+      set(v) {
+        el.writes.push(['left', v]);
+        el._left = v;
+      }
+    });
+    return el;
+  };
+  const el = makeEl();
+  renderContent(el, 'a', 'content');
+  assert.equal(el.replaced, 1);
+  assert.equal(el.reads, 0, 'no scroll read forces layout before replacing');
+  assert.deepEqual(el.writes, [], 'top-of-page render does not write scroll offsets');
+
+  // A scroll event records the new offset; rendering the same key restores it without reading.
+  el._top = 120;
+  el._left = 8;
+  scrollHandler({ target: el });
+  el.reads = 0;
+  renderContent(el, 'a', 'content2');
+  assert.equal(el.reads, 0, 'restoring uses the remembered offset, not a layout-forcing read');
+  assert.deepEqual(el.writes, [
+    ['top', 120],
+    ['left', 8]
+  ]);
+  assert.deepEqual({ ...scrollMemory.get(el) }, { top: 120, left: 8 });
+
+  // A different key resets a scrolled page to the top; an unscrolled one needs no write.
+  el.writes = [];
+  renderContent(el, 'b', 'other');
+  assert.deepEqual(el.writes, [
+    ['top', 0],
+    ['left', 0]
+  ]);
+  assert.deepEqual({ ...scrollMemory.get(el) }, { top: 0, left: 0 });
+  el.writes = [];
+  renderContent(el, 'b', 'other2');
+  assert.deepEqual(el.writes, [], 'zero offsets skip redundant scroll writes');
+  assert.equal(el.reads, 0);
+});
