@@ -181,6 +181,7 @@ async function main() {
       throw new Error(`reopened pop-out did not restore bounds: ${JSON.stringify(reopenedBounds)}`);
     }
     const alwaysOnTopAfterReopen = win2.isAlwaysOnTop();
+    if (alwaysOnTopAfterReopen !== true) throw new Error('reopened pop-out lost always-on-top state');
 
     const pinBefore = await win2.webContents.executeJavaScript(
       '[...document.querySelectorAll(".pop-btn")].find(b => /Pinned|Pin/.test(b.textContent))?.click(); Boolean(true)'
@@ -221,7 +222,8 @@ async function main() {
         requested: targetBounds,
         persisted: persistedBounds,
         reopened: reopenedBounds,
-        reopenedState: reopened
+        reopenedState: reopened,
+        alwaysOnTopAfterReopen
       },
       pin: {
         pinnedBeforeClick: pinBefore,
