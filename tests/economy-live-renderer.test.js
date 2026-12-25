@@ -7,6 +7,7 @@ const EconomyShape = require('../src/renderer/economy-shape');
 
 const root = path.join(__dirname, '..');
 const liveSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live.js'), 'utf8');
+const liveSectionsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-sections.js'), 'utf8');
 const popoutSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
@@ -277,7 +278,7 @@ function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
     setTimeout,
     console
   });
-  vm.runInContext(`${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`, context);
+  vm.runInContext(`${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`, context);
   return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered };
 }
 
