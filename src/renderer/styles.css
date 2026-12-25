@@ -6216,9 +6216,36 @@ kbd {
 }
 /* Keeps the header on one row in smaller windows */
 @media (max-width: 1400px) {
-  #view-clips .clips-folder span {
+  #view-clips .clips-folder span,
+  #view-clips .editor-handoff-btn span {
     display: none;
   }
+}
+.editor-handoff-summary {
+  overflow-wrap: anywhere;
+}
+.editor-handoff-files {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.editor-handoff-file {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.editor-handoff-file b {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.editor-handoff-file .mono {
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 900px) {
   #view-clips .clips-page.has-montage {

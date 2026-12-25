@@ -13356,5 +13356,67 @@
       "en": "Close",
       "hu": "Bezárás"
     }
+  },
+  "editorHandoff": {
+    "export_button": {
+      "en": "Export editor handoff",
+      "hu": "Szerkesztői átadás exportálása"
+    },
+    "export_title": {
+      "en": "Export an editor-oriented edit sheet + JSON/CSV handoff for the recorded clips",
+      "hu": "Szerkesztőorientált vágólap + JSON/CSV átadás exportálása a rögzített klipekhez"
+    },
+    "pick_folder_title": {
+      "en": "Where to export the editor handoff",
+      "hu": "Hová exportáljuk a szerkesztői átadást"
+    },
+    "no_clips": {
+      "en": "Record at least one clip before exporting the editor handoff.",
+      "hu": "Rögzíts legalább egy klipet a szerkesztői átadás exportálása előtt."
+    },
+    "exported_toast": {
+      "en": "Editor handoff exported · {clips} clip(s)",
+      "hu": "Szerkesztői átadás exportálva · {clips} klip"
+    },
+    "export_failed": {
+      "en": "Could not export the editor handoff: {message}",
+      "hu": "Nem sikerült exportálni a szerkesztői átadást: {message}"
+    },
+    "exported_title": {
+      "en": "Editor handoff exported",
+      "hu": "Szerkesztői átadás exportálva"
+    },
+    "exported_summary": {
+      "en": "{clips} clip(s) · {duration} · {folder}",
+      "hu": "{clips} klip · {duration} · {folder}"
+    },
+    "file_markdown": {
+      "en": "Edit sheet (Markdown)",
+      "hu": "Vágólap (Markdown)"
+    },
+    "file_html": {
+      "en": "Edit sheet (HTML)",
+      "hu": "Vágólap (HTML)"
+    },
+    "file_json": {
+      "en": "Manifest (JSON)",
+      "hu": "Manifeszt (JSON)"
+    },
+    "file_csv": {
+      "en": "Clip table (CSV)",
+      "hu": "Kliptáblázat (CSV)"
+    },
+    "no_recorded_clips": {
+      "en": "No recorded clips to export.",
+      "hu": "Nincs exportálható rögzített klip."
+    },
+    "choose_folder_error": {
+      "en": "Choose a folder for the editor handoff.",
+      "hu": "Válassz mappát a szerkesztői átadáshoz."
+    },
+    "not_a_folder": {
+      "en": "The editor handoff export path is not a folder.",
+      "hu": "A szerkesztői átadás exportútvonala nem mappa."
+    }
   }
 }

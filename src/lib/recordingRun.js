@@ -105,12 +105,44 @@ async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffm
   const hlaeFps = Number(hlae.fps) || 60;
   const segments = Array.isArray(h.segments) ? h.segments : [];
   const highlightKills = Array.isArray(h.kills) ? h.kills : [];
-  const kills = clipKills({ segments, kills: highlightKills }).map(k => ({
+  const clippedKills = clipKills({ segments, kills: highlightKills });
+  const kills = clippedKills.map(k => ({
     t: Math.round(k.t * 100) / 100,
     victim: k.victim,
     weapon: k.weapon,
     headshot: k.headshot
   }));
+  // Additive review metadata for editor handoff / provenance: existing fields stay unchanged, and
+  // each field is only stored when it was actually present on the highlight view (never invented).
+  const killTimeline = clippedKills.map(k => ({
+    t: Math.round(k.t * 100) / 100,
+    ...(Number.isFinite(k.tick) ? { tick: k.tick } : {}),
+    victim: k.victim,
+    weapon: k.weapon,
+    headshot: k.headshot,
+    ...(Array.isArray(k.flags) && k.flags.length ? { flags: [...k.flags] } : {})
+  }));
+  const reviewMeta = {};
+  if (segments.length) reviewMeta.segments = segments.map(seg => ({ start: seg.start, end: seg.end }));
+  if (h.actionWindow && typeof h.actionWindow === 'object' && !Array.isArray(h.actionWindow)) {
+    reviewMeta.actionWindow = { ...h.actionWindow };
+  }
+  if (h.clipLimits && typeof h.clipLimits === 'object' && !Array.isArray(h.clipLimits)) {
+    reviewMeta.clipLimits = { ...h.clipLimits };
+  }
+  if (Number.isFinite(h.tickrate)) reviewMeta.tickrate = h.tickrate;
+  if (typeof h.primary === 'string' && h.primary) reviewMeta.primary = h.primary;
+  if (Array.isArray(h.reasons)) {
+    const reasons = h.reasons.filter(reason => typeof reason === 'string' && reason);
+    if (reasons.length) reviewMeta.reasons = [...reasons];
+  }
+  if (h.evidence && typeof h.evidence === 'object' && !Array.isArray(h.evidence)) {
+    try {
+      reviewMeta.evidence = JSON.parse(JSON.stringify(h.evidence));
+    } catch {}
+  }
+  if (typeof h.confidence === 'string' && h.confidence) reviewMeta.confidence = h.confidence;
+  if (killTimeline.length) reviewMeta.killTimeline = killTimeline;
 
   return {
     id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -143,7 +175,8 @@ async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffm
     height: info.height || encoded?.height || hlaeHeight,
     fps: info.fps || encoded?.fps || hlaeFps,
     // kills with their time in the clip, for slow motion and the kill feed when exporting for sharing
-    kills
+    kills,
+    ...reviewMeta
   };
 }
 

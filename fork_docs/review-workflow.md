@@ -62,7 +62,7 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
 ## Editor handoff
 
 - Recorded clips go to a local output folder with deterministic, readable names.
-- Export an **editor-oriented handoff manifest** (JSON + CSV and a human-readable Markdown/HTML edit sheet; no specific NLE requirement). It should reduce the work of assembling 20–50 clips in an external editor, not just dump raw extracted fields: at-a-glance clip identity/path/duration/map/date/player/round/result, kills/weapons/tags/score/evidence/reasons, kill timeline/key moments and slow-mo markers, preset/camera/look summary, warnings/fallbacks, sample quality notes, duplicate/overlap flags, plus suggested sequencing/grouping (opener/build-up/climax/closer, by match/player/weapon/sequence) and cut/trim/focus guidance.
+- Export an **editor-oriented handoff manifest** (implemented 2026-12-25) from the Clips page **Export editor handoff** action or `node scripts/export-editor-handoff.js`: four local files in a chosen folder (`editor-handoff.md`, self-contained `editor-handoff.html`, `editor-handoff.json` schema v1, `editor-handoff.csv`). It covers batches of ~20–50 clips with an executive overview, acts/suggested order/grouping (opener/build-up/climax/closer/chaos/wildcard; by match/map/player/weapon/sequence), per-clip cards (path/deterministic suggested name/duration/map/date/player/team/round/tick/demo time/score/confidence/lane/reasons/evidence/tags/kills/weapons/timeline/slow-mo markers/preset/camera/look/warnings/fallbacks/unknowns), duplicate/overlap flags and cut/trim/focus notes. Missing metadata degrades to explicit unknowns; no cloud or NLE dependency. See [`editor-handoff.md`](editor-handoff.md).
 - Optional later: EDL/FCPXML/XML export if it saves manual timeline assembly. No cloud/account dependency.
 - Sharing with the group can remain local folder sync initially; hosted review page is a later investigation (ADR-0008), not a dependency.
 
@@ -77,6 +77,6 @@ Existing pages already cover much of this: Overview/matches, match review/scoreb
 - Final app/display name and rebranding (ADR-0001).
 - Final CS.Money/FACEIT removal diff (keep Steam login/download, inventory/investments, comparison and other inherited features; ADR-0004/0015).
 - Per-match saved stack selection is implemented (participant picker + Party size estimate suggestion, default single-player fallback); whether a separate global roster/default list is useful remains open.
-- Editor handoff manifest schema/details and whether NLE import via EDL/FCPXML is worth adding later.
+- Editor handoff schema v1 is implemented; whether NLE import via EDL/FCPXML is worth adding later remains open.
 - Whether recording happens only on the friend's PC or the developer also pre-generates clips.
 - How clips are shared with the group (local folder sync vs a later hosted page).

@@ -26,6 +26,7 @@ const { capabilities } = require('./lib/capabilities');
 const { Settings } = require('./lib/settings');
 const { loadCatalog, createTranslator, resolveLanguage, pickSystemLocale } = require('./lib/i18n');
 const { Library } = require('./lib/library');
+const { writeEditorHandoffBundle } = require('./lib/editorHandoffWriter');
 const { runRecording, Cancelled } = require('./lib/recordingRun');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
@@ -3022,6 +3023,38 @@ function registerIpc() {
   });
 
   handle('clips:list', () => library().list());
+  handle('clips:exportHandoff', async (folder, opts = {}) => {
+    if (typeof folder !== 'string' || !folder.trim()) throw new Error('Choose a folder for the editor handoff.');
+    const wanted = Array.isArray(opts?.clipIds) ? new Set(opts.clipIds.map(String)) : null;
+    const clips = library()
+      .list()
+      .filter(c => c && (c.kind === 'clip' || !c.kind) && (!wanted || wanted.has(String(c.id))));
+    if (!clips.length) throw new Error('No recorded clips to export.');
+    try {
+      const result = writeEditorHandoffBundle({
+        folder,
+        clips,
+        options: {
+          generatedAt: typeof opts?.generatedAt === 'string' ? opts.generatedAt : new Date().toISOString(),
+          title: typeof opts?.title === 'string' ? opts.title : undefined
+        }
+      });
+      log(`editor handoff: ${result.clipCount} clip(s) → ${result.folder}`);
+      return {
+        folder: result.folder,
+        files: result.files,
+        fileNames: result.fileNames,
+        clipCount: result.clipCount,
+        totalDurationSec: result.totalDurationSec,
+        durationLabel: result.durationLabel
+      };
+    } catch (error) {
+      if (/^(No recorded clips to export\.|Choose a folder for the editor handoff\.|The editor handoff export path is not a folder\.)$/.test(error.message))
+        throw error;
+      log('editor handoff export failed', error.message);
+      throw new Error(`Could not export the editor handoff: ${error.message}`);
+    }
+  });
   handle('clips:delete', async id => {
     const item = library().remove(id);
     if (item) {
