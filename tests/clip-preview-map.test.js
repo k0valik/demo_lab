@@ -269,19 +269,61 @@ test('parser samples the largest triangles deterministically within the preview 
   assert.deepEqual(all.triangles.map(t => t.points[0][0]), [200, 220, 240, 260, 280, 300]);
 });
 
+test('parser preserves multi-level vertical bounds and selects largest triangles across levels', () => {
+  // Nuke-style multi-level synthetic geometry: lower floor z=-1000, upper floor z=+1000.
+  const positions = [
+    // index 0..2: lower floor (large area 100 * 100 / 2 = 5000)
+    -50, -50, -1000, 50, -50, -1000, -50, 50, -1000,
+    // index 3..5: upper floor (larger area 120 * 100 / 2 = 6000)
+    -60, -50, 1000, 60, -50, 1000, -60, 50, 1000,
+    // index 6..8: small mid-level triangle (area 500)
+    0, 0, 0, 10, 0, 0, 0, 10, 0
+  ];
+  const buffer = makeS3D2({ positions, indices: [0, 1, 2, 3, 4, 5, 6, 7, 8] });
+  const parsed = ClipPreviewMap.parseCompactMap(buffer, { maxTriangles: 2 });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.stats.bounds.min[2], -1000);
+  assert.equal(parsed.stats.bounds.max[2], 1000);
+  const selectedZ = parsed.triangles.map(t => t.points[0][2]).sort((a, b) => a - b);
+  assert.deepEqual(selectedZ, [-1000, 1000]);
+  // Ensure the renderer accepts a multi-level map mesh and a camera on the lower level.
+  const plan = samplePlan();
+  plan.map = 'de_nuke';
+  plan.frames[0].camera.position = [0, 0, -936];
+  plan.frames[0].players[0] = { ...plan.frames[0].players[0], x: 0, y: 0, z: -1000 };
+  const svg = ClipPreviewRender.renderFrameSvg(plan, plan.frames[0], {
+    width: 480,
+    height: 270,
+    showMinimap: false,
+    mapProvider: { resolve: () => ({ kind: 'local-mesh', walls: [], stats: parsed.stats, triangles: parsed.triangles }) }
+  });
+  assert.ok(svg.startsWith('<svg '));
+  assert.ok(svg.includes('LOCAL MESH'));
+  assert.ok(svg.includes('de_nuke'));
+});
+
 test('default loader limits accept real CS2 map scale headers', () => {
-  // Local real de_dust2 S3D2 export: 4,393,127 vertices, 13,637,499 indices, 142,412,552 bytes.
-  // The default limits must not reject it before checking truncation/contents.
-  assert.ok(ClipPreviewMap.DEFAULT_MAX_VERTICES >= 4393127);
-  assert.ok(ClipPreviewMap.DEFAULT_MAX_INDICES >= 13637499);
-  assert.ok(ClipPreviewMap.DEFAULT_MAX_FILE_BYTES >= 142412552);
-  const header = Buffer.alloc(16);
-  header.write('S3D2', 0, 'ascii');
-  header.writeUInt32LE(4393127, 4);
-  header.writeUInt32LE(13637499, 8);
-  const result = ClipPreviewMap.parseCompactMap(header);
-  assert.equal(result.ok, false);
-  assert.equal(result.code, 'truncated', 'large counts reach the truncation check instead of too_many_*');
+  // Local real S3D2 exports: de_dust2 4,393,127 verts / 13,637,499 indices / 142,412,552 bytes;
+  // de_inferno 8,417,639 verts / 25,259,616 indices / 269,391,260 bytes (the largest seen).
+  assert.ok(ClipPreviewMap.DEFAULT_MAX_VERTICES >= 8417639);
+  assert.ok(ClipPreviewMap.DEFAULT_MAX_INDICES >= 25259616);
+  assert.ok(ClipPreviewMap.DEFAULT_MAX_FILE_BYTES >= 269391260);
+  for (const [vertices, indices] of [
+    [4393127, 13637499],
+    [8417639, 25259616]
+  ]) {
+    const header = Buffer.alloc(16);
+    header.write('S3D2', 0, 'ascii');
+    header.writeUInt32LE(vertices, 4);
+    header.writeUInt32LE(indices, 8);
+    const result = ClipPreviewMap.parseCompactMap(header);
+    assert.equal(result.ok, false);
+    assert.equal(
+      result.code,
+      'truncated',
+      `${vertices}/${indices}: large counts reach the truncation check instead of too_many_*`
+    );
+  }
 });
 
 test('map name normalization and cache path resolution stay local and safe', t => {
@@ -293,6 +335,10 @@ test('map name normalization and cache path resolution stay local and safe', t =
   assert.equal(ClipPreviewMap.normalizeMapName('workshop/123/de_dust2').mapName, 'de_dust2');
   assert.equal(ClipPreviewMap.normalizeMapName('maps\\de_inferno.vpk').mapName, 'de_inferno');
   assert.equal(ClipPreviewMap.normalizeMapName('de_ancient.bsp').mapName, 'de_ancient');
+  for (const map of ['de_cache', 'de_nuke', 'de_mirage', 'de_train', 'de_overpass', 'de_anubis']) {
+    assert.equal(ClipPreviewMap.normalizeMapName(map).mapName, map);
+    assert.equal(ClipPreviewMap.normalizeMapName(`${map}.VPK`).mapName, map);
+  }
   for (const bad of ['', '   ', '..', '../..', 'de mirage', 'de/mirage/', 'a'.repeat(65), 'de_mirage;rm']) {
     assert.equal(ClipPreviewMap.normalizeMapName(bad).ok, false, `reject ${JSON.stringify(bad)}`);
     assert.equal(ClipPreviewMap.normalizeMapName(bad).code, 'invalid_map_name');
