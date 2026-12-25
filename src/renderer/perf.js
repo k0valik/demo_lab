@@ -22,8 +22,8 @@
   const longTasks = [];
   const shifts = [];
   const now = () => +performance.now().toFixed(2);
-  const mark = (name, extra) => {
-    const row = { name, t: now(), ...(extra || {}) };
+  const mark = (name, extra = {}) => {
+    const row = { name, t: now(), ...extra };
     if (marks.length < 500) marks.push(row);
     return row;
   };

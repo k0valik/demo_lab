@@ -145,9 +145,9 @@ function prepareUserData(runId) {
     language: 'en',
     uiScale: 0,
     demoFolders: [demosDir],
-    downloads: { ...(settings.downloads || {}), auto: false },
-    updates: { ...(settings.updates || {}), auto: false },
-    autoProcess: { ...(settings.autoProcess || {}), enabled: false, measure: false, notify: false }
+    downloads: { ...settings.downloads, auto: false },
+    updates: { ...settings.updates, auto: false },
+    autoProcess: { ...settings.autoProcess, enabled: false, measure: false, notify: false }
   };
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(settings, null, 2));
   return dir;

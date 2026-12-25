@@ -16,7 +16,6 @@ function createPerfLog({ enabled = false, userData = '', file = '' } = {}) {
     };
   }
   const started = process.hrtime.bigint();
-  const t0 = Number(started);
   const marks = [];
   const ipc = {};
   const counts = {};
@@ -48,8 +47,8 @@ function createPerfLog({ enabled = false, userData = '', file = '' } = {}) {
   return {
     enabled: true,
     /** Record a named startup/runtime mark with optional extra fields. */
-    mark(name, extra) {
-      marks.push({ name, t: +now().toFixed(2), ...(extra || {}) });
+    mark(name, extra = {}) {
+      marks.push({ name, t: +now().toFixed(2), ...extra });
       schedule();
     },
     /** Record one IPC handler execution; `name` is the channel. */
