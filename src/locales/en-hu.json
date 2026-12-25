@@ -13504,6 +13504,384 @@
       "hu": "A szerkesztői átadás exportútvonala nem mappa."
     }
   },
+  "communityBaseline": {
+    "metric_reaction": {
+      "en": "Reaction time",
+      "hu": "Reakcióidő"
+    },
+    "metric_ttd": {
+      "en": "Time to damage",
+      "hu": "Time to damage"
+    },
+    "metric_crosshair": {
+      "en": "Crosshair placement",
+      "hu": "Crosshair elhelyezés"
+    },
+    "metric_fast_reactions": {
+      "en": "Fast reactions",
+      "hu": "Gyors reakciók"
+    },
+    "metric_flick": {
+      "en": "Flick size",
+      "hu": "Flick méret"
+    },
+    "metric_peak_turn": {
+      "en": "Peak turn speed",
+      "hu": "Csúcs fordulási sebesség"
+    },
+    "metric_peak_accel": {
+      "en": "Peak turn acceleration",
+      "hu": "Csúcs fordulási gyorsulás"
+    },
+    "metric_settle": {
+      "en": "Settle time",
+      "hu": "Megállási idő"
+    },
+    "metric_steady": {
+      "en": "Steady aim share",
+      "hu": "Stabil aim arány"
+    },
+    "metric_reversals": {
+      "en": "Aim reversals",
+      "hu": "Aim irányváltások"
+    },
+    "metric_shot_error": {
+      "en": "Shot head error",
+      "hu": "Lövés fejhiba"
+    },
+    "metric_turn_mouse": {
+      "en": "Turn / mouse ratio",
+      "hu": "Fordulás / egér arány"
+    },
+    "dir_faster": {
+      "en": "faster than {dir}% of local pool",
+      "hu": "gyorsabb, mint a helyi pool {dir}%-a"
+    },
+    "dir_closer": {
+      "en": "closer than {dir}% of local pool",
+      "hu": "pontosabb, mint a helyi pool {dir}%-a"
+    },
+    "dir_higher": {
+      "en": "higher than {dir}% of local pool",
+      "hu": "magasabb, mint a helyi pool {dir}%-a"
+    },
+    "dir_lower": {
+      "en": "lower than {dir}% of local pool",
+      "hu": "alacsonyabb, mint a helyi pool {dir}%-a"
+    },
+    "level_outlier": {
+      "en": "Outlier",
+      "hu": "Outlier"
+    },
+    "level_watch": {
+      "en": "Watch",
+      "hu": "Figyelendő"
+    },
+    "level_typical": {
+      "en": "Typical",
+      "hu": "Tipikus"
+    },
+    "level_insufficient": {
+      "en": "Insufficient",
+      "hu": "Kevés minta"
+    },
+    "conf_high": {
+      "en": "High confidence",
+      "hu": "Magas megbízhatóság"
+    },
+    "conf_medium": {
+      "en": "Medium confidence",
+      "hu": "Közepes megbízhatóság"
+    },
+    "conf_low": {
+      "en": "Low confidence",
+      "hu": "Alacsony megbízhatóság"
+    },
+    "conf_insufficient": {
+      "en": "Insufficient samples",
+      "hu": "Kevés minta"
+    },
+    "caveat_local_pool": {
+      "en": "Local pool only: every parsed local demo with geometry-backed aim facts is pooled; this is not a global or pro benchmark.",
+      "hu": "Csak helyi pool: minden beolvasott helyi demo geometria-alapú aim adata egy poolba kerül; ez nem globális vagy pro benchmark."
+    },
+    "caveat_pro_skill": {
+      "en": "Pro/high-skill lobbies legitimately exceed old AIM_ODD thresholds; fast reactions and clean aim are normal at that level.",
+      "hu": "A pro/magas szintű lobbyk jogosan lógnak ki a régi AIM_ODD küszöbökből; ezen a szinten a gyors reakció és a tiszta aim normális."
+    },
+    "caveat_weapon_distance": {
+      "en": "Weapon class, distance and engagement type shift timing and crosshair numbers; use the per-weapon context rows.",
+      "hu": "A fegyverosztály, a távolság és a helyzet típusa eltolja az időzítést és a crosshair számokat; használd a fegyver-kontextus sorokat."
+    },
+    "caveat_sample_size": {
+      "en": "Small samples are noisy; metrics below the minimum sample gate are not flagged.",
+      "hu": "A kis minták zajosak; a minimum mintaszám alatti metrikák nincsenek megjelölve."
+    },
+    "caveat_static_mesh": {
+      "en": "Visibility uses the static collision mesh only; smokes, doors, penetration and player collision are not modelled.",
+      "hu": "A láthatóság csak a statikus ütközési mesh-t használja; a füst, ajtók, átlövés és játékos-ütközés nincs modellezve."
+    },
+    "caveat_smoke_doors": {
+      "en": "Smoke/door states and lag-compensated positions can shift appearance timing by a few ticks.",
+      "hu": "A füst/ajtó állapotok és a lag-kompenzált pozíciók néhány tickkel eltolhatják a megjelenés időzítését."
+    },
+    "caveat_not_proof": {
+      "en": "Not proof: a review flag is a local-pool outlier worth inspecting, never an automatic accusation.",
+      "hu": "Nem bizonyíték: a review flag egy helyi pool outlier, amit érdemes megnézni, soha nem automatikus vád."
+    },
+    "caveat_visible": {
+      "en": "Local pool only · not proof. Pro skill, weapon/distance, sample size, static-mesh visibility and smoke/door limits can shift these numbers.",
+      "hu": "Csak helyi pool · nem bizonyíték. A pro szint, fegyver/távolság, mintaszám, statikus mesh láthatóság és füst/ajtó korlátok eltolhatják ezeket a számokat."
+    },
+    "caveats_title": {
+      "en": "What outlier means and caveats",
+      "hu": "Mit jelent az outlier és a korlátok"
+    },
+    "class_rifle": {
+      "en": "Rifle",
+      "hu": "Rifle"
+    },
+    "class_sniper": {
+      "en": "Sniper",
+      "hu": "Sniper"
+    },
+    "class_pistol": {
+      "en": "Pistol",
+      "hu": "Pistol"
+    },
+    "class_smg": {
+      "en": "SMG",
+      "hu": "SMG"
+    },
+    "class_shotgun": {
+      "en": "Shotgun",
+      "hu": "Shotgun"
+    },
+    "class_heavy": {
+      "en": "Heavy",
+      "hu": "Nehéz"
+    },
+    "not_available": {
+      "en": "Not available",
+      "hu": "Nem elérhető"
+    },
+    "needs_samples": {
+      "en": "Needs at least {n} samples",
+      "hu": "Legalább {n} minta kell"
+    },
+    "pool_too_small": {
+      "en": "Local pool too small",
+      "hu": "A helyi pool túl kicsi"
+    },
+    "tooltip_metric": {
+      "en": "Value {value} · {n} samples · local p{p} · robust z {z} · pool n={pool}",
+      "hu": "Érték {value} · {n} minta · helyi p{p} · robusztus z {z} · pool n={pool}"
+    },
+    "tooltip_pool": {
+      "en": "Local pool median {median} (p25 {p25} – p75 {p75})",
+      "hu": "Helyi pool medián {median} (p25 {p25} – p75 {p75})"
+    },
+    "samples_n": {
+      "en": "{n} samples",
+      "hu": "{n} minta"
+    },
+    "local_p": {
+      "en": "local p{p}",
+      "hu": "helyi p{p}"
+    },
+    "weapon_contexts": {
+      "en": "Weapon contexts",
+      "hu": "Fegyver-kontextusok"
+    },
+    "local_pool_comparison": {
+      "en": "Local pool comparison",
+      "hu": "Helyi pool összehasonlítás"
+    },
+    "card_samples": {
+      "en": "{reaction} reaction · {ttd} TTD · {crosshair} crosshair samples",
+      "hu": "{reaction} reakció · {ttd} TTD · {crosshair} crosshair minta"
+    },
+    "outlier_count": {
+      "en": "{n} outlier",
+      "hu": "{n} outlier"
+    },
+    "watch_count": {
+      "en": "{n} watch",
+      "hu": "{n} figyelendő"
+    },
+    "snap_aim_lock": {
+      "en": "Snap & aim-lock",
+      "hu": "Snap és aim-lock"
+    },
+    "local_only_not_proof": {
+      "en": "Local pool only · not proof",
+      "hu": "Csak helyi pool · nem bizonyíték"
+    },
+    "provenance_line": {
+      "en": "Baseline v{baseline} · AIM v{aim} · {demos} geometry demos",
+      "hu": "Baseline v{baseline} · AIM v{aim} · {demos} geometria demo"
+    },
+    "baseline_line": {
+      "en": "{geometry}/{total} geometry demos · {playerMatches} player-matches · {reaction} reaction, {ttd} TTD, {crosshair} crosshair samples",
+      "hu": "{geometry}/{total} geometria demo · {playerMatches} játékos-meccs · {reaction} reakció, {ttd} TTD, {crosshair} crosshair minta"
+    },
+    "no_aim": {
+      "en": "No aim facts yet for these matches. Run Aim analysis on the matches to compare with the local pool.",
+      "hu": "Még nincs aim adat ezekhez a meccsekhez. Futtasd az Aim elemzést a meccseken a helyi pool összehasonlításhoz."
+    },
+    "no_geometry": {
+      "en": "These matches were measured with radar fallback (no map geometry); timing/crosshair comparisons need geometry.",
+      "hu": "Ezek a meccsek radar fallbackkel lettek mérve (nincs térkép geometria); az időzítés/crosshair összehasonlításhoz geometria kell."
+    },
+    "no_baseline": {
+      "en": "No local baseline yet.",
+      "hu": "Még nincs helyi baseline."
+    },
+    "radar_excluded": {
+      "en": "{n} measured match(es) excluded: radar fallback (no map geometry)",
+      "hu": "{n} mért meccs kihagyva: radar fallback (nincs térkép geometria)"
+    },
+    "match_section_title": {
+      "en": "Local pool comparison",
+      "hu": "Helyi pool összehasonlítás"
+    },
+    "match_section_hint": {
+      "en": "Geometry-backed aim vs your local demo pool · not proof",
+      "hu": "Geometria-alapú aim a helyi demo poolhoz képest · nem bizonyíték"
+    },
+    "loading": {
+      "en": "Loading local pool comparison…",
+      "hu": "Helyi pool összehasonlítás betöltése…"
+    },
+    "load_error": {
+      "en": "Could not load local pool comparison: {error}",
+      "hu": "Nem sikerült betölteni a helyi pool összehasonlítást: {error}"
+    },
+    "match_no_aim": {
+      "en": "This match has no aim facts yet. Run Aim analysis to compare it with the local pool.",
+      "hu": "Ennek a meccsnek még nincs aim adata. Futtasd az Aim elemzést a helyi pool összehasonlításhoz."
+    },
+    "open_aim_tab": {
+      "en": "Open Aim tab",
+      "hu": "Aim fül megnyitása"
+    },
+    "match_radar_fallback": {
+      "en": "This match was measured with radar fallback (no map geometry); timing/crosshair comparison is excluded.",
+      "hu": "Ez a meccs radar fallbackkel lett mérve (nincs térkép geometria); az időzítés/crosshair összehasonlítás kimarad."
+    },
+    "compare_section_title": {
+      "en": "Local pool comparison",
+      "hu": "Helyi pool összehasonlítás"
+    },
+    "compare_section_hint": {
+      "en": "Geometry-backed aim vs your local demo pool · not proof",
+      "hu": "Geometria-alapú aim a helyi demo poolhoz képest · nem bizonyíték"
+    },
+    "benchmark_not_local": {
+      "en": "The benchmark side is not a local player; local pool comparison is shown for the player side only.",
+      "hu": "A benchmark oldal nem helyi játékos; a helyi pool összehasonlítás csak a játékos oldalra látszik."
+    },
+    "flag_badge_title": {
+      "en": "Local-pool review flag (not proof): {summary}",
+      "hu": "Helyi pool review flag (nem bizonyíték): {summary}"
+    },
+    "flag_badge": {
+      "en": "Review flag",
+      "hu": "Review flag"
+    },
+    "flag_badge_count": {
+      "en": "{n} review flags",
+      "hu": "{n} review flag"
+    },
+    "signal_very_fast_reaction": {
+      "en": "Very fast reaction {ms} ms",
+      "hu": "Nagyon gyors reakció {ms} ms"
+    },
+    "signal_fast_reaction": {
+      "en": "Fast reaction {ms} ms",
+      "hu": "Gyors reakció {ms} ms"
+    },
+    "signal_snap": {
+      "en": "Snap {value}{unit}",
+      "hu": "Snap {value}{unit}"
+    },
+    "signal_mouse_mismatch": {
+      "en": "Turn/mouse {value}×",
+      "hu": "Fordulás/egér {value}×"
+    },
+    "signal_low_head_error": {
+      "en": "Head error {value}°",
+      "hu": "Fejhiba {value}°"
+    },
+    "signal_aim_lock": {
+      "en": "Steady aim {pct}%",
+      "hu": "Stabil aim {pct}%"
+    },
+    "signal_headshot_hit": {
+      "en": "Headshot hit",
+      "hu": "Headshot találat"
+    },
+    "signal_hit": {
+      "en": "Hit",
+      "hu": "Találat"
+    },
+    "signal_repeated": {
+      "en": "Repeated pattern ({n} in match)",
+      "hu": "Ismétlődő minta ({n} a meccsben)"
+    },
+    "flag_review": {
+      "en": "Review flag",
+      "hu": "Review flag"
+    },
+    "flag_note": {
+      "en": "Baseline v{baseline} · AIM v{aim} · geometry-backed · not proof",
+      "hu": "Baseline v{baseline} · AIM v{aim} · geometria-alapú · nem bizonyíték"
+    },
+    "flag_replay_title": {
+      "en": "Open this flagged engagement in the 2D replay",
+      "hu": "Ennek a megjelölt helyzetnek a megnyitása a 2D replayben"
+    },
+    "flag_replay": {
+      "en": "Replay",
+      "hu": "Replay"
+    },
+    "tag_fast_reaction_flag": {
+      "en": "Fast reaction flag",
+      "hu": "Gyors reakció flag"
+    },
+    "tag_snap_aim_flag": {
+      "en": "Snap aim flag",
+      "hu": "Snap aim flag"
+    },
+    "tag_aim_lock_flag": {
+      "en": "Aim-lock flag",
+      "hu": "Aim-lock flag"
+    },
+    "tag_mouse_mismatch_flag": {
+      "en": "Mouse mismatch flag",
+      "hu": "Egér-eltérés flag"
+    },
+    "tag_tip_review_flag": {
+      "en": "Local-pool review flag: aligned timing/snap/aim-lock signals worth a look. Not proof.",
+      "hu": "Helyi pool review flag: összehangolt timing/snap/aim-lock jelek, érdemes megnézni. Nem bizonyíték."
+    },
+    "tag_tip_fast_reaction_flag": {
+      "en": "Review flag with a very fast reaction signal.",
+      "hu": "Review flag nagyon gyors reakció jellel."
+    },
+    "tag_tip_snap_aim_flag": {
+      "en": "Review flag with snap kinematics.",
+      "hu": "Review flag snap kinematikával."
+    },
+    "tag_tip_aim_lock_flag": {
+      "en": "Review flag with low head error / steady aim-lock kinematics.",
+      "hu": "Review flag alacsony fejhibával / stabil aim-lock kinematikával."
+    },
+    "tag_tip_mouse_mismatch_flag": {
+      "en": "Review flag with more view turn than recorded mouse movement.",
+      "hu": "Review flag több nézetfordulással, mint a rögzített egérmozgás."
+    }
+  },
   "aim_metrics": {
     "counter_strafe_velocity_tip": {
       "en": "First bullets (rifles, snipers and pistols, after half a second without shooting) fired while nearly standing still: at or below 34% of the weapon’s running speed, using the player’s actual velocity at the shot tick. Tap the opposite movement key before you shoot.",

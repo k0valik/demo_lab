@@ -172,9 +172,6 @@ function measure(file, core, { geometry = null, lowEnd = false, onProgress = () 
     return v === 1;
   }
 
-  // Aim mechanics (aim.js) are collected in the same pass.
-  const aimc = new AimCollector({ ids, P, tr, los, F: { ALIVE, CT, T, SCOPED, DUCK, AIR, NOCMD } });
-
   // ---- how much angle the recorded mouse usually accounts for, per player. The demo only keeps the
   // mouse movement of a tick's last input frame, so players with many frames per tick turn more
   // than their recorded mouse; this ratio scales the recorded mouse back up.
@@ -190,6 +187,9 @@ function measure(file, core, { geometry = null, lowEnd = false, onProgress = () 
     rs.sort((x, y) => x - y);
     return Math.max(1, rs[Math.floor(rs.length * 0.9)] || 2);
   });
+
+  // Aim mechanics (aim.js) are collected in the same pass (kinematics use the same mouse ratio).
+  const aimc = new AimCollector({ ids, P, tr, los, F: { ALIVE, CT, T, SCOPED, DUCK, AIR, NOCMD }, mouseRatio: ratio });
 
   const out = ids.map(() => ({
     aliveTicks: 0,

@@ -1,4 +1,4 @@
-/* global pickWeapon, pickSvg, PICK_ICONS, sideIcon, $, api, state, h, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, barList, big, select, toggle,
+/* global CommunityBaselineUI, pickWeapon, pickSvg, PICK_ICONS, sideIcon, $, api, state, h, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, barList, big, select, toggle,
    modal, closeModal, renderDetail, showInReplay, viewInCs2Button, openDemo, showView, loadDemos, loadUtility, renderUtility, utFiltered,
    copyText, mapThumb, avatar, aggregate, per, PERIODS, shownProfile, povId, placeLabel, AIM_STATS, aimValues, aimLevel, ratingClass, row, save,
    NADE_COLOR, utLabel, UT_TYPES, renderOverview, openPlayer, ago, artImg, mapIconUrl, PlayerRank, renderContent */
@@ -1441,6 +1441,18 @@ function renderCompare() {
     );
 
   const empty = !la.length || (B && !lb.length);
+  const localPool =
+    typeof CommunityBaselineUI !== 'undefined'
+      ? CommunityBaselineUI.compareSection({
+          aId,
+          aName: nameA,
+          aDemoIds: la.map(m => m.id),
+          bId: B ? c.b : null,
+          bName: nameB,
+          bDemoIds: lb.map(m => m.id),
+          benchMode: !B
+        })
+      : [];
   page(
     h(
       'div',
@@ -1483,6 +1495,7 @@ function renderCompare() {
           `${lobby.pending} demo${lobby.pending > 1 ? 's are' : ' is'} not read yet and not in the lobby numbers.`
         )
       : null,
+    ...localPool,
     !empty
       ? h(
           'div',

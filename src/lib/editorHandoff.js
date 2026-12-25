@@ -78,6 +78,7 @@ const CSV_COLUMNS = Object.freeze([
   'kill_timeline',
   'reasons',
   'evidence',
+  'review_flags',
   'facets',
   'score_breakdown',
   'preset_id',
@@ -789,6 +790,9 @@ function normalizeClip(raw, sourceIndex) {
 
   const evidenceRaw = firstValue(sources, ['evidence']);
   const evidence = isObj(evidenceRaw) ? safeClone(evidenceRaw, 2) : Array.isArray(evidenceRaw) ? clampTextList(evidenceRaw, 20, 240) : null;
+  const reviewFlagsRaw = firstValue(sources, ['reviewFlags']);
+  const reviewFlags = Array.isArray(reviewFlagsRaw) ? safeClone(reviewFlagsRaw, 4) : null;
+  const flagged = firstValue(sources, ['flagged']) === true || !!(reviewFlags && reviewFlags.length);
   const facetsRaw = firstValue(sources, ['facets']);
   const facets = isObj(facetsRaw) ? safeClone(facetsRaw, 2) : null;
   const scoreBreakdown = isObj(breakdownRaw) ? safeClone(breakdownRaw, 2) : null;
@@ -878,6 +882,8 @@ function normalizeClip(raw, sourceIndex) {
     scoreBreakdown,
     facets,
     evidence,
+    flagged,
+    reviewFlags,
     reasons,
     role: null,
     roleLabel: null,
@@ -1164,6 +1170,10 @@ function buildEditNotes(clip) {
     if (key && key.clipTimeSec !== null) notes.push(`Optional manual slow-mo accent at ${formatTimecode(key.clipTimeSec)} (preset has no slow-mo).`);
     else notes.push('Optional manual slow-mo accent on the key kill (timing not stored).');
   }
+  if (clip.reviewFlags && clip.reviewFlags.length) {
+    const summaries = clip.reviewFlags.map(flag => cleanText(flag?.summary, 240)).filter(Boolean);
+    notes.push(`Review flag (local pool, not proof): ${summaries.length ? summaries.join('; ') : 'flagged engagement'}.`);
+  }
   if (clip.cameraSummary) notes.push(`${clip.cameraSummary}.`);
   if (clip.fallbacks.length) notes.push(`Fallback: ${clip.fallbacks.join('; ')}.`);
   if (clip.warnings.length) notes.push(`Warnings: ${clip.warnings.join('; ')}.`);
@@ -1178,6 +1188,7 @@ function buildEditNotes(clip) {
     clip.mainWeapon || null,
     clip.duplicateFlags.length ? 'duplicate flag' : null,
     clip.overlapFlags.length ? 'overlap flag' : null,
+    clip.flagged ? 'review flag' : null,
     clip.warnings.length || clip.fallbacks.length ? 'warnings/fallback' : null
   ].filter(Boolean);
   clip.atGlance = glanceParts.join(' · ');
@@ -1505,6 +1516,7 @@ function csvRowForClip(clip) {
     kill_timeline: killTimeline,
     reasons: clip.reasons.join(' | '),
     evidence: formatCompactValue(clip.evidence),
+    review_flags: (clip.reviewFlags || []).map(flag => cleanText(flag?.summary, 240) || '').filter(Boolean).join(' | '),
     facets: formatCompactValue(clip.facets),
     score_breakdown: formatCompactValue(clip.scoreBreakdown),
     preset_id: clip.presetId || '',

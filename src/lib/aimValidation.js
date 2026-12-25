@@ -13,9 +13,52 @@ const RANGES = {
   headHits: [0, 1],
   fastReactions: [0, 1]
 };
+const KIN_RANGES = {
+  flickDeg: [0, 180],
+  pathDeg: [0, 100000],
+  peakVelDegS: [0, 100000],
+  peakAccelDegS2: [0, 10000000],
+  settleTicks: [0, 64],
+  settleMs: [0, 1000],
+  postShotDriftDeg: [0, 180],
+  steadyFraction: [0, 1],
+  reversals: [0, 1000],
+  mouseDeg: [0, 100000],
+  turnToMouseRatio: [0, 100000],
+  shotHeadErrDeg: [0, 180],
+  aimErrDeltaDeg: [-180, 180],
+  reactionMs: [0, 1500]
+};
 
 function finiteOrNull(v) {
   return typeof v === 'number' && Number.isFinite(v);
+}
+
+function checkKinematics(facts, issues) {
+  for (const [id, f] of Object.entries(facts.players || {})) {
+    if (f.kin === undefined) continue;
+    if (!Array.isArray(f.kin) || f.kin.length !== (f.eng || []).length) {
+      issues.push(`${id}: kin must be an array aligned with eng`);
+      continue;
+    }
+    for (let i = 0; i < f.kin.length; i++) {
+      const k = f.kin[i];
+      if (k === null) continue;
+      if (typeof k !== 'object' || Array.isArray(k)) {
+        issues.push(`${id}: kin[${i}] is not an object/null`);
+        continue;
+      }
+      if (typeof k.valid !== 'boolean') issues.push(`${id}: kin[${i}].valid is not boolean`);
+      if (!Number.isInteger(k.shotTick) || k.shotTick < 0) issues.push(`${id}: kin[${i}].shotTick is invalid`);
+      for (const [key, [lo, hi]] of Object.entries(KIN_RANGES)) {
+        const v = k[key];
+        if (v == null) continue;
+        if (!Number.isFinite(v)) issues.push(`${id}: kin[${i}].${key} is not finite (${v})`);
+        else if (v < lo || v > hi) issues.push(`${id}: kin[${i}].${key} out of range [${lo}, ${hi}]: ${v}`);
+      }
+      if (k.reversals != null && !Number.isInteger(k.reversals)) issues.push(`${id}: kin[${i}].reversals is not an integer`);
+    }
+  }
 }
 
 function checkPlayer(player, issues, los) {
@@ -74,6 +117,7 @@ function validateAimFacts({ file = null, core, aim, mySteamId = null } = {}) {
     odd: p.odd
   }));
   for (const p of players) checkPlayer(p, issues, los);
+  checkKinematics(aim, issues);
   const totals = core.players.map(cp => aimTotals(aim, cp.steamid)).filter(Boolean);
   if (totals.some(t => t.los !== los)) issues.push('aimTotals los flag does not match facts.los');
   const pooled = {
@@ -107,4 +151,4 @@ function validateAimFacts({ file = null, core, aim, mySteamId = null } = {}) {
   };
 }
 
-module.exports = { validateAimFacts, RANGES };
+module.exports = { validateAimFacts, RANGES, KIN_RANGES };

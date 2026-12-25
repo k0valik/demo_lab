@@ -1,4 +1,4 @@
-/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, ClipPreviewUI, trKey */
+/* global pickSvg, PICK_ICONS, $, api, state, h, icon, ICONS, toast, spinner, mapName, mapEmblem, mapColor, mapThumb, fmtDate, fmtShort, fmtDur, clamp, select, openDemo, renderDetail, modal, closeModal, weaponIcon, BUY_COLS, confirmRecord, showView, avatar, resultOf, shownProfile, PartyEstimate, hlScoreTitle, HighlightRating, renderContent, navConsumePendingScroll, RecordingDirector, ClipPreviewUI, trKey, CommunityBaselineUI, showInReplay */
 'use strict';
 // The Highlights page: every highlight of every parsed match in one place, as cards on the right, with
 // the filters on the left. Weapons are picked in a copy of the scenarios' buy menu; kill types show the
@@ -142,7 +142,12 @@ const HL_TAG_TIPS = {
   'Opening kill': 'A kill opened the round.',
   'Closing kill': 'A kill ended the round.',
   Retake: 'A kill was part of a retake after the bomb was planted.',
-  'Post-plant': 'A kill happened after the bomb was planted.'
+  'Post-plant': 'A kill happened after the bomb was planted.',
+  'Review flag': 'Local-pool review flag: aligned timing/snap/aim-lock signals worth a look. Not proof.',
+  'Fast reaction flag': 'Review flag with a very fast reaction signal.',
+  'Snap aim flag': 'Review flag with snap kinematics.',
+  'Aim-lock flag': 'Review flag with low head error / steady aim-lock kinematics.',
+  'Mouse mismatch flag': 'Review flag with more view turn than recorded mouse movement.'
 };
 const hlTagTitle = (t, kills) => t?.title || tagTitle(t, kills) || HL_TAG_TIPS[t.label] || t.label;
 const tagMark = (t, fallbackText = true) => hlMark(t.type === 'special' ? t.key : null, t.label, fallbackText);
@@ -217,6 +222,16 @@ async function openHighlight(item) {
   state.selected.add(item.highlight.id);
   renderDetail();
   $('#detail').querySelectorAll('.hl')[index]?.scrollIntoView({ block: 'center' });
+}
+
+// Opens a flagged event directly in the 2D replay at its appearance tick (same match/POV flow).
+async function openFlagReplay(item, flag) {
+  const demo = state.demos.find(d => d.id === item.demo.id);
+  if (!demo) return toast('This match is no longer in your demo folders. Refresh your matches.', 'error');
+  const tick = flag?.appearanceTick ?? flag?.tick;
+  await openDemo(demo, item.player.steamid, 'radar');
+  if (state.view !== 'matches' || state.demo?.id !== demo.id || !state.analysis) return;
+  if (Number.isFinite(tick)) showInReplay(item.player.steamid, tick);
 }
 
 // The buy menu's guns (scenarios.js BUY_COLS) as weapon filters: fire kills are all 'inferno' in demos.
@@ -709,7 +724,8 @@ function hlQueueBar() {
                     'small',
                     {},
                     `${fmtShort(item.demo.date)}${item.score ? ` · ${item.score.mine}:${item.score.enemy}` : ''}${item.demo.customName ? ` · ${item.demo.customName}` : ''}`
-                  )
+                  ),
+                  typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagBadge(item.highlight) : null
                 ),
                 h(
                   'button',
@@ -774,10 +790,11 @@ function hlCard(item) {
     rating = hlRating(hl),
     queued = state.hl.queue.has(hlQueueKey(item)),
     score = item.score,
-    res = hlItemResult(item);
+    res = hlItemResult(item),
+    flagged = typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagClass(hl) : '';
   return h(
     'article',
-    { class: `dcard hl-card ${queued ? 'queued' : ''}` },
+    { class: `dcard hl-card ${queued ? 'queued' : ''} ${flagged}` },
     h(
       'button',
       {
@@ -820,7 +837,12 @@ function hlCard(item) {
                 item.demo.rounds ? h('span', {}, `${item.demo.rounds} rounds`) : null
               )
             ),
-            h('span', { class: 'hl-card-stars', title: hlScoreTitle(hl) }, starRow(rating))
+            h(
+              'span',
+              { class: 'hl-card-stars', title: hlScoreTitle(hl) },
+              typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagBadge(hl) : null,
+              starRow(rating)
+            )
           ),
           h(
             'div',
@@ -866,6 +888,7 @@ function hlCard(item) {
             );
           })
         ),
+        typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagEvidence(hl) : null,
         h(
           'div',
           { class: 'hl-card-stats' },
@@ -889,6 +912,7 @@ function hlCard(item) {
         queued ? icon(ICONS.check) : icon(PLUS),
         queued ? 'Queued' : 'Add to queue'
       ),
+      typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagReplayButton(hl, { studioItem: item }) : null,
       h(
         'button',
         {
@@ -965,6 +989,7 @@ function renderHighlights(check = true) {
         hl.title,
         ...(hl.weapons || []),
         ...hl.tags.map(t => t.label),
+        ...(hl.reviewFlags || []).map(f => f.summary || ''),
         ...kills.flatMap(k => [k.victim, k.weapon])
       ]
         .join(' ')

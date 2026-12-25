@@ -1,6 +1,6 @@
 # Aim, reaction time, time to damage and crosshair placement metrics
 
-Status: implemented correction + audited definitions (branch `analytics/aim-ttd-metrics`, AIM_VERSION 2).
+Status: implemented correction + audited definitions (branch `analytics/aim-ttd-metrics`, AIM_VERSION 2); extended with per-engagement snap/aim-lock kinematics in AIM_VERSION 3 (branch `analytics/community-baseline`, see [`community-baseline.md`](community-baseline.md)).
 Local audit artifacts (gitignored, never committed): `eval/aim-metrics/` in the worktree and copied to
 `/home/k0valik/projects/demo_lab/eval/aim-metrics/` (`audit-report.md`, `summary.json`,
 `validation-v2.json`, `validation-v2-radar-m1.json`, `validation-table.md`, `cache/`, `evidence/`).
@@ -10,8 +10,10 @@ Local audit artifacts (gitignored, never committed): `eval/aim-metrics/` in the 
 - `src/lib/integrity.js` runs the one-time tick pass (AIM/Integrity); `src/lib/sight.js` supplies
   per-tick player arrays (now including horizontal velocity `speed` from `velocity_X`/`velocity_Y`)
   and static-mesh line of sight; `src/lib/aim.js` collects aim facts and computes read-time numbers.
-- Raw aim facts stay in `<userData>/demo-data/<id>.aim.json` (`AIM_VERSION = 2`); changing
-  thresholds/display does not reparse demos. `AIM_SUM_VERSION` / derived version strings now include
+- Raw aim facts stay in `<userData>/demo-data/<id>.aim.json` (`AIM_VERSION = 3`); changing
+  thresholds/display does not reparse demos. AIM v3 adds a per-player `kin` array aligned with `eng`
+  (flick/path/peak angular velocity+acceleration/settle/steady share/reversals/mouse turn ratio/shot
+  head error) for the local community baseline; see [`community-baseline.md`](community-baseline.md). `AIM_SUM_VERSION` / derived version strings now include
   `AIM_VERSION` so stale per-match overview/Compare/death-review derived caches invalidate.
 - Visibility provenance is explicit: `aim.los === true` means static collision-mesh visibility;
   `false` means the `approximate_spotted_by` radar fallback (which mostly updates on contact/fire).
@@ -108,6 +110,8 @@ Local audit artifacts (gitignored, never committed): `eval/aim-metrics/` in the 
 
 ## Validation results (7 local pro demos, geometry-backed, 7/7 pass)
 
+AIM v3 revalidation on the expanded 12-demo local corpus (adds MOUZ–Spirit and G2–NiP demos) passes 12/12 with the same invariants; see [`community-baseline.md`](community-baseline.md) and `eval/community-baseline/aim-validation-12.json`.
+
 `scripts/validate-aim-demo.js --local-demos --geometry-dir <dir> --json` ->
 `eval/aim-metrics/validation-v2.json`; full table in `eval/aim-metrics/validation-table.md`.
 
@@ -166,6 +170,9 @@ Local audit artifacts (gitignored, never committed): `eval/aim-metrics/` in the 
   for timing/crosshair/first-bullet/spray; keep raw counts/sample distributions rather than only
   ratios; require minimum sample gates; keep pro/friend/community cohorts separate; treat
   `AIM_ODD` thresholds as display-only, not the baseline algorithm.
+- Implemented first slice: local-corpus baseline + player comparison cards + multi-signal review
+  flags in [`community-baseline.md`](community-baseline.md) (pooled local demos, geometry-only,
+  robust percentiles/MAD, AIM v3 snap/aim-lock kinematics).
 
 ## Reusable validation tooling
 
