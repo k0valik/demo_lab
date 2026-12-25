@@ -1,5 +1,9 @@
 const { guardOutputPipes } = require('./lib/outputPipes');
 guardOutputPipes(error => log('output stream error', error.stack || error));
+const { createPerfLog } = require('./lib/perfLog');
+let perf = { enabled: false, mark() {}, ipc() {}, count() {}, flush() {}, snapshot: () => null };
+const perfStart = process.hrtime.bigint();
+const perfElapsed = () => Number(process.hrtime.bigint() - perfStart) / 1e6;
 const {
   app,
   BrowserWindow,
@@ -176,6 +180,8 @@ let updating = false; // "Restart to update" was clicked: the quit must not star
 // would otherwise name it after the installed app's product name, "CS2 DemoLab").
 // Dev aid: DEMOLAB_USERDATA=<folder> runs on a copy of the data folder (tests that must not touch the real one).
 app.setPath('userData', process.env.DEMOLAB_USERDATA || path.join(app.getPath('appData'), 'cs2-demolab'));
+perf = createPerfLog({ enabled: process.env.DEMOLAB_PERF === '1', userData: app.getPath('userData') });
+perf.mark('main:app-path-set', { moduleMs: +perfElapsed().toFixed(2) });
 
 // The app used to be called CS2 ClipMaker: its data folder (parsed demos, settings, HLAE, Steam sign-in,
 // lineups) moves over once. Electron has already created the new folder, empty, by the time this runs.
@@ -205,7 +211,13 @@ process.on('uncaughtException', e => log('uncaughtException', e.stack || e));
 process.on('unhandledRejection', e => log('unhandledRejection', (e && e.stack) || e));
 app.on('render-process-gone', (_e, wc, d) => log('renderer gone', d.reason, d.exitCode));
 app.on('child-process-gone', (_e, d) => log('child process gone', d.type, d.reason, d.exitCode));
-app.on('before-quit', () => log('app quitting'));
+app.on('before-quit', () => {
+  if (perf.enabled) {
+    perf.mark('main:before-quit', { rss: process.memoryUsage().rss });
+    perf.flush();
+  }
+  log('app quitting');
+});
 
 function s() {
   return settings.get();
@@ -258,6 +270,7 @@ function send(channel, payload) {
 }
 
 function createWindow() {
+  perf.mark('main:create-window');
   Menu.setApplicationMenu(null);
   // Most of the screen: the dashboard and the maps are made for 1080p and 1440p.
   const area = screen.getPrimaryDisplay().workAreaSize;
@@ -283,8 +296,13 @@ function createWindow() {
   // Dev aid: DEMOLAB_SIZE=2560x1440 sets the window's content size (layout checks for other monitors).
   if (process.env.DEMOLAB_SIZE) win.setContentSize(...process.env.DEMOLAB_SIZE.split('x').map(Number));
   win.on('closed', () => log('main window closed'));
+  win.webContents.once('did-finish-load', () => perf.mark('main:did-finish-load'));
+  win.webContents.once('did-fail-load', (_e, code, desc) => perf.mark('main:did-fail-load', { code, desc }));
   win.on('focus', () => win.flashFrame(false));
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.loadFile(
+    path.join(__dirname, 'renderer', 'index.html'),
+    process.env.DEMOLAB_PERF === '1' ? { query: { perf: '1' } } : undefined
+  );
 
   // Dev aid: DEMOLAB_SCREENSHOT=<file.png> saves a capture of the window after load.
   if (process.env.DEMOLAB_SCREENSHOT) {
@@ -1300,31 +1318,89 @@ function notifyMatch(r) {
 // One raw candidate pool per demo, built from the cached raw facts and kept in memory. Ranking is
 // applied per selected player/stack at read time, so weight/threshold edits never reparse a demo.
 const candidatePools = new Map();
+// Snapshot file metadata (stamp + schema version) so cache-hit checks don't re-read/parse the large
+// <id>.snapshots.json on every demos:list/queue call. The parsed payload is only read when building a pool.
+const snapshotMeta = new Map();
+const fileStamp = file => {
+  try {
+    const st = fs.statSync(file);
+    return `${st.mtimeMs}|${st.size}`;
+  } catch {
+    return null;
+  }
+};
+function snapshotMetaOf(id) {
+  const file = store.snapshotsFile(id);
+  const stamp = fileStamp(file);
+  if (!stamp) return null;
+  const hit = snapshotMeta.get(id);
+  if (hit && hit.stamp === stamp) return hit;
+  let version = 0;
+  // The snapshots file is large; its version is the first JSON field, so read only the head.
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(64);
+      const n = fs.readSync(fd, buf, 0, buf.length, 0);
+      const m = /"version":(\d+)/.exec(buf.toString('utf8', 0, n));
+      if (m) version = Number(m[1]);
+      else version = (JSON.parse(fs.readFileSync(file, 'utf8')).version || 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {}
+  const meta = { stamp, version };
+  snapshotMeta.set(id, meta);
+  return meta;
+}
+function readSnapshots(id) {
+  const file = store.snapshotsFile(id);
+  const stamp = fileStamp(file);
+  if (!stamp) return null;
+  const data = store.readExtra(file, SNAPSHOT_VERSION);
+  if (data) snapshotMeta.set(id, { stamp, version: data.version });
+  return data;
+}
+function candidatePoolKey(id, core) {
+  const meta = snapshotMetaOf(id);
+  if (!meta || meta.version !== SNAPSHOT_VERSION) return null;
+  const facts = killFactsOf(id, core);
+  return { key: `${CANDIDATES_VERSION}|${core.version || 0}|${facts.key}|${meta.stamp}|${meta.version}`, facts };
+}
 function candidatePoolSync(id, core) {
   if (!core) return null;
-  const events = store.readEvents(id);
-  const snapshots = store.readExtra(store.snapshotsFile(id), SNAPSHOT_VERSION);
-  if (!events || !snapshots) return null;
-  const facts = killFactsOf(id, core);
-  const key = `${CANDIDATES_VERSION}|${core.version || 0}|${facts.key}|${snapshots.version}`;
+  const info = candidatePoolKey(id, core);
+  if (!info) return null;
   const hit = candidatePools.get(id);
-  if (hit?.key === key) return hit.pool;
+  if (hit?.key === info.key) return hit.pool;
+  const events = store.readEvents(id);
+  const snapshots = readSnapshots(id);
+  if (!events || !snapshots) return null;
   const pool = buildDemoCandidatePool({
     demoId: id,
     core,
     events,
     snapshots,
-    moves: facts.moves,
-    reactions: facts.reactions
+    moves: info.facts.moves,
+    reactions: info.facts.reactions
   });
-  candidatePools.set(id, { key, pool });
+  candidatePools.set(id, { key: info.key, pool });
   return pool;
+}
+// Fast path for list/refresh callers: reuse an already-built pool, never block on building one.
+function candidatePoolCached(id, core) {
+  if (!core) return null;
+  const hit = candidatePools.get(id);
+  if (!hit) return null;
+  const info = candidatePoolKey(id, core);
+  return info && hit.key === info.key ? hit.pool : null;
 }
 
 async function candidatePoolOf(file, core) {
   const data = core || (await parseDemo(file));
   const id = store.idOf(file);
-  if (!store.readExtra(store.snapshotsFile(id), SNAPSHOT_VERSION)) {
+  const snap = snapshotMetaOf(id);
+  if (!snap || snap.version !== SNAPSHOT_VERSION) {
     try {
       await demoSnapshots(file);
     } catch (e) {
@@ -1840,9 +1916,14 @@ async function finishTraining(plan, res) {
 
 function handle(name, fn) {
   ipcMain.handle(name, async (_e, ...args) => {
+    const tracking = typeof perf !== 'undefined' && perf.enabled;
+    const started = tracking ? performance.now() : 0;
     try {
-      return { ok: true, value: await fn(...args) };
+      const value = await fn(...args);
+      if (tracking) perf.ipc(name, performance.now() - started, true);
+      return { ok: true, value };
     } catch (err) {
+      if (tracking) perf.ipc(name, performance.now() - started, false);
       return { ok: false, error: trMain(err.message || String(err)) };
     }
   });
@@ -1960,7 +2041,10 @@ function registerIpc() {
       const data = store.readCore(d.id);
       let summary = null;
       if (data) {
-        const pool = candidatePoolSync(d.id, data);
+        // Only use an already-built pool: building every demo's candidate pool synchronously here
+        // blocks the first paint/startup. The renderer's background analyze pass fills summaries
+        // one demo at a time right after the list appears.
+        const pool = candidatePoolCached(d.id, data);
         if (pool) {
           const a = analysisFromPool(d.path, data, pool, me);
           summary = {
@@ -3573,6 +3657,7 @@ function findExisting(m) {
 }
 
 app.whenReady().then(() => {
+  perf.mark('main:app-ready');
   setInterval(syncFinishKey, 1000);
   // Installed builds: the Start menu shortcut carries this ID, which Windows needs to show notifications.
   if (app.isPackaged) app.setAppUserModelId('com.demolab.cs2');
@@ -3687,6 +3772,8 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', async () => {
+  perf.mark('main:window-all-closed');
+  perf.flush();
   recorder?.cancel();
   try {
     await sessions.stop({ timeoutMs: 1500 });

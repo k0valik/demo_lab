@@ -66,7 +66,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads the GitHub release installer from `k0valik/demo_lab`, requires the GitHub asset `sha256:` digest, verifies it, and runs the installer silently on quit/restart.
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
-- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `recording-director.js`, `clip-preview.js` (animated 3D blockout preview modal), `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`.
+- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `recording-director.js`, `clip-preview.js` (animated 3D blockout preview modal), `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`, `perf.js` (opt-in renderer perf recorder, enabled by `DEMOLAB_PERF=1`). Main has matching opt-in `src/lib/perfLog.js`; `scripts/perf-bench.js` drives reproducible CDP measurements (see [`runtime-performance.md`](runtime-performance.md)).
 
 ## Intended analysis/review pipeline
 
@@ -97,7 +97,7 @@ Key implications:
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
-- `tests/` — 487 `node:test` tests (485 pass, 2 skipped); many load renderer source slices with `vm`; run with `pnpm test`.
+- `tests/` — 509 `node:test` tests (506 pass, 3 skipped without opt-in real-demo/env prerequisites); many load renderer source slices with `vm`; run with `pnpm test`.
 - `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`/`rodio`/`egui_extras`) vendored from upstream `origin/feat/linux-3d-replay`; separate `Start 3D Replay.bat` / Linux `dust-replay`; **unfrozen/first-party intended work** (not inherited/frozen) and primitive base for first-party 3D preview integration; Dust II only currently, headless screenshots via `pnpm run replay:shots`; Linux/Windows Cargo CI (`.github/workflows/replay.yml`), packaging (`resources/replay/`), and launcher seams (`replay3d.js`) in place; preview integration seams documented in `replay-and-maps.md`.
 
 ## Network surface

@@ -76,6 +76,8 @@ function compileTemplate(text) {
 
 // Build the English → key lookup used by the source-string convenience helpers (h(), toast(), IPC errors).
 // Exact strings win; entries with {placeholders} also match built strings like "4 matches analyzed".
+// Templates are indexed by their literal prefix first char (or suffix last char when they start with a
+// placeholder) so a lookup never scans all ~600 templates for unknown dynamic text.
 function buildLookup(entries) {
   const exact = new Map();
   const templates = [];
@@ -83,10 +85,55 @@ function buildLookup(entries) {
   for (const [key, entry] of Object.entries(entries)) {
     if (exact.has(entry.en)) duplicates.push([entry.en, exact.get(entry.en), key]);
     else exact.set(entry.en, key);
-    if (/\{[A-Za-z0-9_]+\}/.test(entry.en)) templates.push({ key, ...compileTemplate(entry.en) });
+    if (/\{[A-Za-z0-9_]+\}/.test(entry.en)) {
+      const tpl = { key, ...compileTemplate(entry.en) };
+      // Literal text before the first placeholder and after the last one, for cheap prechecks.
+      const first = entry.en.indexOf('{');
+      const last = entry.en.lastIndexOf('}');
+      tpl.prefix = entry.en.slice(0, first);
+      tpl.suffix = entry.en.slice(last + 1);
+      let literals = 0;
+      for (const m of entry.en.matchAll(PLACEHOLDER)) literals += entry.en.length - m[0].length;
+      tpl.minLen = literals + tpl.names.length;
+      templates.push(tpl);
+    }
   }
   templates.sort((a, b) => a.names.length - b.names.length || b.text.length - a.text.length);
-  return { exact, templates, duplicates };
+  const byPrefix = new Map();
+  const bySuffix = new Map();
+  const any = [];
+  templates.forEach((tpl, order) => {
+    tpl.order = order;
+    let bucket = null;
+    if (tpl.prefix) bucket = byPrefix;
+    else if (tpl.suffix) bucket = bySuffix;
+    if (bucket) {
+      const ch = tpl.prefix ? tpl.prefix[0] : tpl.suffix[tpl.suffix.length - 1];
+      const list = bucket.get(ch);
+      if (list) list.push(tpl);
+      else bucket.set(ch, [tpl]);
+    } else any.push(tpl);
+  });
+  return { exact, templates, duplicates, byPrefix, bySuffix, any };
+}
+
+// Motivated cached template match: gather only candidates whose literal prefix/suffix can match, then
+// test them in the original specificity order.
+function matchTemplate(lookup, text) {
+  const candidates = [];
+  const first = text[0];
+  const last = text[text.length - 1];
+  for (const tpl of lookup.byPrefix.get(first) || []) candidates.push(tpl);
+  for (const tpl of lookup.bySuffix.get(last) || []) candidates.push(tpl);
+  for (const tpl of lookup.any) candidates.push(tpl);
+  if (candidates.length > 1) candidates.sort((a, b) => a.order - b.order);
+  for (const tpl of candidates) {
+    if (text.length < tpl.minLen) continue;
+    if (tpl.suffix && !text.endsWith(tpl.suffix)) continue;
+    const match = tpl.regex.exec(text);
+    if (match) return { tpl, match };
+  }
+  return null;
 }
 
 function createTranslator({ catalog = loadCatalog(), language = 'en' } = {}) {
@@ -108,33 +155,68 @@ function createTranslator({ catalog = loadCatalog(), language = 'en' } = {}) {
     returnEmptyString: false,
     interpolation: { prefix: '{', suffix: '}', escapeValue: false }
   });
+  // Resolved strings per language for the direct path. Catalog completeness is tested, and a missing
+  // translation falls back to English like i18next did. Kept independent from i18next for speed: the
+  // renderer builds hundreds of text nodes per page and every `tr` call otherwise pays i18next's lookup.
+  const translations = new Map();
+  const translationFor = lang => {
+    let map = translations.get(lang);
+    if (!map) {
+      map = new Map();
+      for (const [key, entry] of Object.entries(entries)) map.set(key, (lang === 'hu' ? entry.hu : entry.en) || entry.en);
+      translations.set(lang, map);
+    }
+    return map;
+  };
+  let cache = new Map();
+  const lookupTranslation = (key, vars) => {
+    const text = translationFor(current).get(key) ?? key;
+    return vars ? interpolate(text, vars) : text;
+  };
 
   const t = (key, vars) => {
     if (typeof key !== 'string') return key;
-    return instance.t(key, vars || {});
+    return lookupTranslation(key, vars);
   };
 
   // Translate a source-language string (or a {placeholder} template) without inventing a key at the callsite.
   const tr = (text, vars) => {
-    if (typeof text !== 'string') return text;
-    if (!text) return text;
+    if (typeof text !== 'string' || !text) return text;
     const key = lookup.exact.get(text);
-    if (key) return instance.t(key, vars || {});
-    const edge = /^(\s*)(.*?)(\s*)$/s.exec(text);
-    if (edge && (edge[1] || edge[3])) {
-      const trimmedKey = lookup.exact.get(edge[2]);
-      if (trimmedKey) return edge[1] + instance.t(trimmedKey, vars || {}) + edge[3];
+    if (key) return lookupTranslation(key, vars);
+    // Whitespace-wrapped exact strings (" Cancel "). Only trim when the ends actually look like whitespace.
+    const firstCode = text.charCodeAt(0),
+      lastCode = text.charCodeAt(text.length - 1);
+    if (firstCode <= 32 || lastCode <= 32) {
+      const trimmed = text.trim();
+      if (trimmed && trimmed !== text) {
+        const trimmedKey = lookup.exact.get(trimmed);
+        if (trimmedKey) {
+          const lead = text.slice(0, text.length - text.trimStart().length);
+          return lead + lookupTranslation(trimmedKey, vars) + text.slice(lead.length + trimmed.length);
+        }
+      }
     }
-    for (const template of lookup.templates) {
-      const match = template.regex.exec(text);
-      if (!match) continue;
-      const values = { ...vars };
-      template.names.forEach((name, i) => {
-        if (values[name] === undefined) values[name] = match[i + 1];
-      });
-      return instance.t(template.key, values);
+    if (!vars) {
+      const hit = cache.get(text);
+      if (hit !== undefined) return hit;
+      const found = matchTemplate(lookup, text);
+      const out = found
+        ? interpolate(
+            translationFor(current).get(found.tpl.key) ?? found.tpl.text,
+            Object.fromEntries(found.tpl.names.map((name, i) => [name, found.match[i + 1]]))
+          )
+        : text;
+      cache.set(text, out);
+      return out;
     }
-    return interpolate(text, vars);
+    const found = matchTemplate(lookup, text);
+    if (!found) return interpolate(text, vars);
+    const values = { ...vars };
+    found.tpl.names.forEach((name, i) => {
+      if (values[name] === undefined) values[name] = found.match[i + 1];
+    });
+    return lookupTranslation(found.tpl.key, values);
   };
 
   return {
@@ -146,6 +228,7 @@ function createTranslator({ catalog = loadCatalog(), language = 'en' } = {}) {
     },
     setLanguage(lang) {
       current = SUPPORTED.includes(lang) ? lang : 'en';
+      cache = new Map();
       instance.changeLanguage(current);
       return current;
     },
