@@ -2230,11 +2230,11 @@ function registerIpc() {
   }));
   handle('replay3d:status', map => replay3d.status(map));
   handle('replay3d:open', opts => {
-    requireCapability('replay3d', 'The 3D replay is only supported on Windows.');
+    requireCapability('replay3d', 'The 3D replay is only supported on Windows and Linux.');
     return replay3d.open(opts);
   });
   handle('replay3d:build', () => {
-    requireCapability('replay3d', 'The 3D replay is only supported on Windows.');
+    requireCapability('replay3d', 'The 3D replay is only supported on Windows and Linux.');
     return replay3d.build(line => send('replay3d:progress', line));
   });
   handle('hltv:refresh', () => hltv.refresh({ log: (...a) => log(...a), onProgress: p => send('hltv:progress', p) }));

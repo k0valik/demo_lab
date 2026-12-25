@@ -53,7 +53,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0009-version-pinning.md`](adr/0009-version-pinning.md) — accepted: exact pins everywhere, including HLAE
 - [`adr/0010-analysis-pipeline-and-data-model.md`](adr/0010-analysis-pipeline-and-data-model.md) — accepted direction: recomputation-first pipeline
 - [`adr/0011-highlight-candidates-and-ranking.md`](adr/0011-highlight-candidates-and-ranking.md) — accepted direction; scoring details open
-- [`adr/0012-2d-replay-and-map-strategy.md`](adr/0012-2d-replay-and-map-strategy.md) — accepted: keep 2D radar replay; 3D viewer inherited/frozen
+- [`adr/0012-2d-replay-and-map-strategy.md`](adr/0012-2d-replay-and-map-strategy.md) — accepted: keep 2D radar replay; 3D replay viewer unfrozen/first-party intended work (updated 2026-12-25)
 - [`adr/0013-local-demo-ingestion-and-archive.md`](adr/0013-local-demo-ingestion-and-archive.md) — accepted: local folder scanning + Steam download/login retained; app-managed archive workflow dropped (2026-12-24)
 - [`adr/0014-davinci-handoff-and-export.md`](adr/0014-davinci-handoff-and-export.md) — accepted: clips + metadata for DaVinci; inherited sharing stays
 - [`adr/0015-active-development-focus.md`](adr/0015-active-development-focus.md) — accepted: centralized app, demo-intelligence focus, inherited-feature freeze

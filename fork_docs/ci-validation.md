@@ -25,7 +25,7 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 ## Possible later additions
 
 - `actionlint` / workflow security linting if workflows grow.
-- Rust `cargo fmt --check`, `cargo clippy`, `cargo audit` only if we start touching `replay/`; the 3D viewer is inherited/frozen and not an active development target.
+- Rust `replay/` is now active first-party intended work (unfrozen 2026-12-25): add Linux + Windows Cargo CI for fmt/check/test/build (`replay/`); full asset/GPU replay validation can remain opt-in, while compile/test/build checks gate changes.
 - Windows build CI + tagged GitHub Release with GitHub OIDC verified build/attestation once packaging is stabilized (ADR-0018).
 
 ## Windows build CI and tagged releases (implemented, ADR-0018; `v1.0.0` released)

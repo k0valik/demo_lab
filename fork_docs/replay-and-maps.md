@@ -1,6 +1,6 @@
 # Replay and map strategy
 
-Status: design note for ADR-0012. The standard 2D radar replay is the review replay; the standalone 3D viewer is an inherited/frozen feature, not an active development target.
+Status: design note for ADR-0012. The standard 2D radar replay is the review replay; the 3D viewer is now **unfrozen/first-party intended work** (merged from `origin/feat/linux-3d-replay`, branch retained), runs on Windows and Linux (Dust II only), and is the intended primitive base for first-party 3D replay/preview integration; Linux+Windows Cargo CI/build validation and multi-map support are next.
 
 ## Standard 2D radar replay (keep)
 
@@ -26,11 +26,12 @@ Status: design note for ADR-0012. The standard 2D radar replay is the review rep
 - Decide whether Rush support is needed for this group; if not, the Rush-specific radar/patch surface can potentially shrink later (do not remove prematurely while parser rebuild depends on it).
 - Confirm offline/asset regeneration workflow for development on Linux (radar extraction itself requires CS2/Source2Viewer on Windows, but generated assets are committed).
 
-## Standalone 3D viewer (inherited/frozen)
+## Standalone 3D viewer (revived, Dust II only)
 
-- `replay/` is a separate Rust application (`eframe`/`glow`/`awpy`/`heatel`) that reconstructs Dust II geometry/materials; `replay3d.js`, `Start 3D Replay.bat` and a packaging `extraResources` entry wire it into the app.
-- It is Dust II-specific and WIP/noncompiling per upstream commit message; supporting more maps is a much larger effort than 2D radar metadata.
-- Current direction: leave it as an inherited/frozen feature (ADR-0015). Do not expand, fix or remove it unless it blocks the core demo workflow or has a security issue; no Cargo CI by default.
+- `replay/` is a separate Rust application (`eframe`/`glow`/`awpy`/`heatel`/`rodio`/`egui_extras`) vendored from the upstream `feat/3d-replay` branch tip. It reconstructs Dust II geometry, lighting, skinned players/weapons/viewmodels, death clips, HUD/scoreboard/radar, smoke/grenades/impacts and audio, with match and map geometry caches.
+- It runs on both Windows (`dust-replay.exe`) and Linux (`dust-replay`, native/Flatpak/Snap Steam discovery, X11 + Wayland); `replay3d.js`, `Start 3D Replay.bat` and packaging `extraResources` wire it into the app. `pnpm run replay:shots` captures hidden-desktop/Xvfb screenshots for testing.
+- It is still Dust II-specific: `world::MAP`, lightmap paths, `locate()` map check and `Demo::load` map check hardcode `de_dust2`. Supporting other maps means parameterising those and validating per-map geometry/materials/lighting; the upstream map-package layout is otherwise consistent across installed maps.
+- Current direction (2026-12-25): unfrozen/first-party intended work merged into the long-standing feature branch (`origin/feat/linux-3d-replay` retained); keep Linux and Windows support, add Cargo CI for both platforms, integrate into first-party 3D replay/preview, and adapt more maps next.
 
 ## Visibility and geometry caveats
 
@@ -44,4 +45,4 @@ Status: design note for ADR-0012. The standard 2D radar replay is the review rep
 - Which maps appear in the group's demos, and are any missing from `maps.json`?
 - Is Rush still played? If not, simplify Rush-specific radar/parser handling when rebuilding the parser.
 - Should geometry be bundled/pinned for offline use, or remain an explicit on-demand download?
-- Leave the 3D viewer dormant as-is? Current preference: keep inherited/frozen, do not iterate (ADR-0015).
+- Continue with multi-map 3D replay (Dust II works on Windows and Linux; map package/lightmap parameterisation and per-map validation remain).

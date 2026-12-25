@@ -32,7 +32,7 @@ The preview does **not** need free-camera navigation, full editing controls or l
 - It is **not** sidecar code and not reusable as a web component: it is iced/wgpu GUI code, Windows-only, depends on CS2 game files + Source2Viewer + Node `scene.cjs`, and is a separate native window/UI.
 
 ### 2. DemoLab’s existing 3D replay branch
-`origin/feat/linux-3d-replay` is far ahead of the frozen `replay/` in main:
+`origin/feat/linux-3d-replay` (merged into the long-standing feature branch; branch retained) is far ahead of the formerly frozen `replay/`; it is now unfrozen/first-party intended work and the primitive base for first-party 3D replay/preview:
 - Advanced Dust II viewer (OpenGL/glow, reads installed CS2 files, awpy/heatel), added smoke/fire, HUD/overlay, camera controls, sounds, Linux/Snap support and comparison tooling.
 - Still **Dust II + real game files only**, launched as a separate executable from the existing “3D” mode of the Replay tab (`src/lib/replay3d.js`; args `demo`, `--tick`, `--player`). It does not preview camera presets or clip segments, and it is not embedded in the Electron UI.
 

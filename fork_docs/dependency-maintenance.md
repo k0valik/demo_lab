@@ -63,7 +63,7 @@ Bundle in the DemoLab installer / `extraResources`:
 - `resources/recording-helper/` — Node runtime (currently), `scripts/hud.cjs`, `@laihoe/demoparser2` shim + parser binary, licenses, manifest.
 - `vendor/demoparser2` inside app files (app parser binary).
 - `vendor/recording-assets/PIN.json` inside app files (vetted manifest; not a binary).
-- Inherited assets as currently decided (3D replay remains optional/frozen; do not expand).
+- 3D replay (`replay/`) is unfrozen/first-party intended work (2026-12-25): keep its Rust/Cargo dependencies pinned/audited and buildable via Linux+Windows Cargo CI; no longer part of the inherited freeze.
 
 Do **not** bundle in the target state:
 

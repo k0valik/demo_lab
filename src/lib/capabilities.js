@@ -2,6 +2,7 @@
 // hand-crafted renderer request can't spawn a Windows tool on Linux.
 function capabilities({ platform = process.platform, parserSource = 'npm', ffmpeg = false } = {}) {
   const windows = platform === 'win32';
+  const desktop = windows || platform === 'linux';
   return {
     platform,
     windows,
@@ -11,7 +12,7 @@ function capabilities({ platform = process.platform, parserSource = 'npm', ffmpe
     hlae: windows,
     steamGc: windows,
     steamStorage: windows,
-    replay3d: windows,
+    replay3d: desktop,
     updater: windows,
     steamCommunity: true
   };

@@ -16,14 +16,14 @@ test('Windows keeps recording, GC, storage, 3D and updater capabilities', () => 
   assert.equal(c.ffmpeg, true);
 });
 
-test('Linux keeps parsing, analysis and Steam Community but gates Windows-only services', () => {
+test('Linux keeps parsing, analysis, Steam Community and the 3D viewer but gates Windows-only services', () => {
   const c = capabilities({ platform: 'linux', parserSource: 'vendored', ffmpeg: false });
   assert.equal(c.windows, false);
   assert.equal(c.recording, false);
   assert.equal(c.hlae, false);
   assert.equal(c.steamGc, false);
   assert.equal(c.steamStorage, false);
-  assert.equal(c.replay3d, false);
+  assert.equal(c.replay3d, true);
   assert.equal(c.updater, false);
   assert.equal(c.steamCommunity, true);
   assert.equal(c.parser, 'vendored');

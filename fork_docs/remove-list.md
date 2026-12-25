@@ -29,7 +29,7 @@ Keep as-is; do not actively iterate unless they block core demo work or have a s
 - **Training / scenarios / utility lineups / GSI / bot brains** (`training.js`, `botBrains.js`, `drills.js`, `drillStats.js`, `scenarios.js`, `utility.js`, `lineupImages.js`, renderer training/scenarios).
 - **Gallery / sharing / short links** (`gallery.js`, `share.js`, `docs/share/`, `docs/index.html`) — keep existing features; local clip export can stay.
 - **HLTV / pro compare** (`hltv.js`, compare-page data).
-- **Rust 3D replay** (`replay/`, `replay3d.js`, `Start 3D Replay.bat`, packaging hook) — inherited/frozen; do not remove or iterate by default.
+- **Rust 3D replay** (`replay/`, `replay3d.js`, `Start 3D Replay.bat`, packaging hook) — **unfrozen/first-party intended work** since 2026-12-25 (no longer in the inherited freeze); keep and develop as a first-party replay/3D-preview primitive.
 - **Themes / theme art**, existing settings/library/output handling.
 
 ## Core to keep and actively develop

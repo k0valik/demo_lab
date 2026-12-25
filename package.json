@@ -13,6 +13,7 @@
     "test": "node scripts/test.js",
     "screenshots": "node scripts/screenshots.js",
     "screenshots:recording": "node scripts/screenshots-recording.js",
+    "replay:shots": "node scripts/replay-shots.js",
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -139,6 +140,13 @@
             "node_modules/**",
             "LICENSE*",
             "manifest.json"
+          ]
+        },
+        {
+          "from": "replay/target/release",
+          "to": "replay",
+          "filter": [
+            "dust-replay"
           ]
         }
       ]

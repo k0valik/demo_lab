@@ -73,7 +73,7 @@ Do not strip and do not iterate on these unless they block the demo pipeline or 
 - Removal scope is CS.Money + FACEIT (+ upstream auto-updater detachment), not broad feature stripping.
 - Friend uses Windows desktop and DaVinci Resolve; post-processing is external.
 - Local demo folders are the friend-workflow path; users manage/archive demos externally; Steam download remains available.
-- 2D radar replay is the review replay; 3D viewer stays as inherited/frozen.
+- 2D radar replay remains the map-independent review replay; the 3D replay viewer (`replay/`, vendored from `origin/feat/linux-3d-replay`) is **unfrozen/first-party intended work** and the primitive base for 3D replay/preview integration.
 - Existing Rust parser is kept initially; Go/demoinfocs and SQLite are not adopted now.
 - Highlights are for all tracked team players (3–5 roster), not only the logged-in user; tracked roster is separate from `settings.steamId`/login.
 - Multiple moments per round must be reviewable; manual approval remains.

@@ -1,14 +1,22 @@
 mod actors;
+mod grenades;
+mod smoke;
+mod impacts;
 mod anim;
 mod models;
 mod demo;
+mod hudinfo;
+mod glow;
 mod render;
+mod sound;
+mod surfaces;
 mod viewer;
 mod world;
 
 use anyhow::{Context, Result};
 use demo::Demo;
 use eframe::egui::{self, Color32, RichText};
+use heatel::locate::{Os, libraries, steam_roots as heatel_steam_roots};
 use render::Renderer;
 use std::{
     path::{Path, PathBuf},
@@ -18,39 +26,65 @@ use std::{
 use viewer::Viewer;
 use world::World;
 
-fn locate(file: &Path) -> Option<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Some(dir) = std::env::var_os("CS2_GAME_DIR") {
-        candidates.push(PathBuf::from(dir))
-    }
-    candidates.extend(file.ancestors().map(Path::to_owned));
-    let mut steam = Vec::new();
-    if let Some(base) = std::env::var_os("ProgramFiles(x86)") {
-        steam.push(PathBuf::from(base).join("Steam"))
-    }
-    if let Some(base) = std::env::var_os("HOME") {
-        steam.push(PathBuf::from(base).join(".steam/steam"))
-    }
-    for base in steam.clone() {
-        if let Ok(vdf) = std::fs::read_to_string(base.join("steamapps/libraryfolders.vdf")) {
-            for line in vdf.lines() {
-                let mut parts = line.split('"');
-                if parts.nth(1) == Some("path")
-                    && let Some(s) = parts.nth(1)
-                {
-                    steam.push(PathBuf::from(s.replace("\\\\", "\\")))
-                }
+fn find_cs2_dirs(roots: &[PathBuf]) -> Vec<PathBuf> {
+    let mut seen = Vec::new();
+    let mut found = Vec::new();
+    for root in roots {
+        for library in libraries(root) {
+            let key = std::fs::canonicalize(&library).unwrap_or_else(|_| library.clone());
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            let dir = library.join("steamapps/common/Counter-Strike Global Offensive/game/csgo");
+            if dir.join(world::MAP).is_file()
+                && dir.join("pak01_dir.vpk").is_file()
+                && !found.contains(&dir)
+            {
+                found.push(dir)
             }
         }
     }
-    for drive in 'C'..='Z' {
-        steam.push(PathBuf::from(format!("{drive}:/SteamLibrary")))
+    found
+}
+
+fn steam_library_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(dir) = std::env::var_os("DEMOLAB_STEAM_DIR").filter(|v| !v.is_empty()) {
+        roots.push(PathBuf::from(dir))
     }
-    candidates.extend(
-        steam
-            .iter()
-            .map(|base| base.join("steamapps/common/Counter-Strike Global Offensive/game/csgo")),
-    );
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    let mut registered = Vec::new();
+    if cfg!(windows) {
+        for name in ["ProgramFiles(x86)", "ProgramFiles"] {
+            if let Some(base) = std::env::var_os(name) {
+                registered.push(PathBuf::from(base).join("Steam"))
+            }
+        }
+    }
+    roots.extend(heatel_steam_roots(
+        Os::current(),
+        home.as_deref(),
+        &registered,
+    ));
+    if cfg!(windows) {
+        for drive in 'C'..='Z' {
+            roots.push(PathBuf::from(format!("{drive}:/SteamLibrary")))
+        }
+    }
+    roots
+}
+
+fn locate(file: &Path) -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(dir) = std::env::var_os("CS2_GAME_DIR").filter(|v| !v.is_empty()) {
+        candidates.push(PathBuf::from(dir))
+    }
+    candidates.extend(file.ancestors().map(Path::to_owned));
+    candidates.extend(find_cs2_dirs(&steam_library_roots()));
     candidates
         .into_iter()
         .find(|d| d.join(world::MAP).is_file() && d.join("pak01_dir.vpk").is_file())
@@ -66,8 +100,8 @@ struct App {
     view: Option<Viewer>,
     benchmark: bool,
     started: Instant,
-    /// Tick and player (SteamID64) to open the first demo at, from --tick / --player.
-    start: Option<(Option<f32>, Option<u64>)>,
+    /// Tick and player (SteamID64 or name) to open the first demo at, from --tick / --player.
+    start: Option<(Option<f32>, Option<String>)>,
 }
 impl App {
     fn open(&mut self, path: PathBuf, ctx: &egui::Context) {
@@ -76,6 +110,7 @@ impl App {
         }
         self.file = Some(path.clone());
         self.error = None;
+        sound::stop();
         self.view = None;
         self.started = Instant::now();
         let Some(dir) = self.dir.clone().or_else(|| locate(&path)) else {
@@ -84,16 +119,24 @@ impl App {
         };
         self.dir = Some(dir.clone());
         let need_map = self.renderer.is_none();
+        let benchmark = self.benchmark;
         let (tx, rx) = mpsc::channel();
         self.job = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let load = || -> Load {
                 let (d, w) = rayon::join(
-                    || Demo::load(&path),
+                    || {
+                        hudinfo::load(path.clone());
+                        Demo::load(&path)
+                    },
                     || {
                         if need_map {
-                            World::load(&dir)
+                            {
+                                sound::init(dir.clone(), benchmark);
+                                viewer::init_hud(dir.clone());
+                                World::load(&dir)
+                            }
                                 .context("Reading the local Dust II map")
                                 .map(Some)
                         } else {
@@ -128,8 +171,11 @@ impl eframe::App for App {
                         )?)
                     }
                     let mut view = Viewer::new(demo, self.benchmark);
+                    if let Some(renderer) = &self.renderer {
+                        view.prepare_scene(renderer);
+                    }
                     if let Some((tick, player)) = self.start.take() {
-                        view.start_at(tick, player)
+                        view.start_at(tick, player.as_deref())
                     }
                     Ok(view)
                 }) {
@@ -203,7 +249,9 @@ fn main() -> eframe::Result {
     let mut file = None;
     let mut dir = None;
     let mut benchmark = false;
-    let (mut tick, mut player) = (None, None);
+    // --window-pos X,Y (or DUST_REPLAY_POS) places the window, e.g. on a second monitor.
+    let mut pos = std::env::var("DUST_REPLAY_POS").ok();
+    let (mut tick, mut player, mut size) = (None, None, None);
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         if a == "--csgo" {
@@ -211,22 +259,40 @@ fn main() -> eframe::Result {
         } else if a == "--tick" {
             tick = args.next().and_then(|v| v.to_str()?.parse::<f32>().ok())
         } else if a == "--player" {
-            player = args.next().and_then(|v| v.to_str()?.parse::<u64>().ok())
+            player = args.next().and_then(|v| v.into_string().ok())
+        } else if a == "--window-pos" {
+            pos = args.next().and_then(|v| v.into_string().ok())
+        } else if a == "--size" {
+            // --size WxH: inner window size in points.
+            size = args.next().and_then(|v| {
+                let (w, h) = v.to_str()?.split_once(['x', 'X'])?;
+                Some([w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?])
+            })
         } else if a == "--benchmark" {
             benchmark = true
         } else {
             file = Some(PathBuf::from(a))
         }
     }
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_drag_and_drop(true)
+        .with_inner_size(size.unwrap_or([1440., 900.]))
+        .with_min_inner_size([940., 580.])
+        .with_active(
+            !benchmark
+                && std::env::var_os("DUST_AUTOPLAY").is_none()
+                && std::env::var_os("DUST_SHOTS").is_none(),
+        );
+    if let Some((x, y)) = pos.as_deref().and_then(|p| p.split_once(','))
+        && let (Ok(x), Ok(y)) = (x.trim().parse::<f32>(), y.trim().parse::<f32>())
+    {
+        viewport = viewport.with_position([x, y]);
+    }
     let opts = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         depth_buffer: 24,
         vsync: !benchmark,
-        viewport: egui::ViewportBuilder::default()
-            .with_drag_and_drop(true)
-            .with_inner_size([1440., 900.])
-            .with_min_inner_size([940., 580.])
-            .with_active(!benchmark),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
@@ -259,4 +325,68 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct TempDir(PathBuf);
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let nonce = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let path = std::env::temp_dir().join(format!(
+                "dust-replay-{name}-{}-{nonce}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn fake_cs2(csgo: &Path) {
+        fs::create_dir_all(csgo.join("maps")).unwrap();
+        fs::write(csgo.join(world::MAP), b"").unwrap();
+        fs::write(csgo.join("pak01_dir.vpk"), b"").unwrap();
+    }
+
+    #[test]
+    fn linux_snap_steam_is_discovered() {
+        let home = TempDir::new("snap-home");
+        let steam = home.0.join("snap/steam/common/.local/share/Steam");
+        let csgo = steam.join("steamapps/common/Counter-Strike Global Offensive/game/csgo");
+        fake_cs2(&csgo);
+        let roots = heatel_steam_roots(Os::Linux, Some(&home.0), &[]);
+        assert!(roots.contains(&steam));
+        assert_eq!(find_cs2_dirs(&roots), vec![csgo]);
+    }
+
+    #[test]
+    fn linux_libraryfolders_are_followed() {
+        let tmp = TempDir::new("library");
+        let steam = tmp.0.join("Steam");
+        let library = tmp.0.join("Second Library");
+        let csgo = library.join("steamapps/common/Counter-Strike Global Offensive/game/csgo");
+        fake_cs2(&csgo);
+        fs::create_dir_all(steam.join("steamapps")).unwrap();
+        let path = library.to_string_lossy().replace('\\', "\\\\");
+        fs::write(
+            steam.join("steamapps/libraryfolders.vdf"),
+            format!(
+                "\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{path}\"\n\t}}\n}}\n"
+            ),
+        )
+        .unwrap();
+        assert_eq!(find_cs2_dirs(&[steam]), vec![csgo]);
+    }
 }
