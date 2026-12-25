@@ -51,6 +51,16 @@ const { matchSummary, gameMode, PROFILE_VERSION } = require('./lib/profile');
 const { unpackTrack } = require('./lib/track');
 const { INTEGRITY_VERSION, scoreIntegrity } = require('./lib/integrity');
 const { AIM_VERSION, summarizeAim, aimTotals } = require('./lib/aim');
+const {
+  BASELINE_VERSION,
+  REVIEW_FLAGS_VERSION,
+  buildBaseline,
+  baselineSummary,
+  comparePlayerToBaseline,
+  playerAimSamples,
+  deriveReviewEvents,
+  mergeReviewFlags
+} = require('./lib/communityBaseline');
 const { ROUNDS_VERSION } = require('./lib/rounds');
 const { MOVES_VERSION, reactionsOf } = require('./lib/killMoves');
 const { SNAPSHOT_VERSION } = require('./lib/highlightSnapshots');
@@ -725,7 +735,7 @@ function killFactsOf(id, core) {
   const hit = killFacts.get(id);
   if (hit?.key === key && hit.core === core) return hit;
   const moves = store.readExtra(movesF, MOVES_VERSION);
-  const aim = store.readExtra(aimF, AIM_VERSION);
+  const aim = aimFactsOf(id);
   let reactions = null;
   try {
     reactions = aim ? reactionsOf(aim, core) : null;
@@ -1297,6 +1307,61 @@ function notifyMatch(r) {
   n.show();
 }
 
+// Local-corpus baseline (lib/communityBaseline.js): pooled geometry-backed aim facts from every
+// parsed local demo, cached in derived.json with a signature of the demo/aim-fact set. Local-only:
+// no network or uploads. Review flags are derived from it at read time and merged into the same
+// candidate pool as normal highlights.
+const baselineCache = { key: null, baseline: null };
+const aimFactsCache = new Map();
+function aimFactsOf(id) {
+  const file = store.aimFile(id);
+  let stamp = 0;
+  try {
+    const st = fs.statSync(file);
+    stamp = `${st.mtimeMs}:${st.size}`;
+  } catch {}
+  const hit = aimFactsCache.get(id);
+  if (hit && hit.stamp === stamp) return hit.aim;
+  const aim = stamp ? store.readExtra(file, AIM_VERSION) : null;
+  aimFactsCache.set(id, { stamp, aim });
+  return aim;
+}
+function coreNameOf(steamid) {
+  for (const d of scanDemos()) {
+    const core = store.readCore(d.id);
+    const p = core?.players?.find(x => x.steamid === steamid);
+    if (p?.name) return p.name;
+  }
+  return null;
+}
+function baselineSync() {
+  const seen = new Set();
+  const demos = [];
+  const stamps = [];
+  for (const d of scanDemos()) {
+    if (seen.has(d.id)) continue;
+    seen.add(d.id);
+    const core = store.readCore(d.id);
+    if (!core) continue;
+    const aim = aimFactsOf(d.id);
+    const aimStamp = aim ? aimFactsCache.get(d.id)?.stamp || 'a' : '-';
+    demos.push({ id: d.id, core, aim });
+    stamps.push(`${d.id}:${aimStamp}:${core.version || 0}`);
+  }
+  stamps.sort();
+  const hash = require('crypto').createHash('sha1').update(stamps.join('|')).digest('hex').slice(0, 16);
+  const version = `${BASELINE_VERSION}.${AIM_VERSION}.${hash}`;
+  if (baselineCache.key === version) return baselineCache.baseline;
+  let baseline = store.derived('community-baseline', version);
+  if (!baseline) {
+    baseline = buildBaseline({ demos });
+    store.setDerived('community-baseline', version, baseline);
+  }
+  baselineCache.key = version;
+  baselineCache.baseline = baseline;
+  return baseline;
+}
+
 // One raw candidate pool per demo, built from the cached raw facts and kept in memory. Ranking is
 // applied per selected player/stack at read time, so weight/threshold edits never reparse a demo.
 const candidatePools = new Map();
@@ -1306,10 +1371,12 @@ function candidatePoolSync(id, core) {
   const snapshots = store.readExtra(store.snapshotsFile(id), SNAPSHOT_VERSION);
   if (!events || !snapshots) return null;
   const facts = killFactsOf(id, core);
-  const key = `${CANDIDATES_VERSION}|${core.version || 0}|${facts.key}|${snapshots.version}`;
+  const aim = aimFactsOf(id);
+  const baseline = aim ? baselineSync() : null;
+  const key = `${CANDIDATES_VERSION}|${REVIEW_FLAGS_VERSION}|${BASELINE_VERSION}|${baselineCache.key || '-'}|${core.version || 0}|${facts.key}|${snapshots.version}|${aim ? 'a' : '-'}`;
   const hit = candidatePools.get(id);
   if (hit?.key === key) return hit.pool;
-  const pool = buildDemoCandidatePool({
+  let pool = buildDemoCandidatePool({
     demoId: id,
     core,
     events,
@@ -1317,6 +1384,10 @@ function candidatePoolSync(id, core) {
     moves: facts.moves,
     reactions: facts.reactions
   });
+  if (aim && baseline) {
+    const flags = deriveReviewEvents({ baseline, demoId: id, core, aim });
+    if (flags.length) pool = mergeReviewFlags(pool, flags, { core, demoId: id, tickrate: core.tickrate || 64 });
+  }
   candidatePools.set(id, { key, pool });
   return pool;
 }
@@ -2247,6 +2318,101 @@ function registerIpc() {
     if (action === 'cancel' && aimBatch) aimBatch.cancelled = true;
     if (action === 'resume' && aimBatch) aimBatch.cancelled = false;
     return aimBatchStatus();
+  });
+
+  // Local-corpus baseline and player comparison cards (Matches stats view + Compare page). Reads
+  // cached aim facts only; never parses demos or triggers the expensive tick pass.
+  handle('baseline:get', () => {
+    const baseline = baselineSync();
+    return { summary: baselineSummary(baseline) };
+  });
+  handle('baseline:compare', (steamid, opts = {}) => {
+    const baseline = baselineSync();
+    const wanted = String(steamid || '');
+    const demoFilter = opts && typeof opts.demoId === 'string' ? opts.demoId : null;
+    const demoIds = opts && Array.isArray(opts.demoIds) ? new Set(opts.demoIds.map(String)) : null;
+    const samples = [];
+    const seen = new Set();
+    let playerDemos = 0;
+    let aimMissing = 0;
+    for (const d of scanDemos()) {
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
+      if (demoFilter && d.id !== demoFilter) continue;
+      if (demoIds && !demoIds.has(d.id)) continue;
+      const core = store.readCore(d.id);
+      if (!core) continue;
+      const inDemo =
+        core.players?.some(p => p.steamid === wanted) ||
+        core.rounds?.some(r => r.roster && Object.prototype.hasOwnProperty.call(r.roster, wanted));
+      if (!inDemo) continue;
+      playerDemos++;
+      const aim = aimFactsOf(d.id);
+      if (!aim) {
+        aimMissing++;
+        continue;
+      }
+      const sample = playerAimSamples(aim, core, wanted);
+      sample.demoId = d.id;
+      sample.date = d.date;
+      sample.customName = d.customName;
+      sample.map = core.map;
+      samples.push(sample);
+    }
+    const name =
+      samples[0]?.name ||
+      coreNameOf(wanted) ||
+      wanted;
+    const comparison = comparePlayerToBaseline({ baseline, samples, steamid: wanted, name });
+    return {
+      steamid: wanted,
+      name,
+      playerDemos,
+      aimMissing,
+      baseline: baselineSummary(baseline),
+      comparison
+    };
+  });
+  handle('baseline:match', async file => {
+    const { core } = await demoData(file);
+    const id = store.idOf(file);
+    const baseline = baselineSync();
+    const aim = aimFactsOf(id);
+    if (!aim) {
+      return {
+        available: false,
+        reason: 'no_aim',
+        visibility: null,
+        baseline: baselineSummary(baseline),
+        players: []
+      };
+    }
+    if (aim.los !== true) {
+      return {
+        available: false,
+        reason: 'radar_fallback',
+        visibility: 'radar',
+        baseline: baselineSummary(baseline),
+        players: []
+      };
+    }
+    const players = (core.players || []).map(p => {
+      const sample = playerAimSamples(aim, core, p.steamid);
+      sample.demoId = id;
+      sample.map = core.map;
+      return {
+        steamid: p.steamid,
+        name: p.name,
+        comparison: comparePlayerToBaseline({ baseline, samples: [sample], steamid: p.steamid, name: p.name })
+      };
+    });
+    return {
+      available: true,
+      reason: null,
+      visibility: 'geometry',
+      baseline: baselineSummary(baseline),
+      players
+    };
   });
 
   // Death review of every parsed demo a player played (me unless a SteamID is given), newest first, for the

@@ -17,7 +17,7 @@
 //         (units), ticks until this player first damaged them with a gun (-1 = not within 2 s), who
 //         damaged the other first with a gun (0 nobody/tie, 1 this player, 2 the enemy), who killed
 //         the other within 5 s (0, 1, 2)]
-const AIM_VERSION = 2;
+const AIM_VERSION = 3;
 const SPOT_GAP_SEC = 0.5; // an enemy "comes into view" after being out of view for at least half a second
 const FRESH_SEC = 0.5; // a first bullet comes after at least half a second without shooting
 const SPRAY_SEC = 0.1875; // 12 ticks at 64 tick: shots this close together belong to one spray
@@ -28,9 +28,25 @@ const TTD_MAX_SEC = 1.5;
 const HURT_ORDER_SEC = 2;
 const KILL_ORDER_SEC = 5;
 const NOT_GUNS = /grenade|flashbang|molotov|incgrenade|inferno|decoy|knife|bayonet|c4|taser|world/;
+// Snap / aim-lock kinematics (read-time baseline features come from these raw per-engagement facts).
+const SETTLE_DEG_S = 40; // angular speed below which the view counts as settled after a shot
+const STEADY_DEG_S = 40; // angular speed below which an interval counts as steady/holding
+const REVERSAL_MIN_DEG = 0.25; // ignore micro jitter below this yaw step when counting direction changes
+const SETTLE_MAX_SEC = 0.5; // bounded post-shot settle window
 
 const wrap = d => ((d + 540) % 360) - 180;
 const deg = r => (r * 180) / Math.PI;
+const RAD = Math.PI / 180;
+const viewDir = (pitch, yaw) => [
+  Math.cos(pitch * RAD) * Math.cos(yaw * RAD),
+  Math.cos(pitch * RAD) * Math.sin(yaw * RAD),
+  -Math.sin(pitch * RAD)
+];
+const angleBetweenViews = (aPitch, aYaw, bPitch, bYaw) => {
+  const a = viewDir(aPitch, aYaw),
+    b = viewDir(bPitch, bYaw);
+  return (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI;
+};
 const r1 = v => Math.round(v * 10) / 10;
 const isGunWeapon = w => !!w && !NOT_GUNS.test(w);
 const freshTicks = tr => Math.max(1, Math.round(FRESH_SEC * tr));
@@ -45,6 +61,7 @@ class AimCollector {
     this.N = N;
     this.lastSeen = new Float64Array(N * N).fill(-1e9);
     this.spotGap = Math.max(1, Math.round(SPOT_GAP_SEC * (ctx.tr || 64)));
+    this.mouseRatio = ctx.mouseRatio || null;
     this.eng = ctx.ids.map(() => []);
   }
 
@@ -112,6 +129,95 @@ class AimCollector {
       }
     }
     this.eng[p].push([start, q, r1(ev.err), Math.round(ev.dist)]);
+  }
+
+  // Angular kinematics around one geometry-backed appearance and its first fresh aimed shot.
+  // P stores usercmd view angles per tick; a missing/invalid view inside the window
+  // invalidates kinematics rather than inventing numbers.
+  kinematics(p, entry, shot) {
+    if (!shot) return null;
+    const [t, enemy] = entry;
+    const s = shot[0];
+    if (!(s >= t) || !Number.isFinite(t) || !Number.isFinite(s)) return null;
+    const a = this.P[p],
+      tr = this.tr || 64;
+    const valid = tick => {
+      if (tick < 0) return false;
+      if (!Number.isFinite(a.pitch?.[tick]) || !Number.isFinite(a.yaw?.[tick])) return false;
+      return !(a.flags?.[tick] & this.F.NOCMD);
+    };
+    const reactionMs = Math.round(((s - t) * 1000) / tr);
+    const shotAim = (() => {
+      const e = this.aimAt(p, enemy, s, 'head');
+      return Number.isFinite(e.err) ? r1(e.err) : null;
+    })();
+    const base = {
+      shotTick: s,
+      reactionMs,
+      valid: false,
+      flickDeg: null,
+      pathDeg: null,
+      peakVelDegS: null,
+      peakAccelDegS2: null,
+      settleTicks: null,
+      settleMs: null,
+      postShotDriftDeg: null,
+      steadyFraction: null,
+      reversals: null,
+      mouseDeg: null,
+      turnToMouseRatio: null,
+      shotHeadErrDeg: shotAim,
+      aimErrDeltaDeg: shotAim != null && Number.isFinite(entry[2]) ? r1(entry[2] - shotAim) : null
+    };
+    if (!valid(t) || !valid(s)) return base;
+    for (let k = t; k <= s; k++) if (!valid(k)) return base;
+    base.valid = true;
+    base.flickDeg = r1(angleBetweenViews(a.pitch[t], a.yaw[t], a.pitch[s], a.yaw[s]));
+    const steps = [];
+    let path = 0,
+      mouse = 0;
+    for (let k = t + 1; k <= s; k++) {
+      const degStep = angleBetweenViews(a.pitch[k - 1], a.yaw[k - 1], a.pitch[k], a.yaw[k]);
+      steps.push({ deg: degStep, yaw: wrap(a.yaw[k] - a.yaw[k - 1]) });
+      path += degStep;
+      const rawMouse = Number.isFinite(a.mouse?.[k]) ? a.mouse[k] : 0;
+      mouse += rawMouse;
+    }
+    base.pathDeg = r1(path);
+    const velocities = steps.map(x => (x.deg * tr));
+    base.peakVelDegS = velocities.length ? r1(Math.max(...velocities)) : 0;
+    if (velocities.length >= 2) {
+      let accel = 0;
+      for (let i = 1; i < velocities.length; i++) accel = Math.max(accel, Math.abs(velocities[i] - velocities[i - 1]) * tr);
+      base.peakAccelDegS2 = r1(accel);
+    }
+    const lows = velocities.filter(v => v <= STEADY_DEG_S).length;
+    base.steadyFraction = velocities.length ? r1(lows / velocities.length) : null;
+    let reversals = 0,
+      sign = 0;
+    for (const x of steps) {
+      if (Math.abs(x.yaw) < REVERSAL_MIN_DEG) continue;
+      const sgn = x.yaw > 0 ? 1 : -1;
+      if (sign && sgn !== sign) reversals++;
+      sign = sgn;
+    }
+    base.reversals = reversals;
+    const ratio = Array.isArray(this.mouseRatio) ? this.mouseRatio[p] || 1 : 1;
+    base.mouseDeg = r1(mouse * 0.022 * ratio);
+    base.turnToMouseRatio = base.mouseDeg >= 0.5 ? r1(base.pathDeg / base.mouseDeg) : null;
+    // Time to settle after the shot: first interval at/below the settled speed threshold.
+    const maxSettle = Math.max(1, Math.round(SETTLE_MAX_SEC * tr));
+    let drift = 0;
+    for (let k = s + 1; k <= Math.min(this.P[p].x?.length ? this.P[p].x.length - 1 : s, s + maxSettle); k++) {
+      if (!valid(k) || !valid(k - 1)) break;
+      const degStep = angleBetweenViews(a.pitch[k - 1], a.yaw[k - 1], a.pitch[k], a.yaw[k]);
+      if (k - s <= 8) drift += degStep;
+      if (base.settleTicks == null && degStep * tr <= SETTLE_DEG_S) base.settleTicks = k - s;
+    }
+    // base.settleTicks null means not settled within the bounded window
+    if (base.settleTicks != null) base.settleMs = Math.round((base.settleTicks * 1000) / tr);
+    base.postShotDriftDeg = r1(drift);
+    return base;
   }
 
   // events: the parser's weapon_fire, player_hurt and player_death events (live ticks only).
@@ -221,7 +327,16 @@ class AimCollector {
               : 0;
         return [t, ids[q], err, dist, mine == null ? -1 : mine - t, first, outcome];
       });
-      players[id] = { shots, eng };
+      const freshGap = freshTicks(tr),
+        reactionWin = reactionWindowTicks(tr);
+      const kin = this.eng[p].map((entry, index) => {
+        const enemyId = ids[entry[1]];
+        const firstShot = shots.find(
+          s => s[0] >= entry[0] && s[0] <= entry[0] + reactionWin && s[3] & 8 && s[4] >= freshGap && s[6] === enemyId
+        );
+        return this.kinematics(p, entry, firstShot);
+      });
+      players[id] = { shots, eng, kin };
     });
     return { version: AIM_VERSION, tickrate: tr, weapons, players };
   }
@@ -277,6 +392,7 @@ const CLASS = w =>
           : /^(m249|negev)$/.test(w)
             ? 'heavy'
             : 'pistol';
+const weaponClass = w => (w ? CLASS(w) : null);
 const AUTOMATIC = new Set(['rifle', 'smg', 'heavy']);
 const STOP_CLASSES = new Set(['rifle', 'sniper', 'pistol']); // run-and-gun weapons don't need a stop
 const FAST_REACTION = 150; // ms: a fresh shot this soon after an enemy appeared is quicker than human visual reaction
@@ -517,5 +633,11 @@ module.exports = {
   isGunWeapon,
   freshTicks,
   sprayTicks,
-  reactionWindowTicks
+  reactionWindowTicks,
+  weaponClass,
+  SETTLE_DEG_S,
+  STEADY_DEG_S,
+  REVERSAL_MIN_DEG,
+  SETTLE_MAX_SEC,
+  angleBetweenViews
 };

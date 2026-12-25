@@ -144,6 +144,12 @@ async function finalizeJob({ job, partFiles, settings = {}, emit = () => {}, ffm
     } catch {}
   }
   if (typeof h.confidence === 'string' && h.confidence) reviewMeta.confidence = h.confidence;
+  if (h.flagged === true) reviewMeta.flagged = true;
+  if (Array.isArray(h.reviewFlags) && h.reviewFlags.length) {
+    try {
+      reviewMeta.reviewFlags = JSON.parse(JSON.stringify(h.reviewFlags));
+    } catch {}
+  }
   if (killTimeline.length) reviewMeta.killTimeline = killTimeline;
 
   return {

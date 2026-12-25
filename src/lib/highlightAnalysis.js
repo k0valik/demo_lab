@@ -54,7 +54,12 @@ const INFO_TAGS = {
   fast_2k: 'Fast 2K',
   fast_3k: 'Fast 3K',
   fast_4k: 'Fast 4K',
-  fast_5k: 'Fast 5K'
+  fast_5k: 'Fast 5K',
+  review_flag: 'Review flag',
+  review_fast_reaction: 'Fast reaction flag',
+  review_snap: 'Snap aim flag',
+  review_aim_lock: 'Aim-lock flag',
+  review_mouse_mismatch: 'Mouse mismatch flag'
 };
 const MULTIKILL = /^(2k|3k|4k|5k|ace)$/;
 
@@ -230,6 +235,8 @@ function toHighlightView(candidate, { tickrate = 64, clipTiming = null } = {}) {
     return kill;
   });
   const tags = highlightTags(candidate);
+  const reviewFlags = Array.isArray(candidate.reviewFlags) ? candidate.reviewFlags : [];
+  const flagged = reviewFlags.length > 0 || !!candidate.flagged;
   const score = Number.isFinite(candidate.score)
     ? candidate.score
     : Number.isFinite(candidate.scoreBreakdown?.total)
@@ -240,6 +247,8 @@ function toHighlightView(candidate, { tickrate = 64, clipTiming = null } = {}) {
     id: candidate.id,
     candidateId: candidate.id,
     demoId: candidate.demo?.id || null,
+    playerSteamid: candidate.player?.steamid || null,
+    playerName: candidate.player?.name || null,
     tickrate,
     round: candidate.round?.num ?? candidate.round,
     side: candidate.round?.side || null,
@@ -251,7 +260,10 @@ function toHighlightView(candidate, { tickrate = 64, clipTiming = null } = {}) {
     reasons,
     evidence: candidate.evidence || null,
     confidence: candidate.confidence || null,
-    weapons: [...new Set(kills.map(k => k.weapon).filter(Boolean))],
+    flagged,
+    reviewFlags,
+    reviewFlag: reviewFlags[0] || null,
+    weapons: [...new Set([...kills.map(k => k.weapon), ...reviewFlags.map(f => f.weapon)].filter(Boolean))],
     kills,
     actionWindow: {
       startTick: Number.isFinite(action.startTick) ? action.startTick : null,

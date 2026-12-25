@@ -1,4 +1,4 @@
-/* global api, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview, HighlightRating, PlayerRank, hlQueueMatchHighlights */
+/* global api, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview, HighlightRating, PlayerRank, hlQueueMatchHighlights, CommunityBaselineUI */
 'use strict';
 
 // ---------- Helpers ----------
@@ -2164,6 +2164,7 @@ function scoreboardView() {
         )
       : null,
     ...tables,
+    ...(typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.matchSection() : []),
     warnKey({ rating: lens === 'performance', aim: anyWarn, behaviour: lens === 'behaviour' || flagged })
   ];
 }
@@ -8936,6 +8937,7 @@ const hlScoreTitle = hl =>
 function highlightCard(hl) {
   const sel = state.selected.has(hl.id);
   const done = clipsOf(hl);
+  const flagged = typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagClass(hl) : '';
   const clipped = done.length
     ? h(
         'span',
@@ -8950,7 +8952,7 @@ function highlightCard(hl) {
   return h(
     'div',
     {
-      class: `hl ${sel ? 'selected' : ''} ${done.length ? 'is-clipped' : ''}`,
+      class: `hl ${sel ? 'selected' : ''} ${done.length ? 'is-clipped' : ''} ${flagged}`,
       onclick: () => {
         sel ? state.selected.delete(hl.id) : state.selected.add(hl.id);
         renderDetail();
@@ -8973,6 +8975,7 @@ function highlightCard(hl) {
         ...hl.tags
           .filter(t => t.type !== 'special' || !hl.kills.some(k => k.flags.includes(t.label)))
           .map(t => h('span', { class: `tag ${t.type}`, title: tagTitle(t, hl.kills.length) }, tagLabel(t, hl.kills.length))),
+        typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagBadge(hl) : null,
         clipped
       ), // a special already on its kill line is not repeated
       // Each kill as CS2's kill feed draws it (highlights.js killFeedParts): marks around the gun, then the victim.
@@ -8991,7 +8994,8 @@ function highlightCard(hl) {
           );
         })
       ),
-      hl.reasons?.length ? h('div', { class: 'hl-reasons', title: hl.reasons.join(' · ') }, hl.reasons.slice(0, 3).join(' · ')) : null
+      hl.reasons?.length ? h('div', { class: 'hl-reasons', title: hl.reasons.join(' · ') }, hl.reasons.slice(0, 3).join(' · ')) : null,
+      typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagEvidence(hl) : null
     ),
     h(
       'div',
@@ -8999,7 +9003,8 @@ function highlightCard(hl) {
       h('div', { class: 'stars', title: hlScoreTitle(hl) }, stars(hl.score)),
       h('div', {}, `${Math.round(hl.duration)}s long`),
       hl.segments.length > 1 ? h('div', {}, `${hl.segments.length} cuts`) : null,
-      h('div', {}, `starts ${fmtDur(hl.time)}`)
+      h('div', {}, `starts ${fmtDur(hl.time)}`),
+      typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagReplayButton(hl) : null
     )
   );
 }
