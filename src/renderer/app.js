@@ -9821,6 +9821,9 @@ function renderClips() {
     starGroup,
     h('span', { class: 'spacer' }),
     state.clips.length ? galleryHeadButton() : null,
+    state.clips.length && typeof EditorHandoffUI !== 'undefined' && EditorHandoffUI.hasExportableClips(state.clips)
+      ? EditorHandoffUI.button()
+      : null,
     state.clips.length
       ? h(
           'button',
