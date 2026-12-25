@@ -253,7 +253,14 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
       });
     }
     const snapshots = shapeFixtureSnapshots(records);
-    assert.ok(snapshots.length >= 1, `${file} exposes snapshot examples`);
+    const economySurface = records.some(record => {
+      const msg = record.msg;
+      if (record.dir === 'c2s') {
+        return ['economy.getState', 'manual.get', 'session.list', 'session.replay'].includes(msg.method);
+      }
+      return msg.event === 'economy.snapshot';
+    });
+    if (economySurface) assert.ok(snapshots.length >= 1, `${file} exposes snapshot examples`);
     for (const raw of snapshots) {
       const shaped = EconomyShape.shapeSnapshot(raw, { now: 1766657705000 });
       assert.ok(shaped, 'snapshot shapes');
@@ -274,11 +281,18 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
 
 test('fake Gegenschlag engine responses match the checked-in protocol fixture schema', async () => {
   const currentRecords = loadFixture('slice2.jsonl');
-  const historicalRecords = protocolFiles()
-    .filter(file => file !== 'slice2.jsonl')
-    .flatMap(loadFixture);
   const { byMethod, events } = findFixturePairs(currentRecords);
-  const historical = findFixturePairs(historicalRecords);
+  // Pair historical fixtures per file: message ids restart at 1 in each slice and must not
+  // collide across files (e.g. slice3 capture ids overwriting slice1 economy ids).
+  const historical = { byMethod: new Map(), events: [] };
+  for (const file of protocolFiles().filter(name => name !== 'slice2.jsonl')) {
+    const pairs = findFixturePairs(loadFixture(file));
+    for (const [method, list] of pairs.byMethod) {
+      if (!historical.byMethod.has(method)) historical.byMethod.set(method, []);
+      historical.byMethod.get(method).push(...list);
+    }
+    historical.events.push(...pairs.events);
+  }
   const first = method => byMethod.get(method)[0];
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gg-contract-'));
   const client = new GegenschlagEngineClient(process.execPath, {
