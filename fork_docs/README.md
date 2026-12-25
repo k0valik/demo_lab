@@ -10,6 +10,7 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`ui_improvements_check.md`](ui_improvements_check.md) — screenshot-based UI/UX review backlog for Overview, Matches, Highlights, Maps and Downloads.
 - [`highlight-pipeline.md`](highlight-pipeline.md) — raw facts → derived signals → moment/sequence candidates → clip segments, team-wide roster generation, scoring/feedback design.
 - [`aim-metrics.md`](aim-metrics.md) — aim/TTD/reaction/crosshair metric definitions, audited fixes (kill-tick on-target, FOV freshness, target-specific reactions, gun-only strict TTD, real velocity, radar fallback suppression, cache invalidation), validation on 7 local demos and signals ready for future cross-demo comparison.
+- [`ggsc-transplant-plan.md`](ggsc-transplant-plan.md) — clean-room inventory/triage of old `k0valik/GGSC_MVP` (economy/GSI/vision primitives), grounded validation on 12 local demos, sidecar-vs-Node architecture options, realistic post-match/live/vision product shapes, phased roadmap and open questions (proposed, no implementation).
 - [`community-baseline.md`](community-baseline.md) — local-corpus baseline (pooled local demos, geometry-only), robust percentiles/MAD, snap/aim-lock kinematics (AIM v3), player comparison cards, multi-signal review flags integrated into highlights/queue/recording/export, 7-vs-12-demo validation and future pro-aggregator/visibility seams.
 - [`highlight-recommendation-design.md`](highlight-recommendation-design.md) — agreed design for moments, event-indexed state, evidence/confidence, ranking, soft coverage and the 25-moment evaluation set.
 - [`clip-camera-presets.md`](clip-camera-presets.md) — per-clip camera/death-cam/slow-motion presets: Slice 4A/4B/4C implementation notes, Slice 4D Windows/HLAE validation checklist and the HLAE/mirv-script constraints learned during POV targeting (`post-zoom` deferred).
@@ -64,6 +65,8 @@ This folder records the fork plan, decisions and working notes. It is intentiona
 - [`adr/0017-static-first-validation.md`](adr/0017-static-first-validation.md) — accepted: static-first development/reference-driven validation; real-life Steam/app validation delayed
 - [`adr/0018-windows-build-release-oidc.md`](adr/0018-windows-build-release-oidc.md) — accepted direction: Windows build CI on tags, GitHub OIDC verified build/attestation, tagged releases on `k0valik/demo_lab`
 - [`adr/0019-localization-and-system-language.md`](adr/0019-localization-and-system-language.md) — implemented: EN/HU dual language with i18next and one editable bilingual catalog, Settings + top-bar switch, system-language start (Hungarian OS → Hungarian)
+- [`adr/0020-recording-engine-handoff.md`](adr/0020-recording-engine-handoff.md) — accepted: recording delegated to FragLight sidecar
+- [`adr/0021-economy-intelligence-plan.md`](adr/0021-economy-intelligence-plan.md) — **proposed (pending user decision)**: clean-room post-match economy ledger/intelligence in DemoLab via pure Node modules first; optional live/vision later; no implementation yet
 
 ## Status snapshot (2026-12-22)
 
