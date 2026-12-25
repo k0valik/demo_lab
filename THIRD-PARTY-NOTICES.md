@@ -127,3 +127,14 @@ are included in the repository and, where applicable, in the built installer (`r
 Electron and Chromium notices are included by electron-builder as `LICENSE.electron.txt` and
 `LICENSES.chromium.html` beside the application executable. Production npm dependencies under
 `node_modules/` retain their own license files in the packaged application.
+
+## Maintainer-only map export helper (`scripts/map-export/`, not bundled)
+
+- **Component:** DemoLab original Rust helper source (`scripts/map-export/`), build-time crates
+  pinned in `scripts/map-export/Cargo.toml` + `Cargo.lock`; not compiled into or shipped with the
+  DemoLab installer/runtime.
+- **Dependencies:** `heatel` 0.2.0 (https://github.com/alexstanovoy/heatel, MIT) and `serde_json`
+  1.0.157 (https://github.com/serde-rs/json, MIT / Apache-2.0). Crates are fetched from crates.io
+  at maintainer build time only and are not vendored in this repository.
+- **Local assets:** The helper reads the maintainer's local CS2 map VPK read-only; no Valve map
+  assets, exported `.glb` or `map.bin` files are redistributed in this repository.

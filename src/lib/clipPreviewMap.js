@@ -10,19 +10,22 @@
 //   uint8[4 * vertexCount]   linear RGB vertex colors + 0 (S3D2 only; S3D1 is colorless)
 //   uint32[indexCount]       triangle indices (3 per triangle)
 //
-// The loader validates/limits the file defensively, samples a bounded deterministic triangle
-// subset for the SVG blockout renderer and returns blockout geometry compatible with
-// `clipPreviewRender`'s `options.mapProvider` / `resolveMapBlockout` seam. Missing/corrupt/empty
-// files never throw out of the provider: callers get a structured result and fall back to the
-// synthetic blockout.
+// The loader validates/limits the file defensively, samples a bounded deterministic subset of the
+// largest-area triangles for the SVG blockout renderer (a real CS2 map has millions of tiny
+// triangles; uniform stride sampling leaves the view nearly empty) and returns blockout geometry
+// compatible with `clipPreviewRender`'s `options.mapProvider` / `resolveMapBlockout` seam.
+// Missing/corrupt/empty files never throw out of the provider: callers get a structured result and
+// fall back to the synthetic blockout.
 const fs = require('fs');
 const path = require('path');
 
 const S3D2_MAGIC = 'S3D2';
 const S3D1_MAGIC = 'S3D1';
-const DEFAULT_MAX_FILE_BYTES = 256 * 1024 * 1024;
-const DEFAULT_MAX_VERTICES = 4000000;
-const DEFAULT_MAX_INDICES = 12000000;
+// Sized for real CS2 maps (e.g. exported de_dust2 S3D2: ~4.4M vertices, ~13.6M indices,
+// ~136 MiB) with headroom while keeping a defensive ceiling against corrupt/oversized files.
+const DEFAULT_MAX_FILE_BYTES = 512 * 1024 * 1024;
+const DEFAULT_MAX_VERTICES = 8000000;
+const DEFAULT_MAX_INDICES = 30000000;
 const DEFAULT_MAX_SAMPLE_TRIANGLES = 1200;
 const MAX_SAMPLE_TRIANGLES_LIMIT = 4000;
 const MAP_NAME_MAX_LENGTH = 64;
@@ -176,6 +179,69 @@ function faceNormal(p0, p1, p2) {
   return normalizeVector(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
 }
 
+// Deterministic bounded sample of the largest triangles by 3D area (squared, to avoid sqrt).
+// Real CS2 maps contain millions of tiny triangles; choosing the largest surfaces keeps walls,
+// floors and silhouettes readable in the 1200-triangle blockout budget. Ties prefer the earlier
+// triangle index; the returned triangle indices are sorted ascending for deterministic output.
+function selectSampleTriangleIndices(positions, indices, totalTriangles, sampleCount) {
+  if (sampleCount >= totalTriangles) return null; // caller uses every triangle in order
+  const areaSq = triIndex => {
+    const o = triIndex * 3;
+    const a = indices[o] * 3;
+    const b = indices[o + 1] * 3;
+    const c = indices[o + 2] * 3;
+    const ax = positions[a];
+    const ay = positions[a + 1];
+    const az = positions[a + 2];
+    const ux = positions[b] - ax;
+    const uy = positions[b + 1] - ay;
+    const uz = positions[b + 2] - az;
+    const vx = positions[c] - ax;
+    const vy = positions[c + 1] - ay;
+    const vz = positions[c + 2] - az;
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    return cx * cx + cy * cy + cz * cz;
+  };
+  // Min-heap whose root is the worst kept candidate (smallest area, then largest triangle index).
+  const heapArea = new Float64Array(sampleCount);
+  const heapTri = new Uint32Array(sampleCount);
+  const worse = (areaA, triA, areaB, triB) => areaA < areaB || (areaA === areaB && triA > triB);
+  const siftDown = start => {
+    let i = start;
+    for (;;) {
+      const left = i * 2 + 1;
+      const right = left + 1;
+      let worst = i;
+      if (left < sampleCount && worse(heapArea[left], heapTri[left], heapArea[worst], heapTri[worst])) worst = left;
+      if (right < sampleCount && worse(heapArea[right], heapTri[right], heapArea[worst], heapTri[worst])) worst = right;
+      if (worst === i) break;
+      const area = heapArea[i];
+      heapArea[i] = heapArea[worst];
+      heapArea[worst] = area;
+      const tri = heapTri[i];
+      heapTri[i] = heapTri[worst];
+      heapTri[worst] = tri;
+      i = worst;
+    }
+  };
+  for (let t = 0; t < sampleCount; t++) {
+    heapArea[t] = areaSq(t);
+    heapTri[t] = t;
+  }
+  for (let i = (sampleCount >> 1) - 1; i >= 0; i--) siftDown(i);
+  for (let t = sampleCount; t < totalTriangles; t++) {
+    const area = areaSq(t);
+    if (area > heapArea[0] || (area === heapArea[0] && t < heapTri[0])) {
+      heapArea[0] = area;
+      heapTri[0] = t;
+      siftDown(0);
+    }
+  }
+  return Array.from(heapTri).sort((a, b) => a - b);
+}
+
 function parseCompactMap(input, options = {}) {
   const maxFileBytes = Number(options.maxFileBytes) > 0 ? Number(options.maxFileBytes) : DEFAULT_MAX_FILE_BYTES;
   const maxVertices = Number(options.maxVertices) > 0 ? Number(options.maxVertices) : DEFAULT_MAX_VERTICES;
@@ -260,9 +326,10 @@ function parseCompactMap(input, options = {}) {
 
   const totalTriangles = indexCount / 3;
   const sampleCount = Math.min(totalTriangles, maxTriangles);
+  const selected = selectSampleTriangleIndices(positions, indices, totalTriangles, sampleCount);
   const triangles = new Array(sampleCount);
   for (let s = 0; s < sampleCount; s++) {
-    const triIndex = sampleCount === totalTriangles ? s : Math.floor((s * totalTriangles) / sampleCount);
+    const triIndex = selected ? selected[s] : s;
     const base = triIndex * 3;
     const ia = indices[base];
     const ib = indices[base + 1];
@@ -309,6 +376,7 @@ function parseCompactMap(input, options = {}) {
     triangles: totalTriangles,
     renderedTriangles: sampleCount,
     sampled: totalTriangles > sampleCount,
+    sampleStrategy: selected ? 'largest-area' : 'all',
     hasColors,
     bytes: buffer.length,
     bounds,
@@ -449,6 +517,7 @@ module.exports = {
   resolveMapPath,
   resolveMapFile,
   parseCompactMap,
+  selectSampleTriangleIndices,
   loadLocalMapBlockout,
   createLocalMapProvider,
   linearToSrgbByte,

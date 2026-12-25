@@ -525,12 +525,18 @@ const ClipPreviewRender = (() => {
     const warnCount = Array.isArray(plan.warnings) ? plan.warnings.length : 0;
     const barH = 34 * scale;
     const hudBadge = `${hasMesh ? 'LOCAL MESH · ' : ''}APPROX BLOCKOUT${warnCount ? ` · ${warnCount}⚠` : ''}`;
+    // Grow the badge for the longer local-mesh label so it never clips at the SVG right edge;
+    // the synthetic badge keeps the original 132x19 box (byte-identical fallback frames).
+    const badgeBoxW = Math.max(132, Math.ceil(hudBadge.length * 5.6 + 20)) * scale;
+    const badgeW = (badgeBoxW / scale - 10) * scale;
+    const badgeX = width - badgeBoxW;
+    const badgeTextX = badgeX + badgeW / 2;
     parts.push(
       `<g class="hud"><rect x="0" y="0" width="${width}" height="${round(barH)}" fill="#050b12" fill-opacity="0.68"/>` +
         `<text x="${round(12 * scale)}" y="${round(15 * scale)}" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(11 * scale)}" font-weight="700" fill="#e6eef8">${esc(plan.map || 'unknown')} · ${esc(camMode)}${esc(requested)} · ${esc(phase)}</text>` +
         `<text x="${round(12 * scale)}" y="${round(28 * scale)}" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(9.5 * scale)}" fill="#9db4cd">${esc(presetName)} · ${timeSec.toFixed(2)}s / ${durationSec.toFixed(2)}s · frame ${(frame?.index ?? 0) + 1}/${frame?.frameCount ?? plan.frameCount ?? 0}</text>` +
-        `<rect x="${round(width - 132 * scale)}" y="${round(7 * scale)}" width="${round(122 * scale)}" height="${round(19 * scale)}" rx="${round(5 * scale)}" fill="${warnCount ? '#7a3a1c' : '#1a3248'}" fill-opacity="0.9"/>` +
-        `<text x="${round(width - 71 * scale)}" y="${round(20 * scale)}" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(9 * scale)}" font-weight="700" fill="${warnCount ? '#ffd3a8' : '#b9d7f2'}">${esc(hudBadge)}</text></g>`
+        `<rect x="${round(badgeX)}" y="${round(7 * scale)}" width="${round(badgeW)}" height="${round(19 * scale)}" rx="${round(5 * scale)}" fill="${warnCount ? '#7a3a1c' : '#1a3248'}" fill-opacity="0.9"/>` +
+        `<text x="${round(badgeTextX)}" y="${round(20 * scale)}" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="${round(9 * scale)}" font-weight="700" fill="${warnCount ? '#ffd3a8' : '#b9d7f2'}">${esc(hudBadge)}</text></g>`
     );
     parts.push('</svg>');
     return parts.join('');
