@@ -52,7 +52,7 @@ The README claims (README.md): "GSI Ground Truth", OCR/CV killfeed/scoreboard, b
 
 ### 2.2 Local demo validation corpus and artifacts
 
-Analyzed **12 local demos** in gitignored `demos/` (4 NAVI–FURIA, 3 Vitality–MOUZ, 3 MOUZ–Spirit, 2 G2–NiP; maps dust2×3, ancient×2, inferno×2, cache×2, nuke/anubis/mirage×1). Local read-only analysis scripts and cached facts live in gitignored `eval/ggsc/` (copied to `/home/k0valik/projects/demo_lab/eval/ggsc/`; **never committed**): `extract-facts.js`, `validate-money-model.js`, `analyze-buys.js`, `eval-forecast2.js`, plus local cache/summaries. No real player data/SteamIDs are in this document.
+Analyzed **12 local demos** in gitignored `demos/` (4 NAVI–FURIA, 3 Vitality–MOUZ, 3 MOUZ–Spirit, 2 G2–NiP; maps dust2×3, ancient×2, inferno×2, cache×2, nuke/anubis/mirage×1). Local read-only analysis scripts and cached facts live in gitignored `eval/ggsc/` (copied to `/home/k0valik/projects/demo_lab/eval/ggsc/`; not committed by default, though reproducible summaries/logs may be committed when useful): `extract-facts.js`, `validate-money-model.js`, `analyze-buys.js`, `eval-forecast2.js`, plus local cache/summaries. No real player data/SteamIDs are in this document.
 
 Corpus shape: **249 rounds, 498 team-rounds, 1,647 kills, 35 unique players**, 10 players in every round, no missing player-round tick rows; outcomes `t_killed` 88, `ct_killed` 74, `bomb_exploded` 43, `bomb_defused` 29, `time_ran_out` 15; 134 planted, 29 defused, 52 exploded bomb events (some post-round); 3 team kills, 0 suicides, 11 world/`planted_c4` deaths.
 
