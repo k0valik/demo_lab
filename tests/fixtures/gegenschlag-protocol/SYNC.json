@@ -1,6 +1,6 @@
 {
   "note": "Mirrored from Gegenschlag by scripts/sync-gegenschlag-protocol.js; do not edit by hand.",
-  "engineCommit": "ab82ff3406288f62bc6243b65d3cbd740efa6d7d",
+  "engineCommit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
   "files": [
     "README.md",
     "SYNC.json",
@@ -10,6 +10,26 @@
     "gsi/live_player.json",
     "gsi/multi_round_session.jsonl",
     "gsi/partial_provider_only.json",
+    "gsi/recorded-ggsc-testtool/README.md",
+    "gsi/recorded-ggsc-testtool/curated-01-bomb-planted-added-round.json",
+    "gsi/recorded-ggsc-testtool/curated-02-bomb-planted-and-win-team.json",
+    "gsi/recorded-ggsc-testtool/curated-03-freezetime-warmup-previous.json",
+    "gsi/recorded-ggsc-testtool/curated-04-round-over-player-switch.json",
+    "gsi/recorded-ggsc-testtool/curated-05-round-over-no-player.json",
+    "gsi/recorded-ggsc-testtool/curated-06-live-no-player.json",
+    "gsi/recorded-ggsc-testtool/manifest.json",
+    "gsi/recorded-ggsc-testtool/rec-01-round-over-spectating-other.json",
+    "gsi/recorded-ggsc-testtool/rec-02-freezetime-local-added-weapon.json",
+    "gsi/recorded-ggsc-testtool/rec-03-live-unchanged-weapons-delta.json",
+    "gsi/recorded-ggsc-testtool/rec-04-live-observer-slot-change.json",
+    "gsi/recorded-ggsc-testtool/rec-05-live-menu-activity-dead-zeroed.json",
+    "gsi/recorded-ggsc-testtool/rec-06-menu-partial-sections-removed.json",
+    "gsi/recorded-ggsc-testtool/rec-07-warmup-local-full-weapons.json",
+    "gsi/recorded-ggsc-testtool/rec-08-warmup-health-armor-change.json",
+    "gsi/recorded-ggsc-testtool/rec-09-warmup-utility-used-weapons-shrink.json",
+    "gsi/recorded-ggsc-testtool/rec-10-warmup-taser-added.json",
+    "gsi/recorded-ggsc-testtool/rec-11-warmup-death-zero-weapons.json",
+    "gsi/recorded-ggsc-testtool/rec-12-menu-partial-map-removed-previous-state.json",
     "gsi/round_over_ct_defuse.json",
     "gsi/round_over_t_explode.json",
     "gsi/spectating_teammate.json",
@@ -20,6 +40,7 @@
     "rules.md",
     "slice1.jsonl",
     "slice2.jsonl",
-    "slice3.jsonl"
+    "slice3.jsonl",
+    "slice4.jsonl"
   ]
 }

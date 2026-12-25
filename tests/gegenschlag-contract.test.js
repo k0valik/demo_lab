@@ -253,6 +253,19 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
       });
     }
     const snapshots = shapeFixtureSnapshots(records);
+    const enemyEconomySamples = [];
+    walk(records, (node, at) => {
+      if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+      if (node.enemyEconomy && typeof node.enemyEconomy === 'object') enemyEconomySamples.push({ sample: node.enemyEconomy, at });
+      for (const key of ['teamPreBuyMoney', 'teamPostBuyMoney', 'teamSpent', 'teamEquipValue', 'teamBuyTag', 'postBuyMoney', 'equipValue', 'preBuyMoney', 'spent']) {
+        const field = node[key];
+        if (!field || typeof field !== 'object' || Array.isArray(field)) continue;
+        if (!Object.prototype.hasOwnProperty.call(field, 'point')) continue;
+        assert.ok(SOURCES.has(field.source), `${file} ${at}.${key} source=${field.source}`);
+        assert.ok(CONFIDENCES.has(field.confidence), `${file} ${at}.${key} confidence=${field.confidence}`);
+        if (field.assumptions !== undefined) assert.ok(Array.isArray(field.assumptions));
+      }
+    });
     const economySurface = records.some(record => {
       const msg = record.msg;
       if (record.dir === 'c2s') {
@@ -260,7 +273,21 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
       }
       return msg.event === 'economy.snapshot';
     });
-    if (economySurface) assert.ok(snapshots.length >= 1, `${file} exposes snapshot examples`);
+    if (economySurface) {
+      assert.ok(
+        snapshots.length >= 1 || enemyEconomySamples.length >= 1,
+        `${file} exposes snapshot or enemyEconomy examples`
+      );
+    }
+    for (const { sample } of enemyEconomySamples) {
+      assert.ok(Number.isInteger(sample.round) && sample.round >= 0, `${file} enemyEconomy round`);
+      assert.ok(typeof sample.enemySide === 'string' && sample.enemySide.length > 0, `${file} enemyEconomy enemySide`);
+      const money = sample.teamPreBuyMoney || sample.teamPostBuyMoney;
+      assert.ok(money && Number.isFinite(money.point), `${file} enemyEconomy money estimate`);
+      if (sample.unknowns !== undefined) assert.ok(Array.isArray(sample.unknowns), `${file} enemyEconomy unknowns`);
+      if (sample.assumptions !== undefined) assert.ok(Array.isArray(sample.assumptions), `${file} enemyEconomy assumptions`);
+      assert.ok(typeof sample.method === 'string' && sample.method.length > 0, `${file} enemyEconomy method`);
+    }
     for (const raw of snapshots) {
       const shaped = EconomyShape.shapeSnapshot(raw, { now: 1766657705000 });
       assert.ok(shaped, 'snapshot shapes');
