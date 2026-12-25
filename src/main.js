@@ -823,9 +823,11 @@ function summaryOf(id, steamid) {
 }
 
 // Where I played each round (Maps page) and my aim counts (overview): also computed once per demo and
-// kept in derived.json, but only once the extra facts they come from exist.
+// kept in derived.json, but only once the extra facts they come from exist. The aim summary version
+// includes AIM_VERSION so a changed aim definition never reuses a stale derived aggregate.
 const POS_VERSION = 1,
-  AIM_SUM_VERSION = 2;
+  AIM_SUM_VERSION = 3,
+  aimDerivedVersion = `${AIM_SUM_VERSION}.${AIM_VERSION}`;
 function positionsOf(id, steamid) {
   const key = `pos|${id}|${steamid}`;
   const cached = store.derived(key, POS_VERSION);
@@ -840,12 +842,12 @@ function positionsOf(id, steamid) {
 }
 function aimSummaryOf(id, steamid) {
   const key = `aim|${id}|${steamid}`;
-  const cached = store.derived(key, AIM_SUM_VERSION);
+  const cached = store.derived(key, aimDerivedVersion);
   if (cached !== undefined) return cached;
   const facts = store.readExtra(store.aimFile(id), AIM_VERSION);
   if (!facts) return undefined;
   const value = aimTotals(facts, steamid);
-  store.setDerived(key, AIM_SUM_VERSION, value);
+  store.setDerived(key, aimDerivedVersion, value);
   return value;
 }
 
@@ -854,16 +856,17 @@ function aimSummaryOf(id, steamid) {
 // as the aim facts add who saw whom.
 function deathsOf(id, steamid) {
   const key = `dth|${id}|${steamid}`;
-  const hasAim = fs.existsSync(store.aimFile(id));
-  const cached = store.derived(key, DEATHS_VERSION);
-  if (cached !== undefined && (cached === null || cached.measured || !hasAim)) return cached;
+  const aim = store.readExtra(store.aimFile(id), AIM_VERSION);
+  const hasAim = !!aim;
+  const version = `${DEATHS_VERSION}.${AIM_VERSION}`;
+  const cached = store.derived(key, version);
+  if (cached !== undefined && (cached === null || !!cached.measured === hasAim)) return cached;
   const facts = store.readExtra(store.roundsFile(id), ROUNDS_VERSION);
   const core = facts && store.readCore(id),
     events = core && store.readEvents(id);
   if (!events) return undefined;
-  const aim = hasAim ? store.readExtra(store.aimFile(id), AIM_VERSION) : null;
   const value = reviewDeaths(core, events, facts, aim, steamid);
-  store.setDerived(key, DEATHS_VERSION, value);
+  store.setDerived(key, version, value);
   return value;
 }
 // Everyone's numbers in one demo, for the Compare page's "your lobbies" benchmark (percentiles over every

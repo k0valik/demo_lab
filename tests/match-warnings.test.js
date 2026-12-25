@@ -100,9 +100,9 @@ function aimFacts(delay) {
   for (let i = 0; i < 20; i++) {
     const t = 1000 + i * 1000;
     eng.push([t, C, 3, 800, -1, 0, 0]);
-    shots.push([t + delay, 0, 0, 8, 255, 0]);
+    shots.push([t + delay, 0, 0, 8, 255, 0, C]);
   }
-  return { version: 1, tickrate: 64, weapons: ['ak47'], players: { [A]: { shots, eng }, [B]: { shots: [], eng: [] } } };
+  return { version: 2, los: true, tickrate: 64, weapons: ['ak47'], players: { [A]: { shots, eng }, [B]: { shots: [], eng: [] } } };
 }
 const facts = () => {
   const p = () => ({
