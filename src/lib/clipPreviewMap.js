@@ -21,11 +21,13 @@ const path = require('path');
 
 const S3D2_MAGIC = 'S3D2';
 const S3D1_MAGIC = 'S3D1';
-// Sized for real CS2 maps (e.g. exported de_dust2 S3D2: ~4.4M vertices, ~13.6M indices,
-// ~136 MiB) with headroom while keeping a defensive ceiling against corrupt/oversized files.
-const DEFAULT_MAX_FILE_BYTES = 512 * 1024 * 1024;
-const DEFAULT_MAX_VERTICES = 8000000;
-const DEFAULT_MAX_INDICES = 30000000;
+// Sized for real CS2 maps with headroom while keeping a defensive ceiling against
+// corrupt/oversized files. Validated local exports: de_dust2 ~4.4M vertices / 13.6M indices /
+// 136 MiB; de_inferno ~8.4M vertices / 25.3M indices / 257 MiB; de_ancient ~6.7M / 24.1M /
+// 219 MiB; de_cache ~3.6M / 9.1M / 103 MiB; de_nuke ~4.2M / 10.7M / 120 MiB.
+const DEFAULT_MAX_FILE_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_MAX_VERTICES = 16000000;
+const DEFAULT_MAX_INDICES = 64000000;
 const DEFAULT_MAX_SAMPLE_TRIANGLES = 1200;
 const MAX_SAMPLE_TRIANGLES_LIMIT = 4000;
 const MAP_NAME_MAX_LENGTH = 64;

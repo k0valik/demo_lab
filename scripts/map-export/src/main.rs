@@ -199,8 +199,10 @@ struct MeshBuilder {
     normals: Vec<f32>,
     indices: Vec<u32>,
     models_loaded: usize,
-    skipped_models: usize,
-    skipped_reasons: Vec<String>,
+    missing_models: usize,
+    decode_errors: usize,
+    missing_examples: Vec<String>,
+    decode_example_errors: Vec<String>,
 }
 
 impl MeshBuilder {
@@ -210,8 +212,10 @@ impl MeshBuilder {
             normals: Vec::new(),
             indices: Vec::new(),
             models_loaded: 0,
-            skipped_models: 0,
-            skipped_reasons: Vec::new(),
+            missing_models: 0,
+            decode_errors: 0,
+            missing_examples: Vec::new(),
+            decode_example_errors: Vec::new(),
         }
     }
 
@@ -383,9 +387,36 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     })
 }
 
+/// Reads and decodes one model from a package; `Ok(None)` means the package does not contain it.
+fn decode_model(vpk: &Vpk, src: &DirSource, path: &str) -> Result<Option<Model>, String> {
+    match vpk.read_file(src, path) {
+        Ok(bytes) => {
+            let resource = Resource::parse(&bytes).map_err(|error| error.to_string())?;
+            Model::read(&resource)
+                .map(Some)
+                .map_err(|error| error.to_string())
+        }
+        Err(_) => Ok(None),
+    }
+}
+
 fn export(options: &Options) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let src = DirSource::new(&options.csgo_dir);
     let vpk = Vpk::open(&src, &format!("maps/{}.vpk", options.map))?;
+    // External models (props, railings, etc.) live in pak01_dir.vpk when the full CS2 install is
+    // present; try it as a read-only fallback when available.
+    let pak_present = options.csgo_dir.join("pak01_dir.vpk").is_file();
+    let pak = if pak_present {
+        match Vpk::open(&src, "pak01_dir.vpk") {
+            Ok(pak) => Some(pak),
+            Err(error) => {
+                eprintln!("warning: pak01_dir.vpk present but could not be opened: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let world = read_kv3(&vpk, &src, &format!("maps/{}/world.vwrld_c", options.map))?;
     let mut builder = MeshBuilder::new();
     let mut models: HashMap<String, Option<Model>> = HashMap::new();
@@ -402,16 +433,34 @@ fn export(options: &Options) -> Result<serde_json::Value, Box<dyn std::error::Er
         for placements in collect_placements(&node) {
             if !models.contains_key(&placements.model) {
                 let path = format!("{}_c", placements.model);
-                let decoded = match vpk.read_file(&src, &path) {
-                    Ok(bytes) => Resource::parse(&bytes)
-                        .ok()
-                        .and_then(|resource| Model::read(&resource).ok()),
-                    Err(_) => None,
-                };
+                let mut decoded = None;
+                let mut decode_error = None;
+                match decode_model(&vpk, &src, &path) {
+                    Ok(Some(model)) => decoded = Some(model),
+                    Ok(None) => {
+                        if let Some(pak) = pak.as_ref() {
+                            match decode_model(pak, &src, &path) {
+                                Ok(Some(model)) => decoded = Some(model),
+                                Ok(None) => {}
+                                Err(error) => decode_error = Some(error),
+                            }
+                        }
+                    }
+                    Err(error) => decode_error = Some(error),
+                }
                 if decoded.is_none() {
-                    builder.skipped_models += 1;
-                    if builder.skipped_reasons.len() < 20 {
-                        builder.skipped_reasons.push(placements.model.clone());
+                    if let Some(error) = decode_error {
+                        builder.decode_errors += 1;
+                        if builder.decode_example_errors.len() < 20 {
+                            builder
+                                .decode_example_errors
+                                .push(format!("{}: {error}", placements.model));
+                        }
+                    } else {
+                        builder.missing_models += 1;
+                        if builder.missing_examples.len() < 20 {
+                            builder.missing_examples.push(placements.model.clone());
+                        }
                     }
                 } else {
                     builder.models_loaded += 1;
@@ -451,21 +500,31 @@ fn export(options: &Options) -> Result<serde_json::Value, Box<dyn std::error::Er
             max[axis] = max[axis].max(point[axis]);
         }
     }
-    let warnings = if builder.skipped_models > 0 {
-        json!([format!(
+    let mut warnings: Vec<String> = Vec::new();
+    if builder.missing_models > 0 {
+        warnings.push(format!(
+            "{} world model(s) not found in the map VPK{} (external models may need pak01_dir.vpk / a complete CS2 install); e.g. {:?}",
+            builder.missing_models,
+            if pak.is_some() { " or pak01_dir.vpk" } else { "" },
+            builder.missing_examples
+        ));
+    }
+    if builder.decode_errors > 0 {
+        warnings.push(format!(
             "{} world model(s) could not be decoded, e.g. {:?}",
-            builder.skipped_models, builder.skipped_reasons
-        )])
-    } else {
-        json!([])
-    };
+            builder.decode_errors, builder.decode_example_errors
+        ));
+    }
     Ok(json!({
         "ok": true,
         "map": options.map,
         "csgoDir": options.csgo_dir.display().to_string(),
         "out": options.out.display().to_string(),
+        "pak01DirFound": pak.is_some(),
         "models": builder.models_loaded,
-        "skippedModels": builder.skipped_models,
+        "missingModels": builder.missing_models,
+        "decodeErrors": builder.decode_errors,
+        "skippedModels": builder.missing_models + builder.decode_errors,
         "vertices": vertex_count,
         "triangles": index_count / 3,
         "indices": index_count,
