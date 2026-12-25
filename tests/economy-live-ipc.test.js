@@ -56,6 +56,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
     'economyLiveStatus',
     'economyLiveStart',
     'economyLiveConfigureGsi',
+    'economyLiveUninstallGsi',
     'economyLiveGetState',
     'economyLiveManualGet',
     'economyLiveManualSet',
@@ -71,6 +72,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   }
   assert.match(preloadSource, /economyLiveStatus: \(\) => call\('economyLive:status'\)/);
   assert.match(preloadSource, /economyLiveStart: \(\) => call\('economyLive:start'\)/);
+  assert.match(preloadSource, /economyLiveUninstallGsi: \(\) => call\('economyLive:uninstallGsi'\)/);
   assert.match(preloadSource, /economyLiveSessionReplay: options => call\('economyLive:sessionReplay', options \|\| \{\}\)/);
   assert.match(preloadSource, /onEconomyLiveUpdate: on\('economyLive:update'\)/);
   assert.match(preloadSource, /onEconomyLivePopoutState: on\('economyLive:popoutState'\)/);
@@ -78,6 +80,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   await api.economyLiveStatus();
   await api.economyLiveStart();
   assert.deepEqual(await api.economyLiveConfigureGsi({ port: 3792, observerMode: true }), { port: 3792, changed: true });
+  await api.economyLiveUninstallGsi();
   await api.economyLiveGetState({ sessionId: 's1' });
   await api.economyLiveManualGet({});
   await api.economyLiveManualSet({ overrides: { enemy: { money: 3000 } } });
@@ -92,6 +95,7 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
       'economyLive:status',
       'economyLive:start',
       'economyLive:configureGsi',
+      'economyLive:uninstallGsi',
       'economyLive:getState',
       'economyLive:manualGet',
       'economyLive:manualSet',
@@ -102,9 +106,9 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
       'economyLive:popoutState'
     ]
   );
-  assert.deepEqual(calls[3][1], { sessionId: 's1' });
-  assert.deepEqual(calls[5][1], { overrides: { enemy: { money: 3000 } } });
-  assert.deepEqual(calls[8][1], { sessionId: 'sess-1' });
+  assert.deepEqual(calls[4][1], { sessionId: 's1' });
+  assert.deepEqual(calls[6][1], { overrides: { enemy: { money: 3000 } } });
+  assert.deepEqual(calls[9][1], { sessionId: 'sess-1' });
 
   const seen = [];
   const off = api.onEconomyLiveUpdate(payload => seen.push(payload));
@@ -138,6 +142,10 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
     configureGsi: async input => {
       calls.push(['configureGsi', input]);
       return { port: input.port || 3791, changed: true, requiresCs2Restart: true };
+    },
+    uninstallGsi: async () => {
+      calls.push(['uninstallGsi']);
+      return { cfgInstalled: false, cfgMatchesCurrent: false, requiresCs2Restart: true, removed: true };
     },
     getState: async input => {
       calls.push(['getState', input]);
@@ -190,7 +198,8 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
     'economyLive:sessionList',
     'economyLive:sessionReplay',
     'economyLive:start',
-    'economyLive:status'
+    'economyLive:status',
+    'economyLive:uninstallGsi'
   ]);
   assert.deepEqual(await channels.get('economyLive:status')(), { phase: 'running' });
   assert.deepEqual(await channels.get('economyLive:start')(), { phase: 'running' });
@@ -210,6 +219,12 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
   await assert.rejects(() => channels.get('economyLive:configureGsi')({ port: 'bad' }), /port must be an integer/);
   await assert.rejects(async () => channels.get('economyLive:configureGsi')({ port: 0 }), /port must be an integer/);
   assert.equal(settingsPatches.length, 1, 'invalid config does not persist settings');
+  assert.deepEqual(await channels.get('economyLive:uninstallGsi')(), {
+    cfgInstalled: false,
+    cfgMatchesCurrent: false,
+    requiresCs2Restart: true,
+    removed: true
+  });
 
   await channels.get('economyLive:getState')({ sessionId: 'sess-1', file: '/etc/passwd' });
   assert.deepEqual(calls.find(c => c[0] === 'getState')[1], { sessionId: 'sess-1' });

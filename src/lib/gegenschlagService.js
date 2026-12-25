@@ -927,6 +927,23 @@ class GegenschlagService {
     return sanitized;
   }
 
+  async uninstallGsi() {
+    const client = await this._ensureRunning();
+    let result;
+    try {
+      result = await client.gsiUninstall({});
+    } catch (error) {
+      const warning = this._pushWarning({ code: error?.code || null, message: error?.message || String(error) });
+      this._emitUpdate('warning', warning);
+      throw error;
+    }
+    const sanitized = sanitizeValue(result && typeof result === 'object' ? result : {});
+    this.gsi = sanitized;
+    this._collectWarnings(this.gsi.warnings);
+    this._emitUpdate('gsi');
+    return sanitized;
+  }
+
   async getState(raw) {
     const options = normalizeSessionOptions(raw);
     const client = await this._ensureRunning();

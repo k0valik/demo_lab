@@ -341,6 +341,18 @@ test('configureGsi lets main resolve CS2/cfg paths and rejects invalid input; en
   });
   assert.ok(events.some(e => e.payload.type === 'gsi' && e.payload.status.gsi.port === 3792));
   await assert.rejects(() => svc.configureGsi({ port: 'bad' }), error => error.code === 'INVALID_REQUEST');
+  const uninstalled = await svc.uninstallGsi();
+  assert.equal(uninstalled.removed, true);
+  assert.equal(uninstalled.cfgInstalled, false);
+  assert.equal(uninstalled.cfgMatchesCurrent, false);
+  assert.equal(uninstalled.requiresCs2Restart, true);
+  assert.equal(svc.getStatus().gsi.cfgInstalled, false);
+  const allRequests = fs
+    .readFileSync(dump, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line));
+  assert.ok(allRequests.some(item => item.method === 'gsi.uninstall'));
 
   const failing = setupService({
     env: {

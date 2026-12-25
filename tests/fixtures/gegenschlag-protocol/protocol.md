@@ -1,0 +1,956 @@
+# Gegenschlag engine NDJSON protocol v0 (unstable)
+
+Status: **slice 2 contract, protocol `0`, intentionally malleable.** No
+backwards compatibility is promised; engine and DemoLab update together at
+relay checkpoints. Keep field additions additive where practical and record
+breaking changes in this file/commit messages. Slice 2 extends the slice-1
+contract additively: full per-round/player ledger history, deterministic
+replay frames/events, loadout actual-vs-affordability classification, real
+buy/force/drop suggestions, calibrated enemy priors, data-driven calibration
+overlay and parity fixtures. Slice-1 fixture [`slice1.jsonl`](../fixtures/protocol/slice1.jsonl)
+remains as the historical checkpoint; slice-2 transcript lives in
+[`slice2.jsonl`](../fixtures/protocol/slice2.jsonl).
+
+This document is the authoritative contract for `gegenschlag-engine`'s
+stdio protocol, the `EconomySnapshot` shape, manual override schema and the
+local session store layout. Fixture examples live in
+[`fixtures/protocol/slice1.jsonl`](../fixtures/protocol/slice1.jsonl).
+
+## 1. Transport
+
+- Newline-delimited UTF-8 JSON on stdin/stdout.
+- **stdout is protocol only.** Logs/diagnostics go to stderr.
+- stdin EOF or the `shutdown` method exits cleanly after flushing pending
+  output.
+- No network listening except the loopback-only GSI HTTP endpoint
+  (`127.0.0.1`); there is no control port.
+- Max inbound protocol line length: 2 MiB (larger lines produce an
+  `INVALID_REQUEST` error and are ignored safely).
+
+### Requests
+
+```json
+{"id": 1, "method": "hello", "params": {"client": "demolab", "clientVersion": "1.0.1"}}
+```
+
+- `id`: non-empty string or number chosen by the client; echoed verbatim.
+- `method`: string.
+- `params`: optional JSON object (defaults to `{}`); methods that take no
+  params accept omitted/`{}`.
+
+### Responses
+
+Success:
+
+```json
+{"id": 1, "ok": true, "result": { ... }}
+```
+
+Failure:
+
+```json
+{"id": 1, "ok": false, "error": {"code": "INVALID_REQUEST", "message": "port must be 1..65535", "details": {"field": "port"}}}
+```
+
+`details` is optional. Error codes used in v0:
+
+| Code | Meaning |
+| --- | --- |
+| `INVALID_REQUEST` | Malformed JSON line, missing/invalid params/fields |
+| `UNKNOWN_METHOD` | Method name not implemented |
+| `GSI_CFG_WRITE_FAILED` | Could not resolve/created/read/write the GSI cfg file |
+| `GSI_BIND_FAILED` | Loopback listener could not bind the requested address/port |
+| `SESSION_NOT_FOUND` | Requested `sessionId` does not exist |
+| `SESSION_ID_INVALID` | `sessionId` failed safe-ID validation |
+| `INTERNAL_ERROR` | Unexpected engine failure |
+| `NOT_SUPPORTED` | Method/feature intentionally unavailable in this slice |
+
+### Events
+
+Asynchronous push messages have no `id`:
+
+```json
+{"event": "economy.snapshot", "seq": 42, "params": { ... }}
+```
+
+- `seq` is a global monotonically increasing event counter (starts at 1).
+- `params` is the event payload.
+- Events emitted in slice 1: `gsi.status`, `economy.snapshot`, `warning`.
+- `economy.snapshot` and `gsi.status` are coalesced/throttled (snapshots at
+  most ~5 Hz / 200 ms window on payload activity; manual changes are applied
+  immediately to pull state and emitted on the same throttled stream). UI
+  should render the latest event and can also pull with `economy.getState`.
+- `warning` params: `{"code": "GSI_CFG_RESTART_NEEDED"|"GSI_AUTH_REJECTED"|"GSI_MALFORMED_PAYLOAD"|"GSI_BIND_FAILED"|"SESSION_STORE_DROPPED"|..., "message": "...", "details": {...}?}`. Nonfatal; never contains tokens/secrets.
+
+## 2. Handshake and methods
+
+### `hello`
+
+Params (all optional): `{"client": "demolab", "clientVersion": "1.0.1"}`.
+
+Result:
+
+```json
+{
+  "engine": "gegenschlag-engine",
+  "engineVersion": "0.1.0",
+  "protocol": 0,
+  "rulesetVersion": "cs2-2025.12",
+  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration"],
+  "modes": ["live"]
+}
+```
+
+### `engine.status`
+
+Params `{}`. Result:
+
+```json
+{
+  "engineVersion": "0.1.0",
+  "protocol": 0,
+  "rulesetVersion": "cs2-2025.12",
+  "dataDir": "/abs/path/to/data",
+  "calibration": {"version": "calibration-2025.12", "source": "builtin", "rulesetVersion": "cs2-2025.12", "priceTableVersion": "cs2-prices-2025.12"},
+  "retention": {"maxSessions": null},
+  "gsi": { "...": "GsiStatus, see below" },
+  "session": {"currentSessionId": "20261225T101500000Z-ab12cd", "sessionCount": 3},
+  "warnings": [{"code": "GSI_CFG_RESTART_NEEDED", "message": "Restart CS2 to load the GSI config"}]
+}
+```
+
+`retention.maxSessions` is `null` unless the optional
+`GEGENSCHLAG_MAX_SESSIONS=<n>` environment seam is set (oldest ended stored
+sessions are pruned when a new session is created; a warning
+`SESSION_RETENTION_PRUNED` is emitted). `calibration.source` reports `builtin`
+or the applied local calibration path.
+
+### `GsiStatus` (used by `gsi.status`, `gsi.configure`, `gsi.uninstall`, `engine.status.gsi` and the `gsi.status` event)
+
+```json
+{
+  "running": true,
+  "port": 3791,
+  "boundAddr": "127.0.0.1:3791",
+  "cfgPath": "/path/to/game/csgo/cfg/gamestate_integration_Gegenschlag.cfg",
+  "cfgInstalled": true,
+  "cfgMatchesCurrent": true,
+  "requiresCs2Restart": false,
+  "observerMode": false,
+  "localPlayerSteamId": "76561198000000001",
+  "lastPayloadAtMs": 1766657699500,
+  "payloadCount": 12,
+  "connected": true,
+  "sessionId": "20261225T101500000Z-ab12cd",
+  "warnings": []
+}
+```
+
+- `port`: configured/listening port (the actual bound port if running).
+- `boundAddr`: `127.0.0.1:<port>` or `null` when not running.
+- `cfgPath`: resolved/generated cfg file path, or `null` if no cfg directory
+  has been resolved yet.
+- `cfgInstalled`: our unique cfg file exists at `cfgPath`.
+- `cfgMatchesCurrent`: file exists and its exact bytes equal the current
+  rendered cfg (current port/token/sections).
+- `requiresCs2Restart`: true after this engine wrote/changed/removed the cfg
+  or changed listener port/token; CS2 only reads GSI cfg files on launch.
+  Persisted until a later configure writes an identical cfg and the flag was
+  not already set? It remains true for the current engine/config generation
+  once any cfg mutation occurred; a clean engine start with a matching cfg
+  reports false. Documented for UI guidance.
+- `observerMode`: persisted observer/heavy-section profile flag (additive
+  slice-1 alignment field).
+- `localPlayerSteamId`: local anchor from `provider.steamid` (or last known),
+  `null` before the first payload.
+- `lastPayloadAtMs`: epoch ms of last accepted payload, `null` before first.
+- `payloadCount`: accepted GSI payloads since engine start.
+- `connected`: listener running and last payload age <= 30,000 ms.
+- `sessionId`: current/latest session id or `null`.
+- `warnings`: list of warning objects relevant to GSI/config.
+
+### `gsi.status`
+
+Params `{}`. Result: `GsiStatus`.
+
+### `gsi.configure`
+
+Params (all optional):
+
+```json
+{
+  "cs2Dir": "/path/to/Counter-Strike Global Offensive",
+  "cfgDir": "/explicit/path/to/game/csgo/cfg",
+  "port": 3791,
+  "sections": ["provider", "map", "map_round_wins", "round", "player_id", "player_state", "player_match_stats", "player_weapons"],
+  "observerMode": false
+}
+```
+
+- `cfgDir`: explicit directory receiving `gamestate_integration_Gegenschlag.cfg`.
+- `cs2Dir`: CS2 install dir (`.../Counter-Strike Global Offensive`),
+  `.../game/csgo`, `.../csgo`, or a `cfg` directory; resolved to the cfg
+  directory. If neither `cfgDir` nor `cs2Dir` is passed, the previously
+  configured directory or Steam/CS2 auto-discovery is used.
+- `port`: `1..=65535`; `0` asks the OS for an ephemeral port (tests only;
+  the actual bound port is written into the cfg and reported). Default
+  persisted port is `3791`.
+- `sections`: subset of `provider`, `map`, `map_round_wins`, `round`,
+  `player_id`, `player_state`, `player_match_stats`, `player_weapons`,
+  `player_position`, `phase_countdowns`, `allplayers_id`,
+  `allplayers_state`, `allplayers_match_stats`, `allplayers_weapons`,
+  `allplayers_position`, `allgrenades`, `bomb`, `tournamentdraft`.
+  Default live-player sections: `provider`, `map`, `map_round_wins`, `round`,
+  `player_id`, `player_state`, `player_match_stats`, `player_weapons`.
+  Observer-only sections (`allplayers_*`, `allgrenades`, `bomb`,
+  `phase_countdowns`, `player_position`) are only written when explicitly
+  listed or `observerMode: true`.
+- `observerMode`: if true, adds the observer-only sections to the selected
+  sections (unless `sections` was explicitly supplied, in which case the
+  explicit list wins plus observer additions? v0: explicit `sections` wins
+  exactly; when `sections` is omitted and `observerMode` true, default live
+  sections + observer sections are written).
+- On success: generates a random auth token if none exists (persisted in
+  `<dataDir>/gsi.json`, never returned/logged), writes the unique cfg using
+  URI `http://127.0.0.1:<port>/`, timeout `5.0`, buffer `0.1`, throttle
+  `0.1`, heartbeat `15.0`, no BOM, and (re)binds the listener as needed.
+- Never writes/touches `gamestate_integration_demolab.cfg` or any other
+  service cfg. Only `gamestate_integration_Gegenschlag.cfg` is managed.
+- Result: `GsiStatus` plus `"changed": true|false` (whether cfg bytes or
+  listener binding changed).
+- Errors: `GSI_CFG_WRITE_FAILED`, `GSI_BIND_FAILED`, `INVALID_REQUEST`.
+
+### `gsi.uninstall`
+
+Params `{}`. Removes only `gamestate_integration_Gegenschlag.cfg` from the
+resolved cfg directory (never other cfg files). Result: `GsiStatus` plus
+`"removed": true|false`. Sets `requiresCs2Restart` if a file was removed.
+
+### `economy.getState`
+
+Params `{"sessionId": "..."}` (optional).
+
+- Without `sessionId`: current live `EconomySnapshot`, or `null` before the
+  first payload/session exists.
+- With `sessionId`: replay snapshot for that stored session (same shape as
+  `session.replay.snapshot`); `SESSION_NOT_FOUND` if missing.
+
+### `manual.get`
+
+Params `{"sessionId": "..."}` (optional, defaults to current session).
+Result:
+
+```json
+{"sessionId": "20261225T101500000Z-ab12cd", "overrides": {}, "updatedAtMs": null}
+```
+
+When there is no current session/override file: `{"sessionId": null,
+"overrides": {}, "updatedAtMs": null}`. Invalid/missing explicit `sessionId`
+returns `SESSION_NOT_FOUND`/`SESSION_ID_INVALID`.
+
+### `manual.set`
+
+Params:
+
+```json
+{"sessionId": "...", "overrides": { "...": "ManualOverrides schema, replace semantics" }}
+```
+
+- `sessionId` optional (defaults to current session; no current session ->
+  `INVALID_REQUEST`).
+- `overrides` must be a JSON object (replace semantics: the stored override
+  document becomes this object; use `{}` or `manual.clear` to clear).
+- Persists `overrides.json` atomically under the session directory, rebuilds
+  the effective `EconomySnapshot` (provenance/conflicts updated), emits
+  `economy.snapshot`, and returns the updated `EconomySnapshot` as
+  `result`.
+- Shape errors return `INVALID_REQUEST`.
+
+### `manual.clear`
+
+Params `{"sessionId": "..."}` (optional). Clears overrides (`{}`), persists,
+returns updated `EconomySnapshot`.
+
+### `session.list`
+
+Params `{}`. Result:
+
+```json
+{
+  "sessions": [
+    {
+      "sessionId": "20261225T101500000Z-ab12cd",
+      "mapName": "de_dust2",
+      "mode": "competitive",
+      "createdAtMs": 1766657000000,
+      "updatedAtMs": 1766657699500,
+      "lastPayloadAtMs": 1766657699500,
+      "payloadCount": 12,
+      "roundsSeen": 5,
+      "localSteamId": "76561198000000001",
+      "side": "CT",
+      "endedAtMs": null,
+      "rulesetVersion": "cs2-2025.12",
+      "engineVersion": "0.1.0"
+    }
+  ]
+}
+```
+
+Sessions are sorted newest-first (`createdAtMs` then `sessionId`). `side` is
+the local anchor side (`CT`/`T`/null). `endedAtMs` is set when a session is
+closed by a later session boundary/new session.
+
+### `session.replay`
+
+Params `{"sessionId": "..."}`. Loads `payloads.ndjson`, re-runs the same
+derivation/economy pipeline deterministically, and returns:
+
+```json
+{
+  "sessionId": "20261225T101500000Z-ab12cd",
+  "meta": { "...": "SessionSummary shape (same as session.list entry)" },
+  "payloadCount": 12,
+  "snapshot": { "...": "EconomySnapshot derived from stored payloads" },
+  "summary": {
+    "sessionId": "20261225T101500000Z-ab12cd",
+    "mapName": "de_dust2",
+    "mode": "competitive",
+    "payloadCount": 12,
+    "frames": 12,
+    "events": 34,
+    "localSide": "CT",
+    "rulesetVersion": "cs2-2025.12",
+    "calibrationVersion": "calibration-2025.12",
+    "rounds": {
+      "roundsObserved": 5,
+      "wins": 3,
+      "losses": 2,
+      "totalEstimatedIncome": {"value": 16000, "...": "TrackedValue"},
+      "totalObservedMoneyDelta": {"value": 15000, "...": "TrackedValue"}
+    }
+  },
+  "frames": [
+    {
+      "seq": 1,
+      "receivedAtMs": 1766657699500,
+      "map": "de_dust2",
+      "mode": "competitive",
+      "mapPhase": "live",
+      "round": 5,
+      "roundPhase": "live",
+      "winner": null,
+      "bomb": "none",
+      "scoreCt": 3,
+      "scoreT": 1,
+      "localSteamId": "76561198000000001",
+      "localSide": "CT",
+      "localAlive": true,
+      "localWatching": false,
+      "localMoney": 3500,
+      "localEquipmentValue": 5000,
+      "events": ["payload.received", "round.started"]
+    }
+  ],
+  "events": [
+    {"type": "session.created", "atMs": 1766657699500, "sessionId": "20261225T101500000Z-ab12cd"},
+    {"type": "payload.received", "seq": 1, "receivedAtMs": 1766657699500, "map": "de_dust2", "round": 5, "mapPhase": "live", "roundPhase": "live"},
+    {"type": "round.recorded", "payloadSeq": 2, "receivedAtMs": 1766657700000, "round": 5, "detail": "CT", "winner": "CT", "bomb": "defused"}
+  ],
+  "rounds": [ { "...": "same LedgerEntry array as snapshot.projection.ledger" } ]
+}
+```
+
+- `frames` has one deterministic frame per stored payload in `seq` order
+  (malformed/corrupt stored entries are skipped with a
+  `REPLAY_PAYLOAD_SKIPPED` warning, not fatal).
+- `events` is recomputable from the stored payloads and matches the live
+  `events.ndjson` derivation (session.created, payload.received, transition
+  events such as `round.started`/`half.start`/`round.over`/`bomb.planted`/
+  `round.recorded`/`spectating.started`, and `session.ended` when ended).
+  `events.ndjson` contains only payload-derived events; override state lives in
+  `overrides.json`.
+- Replay uses the same active rules/calibration model and stored
+  `overrides.json` as live snapshots (historical sessions are read-only for
+  mutations).
+
+Errors: `SESSION_NOT_FOUND`, `SESSION_ID_INVALID`.
+
+### `vision.status`
+
+Params `{}`. Result (stub; no capture/OCR/models):
+
+```json
+{"available": false, "provider": "stub", "capabilities": []}
+```
+
+Future `vision.observation` events are reserved but not emitted in slice 1.
+
+### `rules.get` (debug/info, optional)
+
+Params `{}`. Result: `{rulesetVersion, priceTableVersion, calibrationVersion,
+calibrationSource, sources, constants, prices, templates, calibration,
+parityFixture, ruleTable}`.
+
+- `constants`/`prices`/`templates` reflect the active model after any optional
+  `<dataDir>/calibration.json` rules/price overlay (defaults are the validated
+  `cs2-2025.12` tables).
+- `calibration` is the active calibration profile (enemy priors, drop
+  buffer/priority, optional price/rule overlay values).
+- `parityFixture` points at the committed anonymized parity fixture
+  `fixtures/parity/cs2-2025.12.json` (no raw demos/player data).
+- `ruleTable` is the serializable versioned `RuleTable` used by pure core
+  calculations.
+
+### `shutdown`
+
+Params `{}`. Result `{"shuttingDown": true}`; engine flushes stdout and exits
+0 after stopping the listener. stdin EOF does the same without a response.
+
+## 3. `EconomySnapshot`
+
+Every effective/derived/estimated value is wrapped in a **TrackedValue**:
+
+```json
+{"value": 3500, "source": "gsi", "confidence": "high", "assumptions": ["..."]}
+```
+
+- `value`: value or `null` when unknown.
+- `source`: `"gsi" | "manual" | "vision" | "inferred" | "rules" | "unknown"`.
+- `confidence`: `"high" | "medium" | "low" | "unknown"`.
+- `assumptions`: optional array of strings (omitted when empty).
+- Unknown is explicit: `{"value": null, "source": "unknown", "confidence": "unknown"}`.
+- Merge precedence: GSI direct facts for the local player (and observed
+  `allplayers`) > manual override > vision > inferred/rules. A manual value
+  that conflicts with a direct GSI fact does not override it silently; the
+  conflict is listed in `overrides.conflicts` and a warning may be emitted.
+
+Snapshot top-level shape (additive/mutable in v0):
+
+```json
+{
+  "rulesetVersion": "cs2-2025.12",
+  "protocol": 0,
+  "engineVersion": "0.1.0",
+  "sessionId": "20261225T101500000Z-ab12cd",
+  "seq": 4,
+  "atMs": 1766657700000,
+  "gsi": {
+    "connected": true,
+    "lastPayloadAtMs": 1766657699500,
+    "payloadCount": 12,
+    "payloadAgeMs": 500
+  },
+  "match": {
+    "map": {"value": "de_dust2", "source": "gsi", "confidence": "high"},
+    "mode": {"value": "competitive", "source": "gsi", "confidence": "high"},
+    "phase": {"value": "live", "source": "gsi", "confidence": "high"},
+    "round": {"value": 5, "source": "gsi", "confidence": "high"},
+    "roundPhase": {"value": "live", "source": "gsi", "confidence": "high"},
+    "score": {
+      "ct": {"value": 3, "source": "gsi", "confidence": "high"},
+      "t": {"value": 1, "source": "gsi", "confidence": "high"}
+    },
+    "lossStreak": {
+      "ct": {"value": 0, "source": "gsi", "confidence": "high", "assumptions": ["from map.team_ct.consecutive_round_losses"]},
+      "t": {"value": 1, "source": "gsi", "confidence": "high", "assumptions": ["from map.team_t.consecutive_round_losses"]}
+    },
+    "winTeam": {"value": null, "source": "unknown", "confidence": "unknown"},
+    "bomb": {"value": "none", "source": "gsi", "confidence": "medium", "assumptions": ["round.bomb is not populated for live players with default sections"]}
+  },
+  "localPlayer": {
+    "steamId": {"value": "76561198000000001", "source": "gsi", "confidence": "high"},
+    "name": {"value": "alice", "source": "gsi", "confidence": "high"},
+    "side": {"value": "CT", "source": "gsi", "confidence": "high"},
+    "watching": {"value": false, "source": "gsi", "confidence": "high", "assumptions": ["watching=true means the player block is a spectated teammate/dead local player"]},
+    "alive": {"value": true, "source": "gsi", "confidence": "high"},
+    "health": {"value": 100, "source": "gsi", "confidence": "high"},
+    "armor": {"value": 100, "source": "gsi", "confidence": "high"},
+    "helmet": {"value": true, "source": "gsi", "confidence": "high"},
+    "defuseKit": {"value": true, "source": "gsi", "confidence": "high"},
+    "money": {"value": 3500, "source": "gsi", "confidence": "high"},
+    "equipmentValue": {"value": 5000, "source": "gsi", "confidence": "high"},
+    "roundKills": {"value": 0, "source": "gsi", "confidence": "high"},
+    "roundHeadshotKills": {"value": 0, "source": "gsi", "confidence": "high"},
+    "matchStats": {
+      "value": {"kills": 5, "assists": 1, "deaths": 2, "mvps": 1, "score": 16},
+      "source": "gsi",
+      "confidence": "high"
+    },
+    "weapons": {
+      "value": [
+        {"name": "weapon_knife", "class": "knife"},
+        {"name": "weapon_glock", "class": "pistol"}
+      ],
+      "source": "gsi",
+      "confidence": "high"
+    }
+  },
+  "team": {
+    "side": {"value": "CT", "source": "gsi", "confidence": "high"},
+    "players": [
+      {
+        "steamId": "76561198000000001",
+        "name": {"value": "alice", "source": "gsi", "confidence": "high"},
+        "source": "gsi",
+        "side": {"value": "CT", "source": "gsi", "confidence": "high"},
+        "alive": {"value": true, "source": "gsi", "confidence": "high"},
+        "money": {"value": 3500, "source": "gsi", "confidence": "high"},
+        "equipmentValue": {"value": 5000, "source": "gsi", "confidence": "high"},
+        "buyTag": {"value": "full", "source": "inferred", "confidence": "low", "assumptions": ["heuristic from observed equipmentValue/loadout"]},
+        "weapons": {"value": [{"name": "weapon_knife", "class": "knife"}, {"name": "weapon_glock", "class": "pistol"}], "source": "gsi", "confidence": "high"}
+      }
+    ],
+    "knownPlayers": {"value": 1, "source": "gsi", "confidence": "high"},
+    "unknownSlots": {"value": 4, "source": "inferred", "confidence": "medium", "assumptions": ["standard 5-player team; live GSI does not expose teammates without observer/allplayers sections"]},
+    "averageMoney": {"value": null, "source": "unknown", "confidence": "unknown"},
+    "equipmentValue": {"value": 5000, "source": "gsi", "confidence": "low", "assumptions": ["only local player observed"]},
+    "buyTag": {"value": "full", "source": "inferred", "confidence": "low", "assumptions": ["single observed player; team average unknown"]}
+  },
+  "enemyTeam": {
+    "known": {"value": false, "source": "unknown", "confidence": "unknown"},
+    "estimatedAverageMoney": {"value": null, "source": "unknown", "confidence": "unknown"},
+    "estimatedEquipmentValue": {"value": null, "source": "unknown", "confidence": "unknown"},
+    "buyTag": {"value": "unknown", "source": "unknown", "confidence": "unknown"},
+    "players": []
+  },
+  "projection": {
+    "nextRound": {
+      "roundNumber": {"value": 6, "source": "rules", "confidence": "high"},
+      "isHalfStart": {"value": false, "source": "rules", "confidence": "high"},
+      "startMoney": {"value": null, "source": "rules", "confidence": "high"},
+      "ifWin": {
+        "outcome": "win",
+        "side": {"value": "CT", "source": "gsi", "confidence": "high"},
+        "totalMoney": {"value": 6750, "source": "inferred", "confidence": "medium", "assumptions": ["uses current GSI money + projected income; unknown kill awards excluded"]},
+        "lines": [
+          {"code": "win.round", "label": "Round win (elimination/time)", "amount": {"value": 3250, "source": "rules", "confidence": "high"}, "assumptions": ["assumes elimination/time win; objective win pays 3500"]}
+        ],
+        "assumptions": ["kill awards/plant/defuse not observable from live GSI in slice 1"]
+      },
+      "ifLoss": {
+        "outcome": "loss",
+        "side": {"value": "CT", "source": "gsi", "confidence": "high"},
+        "totalMoney": {"value": 4800, "source": "inferred", "confidence": "medium", "assumptions": ["uses current GSI money + projected loss income"]},
+        "lines": [
+          {"code": "loss.bonus", "label": "Loss bonus", "amount": {"value": 1400, "source": "inferred", "confidence": "medium"}, "assumptions": ["fallback initial loss estimate when half history is unknown"]}
+        ],
+        "assumptions": ["assumes loss with no plant/defuse context; CT team kill bonus not projected"]
+      },
+      "expected": {"value": null, "source": "unknown", "confidence": "unknown", "assumptions": ["no round outcome observed yet"]},
+      "assumptions": ["projection is a rules-based estimate; unknown kill awards/objective details are called out per line"]
+    },
+    "ledger": [
+      {
+        "round": 4,
+        "winner": {"value": "CT", "source": "gsi", "confidence": "medium", "assumptions": ["observed from round end/round_wins"]},
+        "localSide": {"value": "CT", "source": "gsi", "confidence": "medium"},
+        "localOutcome": {"value": "win", "source": "gsi", "confidence": "medium"},
+        "observedMoneyDelta": {"value": null, "source": "unknown", "confidence": "unknown"},
+        "estimatedIncome": {"value": null, "source": "unknown", "confidence": "unknown"},
+        "notes": ["basic observed ledger entry; full per-player income breakdown follows in slice 2"]
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "id": "team-buy",
+      "kind": "buy",
+      "target": "team",
+      "title": "Team buy guidance",
+      "recommendation": {"value": "full_buy", "source": "inferred", "confidence": "low", "assumptions": ["based on observed local player money/equipment only; teammates unknown"]},
+      "rationale": "Local player can afford a full buy; teammate economy is unknown.",
+      "assumptions": ["teammate and enemy economy unknown"],
+      "inputs": {"enemyBuyTag": {"value": "unknown", "source": "unknown", "confidence": "unknown"}}
+    }
+  ],
+  "enemyEstimates": {
+    "buyTag": {"value": "unknown", "source": "unknown", "confidence": "unknown"},
+    "averageMoney": {"value": null, "source": "unknown", "confidence": "unknown"},
+    "equipmentValue": {"value": null, "source": "unknown", "confidence": "unknown"},
+    "assumptions": ["live GSI does not expose enemy economy; add a manual estimate to feed calculations"],
+    "feedsInto": ["suggestions", "projection"]
+  },
+  "overrides": {
+    "active": false,
+    "updatedAtMs": null,
+    "summary": {},
+    "conflicts": []
+  },
+  "unknowns": [
+    {"path": "enemyTeam.estimatedAverageMoney", "reason": "live GSI does not expose enemy economy", "hint": "Add a manual enemy estimate in the live UI"},
+    {"path": "team.unknownSlots", "reason": "live GSI exposes only the local player by default", "hint": "Add manual teammate estimates or enable observer sections"}
+  ],
+  "warnings": []
+}
+```
+
+Slice 2 additive fields (all optional/defaulted for tolerant readers):
+
+- Top-level: `calibrationVersion`, `calibrationSource`.
+- `localPlayer.loadout`: `{actual: {tag, weapons, primaryCount, utilityCount,
+  hasArmor, hasHelmet, hasDefuseKit, equipmentValue?, assumptions},
+  affordability: {tag, money?, remainingFullCost, remainingGunCost,
+  remainingForceCost, ownedItems, assumptions}}` — actual observed loadout is
+  classified separately from template affordability (capability, not intent).
+- `team.players[]` and `enemyTeam.players[]` add `actualBuyTag` and
+  `affordabilityBuyTag` (`TrackedValue` strings).
+- `team.actualBuyTag`, `team.affordabilityBuyTag`, `team.buyMetrics`:
+  `{knownPlayers, actualTags[], affordabilityTags[], actualTeamTag,
+  affordabilityTeamTag, actualDistribution, affordabilityDistribution,
+  assumptions}`.
+- `team.buyTag` retains its slice-1 manual/observed/inferred semantics.
+- `localPlayer.projection` / `projection`:
+  - `projection.local`: `{savedEquipmentValue, purchasingPower,
+    nextRoundMoneyIfWin, nextRoundMoneyIfLoss, assumptions}` (all
+    `TrackedValue`).
+  - `projection.summary`: `{roundsRecorded, wins, losses,
+    totalEstimatedIncome, totalObservedMoneyDelta}`.
+  - `projection.ledger[]` entries extend the slice-1 shape with
+    `reason`, `planted`, `defused`, `bombState` (`TrackedValue`),
+    `incomeLines[]` (local lines), `players[]` (`PlayerRoundLedger`:
+    `steamId?, name, side, alive, source, won, roundKills, incomeLines[],
+    estimatedIncome, observedMoneyDelta, estimatedNextMoney,
+    reconciliation?, assumptions`), optional `reconciliation`
+    (`{expectedIncome, observedDelta, difference, note}`), and `assumptions[]`.
+    `estimatedIncome` is now populated from versioned rules where computable;
+    unknown/unobservable facts (defuser/planter/T deaths/kill weapons) stay
+    explicit in assumptions/reconciliation. Local player is `players[0]` when
+    known; observed allplayers and manual teammate entries follow.
+- `projection.nextRound` branches now include observed-context lines when
+  available (`win.defuser`, `plant.bonus`, `ct.team_kill_bonus`,
+  `loss.t_defused`, `loss.timeout_zero`, `kill.awards` estimated low-confidence
+  from observed `round_kills`) and objective win rewards when bomb state is
+  known; unavailable facts remain assumptions.
+- `enemyEstimates.priors`: transparent calibrated prior estimate:
+  `{buyTag, averageMoney, equipmentValue, moneyRange:{min,max},
+  equipmentRange:{min,max}, buyProbabilities:{full,half,force,eco},
+  context[], assumptions[], modelVersion}` — all `TrackedValue`s marked
+  `inferred`/`low` unless manual inputs override a field (`manual`/`high`).
+  Legacy `enemyEstimates.buyTag/averageMoney/equipmentValue` remain
+  manual/unknown only (never fabricated). `enemyTeam.priors` mirrors it.
+- `suggestions[]`:
+  - `team-buy` (existing id/index) adds typed inputs (`enemyPriorBuyTag`,
+    `round`, `lossStreak`, `teamBuyTag`, `teamAffordabilityTag`,
+    `teamActualTag`, `teamPlayersKnown`) and optional `side`/`context`.
+  - `team-drop` becomes a real donor/recipient suggestion when known/manual
+    teammate economy exists: recommendation `drop_to_recipient` or
+    `no_drop_needed` (still `null`/unknown with no teammate data as in slice 1),
+    optional `donor`, `recipient`, `safetyBuffer`, `weaponPriority[]`,
+    `side`, `context[]`; uses calibrated buffer/priority. Manual teammate
+    overrides feed it; GSI facts never overwritten.
+  - `team-force` (new third card) gives `full_buy`/`half_buy`/`force_buy`/
+    `eco_save` guidance from affordability/context and enemy prior/manual
+    inputs, with assumptions.
+- Enemy priors/manual estimates feed suggestions/projection context only as
+  marked inferred/manual inputs; they never overwrite GSI/manual facts.
+
+Notes:
+
+- `overrides.conflicts` entries: `{"path": "localPlayer.money", "gsi": 3500, "manual": 4000, "message": "GSI direct fact takes precedence; manual value is ignored for this field"}`.
+- `projection.nextRound` always contains `ifWin` and `ifLoss` branches; `expected` is populated when the current round `phase == "over"` and `win_team` is known (selected branch with source `rules`/`inferred`). Half-start rounds report `startMoney` from rules and reset projection totals to start money.
+- `projection.ledger` now carries full per-round/player rules-based history
+  (slice-2 depth); slice-1 contract fields remain present.
+- Additive alignment fields emitted in slice 1 (all `TrackedValue` unless
+  noted): `localPlayer.buyTag` (manual or inferred loadout/affordability hint)
+  and plain `localPlayer.notes` when supplied; `team.label`, `team.weapons`,
+  `team.armor`, `team.helmet`, `team.defuseKit`, `team.alive` (manual or
+  explicit unknown), plain `team.notes`, and `team.assumptions` array;
+  `enemyTeam.side`, `enemyTeam.label`, `enemyTeam.weapons`, `enemyTeam.armor`,
+  `enemyTeam.helmet`, `enemyTeam.defuseKit`, `enemyTeam.alive` (manual or
+  explicit unknown), plain `enemyTeam.notes`, and `enemyTeam.assumptions`
+  array; player/teammate entries carry plain `notes` when supplied. Manual
+  team/enemy aggregate fields are surfaced with `source: "manual"`; GSI
+  local/observed facts still take precedence and conflicts are listed in
+  `overrides.conflicts` (including teammate/observed-player conflicts).
+- `manual.set`/`manual.clear` return the **effective updated snapshot** with
+  applied overrides, provenance and conflicts (the published fixture
+  `slice1.jsonl` manual.set response now shows this consistently), and emit
+  `economy.snapshot`.
+- Enemy estimates from manual overrides are marked `manual`/`inferred` and referenced in `suggestions[].inputs`/`projection` inputs; they never overwrite direct GSI facts.
+- Unknowns list must be shown explicitly by the UI; do not render `null` as `$0`.
+
+## 4. Manual overrides schema (mutable/open)
+
+`overrides` is an open JSON object; recognized fields below are applied by
+the engine, unknown keys are preserved and returned by `manual.get`.
+
+- `assumptions` accepts either a single string or an array of strings.
+- `buyTag` accepts arbitrary lowercase tag strings (e.g. `full`, `half`,
+  `force`, `eco`, `pistol`); common tags are classified internally where
+  useful, and manual tags are surfaced as `manual` values.
+- `team` and `enemyTeam` accept aggregate `label`, `side`, `weapons`,
+  `armor`, `helmet`, `defuseKit`, `alive`, `notes` in addition to
+  `averageMoney`/`equipmentValue`/`buyTag` (and `enemyTeam.players`), and they
+  are surfaced in the effective snapshot; `localPlayer`/players accept
+  `notes`.
+
+```json
+{
+  "localPlayer": {
+    "name": "alice",
+    "side": "CT",
+    "buyTag": "pistol",
+    "notes": "local override note",
+    "alive": true,
+    "health": 100,
+    "armor": 100,
+    "helmet": true,
+    "defuseKit": false,
+    "money": 4200,
+    "equipmentValue": 5100,
+    "weapons": ["weapon_m4a1_silencer"],
+    "buyTag": "full"
+  },
+  "teammates": {
+    "76561198000000002": {
+      "name": "bob",
+      "side": "CT",
+      "alive": true,
+      "money": 4000,
+      "equipmentValue": 5000,
+      "buyTag": "full",
+      "armor": 100,
+      "helmet": true,
+      "defuseKit": false,
+      "weapons": ["weapon_m4a1"]
+    }
+  },
+  "team": {
+    "label": "Stack",
+    "side": "CT",
+    "averageMoney": 4200,
+    "equipmentValue": 5000,
+    "buyTag": "full",
+    "weapons": ["weapon_m4a1"],
+    "armor": 100,
+    "helmet": true,
+    "defuseKit": true,
+    "alive": true,
+    "notes": "team estimate"
+  },
+  "enemyTeam": {
+    "label": "Enemy",
+    "side": "T",
+    "averageMoney": 4500,
+    "equipmentValue": 5100,
+    "buyTag": "full",
+    "weapons": ["weapon_ak47"],
+    "armor": 100,
+    "helmet": true,
+    "defuseKit": false,
+    "alive": true,
+    "notes": "estimated from buy pattern",
+    "players": {
+      "enemy-1": {"name": "enemy-1", "money": 4500, "equipmentValue": 5100, "buyTag": "full"}
+    }
+  },
+  "notes": "enemy saved last round",
+  "assumptions": ["enemy economy guessed from previous round"]
+}
+```
+
+Semantics:
+
+- Local player fields: GSI direct value wins; manual value used when GSI
+  value is unavailable/unknown; differing manual value recorded as conflict.
+- `teammates` entries (keyed by SteamID or label) add/override team players
+  not directly observed; if the same player is directly observed by GSI, GSI
+  wins with conflict recording.
+- `enemyTeam` feeds `enemyTeam` estimates and suggestion/projection inputs as
+  `manual`/`inferred` values.
+- `notes`/`assumptions` are displayed in provenance/override summary.
+
+## 5. Local data directory and session store
+
+Data dir resolution: `--data-dir <dir>` > `GEGENSCHLAG_DATA_DIR` env >
+`<user data>/gegenschlag` (`$XDG_DATA_HOME/gegenschlag` or
+`~/.local/share/gegenschlag` on Linux; `%APPDATA%\gegenschlag` on Windows;
+`~/Library/Application Support/gegenschlag` on macOS).
+
+```text
+<dataDir>/
+  gsi.json                       # persisted listener/cfg settings + auth token (never logged/returned)
+  sessions/
+    <sessionId>/
+      meta.json                  # format: 0, timestamps, map/mode/counts/summary
+      payloads.ndjson            # append-only raw payload log {seq, receivedAtMs, raw}
+      overrides.json             # manual override document (atomic writes)
+      events.ndjson              # optional derived event log
+      latest.json                # optional derived resume snapshot
+```
+
+- Session IDs: sortable local timestamp + random suffix, safe charset
+  `[A-Za-z0-9_-]`, e.g. `20261225T101500000Z-ab12cd`.
+- Session boundaries: first payload; map name/mode change; warmup -> live for
+  a new match; `gameover` followed by a new warmup/payload; or a new match
+  after gameover.
+- Raw payload log line: `{"seq": 1, "receivedAtMs": 1766657699500, "raw": { ... }}`.
+  The GSI `auth` block is stripped before persistence/derivation so tokens
+  are never written to session files.
+- Writes to `meta.json`, `overrides.json`, `latest.json`, `gsi.json` use
+  atomic tmp+rename writes. `payloads.ndjson`/`events.ndjson` are appended
+  and flushed.
+- `meta.json` contains: `format` (0), `sessionId`, `mapName`, `mode`,
+  `createdAtMs`, `updatedAtMs`, `lastPayloadAtMs`, `payloadCount`,
+  `roundsSeen`, `localSteamId`, `side`, `endedAtMs`,
+  `rulesetVersion`, `engineVersion`.
+- Bounded raw queue: listener responds HTTP 2xx before disk I/O; if the
+  bounded queue overflows, payloads are dropped/coalesced with a warning
+  (never blocking CS2). No hidden retries or network calls.
+
+## 6. Engine CLI
+
+```text
+gegenschlag-engine [OPTIONS]
+
+--help, -h                 Print help and exit
+--version, -V              Print version and exit
+--stdio                    Speak NDJSON protocol on stdin/stdout (default)
+--data-dir <dir>           Data directory (default: env/platform user data)
+--cs2-dir <dir>            CS2 install/game dir used to resolve cfg dir
+--csgo-dir <dir>           Explicit csgo/cfg dir (same as --cs2-dir alias for cfg resolution)
+--config <path>            Explicit path to gamestate_integration_Gegenschlag.cfg
+--port <u16>               GSI listener port (default 3791; 0 = ephemeral)
+--no-auth                  Test/fixture mode: accept GSI payloads without auth token (never exposed over protocol; default auth required)
+--listen-only              Run only the GSI listener (dev diagnostics; no stdio protocol)
+--selftest                 Run internal self-test and exit
+```
+
+Default startup starts the loopback listener on the configured/default port;
+the unique cfg is only written by `gsi.configure` (or when `--config`/`--cs2-dir`/`--csgo-dir` is provided? v0: CLI resolves cfg dir but still requires `gsi.configure` to write). If the default port is busy at startup, the engine keeps running (`running:false`) and reports a warning; `gsi.configure` can retry a port.
+
+## 7. Protocol changes log
+
+- 2026-12-25: initial protocol v0 contract published with slice 1 fixture.
+- 2026-12-25: slice 1 engine implementation landed against the published v0
+  contract with no breaking field/method changes. Clarifications: fixture
+  numeric/string values (e.g. suggestion labels, timestamps, ids) are
+  illustrative while field names/shapes are the contract; `--no-auth` is CLI
+  test/fixture-only and never exposed over the protocol; failed
+  `gsi.configure` bind leaves any previous listener/running cfg intact; the
+  GSI `auth` block is stripped from persisted raw payloads/session files;
+  `sessionId` on `manual.set` must be the active session (historical sessions
+  are read-only in slice 1).
+- 2026-12-25: DemoLab live-economy alignment pass (non-breaking, additive):
+  fixed fixture `slice1.jsonl` so the `manual.set` response (and replay
+  snapshot) shows the effective overridden snapshot with
+  `overrides.active: true`, manual provenance and `localPlayer.money`
+  conflict; engine now accepts `assumptions` as string or array and arbitrary
+  lowered `buyTag` strings; team/enemy aggregate manual fields
+  (`label`, `side`, `weapons`, `armor`, `helmet`, `defuseKit`, `alive`,
+  `notes`) and local/player `notes` are surfaced additively with tracked
+  provenance; teammate/observed-player conflicts are merged into
+  `overrides.conflicts`; `GsiStatus.observerMode` added; `UNKNOWN_METHOD`
+  message is `Unknown method: <name>`. No methods/events renamed.
+
+
+## 8. Slice 2 calibration overlay, vision reservation and replay notes
+
+### Optional local calibration overlay (`<dataDir>/calibration.json`)
+
+No network fetch is ever performed. If `<dataDir>/calibration.json` exists the
+engine loads it at startup, validates `version`/`rulesetVersion`, applies
+optional `rules`/`prices` overlays and uses the calibration profile for enemy
+priors and drop/force suggestions. Invalid files are ignored with a
+`CALIBRATION_INVALID` warning and the built-in defaults stay active.
+`engine.status.calibration.source` and `rules.get.calibrationSource` report
+the source.
+
+Schema (all fields optional/defaulted except version guard semantics):
+
+```json
+{
+  "format": 0,
+  "version": "calibration-2025.12",
+  "rulesetVersion": "cs2-2025.12",
+  "enemyPriors": {
+    "pistol": {"full": 0.15, "half": 0.25, "force": 0.35, "eco": 0.25,
+               "averageMoney": 800, "moneySpread": 150,
+               "equipmentValue": 900, "equipmentSpread": 800, "notes": []},
+    "early": { "...": "same bucket shape" },
+    "mid": { "...": "same bucket shape" },
+    "late": { "...": "same bucket shape" },
+    "earlyRounds": 2,
+    "lateRounds": 1
+  },
+  "drop": {
+    "safetyBuffer": 4000,
+    "minSurplus": 800,
+    "weaponPriority": ["AWP", "AK-47", "M4A1-S", "M4A4", "..."],
+    "recipientNeedBelow": 3000
+  },
+  "prices": {"AK-47": 2700},
+  "rules": {
+    "rulesetVersion": "cs2-2025.12",
+    "winRewardElimination": 3250,
+    "moneyCap": 16000,
+    "lossLadder": [1400, 1900, 2400, 2900, 3400],
+    "killAwardOverrides": {"ak47": 300}
+  },
+  "notes": ["local calibration note"]
+}
+```
+
+The built-in versioned rule/price tables live in
+`gegenschlag-core::rules` (`RuleTable`, `PriceTable`) and are exposed by
+`rules.get`; the committed anonymized parity fixture
+[`fixtures/parity/cs2-2025.12.json`](../fixtures/parity/cs2-2025.12.json) is
+validated in CI (`calibration::run_parity`).
+
+### Reserved `vision.observation` event (not emitted in slice 2)
+
+Vision/OCR remains trait/type/stub only (`vision.status` returns
+`available:false, provider:"stub", capabilities:[]`; no capture/OCR/model
+dependencies). The reserved future event shape mirrors
+`gegenschlag-core::vision::ObservationBatch`:
+
+```json
+{
+  "event": "vision.observation",
+  "seq": 123,
+  "params": {
+    "seq": 7,
+    "observedAtMs": 1766658000000,
+    "source": "local-ocr",
+    "confidence": 0.82,
+    "frame": {"id": 42, "capturedAtMs": 1766657999990, "width": 1920, "height": 1080},
+    "observations": [
+      {"killfeedKill": {"killer": "alice", "victim": "bob", "weapon": "ak47", "headshot": true, "confidence": 0.9}},
+      {"scoreboardRow": {"steamidOrName": "alice", "side": "CT", "money": 3500, "kills": 5, "deaths": 2, "equipmentValue": 5000, "confidence": 0.8}},
+      {"bombEvent": {"kind": "planted", "confidence": 0.95}},
+      {"playerNameSeen": {"text": "alice", "confidence": 0.9}}
+    ]
+  }
+}
+```
+
+Any future vision-derived effective value must carry provenance
+`source:"vision"` with confidence/assumptions and must never silently override
+direct GSI/manual facts; merge precedence stays GSI > manual > vision >
+inferred/rules.
+
+### GSI settings permission hardening
+
+`<dataDir>/gsi.json` (contains the generated GSI auth token) is written
+atomically with owner-only permissions (`0600`) on Unix. The token remains
+absent from protocol messages, logs, status/status events, snapshots and
+session artifacts.
+
+## 9. Protocol changes log (continued)
+
+- 2026-12-25: slice 2 additive contract published (checkpoint commit):
+  ledger/history extension (`reason`, `planted`, `defused`, `bombState`,
+  `incomeLines`, `players`, `reconciliation`, `assumptions`, populated
+  `estimatedIncome`); `projection.local`/`summary`; loadout actual vs
+  affordability (`localPlayer.loadout`, team/player
+  `actualBuyTag`/`affordabilityBuyTag`, `team.buyMetrics`); enemy
+  priors/ranges/probabilities (`enemyEstimates.priors`, `enemyTeam.priors`);
+  real drop/force suggestions (`team-drop` details, new `team-force` card);
+  `session.replay` `summary`/`frames`/`events`/`rounds`; `engine.status`
+  `calibration`/`retention`; `rules.get` calibration/rule-table/parity fields;
+  optional `<dataDir>/calibration.json` overlay; `GEGENSCHLAG_MAX_SESSIONS`
+  retention seam; `events.ndjson` is strictly payload-derived/recomputable;
+  `gsi.json` permissions `0600`; reserved `vision.observation` event shape
+  documented. No slice-1 methods/fields removed or renamed; slice-1 fixture
+  kept as historical transcript and new `fixtures/protocol/slice2.jsonl` added.

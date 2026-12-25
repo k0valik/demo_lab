@@ -62,6 +62,7 @@ function registerEconomyLiveIpc({ handle, service, popout = null, updateSettings
     }
     return result;
   });
+  handle('economyLive:uninstallGsi', () => service.uninstallGsi());
   handle('economyLive:getState', raw => service.getState(normalizeSessionOptions(raw)));
   handle('economyLive:manualGet', raw => service.manualGet(normalizeSessionOptions(raw)));
   handle('economyLive:manualSet', raw => service.manualSet(normalizeManualSetInput(raw)));

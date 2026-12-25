@@ -19,9 +19,11 @@ const { createGegenschlagService } = require('../src/lib/gegenschlagService');
 const EconomyShape = require('../src/renderer/economy-shape');
 
 const DEFAULT_ENGINE = path.join(__dirname, '..', '..', 'Gegenschlag', 'target', 'release', 'gegenschlag-engine');
-const DEFAULT_FIXTURES = path.join(__dirname, '..', '..', 'Gegenschlag', 'fixtures', 'gsi');
+const SIBLING_FIXTURES = path.join(__dirname, '..', '..', 'Gegenschlag', 'fixtures', 'gsi');
+const MIRROR_FIXTURES = path.join(__dirname, '..', 'tests', 'fixtures', 'gegenschlag-gsi');
 const enginePath = process.env.DEMOLAB_GEGENSCHLAG_ENGINE || DEFAULT_ENGINE;
-const fixturesDir = process.env.GEGENSCHLAG_GSI_FIXTURES || DEFAULT_FIXTURES;
+const fixturesDir =
+  process.env.GEGENSCHLAG_GSI_FIXTURES || (fs.existsSync(path.join(SIBLING_FIXTURES, 'live_player.json')) ? SIBLING_FIXTURES : MIRROR_FIXTURES);
 
 function waitFor(predicate, { timeoutMs = 5000, intervalMs = 20 } = {}) {
   return new Promise((resolve, reject) => {
@@ -81,6 +83,138 @@ function assertNoTokenIn(value, token, label) {
   assert.equal(JSON.stringify(value).includes(token), false, `${label} must not contain the GSI token`);
 }
 
+async function waitForAsync(predicate, { timeoutMs = 8000, intervalMs = 30 } = {}) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await predicate();
+    if (value) return value;
+    if (Date.now() > until) throw new Error('smoke async waitFor timed out');
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
+  }
+}
+
+async function runMultiPayloadSmoke() {
+  const multiFile = path.join(fixturesDir, 'multi_round_session.jsonl');
+  if (!fs.existsSync(multiFile)) {
+    console.log('SKIP multi-payload fixture missing');
+    return;
+  }
+  const payloads = fs
+    .readFileSync(multiFile, 'utf8')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => JSON.parse(line));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-gg-multi-'));
+  const dataDir = path.join(root, 'data');
+  const csgoDir = path.join(root, 'cs2', 'game', 'csgo');
+  fs.mkdirSync(path.join(csgoDir, 'cfg'), { recursive: true });
+  const port = await freePort();
+  const events = [];
+  const logs = [];
+  const svc = createGegenschlagService({
+    getSettings: () => ({ gegenschlagEnginePath: '', economyLive: { gsiPort: port } }),
+    getEnv: () => ({ cs2Dir: path.join(root, 'cs2'), csgoDir }),
+    getUserData: () => dataDir,
+    getAppVersion: () => '1.0.1',
+    log: (...parts) => logs.push(parts.join(' ')),
+    emit: (channel, payload) => events.push({ channel, payload })
+  });
+  try {
+    const started = await svc.start();
+    assert.equal(started.phase, 'running');
+    const cfg = await svc.configureGsi({ port, observerMode: false });
+    assert.equal(cfg.cfgInstalled, true);
+    const gsiSettings = JSON.parse(fs.readFileSync(path.join(dataDir, 'gegenschlag', 'gsi.json'), 'utf8'));
+    const token = gsiSettings.token;
+    for (const payload of payloads) {
+      const response = await postGsi(port, { ...payload, auth: { token } });
+      assert.equal(response.status, 200);
+    }
+    const sessionsResult = await waitForAsync(async () => {
+      const list = await svc.sessionList();
+      const listPayloads = list.sessions.reduce((sum, session) => sum + (session.payloadCount || 0), 0);
+      return list.sessions.length >= 2 && listPayloads >= payloads.length ? list : null;
+    });
+    const mainSession = sessionsResult.sessions.find(session => session.payloadCount > 1);
+    assert.ok(mainSession, 'multi-payload game session exists');
+    assert.equal(mainSession.payloadCount, payloads.length - 1, 'warmup-after-gameover payload starts a new session boundary');
+    assert.ok(mainSession.roundsSeen >= 8, 'multi-round transitions recorded');
+    await waitForAsync(() => Promise.resolve(events.some(event => event.payload.type === 'snapshot')));
+    const liveState = await svc.getState({});
+    assert.ok(liveState.sessionId, 'newest session has live state');
+    const replay1 = await svc.sessionReplay({ sessionId: mainSession.sessionId });
+    const replay2 = await svc.sessionReplay({ sessionId: mainSession.sessionId });
+    assert.equal(replay1.payloadCount, mainSession.payloadCount);
+    assert.equal(replay1.frames.length, mainSession.payloadCount);
+    assert.equal(replay1.summary.frames, mainSession.payloadCount);
+    assert.ok(replay1.rounds.length >= 5, 'multi-round ledger history populated from payload transitions');
+    assert.ok(replay1.snapshot.projection.ledger.length >= 5);
+    assert.equal(replay1.snapshot.localPlayer.loadout.actual.tag.length > 0, true, 'loadout actual tag present');
+    assert.equal(replay1.snapshot.localPlayer.loadout.affordability.tag.length > 0, true, 'affordability tag present');
+    assert.equal(replay1.snapshot.team.buyMetrics.knownPlayers >= 1, true);
+    assert.equal(replay1.snapshot.enemyTeam.priors.buyTag.source, 'inferred');
+    assert.equal(replay1.snapshot.enemyEstimates.priors.buyTag.value.length > 0, true);
+    const ids = replay1.snapshot.suggestions.map(item => item.id);
+    assert.ok(ids.includes('team-buy') && ids.includes('team-drop') && ids.includes('team-force'), 'slice 2 suggestion cards present');
+    assert.ok(replay1.snapshot.projection.summary.roundsRecorded.value >= 5);
+    const shaped = EconomyShape.shapeSnapshot(replay1.snapshot);
+    assert.equal(shaped.roundHistory.length, replay1.rounds.length);
+    assert.ok(shaped.suggestions.length >= 3);
+    assert.ok(shaped.enemyEstimates[0].priors);
+    const shapedReplay = EconomyShape.shapeReplay(replay1);
+    assert.equal(shapedReplay.frames.length, replay1.frames.length);
+    assert.equal(shapedReplay.rounds.length, replay1.rounds.length);
+
+    // Deterministic replay: repeated replays of stored payloads produce identical results.
+    assert.deepEqual(JSON.parse(JSON.stringify(replay1.snapshot)), JSON.parse(JSON.stringify(replay2.snapshot)));
+    assert.deepEqual(JSON.parse(JSON.stringify(replay1.summary)), JSON.parse(JSON.stringify(replay2.summary)));
+    assert.deepEqual(JSON.parse(JSON.stringify(replay1.frames)), JSON.parse(JSON.stringify(replay2.frames)));
+    assert.deepEqual(JSON.parse(JSON.stringify(replay1.events)), JSON.parse(JSON.stringify(replay2.events)));
+    assert.deepEqual(JSON.parse(JSON.stringify(replay1.rounds)), JSON.parse(JSON.stringify(replay2.rounds)));
+    assert.ok(replay1.events.some(event => event.type === 'session.created'));
+    assert.ok(replay1.events.some(event => event.type === 'round.recorded'));
+    assert.ok(replay1.events.some(event => event.type === 'half.start'));
+    assert.ok(replay1.events.some(event => event.type === 'session.ended'));
+
+    const sessionDir = path.join(dataDir, 'gegenschlag', 'sessions', mainSession.sessionId);
+    const payloadLines = fs
+      .readFileSync(path.join(sessionDir, 'payloads.ndjson'), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    assert.equal(payloadLines.length, mainSession.payloadCount);
+    const eventsFile = fs
+      .readFileSync(path.join(sessionDir, 'events.ndjson'), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line));
+    assert.ok(eventsFile.some(event => event.type === 'session.created'));
+    assert.ok(eventsFile.some(event => event.type === 'round.recorded'));
+    assert.ok(eventsFile.some(event => event.type === 'half.start'));
+    assert.equal(eventsFile.filter(event => event.type === 'payload.received').length, mainSession.payloadCount);
+    assert.deepEqual(
+      replay1.events.map(event => event.type),
+      eventsFile.map(event => event.type),
+      'events.ndjson is recomputable from stored payloads'
+    );
+    const roundEvents = replay1.events.filter(event => event.type === 'round.recorded').length;
+    assert.ok(roundEvents >= 5, 'round.recorded transitions derived from payloads');
+    assertNoTokenIn(liveState, token, 'multi-payload live snapshot');
+    assertNoTokenIn(replay1, token, 'multi-payload replay');
+    assert.equal(fs.readFileSync(path.join(sessionDir, 'payloads.ndjson'), 'utf8').includes(token), false);
+    assert.equal(fs.readFileSync(path.join(sessionDir, 'events.ndjson'), 'utf8').includes(token), false);
+    assert.equal(fs.readFileSync(path.join(csgoDir, 'cfg', 'gamestate_integration_Gegenschlag.cfg'), 'utf8').includes(token), true);
+    console.log(
+      `PASS multi-payload round transitions (${payloads.length} payloads -> ${sessionsResult.sessions.length} sessions, main ${mainSession.payloadCount} frames / ${replay1.rounds.length} rounds / ${roundEvents} round.recorded, deterministic replay + events.ndjson recomputable)`
+    );
+  } finally {
+    await svc.stop({ timeoutMs: 1000 }).catch(() => {});
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   if (!fs.existsSync(enginePath)) throw new Error(`Gegenschlag engine binary not found: ${enginePath}`);
   if (!fs.existsSync(path.join(fixturesDir, 'live_player.json'))) {
@@ -115,6 +249,12 @@ async function main() {
     assert.equal(started.gsi.running, true);
     assert.equal(started.gsi.connected, false);
     assert.equal(started.gsi.sessionId, null);
+    for (const feature of ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration']) {
+      assert.ok(started.hello.features.includes(feature), `hello.features includes ${feature}`);
+    }
+    assert.equal(started.engine.calibration.version, 'calibration-2025.12');
+    assert.equal(started.engine.calibration.source, 'builtin');
+    assert.equal(started.engine.retention.maxSessions, null);
     assert.equal(await svc.getState({}), null);
     const preManual = await svc.manualGet({});
     assert.equal(preManual.sessionId, null);
@@ -138,12 +278,27 @@ async function main() {
     assert.notEqual(cfgBytes[0], 0xef, 'cfg must have no UTF-8 BOM');
     const cfgText = cfgBytes.toString('utf8');
     assert.ok(cfgText.includes(`http://127.0.0.1:${port}/`));
+    assert.ok(cfgText.includes('allplayers_id') && cfgText.includes('"bomb"'), 'observer mode writes spectator sections');
+    const trainingCfg = path.join(csgoDir, 'cfg', 'gamestate_integration_demolab.cfg');
+    fs.writeFileSync(trainingCfg, 'sentinel training cfg\n');
     const gsiSettings = JSON.parse(fs.readFileSync(path.join(dataDir, 'gegenschlag', 'gsi.json'), 'utf8'));
     const token = gsiSettings.token;
     assert.equal(typeof token, 'string');
     assert.ok(token.length >= 16);
     assert.ok(cfgText.includes(token), 'local cfg must contain the generated auth token');
-    console.log('PASS gsi.configure (temp cfg, observerMode, unique filename, no BOM, loopback URI)');
+    const uninstalled = await svc.uninstallGsi();
+    assert.equal(uninstalled.removed, true);
+    assert.equal(uninstalled.cfgInstalled, false);
+    assert.equal(uninstalled.cfgMatchesCurrent, false);
+    assert.equal(uninstalled.requiresCs2Restart, true);
+    assert.equal(fs.existsSync(configured.cfgPath), false, 'uninstall removes only the unique Gegenschlag cfg');
+    assert.equal(fs.readFileSync(trainingCfg, 'utf8').includes('sentinel training cfg'), true, 'training GSI cfg untouched');
+    const reconfigured = await svc.configureGsi({ port, observerMode: true });
+    assert.equal(reconfigured.cfgInstalled, true);
+    assert.equal(reconfigured.cfgMatchesCurrent, true);
+    assert.equal(reconfigured.observerMode, true);
+    assert.equal(fs.existsSync(trainingCfg), true, 'training GSI cfg still untouched after repair');
+    console.log('PASS gsi.configure/gsi.uninstall (observer sections, unique cfg, training cfg untouched, no BOM, loopback URI)');
 
     // 3) Wrong/missing auth is rejected without creating a session.
     const rejected = await postGsi(port, { ...liveFixture, auth: { token: 'wrong-token' } });
@@ -454,6 +609,7 @@ async function main() {
     assert.equal(stopped.phase, 'stopped');
     assert.equal(stopped.running, false);
     console.log('PASS overrides clear, stop, no token leakage in renderer/log/session artifacts');
+    await runMultiPayloadSmoke();
     console.log('SMOKE OK');
   } finally {
     await svc.stop({ timeoutMs: 1000 }).catch(() => {});

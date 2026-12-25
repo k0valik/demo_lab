@@ -85,6 +85,7 @@ contextBridge.exposeInMainWorld('api', {
   economyLiveStatus: () => call('economyLive:status'),
   economyLiveStart: () => call('economyLive:start'),
   economyLiveConfigureGsi: input => call('economyLive:configureGsi', input || {}),
+  economyLiveUninstallGsi: () => call('economyLive:uninstallGsi'),
   economyLiveGetState: options => call('economyLive:getState', options || {}),
   economyLiveManualGet: options => call('economyLive:manualGet', options || {}),
   economyLiveManualSet: input => call('economyLive:manualSet', input || {}),
