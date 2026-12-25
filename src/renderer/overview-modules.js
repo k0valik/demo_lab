@@ -52,7 +52,14 @@ const OverviewModules = (() => {
         ['Time to damage', ms(overviewMedian(ttd))],
         ['Damage, fastest 25%', ms(quarter(ttd))],
         ['Damage samples', fmtNum(ttd.length)]
-      ])
+      ]),
+      t.aimFallback
+        ? h(
+            'div',
+            { class: 'muted-note' },
+            `${t.aimFallback} measured match${t.aimFallback === 1 ? '' : 'es'} excluded: radar fallback (no map geometry)`
+          )
+        : null
     ]);
   }
   function headshots({ t }) {

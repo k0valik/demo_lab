@@ -13503,5 +13503,59 @@
       "en": "The editor handoff export path is not a folder.",
       "hu": "A szerkesztői átadás exportútvonala nem mappa."
     }
+  },
+  "aim_metrics": {
+    "counter_strafe_velocity_tip": {
+      "en": "First bullets (rifles, snipers and pistols, after half a second without shooting) fired while nearly standing still: at or below 34% of the weapon’s running speed, using the player’s actual velocity at the shot tick. Tap the opposite movement key before you shoot.",
+      "hu": "Az első lövedékek (puskák, mesterlövészek és pisztolyok, fél másodperc lövés nélkül után) szinte álló helyzetből, elég pontosan: a fegyver futási sebességének legfeljebb 34%-a alatt, a játékos tényleges sebességével a lövés tickjében. Lövés előtt koppints az ellenkező mozgásgombra."
+    },
+    "first_bullet_body_tip": {
+      "en": "First bullets fired at a visible enemy (crosshair within 8° of the enemy’s head or body) that hit. Gun hits on the same tick as the shot are matched to it.",
+      "hu": "Látható ellenfélre (a crosshair az ellenfél fejétől vagy testétől 8°-on belül) kilőtt első lövedékek, amelyek találtak. A lövéssel azonos ticken történő fegyveres találatokat a lövéshez rendeljük."
+    },
+    "reaction_geometry_tip": {
+      "en": "From an enemy coming out of cover into your field of view (map-geometry line of sight) to your first fresh shot aimed at that enemy (within 1.5 s), median. Ongoing sprays don’t count. Faster than 150 ms is quicker than a human reacts to what they see: pre-fires, or aim assistance.",
+      "hu": "Attól, hogy egy ellenfél fedezékből a látóteredbe kerül (térkép-geometria szerinti rálátás), addig, hogy friss lövést adsz rá célzottan (1.5 s-en belül), medián. A folyamatban lévő spray-k nem számítanak. A 150 ms-nál gyorsabb emberi reakciónál gyorsabb: prefire vagy aim assist."
+    },
+    "ttd_gun_tip": {
+      "en": "From an enemy coming into view to your first gun damage on them, when your bullet damage landed strictly before theirs (within 1.5 s). Utility damage and same-tick trades don’t count. Reaction plus aim.",
+      "hu": "Egy ellenfél látótérbe kerülésétől az első fegyveres sebzésig, ha a te lövedéksebzésed szigorúan előbb érkezett, mint az övé (1.5 s-en belül). A utility sebzés és az azonos tickes trade-ek nem számítanak. Reakció plusz aim."
+    },
+    "fallback_visibility_note": {
+      "en": "No map geometry for this map, so who could see whom comes from the in-game radar, which mostly updates when an enemy is shot. Reaction time, time to damage, crosshair placement, first-bullet and spray numbers are rough estimates; anomaly warnings are off until map geometry is available.",
+      "hu": "Nincs térkép geometria ehhez a térképhez, ezért az, hogy ki kit láthatott, a játékbeli radarból származik, ami leginkább akkor frissül, amikor egy ellenfelet meglőnek. A reakcióidő, time to damage, crosshair elhelyezés, első lövedék és spray számok durva becslések; a szokatlan értékek figyelmeztetései kikapcsolva, amíg a térkép geometria elérhető nem lesz."
+    },
+    "good_le_samples": {
+      "en": "good ≤ {value} · {n} samples",
+      "hu": "jó ≤ {value} · {n} minta"
+    },
+    "good_ge_samples": {
+      "en": "good ≥ {value} · {n} samples",
+      "hu": "jó ≥ {value} · {n} minta"
+    },
+    "overview_reaction_tip": {
+      "en": "Median time from an enemy entering your view (map-geometry line of sight) to your first fresh shot aimed at that enemy (within 1.5 s). Ongoing sprays don’t count; matches measured with radar fallback are excluded.",
+      "hu": "Medián idő attól, hogy egy ellenfél a látóteredbe kerül (térkép-geometria szerinti rálátás), addig, hogy friss lövést adsz rá célzottan (1.5 s-en belül). A folyamatban lévő spray-k nem számítanak; a radar fallback-kel mért meccsek nincsenek benne."
+    },
+    "overview_ttd_tip": {
+      "en": "Median time from an enemy entering your view to your first gun damage on them, when your bullet damage landed strictly before theirs (within 1.5 s). Utility damage and same-tick trades don’t count; radar-fallback matches are excluded.",
+      "hu": "Medián idő attól, hogy egy ellenfél a látóteredbe kerül, az első fegyveres sebzésig, ha a te lövedéksebzésed szigorúan előbb érkezett, mint az övé (1.5 s-en belül). A utility sebzés és az azonos tickes trade-ek nem számítanak; a radar fallback-es meccsek nincsenek benne."
+    },
+    "n_samples": {
+      "en": "{n} samples",
+      "hu": "{n} minta"
+    },
+    "fallback_excluded_one": {
+      "en": "{n} measured match excluded: radar fallback (no map geometry)",
+      "hu": "{n} mért meccs kihagyva: radar fallback (nincs térkép geometria)"
+    },
+    "fallback_excluded_many": {
+      "en": "{n} measured matches excluded: radar fallback (no map geometry)",
+      "hu": "{n} mért meccs kihagyva: radar fallback (nincs térkép geometria)"
+    },
+    "instant_reactions_tip": {
+      "en": "Share of the first shots at an enemy who had just come into view that were fired within 150 ms, quicker than a human can react to what they see (players usually take 300–700 ms). Pre-firing a known angle gives some; a trigger bot or aim assistance gives many. Needs 15 such shots and map geometry.",
+      "hu": "Azon első lövések aránya, amelyeket egy épp látótérbe került ellenfélre 150 ms-on belül adtak le, gyorsabban, mint ahogy emberi reakcióval látni lehet (a játékosok általában 300–700 ms-ot vesznek igénybe). Egy ismert szög prefire-je néhányat ad; egy trigger bot vagy aim assist sokkal többet. 15 ilyen lövés és térkép geometria kell hozzá."
+    }
   }
 }

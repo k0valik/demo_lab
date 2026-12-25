@@ -353,7 +353,7 @@ const AIM_STATS = [
     fmt: v => `${Math.round(v * 100)}%`,
     good: 0.75,
     bad: 0.56,
-    tip: 'First bullets (rifles, snipers and pistols, after half a second without shooting) fired while standing still enough to be accurate: under 34% of the weapon’s running speed. Tap the opposite movement key before you shoot.'
+    tip: 'First bullets (rifles, snipers and pistols, after half a second without shooting) fired while nearly standing still: at or below 34% of the weapon’s running speed, using the player’s actual velocity at the shot tick. Tap the opposite movement key before you shoot.'
   },
   {
     k: 'firstBullet',
@@ -363,7 +363,7 @@ const AIM_STATS = [
     fmt: v => `${Math.round(v * 100)}%`,
     good: 0.35,
     bad: 0.19,
-    tip: 'First bullets fired at a visible enemy (within 8° of the crosshair) that hit.'
+    tip: 'First bullets fired at a visible enemy (crosshair within 8° of the enemy’s head or body) that hit. Gun hits on the same tick as the shot are matched to it.'
   },
   {
     k: 'spray',
@@ -394,7 +394,7 @@ const AIM_STATS = [
     good: 420,
     bad: 530,
     low: true,
-    tip: 'From an enemy coming into view to your first fresh shot aimed at them (within 1.5 s), median. Ongoing sprays don’t count. Faster than 150 ms is quicker than a human reacts to what they see: pre-fires, or aim assistance.'
+    tip: 'From an enemy coming out of cover into your field of view (map-geometry line of sight) to your first fresh shot aimed at that enemy (within 1.5 s), median. Ongoing sprays don’t count. Faster than 150 ms is quicker than a human reacts to what they see: pre-fires, or aim assistance.'
   },
   {
     k: 'timeToDamage',
@@ -405,7 +405,7 @@ const AIM_STATS = [
     good: 480,
     bad: 600,
     low: true,
-    tip: 'From an enemy coming into view to your first damage on them, when you hit them first (within 1.5 s). Reaction plus aim.'
+    tip: 'From an enemy coming into view to your first gun damage on them, when your bullet damage landed strictly before theirs (within 1.5 s). Utility damage and same-tick trades don’t count. Reaction plus aim.'
   },
   {
     k: 'crosshair',
@@ -428,17 +428,23 @@ const aimMedian = a => {
   return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2;
 };
 // Raw aim counts (one match, several, or some rounds) added up → { stat key: [value, samples] }.
+// Radar-fallback matches (los === false) keep their visibility-independent numbers (counter-strafing,
+// hits, head hits) but are left out of first-bullet/spray/timing/crosshair aggregates.
 function aimValues(list) {
   const c = { stop: [0, 0], first: [0, 0], spray: [0, 0], hits: 0, head: 0, ttd: [], xhair: [], reaction: [] };
   for (const a of list) {
-    for (const k of ['stop', 'first', 'spray']) {
-      c[k][0] += a[k][0];
-      c[k][1] += a[k][1];
+    const fallback = a.los === false;
+    c.stop[0] += a.stop?.[0] || 0;
+    c.stop[1] += a.stop?.[1] || 0;
+    c.hits += a.hits || 0;
+    c.head += a.head || 0;
+    if (fallback) continue;
+    for (const k of ['first', 'spray']) {
+      c[k][0] += a[k]?.[0] || 0;
+      c[k][1] += a[k]?.[1] || 0;
     }
-    c.hits += a.hits;
-    c.head += a.head;
-    c.ttd.push(...a.ttd);
-    c.xhair.push(...a.xhair);
+    c.ttd.push(...(a.ttd || []));
+    c.xhair.push(...(a.xhair || []));
     c.reaction.push(...(a.reaction || []));
   }
   return {
@@ -594,7 +600,7 @@ function aimView() {
         { class: `aim-tile ${odd ? `odd-${odd.level}` : ok ? aimLevel(s, v) : ''}`, title: odd ? `${s.tip}\n\n${odd.text}` : s.tip },
         h('div', { class: 'k' }, s.label),
         h('div', { class: 'v' }, odd ? warnMark(odd.level, odd.text) : null, ok ? s.fmt(v) : '—'),
-        h('div', { class: 'aim-bench' }, ok ? `good ${s.low ? '≤' : '≥'} ${s.fmt(s.good)}` : `too few samples (${sel[s.n]})`)
+        h('div', { class: 'aim-bench' }, ok ? `good ${s.low ? '≤' : '≥'} ${s.fmt(s.good)} · ${sel[s.n]} samples` : `too few samples (${sel[s.n]})`)
       );
     })
   );
@@ -674,12 +680,37 @@ function aimView() {
       ak47: 'AK-47',
       m4a1: 'M4A4',
       m4a1_silencer: 'M4A1-S',
-      usp_silencer: 'USP-S',
-      hkp2000: 'P2000',
-      deagle: 'Deagle',
+      famas: 'FAMAS',
+      galilar: 'Galil',
+      aug: 'AUG',
+      sg556: 'SG 553',
       awp: 'AWP',
       ssg08: 'Scout',
-      glock: 'Glock'
+      g3sg1: 'G3SG1',
+      scar20: 'SCAR-20',
+      deagle: 'Deagle',
+      revolver: 'R8',
+      glock: 'Glock',
+      usp_silencer: 'USP-S',
+      hkp2000: 'P2000',
+      p250: 'P250',
+      fiveseven: 'Five-SeveN',
+      tec9: 'Tec-9',
+      cz75a: 'CZ75',
+      elite: 'Dualies',
+      mac10: 'MAC-10',
+      mp9: 'MP9',
+      mp7: 'MP7',
+      mp5sd: 'MP5-SD',
+      ump45: 'UMP-45',
+      p90: 'P90',
+      bizon: 'PP-Bizon',
+      nova: 'Nova',
+      xm1014: 'XM1014',
+      mag7: 'MAG-7',
+      sawedoff: 'Sawed-Off',
+      m249: 'M249',
+      negev: 'Negev'
     })[w] || w.toUpperCase();
   const tab = state.aimMoments || 'moving';
   const list = tab === 'moving' ? sel.moving : sel.caught;
@@ -700,7 +731,7 @@ function aimView() {
       : h(
           'div',
           { class: 'integ-note' },
-          'No map geometry for this map, so who could see whom comes from the in-game radar. Crosshair placement and time to damage are rougher than usual.'
+          'No map geometry for this map, so who could see whom comes from the in-game radar, which mostly updates when an enemy is shot. Reaction time, time to damage, crosshair placement, first-bullet and spray numbers are rough estimates; anomaly warnings are off until map geometry is available.'
         ),
     h('div', { class: 'sb-wrap' }, table),
     warnKey({ aim: true }),

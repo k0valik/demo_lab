@@ -6,14 +6,15 @@ const { aimTotals } = require('../src/lib/aim');
 
 test('reaction uses a fresh aimed shot; damage keeps its own timing and first-hit filter', () => {
   const facts = {
+    los: true,
     tickrate: 64,
     weapons: ['ak47'],
     players: {
       me: {
         shots: [
-          [104, 0, 0, 8, 4, 0],
-          [108, 0, 0, 0, 64, 0],
-          [116, 0, 0, 8, 64, 1]
+          [104, 0, 0, 8, 4, 0, 'enemy'],
+          [108, 0, 0, 0, 64, 0, null],
+          [116, 0, 0, 8, 64, 1, 'enemy']
         ],
         eng: [
           [100, 'enemy', 2, 500, 32, 1, 1],

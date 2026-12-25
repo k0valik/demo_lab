@@ -5510,6 +5510,7 @@ function aggregate(list) {
     maps: {},
     mates: {},
     aim: { reaction: [], ttd: [] },
+    aimFallback: 0,
     util: null,
     utilRounds: 0 // grenade totals (UTIL_FIELDS of lib/utilityStats.js) over the matches that have them
   };
@@ -5528,8 +5529,15 @@ function aggregate(list) {
     t.utility += m.utilityDamage;
     t.flashed += m.enemiesFlashed;
     t.flashAssists += m.flashAssists;
-    t.aim.reaction.push(...(m.aim?.reaction || []));
-    t.aim.ttd.push(...(m.aim?.ttd || []));
+    if (m.aim) {
+      // Radar-fallback timing is biased (it mostly starts when the enemy is shot); keep it out of
+      // pooled overview numbers and count it so the tiles can say why a match is missing.
+      if (m.aim.los === false) t.aimFallback++;
+      else {
+        t.aim.reaction.push(...(m.aim.reaction || []));
+        t.aim.ttd.push(...(m.aim.ttd || []));
+      }
+    }
     if (m.util) {
       t.util ||= m.util.map(() => 0);
       m.util.forEach((v, i) => {
@@ -5743,10 +5751,11 @@ const TILES = [
     u: ' ms',
     d: 0,
     low: true,
-    tip: 'Estimated time from an enemy coming into view to your first fresh shot aimed at a visible enemy (within 1.5 s).',
+    tip: 'Median time from an enemy entering your view (map-geometry line of sight) to your first fresh shot aimed at that enemy (within 1.5 s). Ongoing sprays don’t count; matches measured with radar fallback are excluded.',
     empty: 'Measure matches on the Aim tab to collect timing samples.',
-    m: m => overviewMedian(m.aim?.reaction),
-    t: t => overviewMedian(t.aim.reaction)
+    m: m => (m.aim?.los === false ? null : overviewMedian(m.aim?.reaction)),
+    t: t => overviewMedian(t.aim.reaction),
+    samples: t => t.aim.reaction.length
   },
   {
     id: 'damageTime',
@@ -5754,10 +5763,11 @@ const TILES = [
     u: ' ms',
     d: 0,
     low: true,
-    tip: 'Median time from an enemy coming into view to your first damage, when you hit first (within 1.5 s).',
+    tip: 'Median time from an enemy entering your view to your first gun damage on them, when your bullet damage landed strictly before theirs (within 1.5 s). Utility damage and same-tick trades don’t count; radar-fallback matches are excluded.',
     empty: 'Measure matches on the Aim tab to collect timing samples.',
-    m: m => overviewMedian(m.aim?.ttd),
-    t: t => overviewMedian(t.aim.ttd)
+    m: m => (m.aim?.los === false ? null : overviewMedian(m.aim?.ttd)),
+    t: t => overviewMedian(t.aim.ttd),
+    samples: t => t.aim.ttd.length
   },
   { id: 'utility', k: 'Utility damage / round', d: 1, m: m => per(m.utilityDamage, m.rounds), t: t => per(t.utility, t.rounds) },
   { id: 'flashed', k: 'Enemies flashed / round', d: 2, m: m => per(m.enemiesFlashed, m.rounds), t: t => per(t.flashed, t.rounds) }
@@ -5941,9 +5951,14 @@ function statTile(def, list, t, last10, showHistogram = true) {
     ? `${benchmark.estimated ? 'Estimated average-player reference' : 'Typical player (median)'}: ${fmt(benchmark.average)}${def.u || ''}. White within ±${fmt(benchmark.band)}${def.u || ''}; green is better, red is worse.${def.low ? ' Lower is better.' : ''}`
     : 'No average-player reference available.';
   const chart = showHistogram && vals.length >= 3 ? histogram(items, avg ?? 0, rec, v => `${fmt(v)}${def.u || ''}`) : null;
+  const sampleText = def.samples ? `${fmtNum(def.samples(t))} samples` : null;
+  const fallbackNote =
+    t.aimFallback && (def.id === 'reaction' || def.id === 'damageTime')
+      ? `${t.aimFallback} measured match${t.aimFallback === 1 ? '' : 'es'} excluded: radar fallback (no map geometry)`
+      : null;
   const emptyNote =
     avg == null && !vals.length
-      ? def.empty || 'No data for the selected matches.'
+      ? [def.empty || 'No data for the selected matches.', fallbackNote].filter(Boolean).join(' ')
       : showHistogram && vals.length > 0 && vals.length < 3
         ? `${vals.length} match${vals.length === 1 ? '' : 'es'} · needs at least 3 for a distribution`
         : null;
@@ -5954,7 +5969,7 @@ function statTile(def, list, t, last10, showHistogram = true) {
       'div',
       {
         class: 'tile-head',
-        title: `${def.tip ? def.tip + '\n' : ''}${def.k}: distribution over ${vals.length} match${vals.length === 1 ? '' : 'es'}\nWhite line: the whole selection (${fmt(avg)}${def.u || ''})${rec != null ? `\nSolid line: your last 10 matches (${fmt(rec)}${def.u || ''})` : ''}\nHover a bar to see its matches.`
+        title: `${def.tip ? def.tip + '\n' : ''}${def.k}: distribution over ${vals.length} match${vals.length === 1 ? '' : 'es'}\nWhite line: the whole selection (${fmt(avg)}${def.u || ''})${rec != null ? `\nSolid line: your last 10 matches (${fmt(rec)}${def.u || ''})` : ''}${sampleText ? `\n${sampleText}` : ''}${fallbackNote ? `\n${fallbackNote}` : ''}\nHover a bar to see its matches.`
       },
       h('div', { class: 'tile-k' }, def.k),
       h(
@@ -5969,7 +5984,9 @@ function statTile(def, list, t, last10, showHistogram = true) {
         h(
           'div',
           { class: `tile-sub ${better == null ? '' : better ? 'up' : 'down'}` },
-          rec == null ? '' : [better == null ? null : h('b', {}, rec > avg ? '▲ ' : '▼ '), `last 10: ${fmt(rec)}${def.u || ''}`]
+          rec == null
+            ? sampleText || ''
+            : [better == null ? null : h('b', {}, rec > avg ? '▲ ' : '▼ '), `last 10: ${fmt(rec)}${def.u || ''}${sampleText ? ` · ${sampleText}` : ''}`]
         )
       )
     ),

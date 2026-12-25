@@ -51,6 +51,8 @@ const PROPS = [
   'X',
   'Y',
   'Z',
+  'velocity_X',
+  'velocity_Y',
   'usercmd_viewangle_x',
   'usercmd_viewangle_y',
   'usercmd_mouse_dx',
@@ -362,7 +364,10 @@ function measure(file, core, { geometry = null, lowEnd = false, onProgress = () 
   ids.forEach((id, p) => {
     players[id] = { ratio: r1(ratio[p]), ...out[p] };
   });
-  const aimFacts = { ...aimc.finish(events, maxTick), los: !!geometry };
+  // Only events on live ticks count for aim facts: warmup, freezetime and post-round damage cannot
+  // create engagements or shots.
+  const liveEvents = events.filter(e => Number.isFinite(e.tick) && e.tick >= 0 && e.tick < maxTick && live[e.tick]);
+  const aimFacts = { ...aimc.finish(liveEvents, maxTick), los: !!geometry };
   return { version: INTEGRITY_VERSION, tickrate: tr, liveTicks: total, los: !!geometry, players, aim: aimFacts };
 }
 
@@ -385,6 +390,9 @@ function readTicks(file, ids, ticks, P) {
     a.x[t] = c.X[i];
     a.y[t] = c.Y[i];
     a.z[t] = c.Z[i];
+    const vx = c.velocity_X?.[i],
+      vy = c.velocity_Y?.[i];
+    if (Number.isFinite(vx) && Number.isFinite(vy)) a.speed[t] = Math.hypot(vx, vy);
     if (yaw != null) {
       a.pitch[t] = c.usercmd_viewangle_x[i];
       a.yaw[t] = yaw;
@@ -521,9 +529,10 @@ const SIGNALS = [
   {
     key: 'reaction',
     label: 'Instant reactions',
-    tip: `Share of the first shots at an enemy who had just come into view that were fired within ${FAST_REACTION} ms, quicker than a human can react to what they see (players usually take 300–700 ms). Pre-firing a known angle gives some; a trigger bot or aim assistance gives many. Needs 15 such shots.`,
+    tip: `Share of the first shots at an enemy who had just come into view that were fired within ${FAST_REACTION} ms, quicker than a human can react to what they see (players usually take 300–700 ms). Pre-firing a known angle gives some; a trigger bot or aim assistance gives many. Needs 15 such shots and map geometry.`,
+    // A reaction sample needs geometry-backed visibility; radar fallback triggers on firing, not sight.
     value: (p, tr, lobby, a) =>
-      a && a.reaction.length >= 15 ? a.reaction.filter(ms => ms <= FAST_REACTION).length / a.reaction.length : null,
+      a && a.los !== false && a.reaction.length >= 15 ? a.reaction.filter(ms => ms <= FAST_REACTION).length / a.reaction.length : null,
     show: (v, p, a) => `${Math.round(v * 100)}% · median ${median(a.reaction)} ms`,
     normal: 'up to 15%',
     unusual: 0.18,

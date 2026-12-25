@@ -1,24 +1,41 @@
-// Aim mechanics per player: counter-strafing, first-bullet and spray accuracy, crosshair placement and
-// time to damage. The facts are collected during the Integrity tab's pass over every tick (integrity.js
-// calls sight() for every enemy pair it checks for line of sight, then finish()), stored as
-// <id>.aim.json, and turned into numbers by summarizeAim() at read time.
+// Aim mechanics per player: counter-strafing, first-bullet and spray accuracy, crosshair placement,
+// reaction time and time to damage. The facts are collected during the Integrity tab's pass over
+// every tick (integrity.js calls sight() for every enemy pair it checks for line of sight, then
+// finish()), stored as <id>.aim.json, and turned into numbers by summarizeAim() at read time.
+//
+// Visibility comes from the collision mesh (sight.js). Without a mesh the pass falls back to the
+// in-game radar spotting (approximate_spotted_by), which lags behind first sight and mostly fires
+// when an enemy is actually shot; aim timing/crosshair/first-bullet numbers from that fallback are
+// rough and flagged as such (facts.los === false), and never raise anomaly warnings.
 //
 // Per player:
-//  shots: [tick, weapon index, speed (u/s), flags, ticks since the previous shot (max 255), hit]
+//  shots: [tick, weapon index, speed (u/s), flags, ticks since the previous shot (max 255), hit, target]
 //         flags: 1 in the air, 2 scoped, 4 crouching, 8 an enemy was visible within 8° of the crosshair
 //         hit: 0 missed, 1 hit an enemy, 2 hit an enemy in the head
+//         target: steamid of the on-target enemy closest to the crosshair, or null
 //  eng:   enemies coming into view: [tick, enemy steamid, crosshair distance to their head (°), distance
-//         (units), ticks until this player first damaged them (-1 = not within 2 s), who hurt the other
-//         first (0 nobody, 1 this player, 2 the enemy), who killed the other within 5 s (0, 1, 2)]
-const AIM_VERSION = 1;
-const SPOT_GAP = 32; // an enemy "comes into view" after being out of sight for at least half a second
+//         (units), ticks until this player first damaged them with a gun (-1 = not within 2 s), who
+//         damaged the other first with a gun (0 nobody/tie, 1 this player, 2 the enemy), who killed
+//         the other within 5 s (0, 1, 2)]
+const AIM_VERSION = 2;
+const SPOT_GAP_SEC = 0.5; // an enemy "comes into view" after being out of view for at least half a second
+const FRESH_SEC = 0.5; // a first bullet comes after at least half a second without shooting
+const SPRAY_SEC = 0.1875; // 12 ticks at 64 tick: shots this close together belong to one spray
 const MAX_DIST = 3000;
-const ON_TARGET = 8; // degrees: a shot "at" a visible enemy
+const ON_TARGET = 8; // degrees: a shot "at" a visible enemy (head or upper body)
+const PRE_HURT_SEC = 0.125; // enemy damage this soon before contact still makes them first
+const TTD_MAX_SEC = 1.5;
+const HURT_ORDER_SEC = 2;
+const KILL_ORDER_SEC = 5;
 const NOT_GUNS = /grenade|flashbang|molotov|incgrenade|inferno|decoy|knife|bayonet|c4|taser|world/;
 
 const wrap = d => ((d + 540) % 360) - 180;
 const deg = r => (r * 180) / Math.PI;
 const r1 = v => Math.round(v * 10) / 10;
+const isGunWeapon = w => !!w && !NOT_GUNS.test(w);
+const freshTicks = tr => Math.max(1, Math.round(FRESH_SEC * tr));
+const sprayTicks = tr => Math.max(1, Math.round(SPRAY_SEC * tr));
+const reactionWindowTicks = tr => Math.max(1, Math.round(TTD_MAX_SEC * tr));
 
 class AimCollector {
   // ctx from integrity.js: { ids, P, tr, los(p, q, t), F: { ALIVE, CT, T, SCOPED, DUCK, AIR, NOCMD } }
@@ -27,6 +44,7 @@ class AimCollector {
     const N = ctx.ids.length;
     this.N = N;
     this.lastSeen = new Float64Array(N * N).fill(-1e9);
+    this.spotGap = Math.max(1, Math.round(SPOT_GAP_SEC * (ctx.tr || 64)));
     this.eng = ctx.ids.map(() => []);
   }
 
@@ -37,8 +55,8 @@ class AimCollector {
     return this.P[p].flags[t] & this.F.ALIVE;
   }
 
-  // Where q's head is relative to p's crosshair at tick t.
-  aimAt(p, q, t) {
+  // Where q's head (or upper body) is relative to p's crosshair at tick t.
+  aimAt(p, q, t, part = 'head') {
     const a = this.P[p],
       b = this.P[q],
       F = this.F;
@@ -47,8 +65,10 @@ class AimCollector {
       ez = a.z[t] + (a.flags[t] & F.DUCK ? 46 : 64);
     const dx = b.x[t] - ex,
       dy = b.y[t] - ey,
-      dz = b.z[t] + (b.flags[t] & F.DUCK ? 44 : 62) - ez;
+      bz = b.z[t] + (part === 'body' ? (b.flags[t] & F.DUCK ? 38 : 50) : b.flags[t] & F.DUCK ? 44 : 62);
+    const dz = bz - ez;
     const dist = Math.hypot(dx, dy, dz);
+    if (!Number.isFinite(dist) || dist < 1e-6) return { err: Infinity, dyaw: 0, dpitch: 0, dist: Infinity };
     const yawTo = deg(Math.atan2(dy, dx)),
       pitchTo = -deg(Math.asin(dz / dist));
     const dyaw = wrap(yawTo - a.yaw[t]),
@@ -56,47 +76,82 @@ class AimCollector {
     return { err: Math.hypot(dyaw * Math.cos((pitchTo * Math.PI) / 180), dpitch), dyaw, dpitch, dist };
   }
 
+  // The enemy is meaningfully in view for p at t: alive, valid view angles, in front (106° × 70°)
+  // and within MAX_DIST. Returns the head aim error or null.
+  seenAt(p, q, t) {
+    if (!this.alive(p, t) || !this.alive(q, t)) return null;
+    if (!this.side(p, t) || !this.side(q, t) || this.side(p, t) === this.side(q, t)) return null;
+    const a = this.P[p];
+    if (Number.isNaN(a.yaw[t]) || a.flags[t] & this.F.NOCMD) return null;
+    const e = this.aimAt(p, q, t, 'head');
+    if (!Number.isFinite(e.err) || !Number.isFinite(e.dist) || e.dist > MAX_DIST) return null;
+    if (Math.abs(e.dyaw) > 53 || Math.abs(e.dpitch) > 35) return null;
+    return e;
+  }
+
   // Called by integrity.js every time it checks whether p can see the enemy q (every 2 ticks).
   sight(p, q, t, visible) {
     if (!visible) return;
+    const e = this.seenAt(p, q, t);
+    // Keep the "last in view" clock only for enemies actually in front of the player; an enemy
+    // visible at the edge of the screen does not use up the edge of an enemy the player then turns to.
+    if (!e) return;
     const k = p * this.N + q;
-    const fresh = t - this.lastSeen[k] > SPOT_GAP;
+    const fresh = t - this.lastSeen[k] > this.spotGap;
     this.lastSeen[k] = t;
-    if (!fresh || Number.isNaN(this.P[p].yaw[t]) || this.P[p].flags[t] & this.F.NOCMD) return;
-    const e = this.aimAt(p, q, t);
-    // Only enemies that appear inside the player's field of view (106° wide, about 70° high).
-    if (e.dist > MAX_DIST || Math.abs(e.dyaw) > 53 || Math.abs(e.dpitch) > 35) return;
-    this.eng[p].push([t, q, r1(e.err), Math.round(e.dist)]);
+    if (!fresh) return;
+    // Visibility is sampled every 2 ticks; when the player could also see the enemy one tick earlier,
+    // start the reaction clock there so the result is not quantised up by up to a tick.
+    let start = t,
+      ev = e;
+    if (t > 0) {
+      const prev = this.seenAt(p, q, t - 1);
+      if (prev && this.los(p, q, t - 1)) {
+        start = t - 1;
+        ev = prev;
+      }
+    }
+    this.eng[p].push([start, q, r1(ev.err), Math.round(ev.dist)]);
   }
 
-  // events: the parser's weapon_fire, player_hurt and player_death events.
+  // events: the parser's weapon_fire, player_hurt and player_death events (live ticks only).
   finish(events, maxTick) {
     const { ids, P, F, tr } = this;
     const idx = new Map(ids.map((id, i) => [id, i]));
     const enemies = (p, q, t) => q !== p && this.side(q, t) && this.side(p, t) && this.side(q, t) !== this.side(p, t);
 
-    const hurts = new Map(); // `${tick}|${attacker}` -> best hit on an enemy (2 head, 1 body)
-    const firstHurt = new Map(); // `${a}|${v}` -> ticks a hurt v
+    const ev = (Array.isArray(events) ? events : [])
+      .filter(e => e && Number.isFinite(e.tick) && e.tick >= 0 && e.tick < maxTick)
+      .sort((a, b) => a.tick - b.tick);
+    const hurts = new Map(); // `${tick}|${attacker}` -> best gun hit on an enemy (2 head, 1 body)
+    const hurtVictims = new Map(); // `${tick}|${attacker}` -> Set of enemy indices hit on that tick
+    const firstHurt = new Map(); // `${a}|${v}` -> ticks a gun-damaged v
     const killsBy = new Map(); // `${a}|${v}` -> ticks a killed v
     const push = (m, k, t) => (m.get(k) || m.set(k, []).get(k)).push(t);
-    for (const e of events) {
+    for (const e of ev) {
       if (e.event_name !== 'player_hurt' && e.event_name !== 'player_death') continue;
       const a = idx.get(e.attacker_steamid),
         v = idx.get(e.user_steamid);
-      if (a === undefined || v === undefined || e.tick >= maxTick || !enemies(a, v, e.tick)) continue;
+      if (a === undefined || v === undefined || !enemies(a, v, e.tick)) continue;
       if (e.event_name === 'player_death') {
         push(killsBy, `${a}|${v}`, e.tick);
         continue;
       }
+      // Aim duels are gunfights: utility/fire/knife damage cannot start a reaction or TTD sample.
+      if (!isGunWeapon(e.weapon)) continue;
       push(firstHurt, `${a}|${v}`, e.tick);
-      if (NOT_GUNS.test(e.weapon || '')) continue;
       const key = `${e.tick}|${a}`;
       hurts.set(key, Math.max(hurts.get(key) || 0, e.hitgroup === 'head' ? 2 : 1));
+      if (!hurtVictims.has(key)) hurtVictims.set(key, new Set());
+      hurtVictims.get(key).add(v);
     }
     const firstAfter = (list, from, to) => {
       for (const t of list || []) if (t >= from && t <= to) return t;
       return null;
     };
+    const preHurt = Math.max(1, Math.round(PRE_HURT_SEC * tr));
+    const orderWindow = Math.round(HURT_ORDER_SEC * tr);
+    const killWindow = Math.round(KILL_ORDER_SEC * tr);
 
     const weapons = [],
       weaponIndex = new Map();
@@ -105,39 +160,65 @@ class AimCollector {
       const a = P[p];
       const shots = [];
       let prev = -1e9;
-      for (const e of events) {
-        if (e.event_name !== 'weapon_fire' || e.user_steamid !== id || e.tick >= maxTick) continue;
+      for (const e of ev) {
+        if (e.event_name !== 'weapon_fire' || e.user_steamid !== id) continue;
         const w = (e.weapon || '').replace(/^weapon_/, '');
-        if (NOT_GUNS.test(w) || !this.alive(p, e.tick)) continue;
+        if (!isGunWeapon(w) || !this.alive(p, e.tick)) continue;
         const t = e.tick;
         if (!weaponIndex.has(w)) {
           weaponIndex.set(w, weapons.length);
           weapons.push(w);
         }
-        const back = Number.isNaN(a.x[t - 2]) ? (Number.isNaN(a.x[t - 1]) ? 0 : 1) : 2;
-        const speed = back ? Math.round((Math.hypot(a.x[t] - a.x[t - back], a.y[t] - a.y[t - back]) * tr) / back) : 0;
+        // True horizontal velocity from the demo's player state; fall back to a 2-tick position delta
+        // only when the parser does not provide velocity (old/synthetic rows).
+        let speed = Number.isFinite(a.speed?.[t]) ? a.speed[t] : NaN;
+        if (!Number.isFinite(speed)) {
+          const back = Number.isNaN(a.x[t - 2]) ? (Number.isNaN(a.x[t - 1]) ? 0 : 1) : 2;
+          speed =
+            back && Number.isFinite(a.x[t]) && Number.isFinite(a.y[t])
+              ? (Math.hypot(a.x[t] - a.x[t - back], a.y[t] - a.y[t - back]) * tr) / back
+              : 0;
+        }
+        speed = Number.isFinite(speed) ? Math.round(speed) : 0;
         let flags = (a.flags[t] & F.AIR ? 1 : 0) | (a.flags[t] & F.SCOPED ? 2 : 0) | (a.flags[t] & F.DUCK ? 4 : 0);
+        let target = null;
         if (!Number.isNaN(a.yaw[t])) {
+          let best = null;
+          // A killing shot is recorded on the same tick as the victim's death, when the per-tick
+          // alive flag is already false: include hit victims from this shot so kill bullets count
+          // as aimed shots (otherwise first-bullet/spray accuracy drops all finishing hits).
+          const hitNow = hurtVictims.get(`${t}|${p}`);
           for (let q = 0; q < ids.length; q++) {
-            if (!this.alive(q, t) || !enemies(p, q, t)) continue;
-            const g = this.aimAt(p, q, t);
-            if (g.err <= ON_TARGET && g.dist <= MAX_DIST && this.los(p, q, t)) {
-              flags |= 8;
-              break;
-            }
+            if ((!this.alive(q, t) && !hitNow?.has(q)) || !enemies(p, q, t)) continue;
+            const head = this.aimAt(p, q, t, 'head');
+            if (!Number.isFinite(head.err) || !Number.isFinite(head.dist) || head.dist > MAX_DIST) continue;
+            if (!this.los(p, q, t)) continue;
+            const body = this.aimAt(p, q, t, 'body');
+            const err = Math.min(head.err, Number.isFinite(body.err) ? body.err : Infinity);
+            if (err <= ON_TARGET && (!best || err < best.err)) best = { err, id: ids[q] };
+          }
+          if (best) {
+            flags |= 8;
+            target = best.id;
           }
         }
-        shots.push([t, weaponIndex.get(w), speed, flags, Math.min(255, t - prev), hurts.get(`${t}|${p}`) || 0]);
+        const gap = Math.max(0, Math.min(255, Math.round(t - prev)));
+        shots.push([t, weaponIndex.get(w), speed, flags, gap, hurts.get(`${t}|${p}`) || 0, target]);
         prev = t;
       }
       const eng = this.eng[p].map(([t, q, err, dist]) => {
-        const mine = firstAfter(firstHurt.get(`${p}|${q}`), t, t + 2 * tr);
-        const theirs = firstAfter(firstHurt.get(`${q}|${p}`), t - 8, t + 2 * tr);
-        const first = mine == null && theirs == null ? 0 : theirs == null || (mine != null && mine <= theirs) ? 1 : 2;
-        const iKilled = firstAfter(killsBy.get(`${p}|${q}`), t, t + 5 * tr),
-          theyKilled = firstAfter(killsBy.get(`${q}|${p}`), t, t + 5 * tr);
+        const mine = firstAfter(firstHurt.get(`${p}|${q}`), t, t + orderWindow);
+        const theirs = firstAfter(firstHurt.get(`${q}|${p}`), Math.max(0, t - preHurt), t + orderWindow);
+        // Strict first: same-tick damage is a trade / simultaneous, not "hit first".
+        const first = mine != null && (theirs == null || mine < theirs) ? 1 : theirs != null && (mine == null || theirs < mine) ? 2 : 0;
+        const iKilled = firstAfter(killsBy.get(`${p}|${q}`), t, t + killWindow),
+          theyKilled = firstAfter(killsBy.get(`${q}|${p}`), t, t + killWindow);
         const outcome =
-          iKilled == null && theyKilled == null ? 0 : theyKilled == null || (iKilled != null && iKilled <= theyKilled) ? 1 : 2;
+          iKilled != null && (theyKilled == null || iKilled < theyKilled)
+            ? 1
+            : theyKilled != null && (iKilled == null || theyKilled < iKilled)
+              ? 2
+              : 0;
         return [t, ids[q], err, dist, mine == null ? -1 : mine - t, first, outcome];
       });
       players[id] = { shots, eng };
@@ -198,9 +279,7 @@ const CLASS = w =>
             : 'pistol';
 const AUTOMATIC = new Set(['rifle', 'smg', 'heavy']);
 const STOP_CLASSES = new Set(['rifle', 'sniper', 'pistol']); // run-and-gun weapons don't need a stop
-const FRESH = 32; // a first bullet comes after at least half a second without shooting
 const FAST_REACTION = 150; // ms: a fresh shot this soon after an enemy appeared is quicker than human visual reaction
-const SPRAY = 12; // shots this close together belong to one spray
 const accurateSpeed = (w, scoped) => {
   const s = MAX_SPEED[w] ?? 230;
   return 0.34 * (Array.isArray(s) ? (scoped ? s[1] : s[0]) : s);
@@ -235,12 +314,16 @@ function aimNumbers(f, weapons, tr, roundOf = null) {
   let sprayIdx = 0,
     prevW = -1;
   const moving = [];
+  const freshGap = freshTicks(tr),
+    sprayGap = sprayTicks(tr),
+    reactionWin = reactionWindowTicks(tr),
+    ttdWin = reactionWindowTicks(tr);
   for (const [tick, wi, speed, flags, gap, hit] of f.shots) {
     const w = weapons[wi],
       k = CLASS(w),
       x = cls(k),
       r = inRound(tick);
-    sprayIdx = gap <= SPRAY && wi === prevW ? sprayIdx + 1 : 0;
+    sprayIdx = gap <= sprayGap && wi === prevW ? sprayIdx + 1 : 0;
     prevW = wi;
     c.shots++;
     x.shots++;
@@ -254,7 +337,7 @@ function aimNumbers(f, weapons, tr, roundOf = null) {
         r.head++;
       }
     }
-    const fresh = gap >= FRESH,
+    const fresh = gap >= freshGap,
       air = flags & 1,
       onTarget = flags & 8;
     if (fresh && !air && STOP_CLASSES.has(k)) {
@@ -265,18 +348,22 @@ function aimNumbers(f, weapons, tr, roundOf = null) {
     if (fresh && onTarget && k !== 'shotgun') tally('first', hit, x, r);
     if (sprayIdx >= 3 && onTarget && AUTOMATIC.has(k)) tally('spray', hit, r);
   }
-  for (const [tick, , err, , ttd, first] of f.eng) {
+  for (const [tick, enemy, err, , ttd, first] of f.eng) {
     const r = inRound(tick);
-    c.xhair.push(err);
-    r.xhair.push(err);
-    // Estimate reaction from a fresh, aimed shot after the enemy appears. Exclude ongoing sprays.
-    const shot = f.shots.find(s => s[0] >= tick && s[0] <= tick + 1.5 * tr && s[3] & 8 && s[4] >= FRESH);
+    if (Number.isFinite(err)) {
+      c.xhair.push(err);
+      r.xhair.push(err);
+    }
+    // Reaction: the first fresh shot within 1.5 s that was aimed at this enemy (not a different one).
+    const shot = f.shots.find(s => s[0] >= tick && s[0] <= tick + reactionWin && s[3] & 8 && s[4] >= freshGap && s[6] === enemy);
     if (shot) {
       const ms = Math.round(((shot[0] - tick) * 1000) / tr);
       c.reaction.push(ms);
       r.reaction.push(ms);
     }
-    if (ttd >= 0 && ttd <= 1.5 * tr && first !== 2) {
+    // Time to damage: first gun damage on this enemy, within 1.5 s, and only when the player's gun
+    // damage landed strictly before the enemy's gun damage (same-tick trades count as neither).
+    if (ttd >= 0 && ttd <= ttdWin && first === 1) {
       const ms = Math.round((ttd * 1000) / tr);
       c.ttd.push(ms);
       r.ttd.push(ms);
@@ -343,6 +430,7 @@ function summarizeAim(facts, core, mySteamId) {
     const r = roundOf(tick);
     return { round: r.num, clock: Math.max(0, Math.round((tick - r.freezeEndTick) / tr)) };
   };
+  const hasLos = !!facts.los;
   const players = Object.entries(facts.players)
     .filter(([id, f]) => names[id] && f.shots.length + f.eng.length > 0)
     .map(([id, f]) => {
@@ -376,7 +464,8 @@ function summarizeAim(facts, core, mySteamId) {
         team: team[id] || null,
         mine: id === mySteamId,
         ...numbers,
-        odd: aimOddity(numbers),
+        // Radar fallback visibility is too coarse for anomaly thresholds; only geometry-backed facts flag.
+        odd: hasLos ? aimOddity(numbers) : {},
         byClass,
         rounds,
         moving: moments.slice(0, 40),
@@ -390,7 +479,8 @@ function summarizeAim(facts, core, mySteamId) {
     players,
     tickrate: tr,
     myTeam: team[mySteamId] || null,
-    lineOfSight: !!facts.los,
+    lineOfSight: hasLos,
+    visibility: hasLos ? 'geometry' : 'radar',
     roundNums: core.rounds.map(r => r.num),
     halves
   };
@@ -410,8 +500,22 @@ function aimTotals(facts, steamid) {
     shots: counts.shots,
     ttd: counts.ttd,
     reaction: counts.reaction,
-    xhair: counts.xhair.map(v => Math.round(v * 10) / 10)
+    xhair: counts.xhair.map(v => Math.round(v * 10) / 10),
+    los: !!facts.los
   };
 }
 
-module.exports = { AimCollector, AIM_VERSION, summarizeAim, aimTotals, accurateSpeed, aimOddity, AIM_ODD, FAST_REACTION };
+module.exports = {
+  AimCollector,
+  AIM_VERSION,
+  summarizeAim,
+  aimTotals,
+  accurateSpeed,
+  aimOddity,
+  AIM_ODD,
+  FAST_REACTION,
+  isGunWeapon,
+  freshTicks,
+  sprayTicks,
+  reactionWindowTicks
+};

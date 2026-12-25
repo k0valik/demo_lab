@@ -28,7 +28,7 @@ const FAST_REACTION_MS = 200;
 // victim a few degrees from where the server's tick has them.
 const LUCKY = { miss: 3, missUnits: 16, side: 3.5, maxTurn: 1.5, noRecoilBullets: 2, overHead: 1 };
 const SPRAY = 12; // aim.js: shots this close together belong to one spray
-const FRESH = 32; // aim.js: a first bullet comes after half a second without shooting
+const FRESH = 32; // aim.js: a first bullet comes after half a second without shooting (64 tick)
 const BODY_RADIUS = 14; // units
 const NOT_GUNS = /grenade|flashbang|molotov|incgrenade|inferno|decoy|knife|bayonet|c4|taser|world/;
 const SHOTGUNS = /^(nova|xm1014|mag7|sawedoff)$/; // pellets spread by design
@@ -144,16 +144,27 @@ function extractKillMoves(file, core, shots = null) {
 }
 
 // Per core.kills index: ms from the victim coming into view (the last time within 3 s before the kill)
-// to the killer's first fresh, aimed shot within 1.5 s; null when unknown.
+// to the killer's first fresh, aimed shot at that victim within 1.5 s; null when unknown. Radar
+// fallback visibility (aim.los === false) is too coarse for fast-reaction tags, so it yields none.
 function reactionsOf(aim, core) {
   const tr = aim.tickrate || core.tickrate || 64;
+  if (aim.los === false) return core.kills.map(() => null);
+  const freshGap = Math.max(1, Math.round(0.5 * tr));
+  const reactionWin = Math.max(1, Math.round(1.5 * tr));
   return core.kills.map(k => {
     const f = isGunKill(k) && aim.players?.[k.attacker];
     if (!f) return null;
     let seen = null;
     for (const e of f.eng) if (e[1] === k.victim && e[0] <= k.tick && k.tick - e[0] <= 3 * tr) seen = e[0];
     if (seen == null) return null;
-    const shot = f.shots.find(s => s[0] >= seen && s[0] <= Math.min(k.tick, seen + 1.5 * tr) && s[3] & 8 && s[4] >= FRESH);
+    const shot = f.shots.find(
+      s =>
+        s[0] >= seen &&
+        s[0] <= Math.min(k.tick, seen + reactionWin) &&
+        s[3] & 8 &&
+        s[4] >= freshGap &&
+        s[6] === k.victim
+    );
     return shot ? Math.round(((shot[0] - seen) * 1000) / tr) : null;
   });
 }
