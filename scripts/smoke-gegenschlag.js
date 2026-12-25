@@ -161,6 +161,7 @@ async function main() {
     const snapEvent = events.filter(e => e.payload.type === 'snapshot' && e.payload.snapshot).at(-1).payload.snapshot;
     const state = await svc.getState({});
     const sessionId = state.sessionId;
+    assert.equal(snapEvent.sessionId, sessionId);
     assert.ok(/^[A-Za-z0-9_-]+$/.test(sessionId));
     assert.equal(state.match.map.value, 'de_dust2');
     assert.equal(state.localPlayer.name.value, 'alice');

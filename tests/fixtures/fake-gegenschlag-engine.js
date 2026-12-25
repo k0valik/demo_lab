@@ -171,15 +171,6 @@ if (process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE) {
   } catch {}
 }
 
-function localOverrideDoc() {
-  return overrides?.localPlayer && typeof overrides.localPlayer === 'object' ? overrides.localPlayer : null;
-}
-function enemyOverrideDoc() {
-  return overrides?.enemyTeam && typeof overrides.enemyTeam === 'object' ? overrides.enemyTeam : null;
-}
-function teamOverrideDoc() {
-  return overrides?.team && typeof overrides.team === 'object' ? overrides.team : null;
-}
 function teammateOverrideDocs() {
   return overrides?.teammates && typeof overrides.teammates === 'object' && !Array.isArray(overrides.teammates)
     ? Object.entries(overrides.teammates)
@@ -238,7 +229,6 @@ function buildSnapshot(seq = snapshotSeq, options = {}) {
 
   const localMoney = observed.money;
   const localEquip = observed.equipmentValue;
-  const inferredBuyTag = localMoney >= 4000 && localEquip >= 3500 ? 'full' : localEquip >= 1500 ? 'force' : 'eco';
   const localManualBuyTag = normalizeTag(localOv?.buyTag);
   const localBuyTagValue = localManualBuyTag
     ? tv(localManualBuyTag, 'manual', 'high', ['manual local buy tag override'])
