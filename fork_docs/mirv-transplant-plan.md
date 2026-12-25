@@ -476,8 +476,8 @@ custom preset add/edit/delete work from the catalog (`presetCatalog.js` IPC
   phase cap/parser parity), packaging/notice/workflow smoke updates. Validation:
   `node scripts/test.js` 481 tests (479 pass, 2 environment-skipped, after merging `feature/recording-engine-handoff` `17a1c48` cleanly preserving preview/editor handoff),
   `node scripts/check-fraglight-contract.js` matches sibling `FragLight @ 2eea2c4` (18 effects,
-  15 camera fields, protocol `1`, features incl. `camera.v2`/`hud.none`); DemoLab CI and Recording
-  engine sidecar workflow runs recorded in [`TODO.md`](TODO.md)/[`references.md`](references.md).
+  15 camera fields, protocol `1`, features incl. `camera.v2`/`hud.none`); DemoLab CI run `51692759497` and
+  Recording engine sidecar workflow run `51692759580` succeeded for `8819752` (workflow smoke expects pin `2eea2c4` and features `camera.v2`/`hud.none`).
   The §5 Windows/HLAE checklist (multi-phase in-take inserts/backward seeks, per-insert speed
   timing/audio/`rec_mult`, clean-HUD render/restore/keys/hook fallback, phase metadata/`planHash`)
   remains unchecked/deferred; no Windows runtime validation is claimed.
