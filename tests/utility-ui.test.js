@@ -25,7 +25,7 @@ function loadUtilityUi() {
 }
 
 test('utility-ui.js loads after app.js and exposes the lineups page globals', () => {
-  assert.ok(html.indexOf('<script src="utility-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="utility-ui.js"') > html.indexOf('src="app.js"'));
   const { state, ut } = loadUtilityUi();
   for (const name of ['loadUtility', 'renderUtility', 'utFiltered', 'utLabel', 'utMoved', 'utSameSpot', 'parseGetpos']) {
     assert.equal(typeof ut[name], 'function', `${name} is a global function`);

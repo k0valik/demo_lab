@@ -155,12 +155,26 @@ function renderDetail() {
   const nHl = a.highlights?.length || 0;
   const tabs = h(
     'div',
-    { class: 'match-tabs' },
+    {
+      class: 'match-tabs',
+      role: 'tablist',
+      onkeydown: e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const list = [...e.currentTarget.querySelectorAll('button')];
+        const i = list.indexOf(document.activeElement);
+        if (i < 0 || !list.length) return;
+        e.preventDefault();
+        list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length].click();
+      }
+    },
     ...MATCH_TABS.map(([k, l]) =>
       h(
         'button',
         {
           class: tab === k ? 'on' : '',
+          type: 'button',
+          role: 'tab',
+          'aria-selected': String(tab === k),
           onclick: () =>
             navBatch(() => {
               state.tab = k;

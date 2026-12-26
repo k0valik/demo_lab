@@ -18,7 +18,9 @@ function fakeEl() {
     replaceChildren(...nodes) {
       this.children = nodes;
     },
-    setAttribute() {}
+    setAttribute(key, value) {
+      (this.attrs ||= {})[key] = String(value);
+    }
   };
 }
 
@@ -55,7 +57,7 @@ function loadTopbar(state) {
 }
 
 test('topbar.js loads after app.js and exposes status/menu entrypoints', () => {
-  assert.ok(html.indexOf('<script src="topbar.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="topbar.js"') > html.indexOf('src="app.js"'));
   const { topbar } = loadTopbar({ env: null });
   for (const name of ['renderStatus', 'renderMeCard', 'openMeMenu', 'closeMeMenu', 'refreshEnv', 'startEnvWatch'])
     assert.equal(typeof topbar[name], 'function', `${name} is a global function`);
@@ -122,4 +124,35 @@ test('renderStatus delegates to DependencyUI chips when the dependency module is
   assert.equal(calls.length, 1);
   assert.deepEqual(el('#status').children, [{ chip: 'deps' }]);
   assert.match(JSON.stringify(el('#whoCard').children), /"Me"/);
+});
+test('gear menu exposes menu semantics, aria-expanded and focus target', () => {
+  const state = {
+    env: { mySteamId: '76561198000000000' },
+    profile: { name: 'Me', matches: [] },
+    who: null
+  };
+  const { el, topbar } = loadTopbar(state);
+  topbar.openMeMenu();
+  assert.equal(el('#gearBtn').attrs['aria-expanded'], 'true');
+  const items = el('#meMenu').children.filter(n => n && n.tag === 'button');
+  assert.ok(items.length >= 2);
+  for (const item of items) assert.equal(item.attrs.role, 'menuitem');
+  assert.ok(items.some(item => item.children.includes('Theme')));
+  assert.ok(items.some(item => item.children.includes('Settings')));
+  topbar.closeMeMenu();
+  assert.equal(el('#gearBtn').attrs['aria-expanded'], 'false');
+});
+test('refreshEnv accepts a prefetched env snapshot without a second IPC call', async () => {
+  const state = { env: null };
+  const { ctx, topbar } = loadTopbar(state);
+  let calls = 0;
+  ctx.api.env = async () => {
+    calls++;
+    return { cs2Dir: null };
+  };
+  const preloaded = { cs2Dir: '/cs2', capabilities: { recording: true }, assets: { at: 1 } };
+  await topbar.refreshEnv(preloaded);
+  assert.equal(calls, 0);
+  assert.equal(state.env.cs2Dir, '/cs2');
+  assert.deepEqual(state.assets, { at: 1 });
 });

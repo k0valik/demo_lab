@@ -15,6 +15,7 @@ const enemy = (a, at, vt) => a && at && vt && at !== vt;
 // player_hurt names some guns by their base item (the M4A1-S as m4a1, the USP-S as hkp2000, the MP5-SD as
 // mp7, the R8 as deagle). weapon_fire has the real one, always on the same tick as the hit.
 const BASE_OF = { m4a1: 'm4a1_silencer', hkp2000: 'usp_silencer', mp7: 'mp5sd', deagle: 'revolver' };
+const BASE_OF_VALUES = new Set(Object.values(BASE_OF));
 
 function buildWeapons(core, events) {
   const { team, sideOfA } = assignTeams(core.rounds);
@@ -22,7 +23,12 @@ function buildWeapons(core, events) {
   for (const r of core.rounds) for (const [id, p] of Object.entries(r.roster)) sideOf[`${r.num}|${id}`] = p.team;
 
   const fired = new Map(); // `${tick}|${steamid}` -> weapon, only for the guns player_hurt misnames
-  for (const [tick, , id, , , , w] of events.shots) if (Object.values(BASE_OF).includes(w)) fired.set(`${tick}|${id}`, w);
+  const count = new Map();
+  for (const [tick, round, id, , , , w] of events.shots) {
+    if (BASE_OF_VALUES.has(w)) fired.set(`${tick}|${id}`, w);
+    const key = `${round}|${id}|${w}`;
+    count.set(key, (count.get(key) || 0) + 1);
+  }
   const hits = [],
     shotHit = new Set();
   for (const d of events.damage) {
@@ -39,11 +45,6 @@ function buildWeapons(core, events) {
     const flags =
       (k.headshot ? 1 : 0) | (k.wallbang ? 2 : 0) | (k.smoke ? 4 : 0) | (k.noscope ? 8 : 0) | (k.blind ? 16 : 0) | (k.inAir ? 32 : 0);
     kills.push([k.round, k.attacker, k.attackerTeam, k.weapon, flags, dist(k.attackerPos, k.victimPos)]);
-  }
-  const count = new Map();
-  for (const [, round, id, , , , w] of events.shots) {
-    const key = `${round}|${id}|${w}`;
-    count.set(key, (count.get(key) || 0) + 1);
   }
   const shots = [...count].map(([key, n]) => {
     const [round, id, w] = key.split('|');

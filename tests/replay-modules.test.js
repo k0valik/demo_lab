@@ -35,8 +35,8 @@ function loadReplay() {
 }
 
 test('replay modules load after app.js and initialize state.radar with the documented shape', () => {
-  assert.ok(html.indexOf('<script src="replay.js"></script>') > html.indexOf('<script src="app.js"></script>'));
-  assert.ok(html.indexOf('<script src="replay-draw.js"></script>') > html.indexOf('<script src="replay.js"></script>'));
+  assert.ok(html.indexOf('src="replay.js"') > html.indexOf('src="app.js"'));
+  assert.ok(html.indexOf('src="replay-draw.js"') > html.indexOf('src="replay.js"'));
   const { state, replay, draw } = loadReplay();
   for (const key of ['data', 'round', 'playing', 'tick', 'speed', 'view']) assert.ok(key in state.radar, `state.radar.${key}`);
   assert.deepEqual(state.radar.view, { k: 1, x: 0, y: 0 });

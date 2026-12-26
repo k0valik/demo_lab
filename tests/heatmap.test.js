@@ -32,7 +32,7 @@ function loadHeatmap() {
 }
 
 test('heatmap.js loads after app.js with heat state and helpers', () => {
-  assert.ok(html.indexOf('<script src="heatmap.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="heatmap.js"') > html.indexOf('src="app.js"'));
   const { state, heat } = loadHeatmap();
   assert.deepEqual(Object.keys(state.heat).sort(), ['data', 'display', 'floor', 'layers', 'lines', 'loading', 'room', 'scope', 'view', 'weapon']);
   assert.equal(state.heat.display, 'heat');

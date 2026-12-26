@@ -281,3 +281,87 @@ test('candidate pool cache key follows snapshot metadata and skips baseline when
   fs.writeFileSync(snap, '{"version":2,"rows":[]}');
   assert.equal(service.candidatePoolKey('demo', core), null, 'schema version mismatch invalidates snapshot metadata');
 });
+test('lobbyOf uses the one-pass death tag counts for all players', () => {
+  const store = new FakeStore();
+  const core = {
+    map: 'de_dust2',
+    players: [
+      { steamid: 'p1', name: 'P1' },
+      { steamid: 'p2', name: 'P2' }
+    ],
+    rounds: [],
+    version: 1,
+    kills: []
+  };
+  store.cores.set('demo', core);
+  store.events.set('demo', { damage: [], blinds: [], throws: [] });
+  const roundsFile = store.roundsFile('demo');
+  store.extras.set(roundsFile, { version: 1, value: { version: 1, killState: [] } });
+  let tagCalls = 0;
+  const { service } = makeService({
+    store,
+    buildMatchStats: () => ({
+      teams: [
+        {
+          id: 'A',
+          score: 13,
+          players: [
+            {
+              steamid: 'p1',
+              rounds: 10,
+              rating: 1.1,
+              kills: 12,
+              deaths: 5,
+              assists: 2,
+              damage: 800,
+              kastRounds: 7,
+              hsKills: 6,
+              firstKills: 2,
+              firstDeaths: 1,
+              tradeKills: 1,
+              utilityDamage: 50,
+              enemiesFlashed: 3,
+              multi: { 2: 1 },
+              clutches: { won: 0, played: 1 }
+            },
+            {
+              steamid: 'p2',
+              rounds: 10,
+              rating: 0.9,
+              kills: 8,
+              deaths: 8,
+              assists: 1,
+              damage: 600,
+              kastRounds: 6,
+              hsKills: 3,
+              firstKills: 1,
+              firstDeaths: 2,
+              tradeKills: 0,
+              utilityDamage: 20,
+              enemiesFlashed: 1,
+              multi: { 2: 0 },
+              clutches: { won: 0, played: 0 }
+            }
+          ]
+        },
+        { id: 'B', score: 9, players: [] }
+      ]
+    }),
+    utilityStats: () => ({ p1: [1], p2: [2] }),
+    deathTagCounts: () => {
+      tagCalls++;
+      return new Map([
+        ['p1', { count: 2, tags: { alone: 1, dry: 1 } }],
+        ['p2', { count: 1, tags: { opening: 1 } }]
+      ]);
+    }
+  });
+  const value = service.lobbyOf('demo');
+  assert.equal(tagCalls, 1, 'tag counts are computed once per demo, not per player');
+  assert.equal(value.deaths, true);
+  const p1 = value.rows.find(r => r[0] === 'p1');
+  const p2 = value.rows.find(r => r[0] === 'p2');
+  assert.deepEqual(p1[18], { alone: 1, dry: 1 });
+  assert.deepEqual(p2[18], { opening: 1 });
+  assert.deepEqual(value.rows[0].slice(0, 3), ['p1', 10, 1.1]);
+});

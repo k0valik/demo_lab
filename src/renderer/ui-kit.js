@@ -115,7 +115,7 @@ const ICONS = {
 };
 
 function toast(msg, kind = '') {
-  const t = h('div', { class: `toast ${kind}` }, msg);
+  const t = h('div', { class: `toast ${kind}`, role: kind === 'error' ? 'alert' : 'status' }, msg);
   $('#toasts').append(t);
   setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
 }
@@ -132,19 +132,104 @@ async function guard(fn, okMsg) {
 
 const spinner = (px = 24) => h('span', { class: 'spinner', style: { width: `${px}px`, height: `${px}px` } });
 
+const MODAL_FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+let modalState = null;
+let modalTitleSeq = 0;
+function modalFocusables(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return [];
+  try {
+    return [...root.querySelectorAll(MODAL_FOCUSABLE)].filter(el => el && !el.disabled && el.getAttribute?.('aria-hidden') !== 'true');
+  } catch {
+    return [];
+  }
+}
+function modalKeydown(e) {
+  const state = modalState;
+  const ov = $('#overlay');
+  if (!state || !ov || ov.classList.contains('hidden')) return;
+  if (e.key === 'Escape') {
+    if (e.defaultPrevented || state.onClose === false) return;
+    e.preventDefault?.();
+    closeModal(state.onClose);
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const root = state.modal;
+  if (!root) return;
+  const list = modalFocusables(root);
+  if (!list.length) {
+    e.preventDefault?.();
+    root.focus?.({ preventScroll: true });
+    return;
+  }
+  const active = document.activeElement;
+  const first = list[0],
+    last = list[list.length - 1];
+  const inside = typeof root.contains === 'function' ? root.contains(active) : true;
+  if (e.shiftKey) {
+    if (active === first || !inside) {
+      e.preventDefault?.();
+      last.focus?.({ preventScroll: true });
+    }
+  } else if (active === last || !inside) {
+    e.preventDefault?.();
+    first.focus?.({ preventScroll: true });
+  }
+}
 function modal(content, { wide = false, onClose } = {}) {
   const ov = $('#overlay');
-  const m = h('div', { class: `modal ${wide ? 'wide' : ''}` }, content);
+  const alreadyOpen = !!modalState && !ov.classList.contains('hidden');
+  const m = h('div', { class: `modal ${wide ? 'wide' : ''}`, role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, content);
+  const heading = typeof m.querySelector === 'function' ? m.querySelector('h1, h2, h3') : null;
+  if (heading) {
+    if (!heading.id) heading.id = `dl-modal-title-${++modalTitleSeq}`;
+    m.setAttribute('aria-labelledby', heading.id);
+  }
   ov.replaceChildren(m);
   ov.classList.remove('hidden');
   ov.onclick = e => {
     if (e.target === ov && onClose !== false) closeModal(onClose);
   };
+  if (!alreadyOpen) {
+    const opener = document.activeElement || null;
+    modalState = { opener, onClose, modal: m };
+    document.addEventListener?.('keydown', modalKeydown);
+    m.focus?.({ preventScroll: true });
+  } else {
+    modalState.modal = m;
+    modalState.onClose = onClose;
+    const active = document.activeElement;
+    const inside = typeof m.contains === 'function' ? m.contains(active) : true;
+    if (!inside) m.focus?.({ preventScroll: true });
+  }
   return m;
 }
 function closeModal(cb) {
-  $('#overlay').classList.add('hidden');
-  $('#overlay').replaceChildren();
+  const ov = $('#overlay');
+  ov.classList.add('hidden');
+  ov.replaceChildren();
+  const state = modalState;
+  modalState = null;
+  if (state) {
+    document.removeEventListener?.('keydown', modalKeydown);
+    const opener = state.opener;
+    if (opener && opener.isConnected !== false && typeof opener.focus === 'function') {
+      try {
+        opener.focus({ preventScroll: true });
+      } catch {
+        try {
+          opener.focus();
+        } catch {}
+      }
+    }
+  }
   if (typeof cb === 'function') cb();
 }
 

@@ -58,7 +58,7 @@ function loadPlayerSearch() {
 }
 
 test('player-search.js loads after app.js and ranks exact/name/steamid matches', () => {
-  assert.ok(html.indexOf('<script src="player-search.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="player-search.js"') > html.indexOf('src="app.js"'));
   const { state, ps, opened, el } = loadPlayerSearch();
   assert.equal(state.players, null);
   const idx = {

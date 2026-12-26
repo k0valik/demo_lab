@@ -258,7 +258,7 @@ test('highlight queue record items carry each clip preset and clear assignments 
 
 test('recording-ui.js loads as a classic page module after app.js and wires the record stream', () => {
   const html = read('src/renderer/index.html');
-  assert.ok(html.indexOf('<script src="recording-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="recording-ui.js"') > html.indexOf('src="app.js"'));
   let handler = null;
   const ctx = vm.createContext({ api: { onRecord: fn => (handler = fn) } });
   vm.runInContext(

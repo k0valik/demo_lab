@@ -178,7 +178,14 @@
       </nav>
       <div class="spacer"></div>
       <button class="update-pill hidden" id="updatePill"></button>
-      <button class="nav-icon github-btn" id="githubBtn" title="DemoLab on GitHub" data-i18n-title="nav.github">
+      <button
+        class="nav-icon github-btn"
+        id="githubBtn"
+        title="DemoLab on GitHub"
+        aria-label="DemoLab on GitHub"
+        data-i18n-title="nav.github"
+        data-i18n-aria-label="nav.github"
+      >
         <svg viewBox="0 0 24 24">
           <path
             fill="currentColor"
@@ -208,7 +215,9 @@
             id="playerSearchInput"
             type="search"
             placeholder="Search players…"
+            aria-label="Search players…"
             data-i18n-placeholder="nav.playerSearchPlaceholder"
+            data-i18n-aria-label="nav.playerSearchPlaceholder"
             autocomplete="off"
             spellcheck="false"
             title="Any player from your demos, by name, SteamID64 or profile link (Ctrl+K)"
@@ -223,7 +232,16 @@
       </div>
       <button class="nav-icon lang-btn" id="langBtn" title="Language">EN</button>
       <div class="me-wrap">
-        <button class="nav-icon gear-btn" id="gearBtn" title="Settings" aria-haspopup="menu" data-i18n-title="nav.settings">
+        <button
+        class="nav-icon gear-btn"
+        id="gearBtn"
+        title="Settings"
+        aria-label="Settings"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        data-i18n-title="nav.settings"
+        data-i18n-aria-label="nav.settings"
+      >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
             <path
@@ -231,7 +249,7 @@
             />
           </svg>
         </button>
-        <div class="me-menu hidden" id="meMenu"></div>
+        <div class="me-menu hidden" id="meMenu" role="menu" aria-labelledby="gearBtn"></div>
       </div>
     </header>
 
@@ -241,7 +259,14 @@
       <section class="view" id="view-matches">
         <div class="demo-list">
           <div class="list-head">
-            <input id="demoSearch" type="search" placeholder="Search matches or maps…" data-i18n-placeholder="nav.matchSearchPlaceholder" />
+            <input
+              id="demoSearch"
+              type="search"
+              placeholder="Search matches or maps…"
+              aria-label="Search matches or maps…"
+              data-i18n-placeholder="nav.matchSearchPlaceholder"
+              data-i18n-aria-label="nav.matchSearchPlaceholder"
+            />
             <button
               class="icon-btn filter-btn"
               id="filterDemos"
@@ -256,7 +281,14 @@
               <span class="filter-label" data-i18n="nav.filters">Filters</span>
               <span class="filter-count" id="filterCount"></span>
             </button>
-            <button class="icon-btn" id="refreshDemos" title="Rescan demo folders" data-i18n-title="nav.rescanDemos">
+            <button
+              class="icon-btn"
+              id="refreshDemos"
+              title="Rescan demo folders"
+              aria-label="Rescan demo folders"
+              data-i18n-title="nav.rescanDemos"
+              data-i18n-aria-label="nav.rescanDemos"
+            >
               <svg viewBox="0 0 24 24">
                 <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" />
               </svg>
@@ -291,77 +323,77 @@
     </main>
 
     <div class="overlay hidden" id="overlay"></div>
-    <div class="toasts" id="toasts"></div>
-    <script src="../../node_modules/i18next/dist/umd/i18next.min.js"></script>
-    <script src="i18n.js"></script>
-    <script src="scene.js"></script>
-    <script src="overview-layout.js"></script>
-    <script src="party.js"></script>
-    <script src="highlight-rating.js"></script>
-    <script src="recording-director.js"></script>
-    <script src="player-rank.js"></script>
-    <script src="../lib/clipTiming.js"></script>
-    <script src="../lib/clipPreview.js"></script>
-    <script src="../lib/clipPreviewRender.js"></script>
-    <script src="clip-preview.js"></script>
-    <script src="editor-handoff.js"></script>
-    <script src="ui-kit.js"></script>
-    <script src="format.js"></script>
-    <script src="state.js"></script>
-    <script src="pages.js"></script>
-    <script src="map-art.js"></script>
-    <script src="radar-images.js"></script>
-    <script src="zoom-pan.js"></script>
-    <script src="app.js"></script>
-    <script src="navigation.js"></script>
-    <script src="overview-stats.js"></script>
-    <script src="overview.js"></script>
-    <script src="heatmap.js"></script>
-    <script src="replay.js"></script>
-    <script src="replay-draw.js"></script>
-    <script src="match-stats.js"></script>
-    <script src="integrity-ui.js"></script>
-    <script src="maps-ui.js"></script>
-    <script src="player-search.js"></script>
-    <script src="match-detail.js"></script>
-    <script src="highlights-match.js"></script>
-    <script src="utility-ui.js"></script>
-    <script src="recording-ui.js"></script>
-    <script src="clips-ui.js"></script>
-    <script src="themes.js"></script>
-    <script src="settings-ui.js"></script>
-    <script src="downloads-ui.js"></script>
-    <script src="topbar.js"></script>
-    <script src="dependencies.js"></script>
-    <script src="dependencies-ui.js"></script>
-    <script src="demos-ui.js"></script>
-    <script src="economy-shape-core.js"></script>
-    <script src="economy-shape-ledger.js"></script>
-    <script src="economy-shape-suggestions.js"></script>
-    <script src="economy-shape-overrides.js"></script>
-    <script src="economy-shape-snapshot.js"></script>
-    <script src="economy-shape-capture.js"></script>
-    <script src="economy-shape.js"></script>
-    <script src="economy-live-detail.js"></script>
-    <script src="economy-capture.js"></script>
-    <script src="economy-live-sections.js"></script>
-    <script src="economy-live.js"></script>
-    <script src="community-baseline.js"></script>
-    <script src="perf.js"></script>
-    <script src="update-ui.js"></script>
-    <script src="../lib/crosshair.js"></script>
-    <script src="overview-modules.js"></script>
-    <script src="profile.js"></script>
-    <script src="overview-customize.js"></script>
-    <script src="insights.js"></script>
-    <script src="weapons.js"></script>
-    <script src="review.js"></script>
-    <script src="parserHealth.js"></script>
-    <script src="inventory.js"></script>
-    <script src="investments.js"></script>
-    <script src="highlights.js"></script>
-    <script src="training.js"></script>
-    <script src="scenarios.js"></script>
-    <script src="gallery.js"></script>
+    <div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+    <script defer src="../../node_modules/i18next/dist/umd/i18next.min.js"></script>
+    <script defer src="i18n.js"></script>
+    <script defer src="scene.js"></script>
+    <script defer src="overview-layout.js"></script>
+    <script defer src="party.js"></script>
+    <script defer src="highlight-rating.js"></script>
+    <script defer src="recording-director.js"></script>
+    <script defer src="player-rank.js"></script>
+    <script defer src="../lib/clipTiming.js"></script>
+    <script defer src="../lib/clipPreview.js"></script>
+    <script defer src="../lib/clipPreviewRender.js"></script>
+    <script defer src="clip-preview.js"></script>
+    <script defer src="editor-handoff.js"></script>
+    <script defer src="ui-kit.js"></script>
+    <script defer src="format.js"></script>
+    <script defer src="state.js"></script>
+    <script defer src="pages.js"></script>
+    <script defer src="map-art.js"></script>
+    <script defer src="radar-images.js"></script>
+    <script defer src="zoom-pan.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="navigation.js"></script>
+    <script defer src="overview-stats.js"></script>
+    <script defer src="overview.js"></script>
+    <script defer src="heatmap.js"></script>
+    <script defer src="replay.js"></script>
+    <script defer src="replay-draw.js"></script>
+    <script defer src="match-stats.js"></script>
+    <script defer src="integrity-ui.js"></script>
+    <script defer src="maps-ui.js"></script>
+    <script defer src="player-search.js"></script>
+    <script defer src="match-detail.js"></script>
+    <script defer src="highlights-match.js"></script>
+    <script defer src="utility-ui.js"></script>
+    <script defer src="recording-ui.js"></script>
+    <script defer src="clips-ui.js"></script>
+    <script defer src="themes.js"></script>
+    <script defer src="settings-ui.js"></script>
+    <script defer src="downloads-ui.js"></script>
+    <script defer src="topbar.js"></script>
+    <script defer src="dependencies.js"></script>
+    <script defer src="dependencies-ui.js"></script>
+    <script defer src="demos-ui.js"></script>
+    <script defer src="economy-shape-core.js"></script>
+    <script defer src="economy-shape-ledger.js"></script>
+    <script defer src="economy-shape-suggestions.js"></script>
+    <script defer src="economy-shape-overrides.js"></script>
+    <script defer src="economy-shape-snapshot.js"></script>
+    <script defer src="economy-shape-capture.js"></script>
+    <script defer src="economy-shape.js"></script>
+    <script defer src="economy-live-detail.js"></script>
+    <script defer src="economy-capture.js"></script>
+    <script defer src="economy-live-sections.js"></script>
+    <script defer src="economy-live.js"></script>
+    <script defer src="community-baseline.js"></script>
+    <script defer src="perf.js"></script>
+    <script defer src="update-ui.js"></script>
+    <script defer src="../lib/crosshair.js"></script>
+    <script defer src="overview-modules.js"></script>
+    <script defer src="profile.js"></script>
+    <script defer src="overview-customize.js"></script>
+    <script defer src="insights.js"></script>
+    <script defer src="weapons.js"></script>
+    <script defer src="review.js"></script>
+    <script defer src="parserHealth.js"></script>
+    <script defer src="inventory.js"></script>
+    <script defer src="investments.js"></script>
+    <script defer src="highlights.js"></script>
+    <script defer src="training.js"></script>
+    <script defer src="scenarios.js"></script>
+    <script defer src="gallery.js"></script>
   </body>
 </html>

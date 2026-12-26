@@ -130,6 +130,7 @@ function openMeMenu() {
         'button',
         {
           class: `me-item ${(v === 'customize' ? state.view === 'overview' && state.ovEdit : state.view === v) ? 'on' : ''}`,
+          role: 'menuitem',
           onclick: () => {
             if (v === 'customize') {
               if (state.view !== 'overview') showView('overview');
@@ -146,23 +147,46 @@ function openMeMenu() {
   );
   $('#meMenu').classList.remove('hidden');
   $('#gearBtn').classList.add('open');
+  $('#gearBtn').setAttribute('aria-expanded', 'true');
 }
 function closeMeMenu() {
   $('#meMenu').classList.add('hidden');
   $('#gearBtn').classList.remove('open');
+  $('#gearBtn').setAttribute('aria-expanded', 'false');
 }
+const meMenuItems = () => [...document.querySelectorAll('#meMenu .me-item')];
+$('#gearBtn').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  if ($('#meMenu').classList.contains('hidden')) openMeMenu();
+  const items = meMenuItems();
+  if (items.length) items[e.key === 'ArrowUp' ? items.length - 1 : 0].focus();
+});
+$('#meMenu').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const items = meMenuItems();
+  if (!items.length) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const i = items.indexOf(document.activeElement);
+  const step = e.key === 'ArrowDown' ? 1 : -1;
+  items[(i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length)].focus();
+});
 document.addEventListener('mousedown', e => {
   if (!e.target.closest('.me-wrap')) closeMeMenu();
 });
 document.addEventListener('keydown', e => {
   if (e.target.closest('.cmp-menu, .pick-btn, .pick-seg')) return;
-  if (e.key === 'Escape' && !$('#meMenu').classList.contains('hidden')) closeMeMenu();
+  if (e.key === 'Escape' && !$('#meMenu').classList.contains('hidden')) {
+    closeMeMenu();
+    $('#gearBtn')?.focus?.();
+  }
 });
 
 let lastEnvRefresh = 0;
-async function refreshEnv() {
+async function refreshEnv(preloaded) {
   lastEnvRefresh = Date.now();
-  state.env = await api.env();
+  state.env = preloaded ?? (await api.env());
   if (state.env?.assets) state.assets = state.env.assets;
   if (state.env?.dependencies && globalThis.DependencyActions && !state.dependencies?.loaded) {
     globalThis.DependencyActions.load();

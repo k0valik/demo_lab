@@ -24,7 +24,7 @@ function loadDownloadsUi() {
 }
 
 test('downloads-ui.js loads after app.js with the download state and stream subscription', () => {
-  assert.ok(html.indexOf('<script src="downloads-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="downloads-ui.js"') > html.indexOf('src="app.js"'));
   const { state, getHandler, dl } = loadDownloadsUi();
   assert.deepEqual(Object.keys(state.dl).sort(), [
     'checking',

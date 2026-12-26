@@ -41,8 +41,9 @@ const nadeName = n =>
   })[n] || n;
 
 // facts: <id>.rounds.json (needs killState, ROUNDS_VERSION 2); aim: <id>.aim.json or null.
-function reviewDeaths(core, events, facts, aim, steamid) {
-  if (!steamid || !core.players.some(p => p.steamid === steamid)) return null;
+// Prepares the per-core/event lookup tables once so computing all deaths (or all players' tags) does
+// not rebuild and re-sort every round's kills/damage for each victim.
+function deathContext(core, events) {
   const tr = core.tickrate || 64;
   const names = Object.fromEntries(core.players.map(p => [p.steamid, p.name]));
   const roundOf = new Map(core.rounds.map(r => [r.num, r]));
@@ -51,121 +52,160 @@ function reviewDeaths(core, events, facts, aim, steamid) {
   for (const list of byRound.values()) list.sort((a, b) => a.tick - b.tick);
   const dmgByRound = new Map();
   for (const d of events.damage) (dmgByRound.get(d.round) || dmgByRound.set(d.round, []).get(d.round)).push(d);
-  const eng = aim?.players?.[steamid]?.eng || null;
+  const firstDeath = new Map();
+  const firstOfRound = round => {
+    if (!firstDeath.has(round)) {
+      const kills = byRound.get(round) || [];
+      const r = roundOf.get(round);
+      firstDeath.set(round, (r && kills.find(x => enemyKill(x) && x.tick <= r.endTick)) || null);
+    }
+    return firstDeath.get(round);
+  };
+  return { tr, names, roundOf, byRound, dmgByRound, firstOfRound };
+}
 
+function reviewDeaths(core, events, facts, aim, steamid) {
+  if (!steamid || !core.players.some(p => p.steamid === steamid)) return null;
+  const ctx = deathContext(core, events);
+  const eng = aim?.players?.[steamid]?.eng || null;
   const out = [];
   core.kills.forEach((k, i) => {
     if (k.victim !== steamid || !k.round) return;
-    const r = roundOf.get(k.round);
-    if (!r) return;
-    const kills = byRound.get(k.round);
-    const state = facts?.killState?.[i] || null;
-    const side = k.victimTeam;
-    const tags = [];
-    const killer = enemyKill(k) ? k.attacker : null;
-    const pos = state?.pos[steamid] || k.victimPos;
-    const killerPos = (killer && state?.pos[killer]) || k.attackerPos;
-
-    // ---- trades and who was around
-    const mates = Object.entries(state?.pos || {}).filter(([id]) => id !== steamid && r.roster[id]?.team === side);
-    const nearest = pos && mates.length ? Math.min(...mates.map(([, p]) => dist(p, pos))) : null;
-    const trade = killer
-      ? kills.find(
-          t => t.tick > k.tick && t.tick - k.tick <= TRADE_SECONDS * tr && enemyKill(t) && t.victim === killer && t.attackerTeam === side
-        )
-      : null;
-    const late = k.tick > r.endTick;
-    if (late) tags.push('late');
-    else if (killer && !trade && mates.length) tags.push(nearest != null && nearest > ALONE_DIST ? 'alone' : 'untraded');
-
-    // ---- grenades left
-    const nades = (state?.nades || []).filter(n => !/Decoy/.test(n));
-    if (nades.length && !late) tags.push('nades');
-
-    // ---- opening duel without support (T side: the side that has to walk into the fight)
-    const firstDeath = kills.find(x => enemyKill(x) && x.tick <= r.endTick);
-    const opening = !!firstDeath && firstDeath.tick === k.tick && firstDeath.victim === steamid;
-    if (opening) {
-      tags.push('opening');
-      if (side === 'T') {
-        const supported = events.grenades.some(
-          g =>
-            !g.expire &&
-            g.round === k.round &&
-            g.team === side &&
-            g.type !== 'decoy' &&
-            g.tick <= k.tick &&
-            k.tick - g.tick <= (g.type === 'smoke' ? 18 : 3) * tr &&
-            (near(g.pos, pos, SUPPORT_DIST) || near(g.pos, killerPos, SUPPORT_DIST))
-        );
-        if (!supported) tags.push('dry');
-      }
-    }
-
-    // ---- blind
-    const blind = events.blinds
-      .filter(b => b.victim === steamid && b.duration >= 0.7 && b.tick <= k.tick && k.tick <= b.tick + b.duration * tr)
-      .sort((a, b) => b.duration - a.duration)[0];
-    let flashedBy = null;
-    if (blind) {
-      const team = blind.attacker && blind.attackerTeam === side && blind.attacker !== steamid;
-      tags.push(team ? 'teamflash' : 'flashed');
-      flashedBy = blind.attacker ? names[blind.attacker] || null : null;
-    }
-
-    // ---- health and who hurt whom in the last seconds
-    const dmg = (dmgByRound.get(k.round) || []).filter(d => d.tick <= k.tick);
-    let hp = 100;
-    for (const d of dmg) if (d.victim === steamid && d.tick < k.tick - 3 * tr) hp -= d.dmg;
-    hp = Math.max(1, hp);
-    if (hp < LOW_HP && !late) tags.push('lowhp');
-    const recent = dmg.filter(d => k.tick - d.tick <= 4 * tr);
-    const hurtBy = new Set(
-      recent.filter(d => d.victim === steamid && d.attacker && d.attackerTeam && d.attackerTeam !== side).map(d => d.attacker)
-    );
-    if (hurtBy.size >= 2) tags.push('crossfire');
-    const mineOnKiller = killer ? recent.filter(d => d.attacker === steamid && d.victim === killer) : [];
-    const theirsOnMe = killer ? recent.filter(d => d.attacker === killer && d.victim === steamid) : [];
-    const dmgFirst = mineOnKiller.reduce((s, d) => s + d.dmg, 0);
-    if (mineOnKiller.length && (!theirsOnMe.length || mineOnKiller[0].tick < theirsOnMe[0].tick)) tags.push('hitfirst');
-
-    // ---- measured matches: did the victim see the killer, and where was the crosshair?
-    let xhair = null;
-    if (eng && killer && !late) {
-      const seen = eng.filter(e => e[1] === killer && e[0] <= k.tick && k.tick - e[0] <= 15 * tr);
-      const lost = seen.filter(e => k.tick - e[0] <= 5 * tr && e[5] === 2 && e[6] === 2).at(-1);
-      if (lost) {
-        xhair = Math.round(lost[2] * 10) / 10;
-        tags.push(xhair >= CAUGHT_DEG ? 'caught' : 'outaimed');
-      } else if (!seen.length && !blind && !k.wallbang && !k.smoke) tags.push('unseen');
-    }
-
-    const place = facts?.killPlaces?.[i] && facts.killPlaces[i][1] >= 0 ? facts.places[facts.killPlaces[i][1]] : null;
-    out.push({
-      round: k.round,
-      tick: k.tick,
-      clock: Math.max(0, Math.round((k.tick - r.freezeEndTick) / tr)),
-      side,
-      killer,
-      killerName: killer ? names[killer] || k.attackerName : k.attacker === steamid ? 'yourself' : k.attackerName || 'the world',
-      weapon: weaponName(k.weapon),
-      headshot: k.headshot,
-      wallbang: k.wallbang,
-      smoke: k.smoke,
-      place,
-      tags,
-      hp,
-      nearest: nearest == null ? null : Math.round(nearest),
-      matesAlive: mates.length,
-      nades: nades.map(nadeName),
-      flashedBy,
-      xhair,
-      dmgFirst,
-      traded: trade ? { by: names[trade.attacker] || trade.attackerName, after: Math.round(((trade.tick - k.tick) / tr) * 10) / 10 } : null,
-      won: r.winner === side
-    });
+    const death = deathOf(ctx, core, events, facts, eng, steamid, k, i);
+    if (death) out.push(death);
   });
   return { rounds: core.rounds.length, deaths: out, measured: !!eng };
 }
 
-module.exports = { reviewDeaths, DEATHS_VERSION, MISTAKES, INFO };
+// Tag counts for every player in one pass (Compare lobby rows only need {tag: count} per player).
+function deathTagCounts(core, events, facts, aim, players = null) {
+  const wanted = players ? new Set(players) : null;
+  const ctx = deathContext(core, events);
+  const out = new Map();
+  const known = new Set(core.players.map(p => p.steamid));
+  core.kills.forEach((k, i) => {
+    if (!k.round || !known.has(k.victim) || (wanted && !wanted.has(k.victim))) return;
+    const eng = aim?.players?.[k.victim]?.eng || null;
+    const death = deathOf(ctx, core, events, facts, eng, k.victim, k, i);
+    if (!death) return;
+    let row = out.get(k.victim);
+    if (!row) out.set(k.victim, (row = { measured: !!eng, count: 0, tags: {} }));
+    row.count++;
+    for (const g of death.tags) row.tags[g] = (row.tags[g] || 0) + 1;
+  });
+  return out;
+}
+
+function deathOf(ctx, core, events, facts, eng, steamid, k, i) {
+  const { tr, names, roundOf, byRound, dmgByRound, firstOfRound } = ctx;
+  const r = roundOf.get(k.round);
+  if (!r) return null;
+  const kills = byRound.get(k.round);
+  const state = facts?.killState?.[i] || null;
+  const side = k.victimTeam;
+  const tags = [];
+  const killer = enemyKill(k) ? k.attacker : null;
+  const pos = state?.pos[steamid] || k.victimPos;
+  const killerPos = (killer && state?.pos[killer]) || k.attackerPos;
+
+  // ---- trades and who was around
+  const mates = Object.entries(state?.pos || {}).filter(([id]) => id !== steamid && r.roster[id]?.team === side);
+  const nearest = pos && mates.length ? Math.min(...mates.map(([, p]) => dist(p, pos))) : null;
+  const trade = killer
+    ? kills.find(
+        t => t.tick > k.tick && t.tick - k.tick <= TRADE_SECONDS * tr && enemyKill(t) && t.victim === killer && t.attackerTeam === side
+      )
+    : null;
+  const late = k.tick > r.endTick;
+  if (late) tags.push('late');
+  else if (killer && !trade && mates.length) tags.push(nearest != null && nearest > ALONE_DIST ? 'alone' : 'untraded');
+
+  // ---- grenades left
+  const nades = (state?.nades || []).filter(n => !/Decoy/.test(n));
+  if (nades.length && !late) tags.push('nades');
+
+  // ---- opening duel without support (T side: the side that has to walk into the fight)
+  const firstDeath = firstOfRound(k.round);
+  const opening = !!firstDeath && firstDeath.tick === k.tick && firstDeath.victim === steamid;
+  if (opening) {
+    tags.push('opening');
+    if (side === 'T') {
+      const supported = events.grenades.some(
+        g =>
+          !g.expire &&
+          g.round === k.round &&
+          g.team === side &&
+          g.type !== 'decoy' &&
+          g.tick <= k.tick &&
+          k.tick - g.tick <= (g.type === 'smoke' ? 18 : 3) * tr &&
+          (near(g.pos, pos, SUPPORT_DIST) || near(g.pos, killerPos, SUPPORT_DIST))
+      );
+      if (!supported) tags.push('dry');
+    }
+  }
+
+  // ---- blind
+  const blind = events.blinds
+    .filter(b => b.victim === steamid && b.duration >= 0.7 && b.tick <= k.tick && k.tick <= b.tick + b.duration * tr)
+    .sort((a, b) => b.duration - a.duration)[0];
+  let flashedBy = null;
+  if (blind) {
+    const team = blind.attacker && blind.attackerTeam === side && blind.attacker !== steamid;
+    tags.push(team ? 'teamflash' : 'flashed');
+    flashedBy = blind.attacker ? names[blind.attacker] || null : null;
+  }
+
+  // ---- health and who hurt whom in the last seconds
+  const dmg = (dmgByRound.get(k.round) || []).filter(d => d.tick <= k.tick);
+  let hp = 100;
+  for (const d of dmg) if (d.victim === steamid && d.tick < k.tick - 3 * tr) hp -= d.dmg;
+  hp = Math.max(1, hp);
+  if (hp < LOW_HP && !late) tags.push('lowhp');
+  const recent = dmg.filter(d => k.tick - d.tick <= 4 * tr);
+  const hurtBy = new Set(
+    recent.filter(d => d.victim === steamid && d.attacker && d.attackerTeam && d.attackerTeam !== side).map(d => d.attacker)
+  );
+  if (hurtBy.size >= 2) tags.push('crossfire');
+  const mineOnKiller = killer ? recent.filter(d => d.attacker === steamid && d.victim === killer) : [];
+  const theirsOnMe = killer ? recent.filter(d => d.attacker === killer && d.victim === steamid) : [];
+  const dmgFirst = mineOnKiller.reduce((s, d) => s + d.dmg, 0);
+  if (mineOnKiller.length && (!theirsOnMe.length || mineOnKiller[0].tick < theirsOnMe[0].tick)) tags.push('hitfirst');
+
+  // ---- measured matches: did the victim see the killer, and where was the crosshair?
+  let xhair = null;
+  if (eng && killer && !late) {
+    const seen = eng.filter(e => e[1] === killer && e[0] <= k.tick && k.tick - e[0] <= 15 * tr);
+    const lost = seen.filter(e => k.tick - e[0] <= 5 * tr && e[5] === 2 && e[6] === 2).at(-1);
+    if (lost) {
+      xhair = Math.round(lost[2] * 10) / 10;
+      tags.push(xhair >= CAUGHT_DEG ? 'caught' : 'outaimed');
+    } else if (!seen.length && !blind && !k.wallbang && !k.smoke) tags.push('unseen');
+  }
+
+  const place = facts?.killPlaces?.[i] && facts.killPlaces[i][1] >= 0 ? facts.places[facts.killPlaces[i][1]] : null;
+  return {
+    round: k.round,
+    tick: k.tick,
+    clock: Math.max(0, Math.round((k.tick - r.freezeEndTick) / tr)),
+    side,
+    killer,
+    killerName: killer ? names[killer] || k.attackerName : k.attacker === steamid ? 'yourself' : k.attackerName || 'the world',
+    weapon: weaponName(k.weapon),
+    headshot: k.headshot,
+    wallbang: k.wallbang,
+    smoke: k.smoke,
+    place,
+    tags,
+    hp,
+    nearest: nearest == null ? null : Math.round(nearest),
+    matesAlive: mates.length,
+    nades: nades.map(nadeName),
+    flashedBy,
+    xhair,
+    dmgFirst,
+    traded: trade ? { by: names[trade.attacker] || trade.attackerName, after: Math.round(((trade.tick - k.tick) / tr) * 10) / 10 } : null,
+    won: r.winner === side
+  };
+}
+
+module.exports = { reviewDeaths, deathTagCounts, DEATHS_VERSION, MISTAKES, INFO };

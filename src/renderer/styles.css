@@ -1576,6 +1576,29 @@ input:focus,
 select:focus {
   border-color: color-mix(in srgb, var(--blue) 65%, transparent);
 }
+/* Consistent keyboard focus ring for every interactive control; specific components below may
+   still override with a themed ring or their own highlighted background. */
+button:focus-visible,
+a[href]:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input[type='search']:focus-visible,
+input[type='text']:focus-visible,
+input[type='number']:focus-visible,
+input[type='password']:focus-visible,
+input[type='color']:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 70%, transparent);
+  outline-offset: 1px;
+}
+.modal:focus,
+.modal:focus-visible {
+  outline: none;
+}
 input[type='number'] {
   width: 80px;
 }

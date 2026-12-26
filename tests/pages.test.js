@@ -105,11 +105,19 @@ test('root state module exposes the documented shell state shape', () => {
 });
 
 test('index.html loads state and pages before app.js and keeps page modules after it', () => {
-  const at = file => html.indexOf(`<script src="${file}"></script>`);
+  const at = file => html.indexOf(`src="${file}"`);
   assert.ok(at('ui-kit.js') > 0 && at('format.js') > at('ui-kit.js'));
   assert.ok(at('state.js') > at('format.js'));
   assert.ok(at('pages.js') > at('state.js'));
   assert.ok(at('app.js') > at('pages.js'));
   assert.ok(at('editor-handoff.js') < at('app.js'));
   assert.ok(at('community-baseline.js') > at('app.js'));
+});
+test('index.html defers every renderer script so loads overlap while execution order stays intact', () => {
+  const tags = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => m[1]);
+  assert.ok(tags.length > 50, 'renderer still loads the module files');
+  for (const attrs of tags) {
+    assert.match(attrs, /\bsrc="/, 'external script only (no inline script)');
+    assert.match(attrs, /\bdefer\b/, 'all renderer scripts are deferred');
+  }
 });

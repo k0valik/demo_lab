@@ -514,7 +514,7 @@ test('locale keys and static UI/IPC wiring for the handoff export are complete',
   assert(html.indexOf('editor-handoff.js') > 0);
   assert(html.indexOf('editor-handoff.js') < html.indexOf('src="app.js"'));
   const clipsUi = read('src/renderer/clips-ui.js');
-  assert.ok(html.indexOf('<script src="clips-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="clips-ui.js"') > html.indexOf('src="app.js"'));
   assert.match(clipsUi, /EditorHandoffUI\.hasExportableClips/);
   assert.match(clipsUi, /EditorHandoffUI\.button\(\)/);
   const preload = read('src/preload.js');

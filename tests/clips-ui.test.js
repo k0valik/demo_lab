@@ -22,7 +22,7 @@ function loadClipsUi() {
 }
 
 test('clips-ui.js exposes the clips page helpers after app.js without touching DOM at load', () => {
-  assert.ok(html.indexOf('<script src="clips-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="clips-ui.js"') > html.indexOf('src="app.js"'));
   const clips = loadClipsUi();
   for (const name of [
     'loadClipCount',

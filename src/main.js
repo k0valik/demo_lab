@@ -95,7 +95,7 @@ const {
 } = require('./lib/highlightAnalysis');
 const { MatchStacks, effectiveStack } = require('./lib/matchStacks');
 const { buildRounds, roundPositions } = require('./lib/economy');
-const { reviewDeaths, DEATHS_VERSION } = require('./lib/deaths');
+const { reviewDeaths, deathTagCounts, DEATHS_VERSION } = require('./lib/deaths');
 const { META_VERSION } = require('./lib/playerMeta');
 const { utilityStats } = require('./lib/utilityStats');
 const { decodeCrosshair } = require('./lib/crosshair');
@@ -1370,6 +1370,60 @@ function findExisting(m) {
   return found;
 }
 
+// First-launch derived aggregates (profile/lobby/weapons) are computed from the stored demo facts
+// and cached in derived.json. Warm them one demo per tick while the renderer loads its scripts so
+// the first renderer requests hit the caches instead of blocking main on a cold multi-demo scan.
+// Yields between demos so startup IPC stays responsive; fully idempotent with the handlers' caches.
+function warmColdAggregates() {
+  let list = [];
+  const seen = new Set();
+  try {
+    for (const d of scanDemos()) {
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
+      list.push(d);
+    }
+  } catch (e) {
+    log('warmup: scan failed', e.message);
+    return;
+  }
+  if (!list.length) return;
+  const me = mySteamId();
+  let phase = 0;
+  let i = 0;
+  const step = () => {
+    try {
+      if (phase === 0) {
+        if (i >= list.length) {
+          phase = 1;
+          i = 0;
+        } else {
+          const d = list[i++];
+          if (me) summaryOf(d.id, me);
+        }
+      } else if (phase === 1) {
+        if (i >= list.length) {
+          phase = 2;
+          i = 0;
+        } else {
+          lobbyOf(list[i++].id);
+        }
+      } else if (phase === 2) {
+        if (i >= list.length) {
+          perf.mark('main:warmup-done');
+          return;
+        }
+        const d = list[i++];
+        if (me) weaponTotalsOf(d.id, me);
+      }
+    } catch (e) {
+      log('warmup:', e.message);
+    }
+    setImmediate(step);
+  };
+  setImmediate(step);
+}
+
 app.whenReady().then(() => {
   perf.mark('main:app-ready');
   syncFinishKey();
@@ -1381,7 +1435,7 @@ app.whenReady().then(() => {
   demoService = createDemoService({
     fs, path, app, net, Worker, Notification, log, send, trMain, ClipTiming, decode, ensureGeometry,
     buildParserHealthState, unpackTrack, buildReplayPayload, heatPoints, matchSummary, roundPositions,
-    aimTotals, reviewDeaths, buildMatchStats, utilityStats, gameMode, decodeCrosshair, buildWeapons,
+    aimTotals, reviewDeaths, deathTagCounts, buildMatchStats, utilityStats, gameMode, decodeCrosshair, buildWeapons,
     reactionsOf, buildBaseline, deriveReviewEvents, mergeReviewFlags, buildDemoCandidatePool, rankForStack,
     toHighlightView, matchScore, playerStats, participantsOf,
     INTEGRITY_VERSION, AIM_VERSION, ROUNDS_VERSION, MOVES_VERSION, SNAPSHOT_VERSION, META_VERSION,
@@ -1391,6 +1445,7 @@ app.whenReady().then(() => {
     getSettings: s, getEnv: () => env, getWin: () => win, getDownloader: () => downloader,
     getNotificationIcon: () => auto.icon
   });
+  perf.mark('main:core-ready');
   matchStacks = new MatchStacks(app.getPath('userData'));
   utility = new UtilityStore(app.getPath('userData'));
   hltv = new Hltv(path.join(app.getPath('userData'), 'hltv.json'));
@@ -1441,6 +1496,7 @@ app.whenReady().then(() => {
     log,
     onChange: v => send('update:state', v)
   });
+  perf.mark('main:services-ready');
   refreshEnv();
   ffmpegFound = resolveFfmpegPath();
   assetsBridge = createAssetBridge({
@@ -1471,6 +1527,7 @@ app.whenReady().then(() => {
       if (channel === 'assets:update') dependenciesManager?.ingestAssetEvent(payload);
     }
   });
+  perf.mark('main:env-ready');
   encoderReady = ffmpeg.pickEncoder(settings.get().encoder);
   downloader = new MatchDownloader({
     getEnv: () => env,
@@ -1487,6 +1544,11 @@ app.whenReady().then(() => {
     },
     findExisting
   });
+  perf.mark('main:services-all');
+  // Create the window before the optional service wiring and IPC registration so renderer script
+  // loading overlaps them; the renderer only starts invoking channels after DOMContentLoaded.
+  createWindow();
+  perf.mark('main:window-created');
   watchCookies(log);
   loginCookieSummary()
     .then(c => log('startup - Steam login cookies:', c))
@@ -1536,11 +1598,13 @@ app.whenReady().then(() => {
     emit: (channel, payload) => send(channel, payload),
     log: (...parts) => log('dependencies:', ...parts)
   });
-  dependenciesManager.getState().catch(e => log('dependencies: initial state failed:', e.message));
   registerIpc();
-  createWindow();
+  perf.mark('main:ipc-ready');
+  dependenciesManager.getState().catch(e => log('dependencies: initial state failed:', e.message));
   scheduleAutoCheck();
   startAutoProcessing();
+  perf.mark('main:background-started');
+  warmColdAggregates();
   // Local-only status refresh so Settings has data without an automatic network check.
   setTimeout(() => {
     if (currentCapabilities().hlae) {

@@ -1512,7 +1512,26 @@ function renderCompare() {
     ),
     !lobby
       ? h('div', { class: 'hint' }, spinner(10), ' Reading everyone’s numbers in your demos (only the first time takes a few seconds)…')
-      : null,
+      : lobby.error
+        ? h(
+            'div',
+            { class: 'err-box', role: 'alert' },
+            lobby.error,
+            h(
+              'button',
+              {
+                class: 'link-btn',
+                type: 'button',
+                onclick: () => {
+                  state.cmp.lobby = null;
+                  state.cmp.lobbyAsked = false;
+                  renderCompare();
+                }
+              },
+              trKey('common.try_again')
+            )
+          )
+        : null,
     lobby?.pending
       ? h(
           'div',

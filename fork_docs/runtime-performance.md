@@ -250,3 +250,125 @@ the synthetic Node microbenchmark shows a small per-node descriptor/binding cost
 already-cached legacy lookup; the real harness renders fewer JS ms on Highlight search/cold page and
 avoids rebuilding the studio DOM and its script cost on language switches. Windows/GPU paint behavior
 and real-machine startup remain deferred like the rest of the Windows runtime validation.
+
+## Follow-up pass: P1 boot/render/main scheduling + P3 accessibility polish (2026-12-26)
+
+Scope: the performance/UX phase from `monolith-decomposition-plan.md` on branch
+`feature/recording-engine-handoff` (baseline `7e00da7`). No dependency/framework changes, no IPC or
+cache-format changes, no visual redesign. Local raw paired benchmarks are gitignored under
+`eval/perf/` (`p1-paired-*.json`); method is the same `scripts/perf-bench.js --xvfb` harness with the
+12-demo seeded corpus (parsed `demo-data/`, cold `derived.json` removed so every run pays first-run
+aggregates). A clean `git archive 7e00da7` copy was benchmarked side by side on the same host/session.
+
+### What changed
+
+- **Main lazy Steam protocol stack** (`src/lib/steamClient.js`): `steam-user`, `globaloffensive`,
+  `steam-session`, `globaloffensive/language` and protobufs were top-level requires (~1.1 s + ~250 ms
+  in Electron) even though they are only needed on a real Steam sign-in/storage read. They now
+  lazy-load on first use; `SteamClient` construction keeps its same contract/status.
+- **Main window creation overlap + startup marks** (`src/main.js`): the main window is created before
+  optional service wiring (economy sidecar service/popout, dependency manager, cookie watchers) and
+  IPC registration so renderer script loading overlaps them; opt-in `perf.mark` milestones were added
+  for core-ready/services/env/window-created/ipc-ready/background/warmup. `startAutoProcessing`,
+  auto checks and timers keep their behavior.
+- **Main cold derived aggregate cache/warmup** (`src/main.js`, `src/lib/store.js`,
+  `src/lib/deaths.js`, `src/lib/demoService.js`, `src/lib/weapons.js`):
+  - `DemoStore.readEvents` keeps up to 16 parsed event payloads (was 8) so the 12-demo corpus is not
+    re-parsed across `profile:get` -> `lobby:get` -> `weapons:all` (bounded memory: ~25 MB heap for 12).
+  - `deathTagCounts()` computes every player's death tags in one pass (`deathOf` shared with
+    `reviewDeaths`, exact same output verified on the 12 local demos + new unit test) instead of
+    rebuilding per-round kill/damage maps per player in `lobbyOf`.
+  - `buildWeapons()` hoists the misnamed-gun set out of the shot loop and counts fired shots in one
+    pass instead of two.
+  - `warmColdAggregates()` warms `summaryOf` / `lobbyOf` / `weaponTotalsOf` one demo per tick while
+    the renderer loads its scripts (idempotent with the versioned `derived.json` cache; yields between
+    demos so IPC stays responsive), so the first renderer requests hit caches.
+- **Renderer deferred script loading + boot scheduling** (`src/renderer/index.html`,
+  `src/renderer/app.js`, `src/renderer/topbar.js`, `src/renderer/utility-ui.js`):
+  - Every renderer classic script now has `defer` (same document order and shared lexical globals);
+    the boot IIFE waits for `DOMContentLoaded` when `document.readyState !== 'complete'` so all page
+    modules finish executing before first render. Fetches overlap instead of serializing.
+  - `settings` + `i18n` are fetched in parallel; `env` and `radarMaps` are prefetched alongside them
+    and applied once i18n/theme are ready (`refreshEnv(preloaded)` avoids a second IPC).
+  - Non-visible boot work (`loadClipCount`, `loadUtility`, `listDownloads`) is scheduled via
+    `requestIdleCallback`/fallback timeout after the first demo list paint; the Utility page also
+    triggers `loadUtility` on demand with in-flight promise sharing, so opening it early never stalls.
+- **P3 accessibility/UX polish** (shell + active domains, EN/HU keys reused, no copy changes):
+  - `ui-kit.js` modals: `role="dialog"`, `aria-modal="true"`, `aria-labelledby` from the first heading,
+    initial focus into the dialog, Tab/Shift+Tab focus trap, Escape closes (honouring `onClose:false`),
+    focus restore to the opener, single listener across progress-modal replacements, toast
+    `role=status`/`alert`; shared `#toasts` live region (`aria-live=polite`).
+  - Topbar: aria-labels on icon-only GitHub/gear/rescan buttons, player-search/match-search labels,
+    gear menu `aria-expanded`/`role=menu`/menuitem + ArrowUp/Down navigation and Escape focus return.
+  - Consistent `:focus-visible` ring for all buttons/links/selects/inputs/textareas (component-specific
+    rings still win), modal container suppresses its own focus outline.
+  - Match tabs expose `role=tablist`/`tab`/`aria-selected` and ArrowLeft/Right switching; Clip card
+    icon-only actions get `aria-label`; Compare shows a lobby-load error with retry; clips/recording/
+    highlight loading/empty/error/retry states already existing were left intact.
+
+### Measured results (paired baseline `7e00da7` vs this branch, 12-demo seeded corpus)
+
+Startup table is the median of 3 cold runs at 1920x1080; interactive tables are same-session single
+pairs (two 1440p after runs where noted). Headless software rendering/host load still varies ~10-30%.
+
+| Area | Before (`7e00da7`) | After |
+| --- | --- | --- |
+| Startup wall to CDP page | 3.03 s | **0.83 s** (-73%) |
+| Startup wall to boot-ready | 5.55 s | **2.13 s** (-62%) |
+| Startup summaries settle | 581 ms | **446 ms** (-23%) |
+| Renderer `DOMContentLoaded` | 1.54 s | **0.79 s** (-49%) |
+| Main module require time (`main:app-path-set.moduleMs`) | 2.13 s | **0.15 s** (-93%) |
+| Main `did-finish-load` | 1.92 s | **1.08 s** (-44%) |
+| Startup long tasks (3 runs) | 3 / 354-465 ms | **1-2 / 148-253 ms** |
+| Startup renderer RSS | 1,048 MB | **941 MB** (-10%) |
+| Cold `profile:get` / `lobby:get` / `weapons:all` (startup runs / interactive) | 208-229 / 328-445 / 172-210 ms | **17-22 / 19-22 / 1-2 ms** |
+| Cold `demo:analyze` x12 total (startup runs) | 530-693 ms | **356-409 ms** (-28%) |
+| Startup `renderOverview` / `renderDemoList` / `rerender` totals | 159-217 / 73-102 / 77-109 ms | **126-137 / 41-50 / 46-56 ms** |
+| `demos:list` main IPC | 3.7-5.5 ms | **2.5-4.8 ms** (unchanged fast) |
+
+Interactive 1920x1080 (cold page unless noted; task/layout/style from CDP metrics):
+
+| Area | Before | After |
+| --- | --- | --- |
+| Cold Matches action / task / `renderDetail` JS | 308.4 / 371.2 / 63 ms | **229.5 / 247.1 / 31 ms** |
+| Cold Highlights task / `renderHighlights` JS | 318.7 / 97 ms | **234.1 / 65 ms** (action noisy 124->208) |
+| Cold Compare action / task / `renderCompare` JS | 225.5 / 251.7 / 37 ms | **174.2 / 191.5 / 33 ms** (1440p JS 115->39-54 ms) |
+| Cold Settings action / task / `renderSettings` JS | 128.6 / 127.2 / 15 ms | **111.1 / 83.4 / 10 ms** |
+| Cold Themes action / task / `renderThemes` JS | 208.2 / 315.4 / 17 ms | **174.9 / 266.0 / 13 ms** |
+| Warm Matches task | 189.6 ms | **87.0 ms** |
+| Warm Compare task | 133.6 ms | **110.2 ms** |
+| Highlight search debounced render JS | 58.1 ms (2 calls) | **34.7 ms (2 calls)** (paint/action variance) |
+| Highlight studio language switch (4x) task / long tasks / nodes | 469.4 ms / 3 (300 ms) / 2008 | **387.6 ms / 3 (250 ms) / 2008** (1440p paint variance, see caveats) |
+| Rapid nav 40 switches action / renderer task / layout / style / long tasks | 4.14 s / 2.68 s / 491 / 589 ms / 15 (1.34 s) | **3.42 s / 2.05 s / 413 / 416 ms / 8 (0.75 s)** |
+| Idle 10 s renderer task / long tasks / poll IPC | 270 ms / 0 / 0 | **226 ms / 0 / 0** |
+| Electron tree RSS (interactive, 1080p) | 1,087 MB | **981 MB** (-10%) |
+
+At 2560x1440 the startup/aggregate wins are identical (main IPC `profile:get` 188->26,
+`lobby:get` 492->25, `weapons:all` 210->1.8, `demo:analyze` 706->469 ms). A second 1440p interactive
+run showed rapid-nav action 4.43 s -> 4.32 s (-2.5%), renderer task 3.02 s -> 2.82 s (-6.7%), long
+tasks 13 (1.69 s) -> 14 (1.54 s), and cold Compare JS 115->54 ms; headline paint/language-switch
+metrics swing widely under software Xvfb between runs (e.g. 1440p after language switch task 695-1265 ms
+vs before 336 ms) even though the keyed page path was not changed in this pass — treat 1440p paint
+deltas as noise until checked on a real GPU/Windows host.
+
+### Verification and remaining items
+
+- Local full suite: **696 tests / 691 pass / 5 skipped** (new: `tests/deaths.test.js`,
+  `tests/weapons.test.js`, `tests/store-events-cache.test.js`, `tests/modal-a11y.test.js`,
+  `tests/steam-client-lazy.test.js`, plus boot-defer/aria/lobby-tag assertions in
+  `pages.test.js`/`topbar.test.js`/`demo-service.test.js`). Local `oxlint`/`oxfmt` still crash
+  (`Illegal instruction`) on this CPU: style matched manually, CI to verify.
+- Headless Electron smoke: boots with deferred scripts, `state.settings/i18n/env/radarMaps` present,
+  utility/settings pages render on demand, modal role/focus/Escape/focus-restore checks pass, screenshot
+  written. 1100x680 screenshots (EN, 12-demo corpus) inspected for Overview/Highlights/Settings/Clips/
+  Compare: layout unchanged.
+- Deliberately **not** implemented: page render-skip signatures for Compare/Themes/Overview/Highlights.
+  Reviewing the state/mutation surface (direct `renderDetail`/`renderHighlights`/`renderOverview` calls
+  from modules, filters, clips queue, language/theme/player changes, async baseline updates) showed
+  stale-DOM risk that cannot be ruled out cheaply; kept the existing sound `Pages` registry/repaint and
+  keyed-i18n in-place updates instead. Revisit only with explicit invalidation hooks per page and
+  characterization tests.
+- Remaining: M3 training service/IPC and M5 auto-process/downloads extraction still pending
+  (plan handoff); heavy one-time Radar/Integrity/Aim worker passes unchanged; Windows/GPU paint and
+  real-machine startup/RSS validation deferred. Local paired baseline source copy under gitignored
+  `eval/p1-baseline-src` was removed/left local only.

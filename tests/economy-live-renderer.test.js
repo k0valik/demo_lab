@@ -1448,9 +1448,9 @@ test('index.html and app.js register the top-level Economy view without touching
   assert.match(htmlSource, /<link rel="stylesheet" href="economy-live\.css" \/>/);
   assert.match(htmlSource, /<button class="nav-btn" data-view="economy"[^>]*>[\s\S]*?data-i18n="nav\.economy">Economy<\/span>/);
   assert.match(htmlSource, /<section class="view" id="view-economy"><\/section>/);
-  const appIndex = htmlSource.indexOf('<script src="app.js"></script>');
-  const shapeIndex = htmlSource.indexOf('<script src="economy-shape.js"></script>');
-  const liveIndex = htmlSource.indexOf('<script src="economy-live.js"></script>');
+  const appIndex = htmlSource.indexOf('src="app.js"');
+  const shapeIndex = htmlSource.indexOf('src="economy-shape.js"');
+  const liveIndex = htmlSource.indexOf('src="economy-live.js"');
   assert.ok(appIndex > 0 && shapeIndex > appIndex && liveIndex > shapeIndex, 'economy scripts load after app.js');
   assert.match(appSource, /Pages\.render\(v\);/);
   assert.match(appSource, /Pages\.repaint\(state\.view\);/);

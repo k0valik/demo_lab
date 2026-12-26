@@ -26,6 +26,7 @@ function createDemoService(ctx) {
     roundPositions,
     aimTotals,
     reviewDeaths,
+    deathTagCounts,
     buildMatchStats,
     utilityStats,
     gameMode,
@@ -612,14 +613,17 @@ function lobbyOf(id) {
   const st = buildMatchStats(core, events, null);
   const util = utilityStats(core, events);
   const facts = hasFacts ? store.readExtra(store.roundsFile(id), ROUNDS_VERSION) : null;
+  // All players' death tags in one pass instead of rebuilding each round's kill/damage maps per player.
+  const allTagCounts = facts && deathTagCounts ? deathTagCounts(core, events, facts, null) : null;
   const rows = [];
   for (const t of st.teams) {
     for (const p of t.players) {
       let tags = null;
       if (facts) {
-        tags = {};
-        for (const d of reviewDeaths(core, events, facts, null, p.steamid)?.deaths || [])
-          for (const g of d.tags) tags[g] = (tags[g] || 0) + 1;
+        tags = allTagCounts ? { ...(allTagCounts.get(p.steamid)?.tags || {}) } : {};
+        if (!allTagCounts)
+          for (const d of reviewDeaths(core, events, facts, null, p.steamid)?.deaths || [])
+            for (const g of d.tags) tags[g] = (tags[g] || 0) + 1;
       }
       const other = st.teams.find(x => x !== t);
       rows.push([

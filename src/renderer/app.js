@@ -113,7 +113,13 @@ window.addEventListener('resize', () => {
 Pages.define('overview', { render: () => renderOverview(), repaint: () => renderOverview() });
 Pages.define('aim', { render: () => renderAimPage(), repaint: () => renderAimPage() });
 Pages.define('maps', { render: () => renderMaps(), repaint: () => renderMaps() });
-Pages.define('utility', { render: () => renderUtility(), repaint: () => renderUtility() });
+Pages.define('utility', {
+  render: () => {
+    if (!state.ut.loaded) loadUtility();
+    renderUtility();
+  },
+  repaint: () => renderUtility()
+});
 Pages.define('training', { render: () => renderTraining(), repaint: () => renderTraining() });
 Pages.define('matches', {
   render: () => {
@@ -136,11 +142,20 @@ Pages.define('highlights', { render: () => renderHighlights(), repaint: () => re
 Pages.define('economy', { render: () => renderEconomyLive(), repaint: () => renderEconomyLive() });
 
 // ---------- Boot ----------
+const idleBoot = (fn, timeout = 1200) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => fn(), { timeout });
+  else setTimeout(fn, 80);
+};
 (async () => {
   // insights.js (loaded after this file) adds cards and tabs used by the first render.
-  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
-  state.settings = await api.getSettings();
-  state.i18n = await api.getI18n().catch(() => null);
+  // Scripts are deferred: wait for DOMContentLoaded so every page module has executed before boot.
+  if (document.readyState !== 'complete') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  // Independent startup IPC reads run in parallel; only the display-critical ones block first paint.
+  const envPromise = api.env().catch(() => null);
+  const radarPromise = api.radarMaps().catch(() => ({}));
+  const [settings, i18nData] = await Promise.all([api.getSettings(), api.getI18n().catch(() => null)]);
+  state.settings = settings;
+  state.i18n = i18nData;
   if (state.i18n) {
     const lang = I18n.resolveLanguage(state.i18n.forcedLanguage || state.settings.language, state.i18n.systemLocale);
     I18n.init(state.i18n.catalog, { language: lang, locale: state.i18n.systemLocale });
@@ -149,25 +164,28 @@ Pages.define('economy', { render: () => renderEconomyLive(), repaint: () => rend
   applyLanguage();
   applyTheme(themeById(state.settings.theme));
   applyScale();
-  radarMaps = await api.radarMaps().catch(() => ({}));
-  await refreshEnv();
+  radarMaps = await radarPromise;
+  await refreshEnv(await envPromise);
   globalThis.DependencyActions?.load?.();
   Perf.mark?.('boot:env-ready');
   renderOverview();
   renderDetail();
   initNavHistory();
-  loadClipCount();
-  loadUtility();
-  api
-    .listDownloads()
-    .then(r => {
-      Object.assign(state.dl, r);
-      updateDlCount();
-    })
-    .catch(() => {});
   Perf.mark?.('boot:before-demos');
   await loadDemos();
   Perf.mark?.('boot:demos-ready');
   globalThis.__perfWrapMore?.();
   startEnvWatch();
+  // Non-visible badges/pages fill in once the first paint and demo list are done.
+  idleBoot(() => {
+    loadClipCount();
+    if (!state.ut.loaded) loadUtility();
+    api
+      .listDownloads()
+      .then(r => {
+        Object.assign(state.dl, r);
+        updateDlCount();
+      })
+      .catch(() => {});
+  });
 })();

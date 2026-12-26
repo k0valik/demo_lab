@@ -378,6 +378,7 @@ function clipCard(c) {
         'button',
         {
           title: loc('clips.play'),
+          'aria-label': loc('clips.play'),
           onclick: e => {
             e.stopPropagation();
             playClip(c);
@@ -390,6 +391,7 @@ function clipCard(c) {
             'button',
             {
               title: loc('clips.export_for_sharing_vertical_slow_motion_kill_feed_mu'),
+              'aria-label': loc('clips.export_for_sharing_vertical_slow_motion_kill_feed_mu'),
               onclick: e => {
                 e.stopPropagation();
                 shareDialog(c);
@@ -403,6 +405,7 @@ function clipCard(c) {
         'button',
         {
           title: loc('clips.show_in_folder'),
+          'aria-label': loc('clips.show_in_folder'),
           onclick: e => {
             e.stopPropagation();
             api.reveal(c.file);
@@ -414,6 +417,7 @@ function clipCard(c) {
         'button',
         {
           title: loc('clips.delete_to_recycle_bin'),
+          'aria-label': loc('clips.delete_to_recycle_bin'),
           onclick: e => {
             e.stopPropagation();
             deleteClip(c);

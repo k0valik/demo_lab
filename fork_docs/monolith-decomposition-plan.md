@@ -1123,3 +1123,43 @@ Harness: `scripts/perf-bench.js` (opt-in `DEMOLAB_PERF=1`; silent otherwise). Ne
     errors (page/tab timings comparable within host variance). Local `steam-client.test.js` initially
     failed because this checkout's `node_modules/.pnpm/binarykvparser@2.3.0` lacked the bundled
     `long` symlink (local install artifact; fixed only in ignored `node_modules`, not committed).
+
+- 2026-12-26 (perf phase P1–P3 + accessibility polish, commits on `feature/recording-engine-handoff`):
+  - Paired benchmarks against clean `git archive 7e00da7` copy on the 12-demo seeded corpus
+    (`scripts/perf-bench.js --xvfb`, raw JSON gitignored under `eval/perf/p1-paired-*.json`).
+  - Main: lazy-loaded Steam protocol stack in `src/lib/steamClient.js` (steam-user/globaloffensive/
+    steam-session loaded on first use; main module require 2.13 s -> 0.15 s); main window created
+    before optional service wiring + IPC registration; opt-in `main:*` phase marks; `DemoStore`
+    events cache 8 -> 16 (full 12-demo reuse), one-pass `deathTagCounts` for `lobbyOf`
+    (`src/lib/deaths.js`), `buildWeapons` single-pass shot counting + hoisted base-weapon set,
+    `warmColdAggregates()` warms `summaryOf`/`lobbyOf`/`weaponTotalsOf` one demo per tick while the
+    renderer loads (idempotent versioned derived cache). Startup median wall-to-page 3.03 s -> 0.83 s,
+    boot-ready 5.55 s -> 2.13 s, summaries settle 581 -> 446 ms; cold `profile:get` 208-229 -> 17-22 ms,
+    `lobby:get` 328-445 -> 19-22 ms, `weapons:all` 172-210 -> 1-2 ms; startup long tasks 3/354-465 ->
+    1-2/148-253 ms; startup RSS ~1.05 -> ~0.94 GB.
+  - Renderer: all classic scripts `defer` (order preserved; boot waits for DOMContentLoaded when not
+    `complete`), `settings`+`i18n` parallel + `env`/`radarMaps` prefetch (`refreshEnv(preloaded)`),
+    non-visible boot loads (`loadClipCount`/`loadUtility`/`listDownloads`) idle-scheduled; Utility page
+    triggers `loadUtility` on demand with shared in-flight promise. Renderer `DOMContentLoaded`
+    1.54 s -> 0.79 s; boot marks ~1.6-1.8 s -> ~1.0-1.1 s; cold page switches (Matches/Compare/
+    Settings/Themes) measured lower JS/task; rapid nav 40 switches action 4.14 -> 3.42 s / task
+    2.68 -> 2.05 s / long tasks 15 -> 8 (1080p single pair; 1440p within Xvfb paint variance). Page
+    render-skip signatures were deliberately not added (too many direct render/dirty channels to make
+    stale DOM risk sound; documented in runtime-performance.md).
+  - P3 accessibility/UX (shell + active domains, EN/HU catalog keys reused): modal `role=dialog`/
+    `aria-modal`/`aria-labelledby`, initial focus, Tab focus trap, Escape close (honours
+    `onClose:false`), opener focus restore, single listener across progress replacements; toast
+    `role=status`/`alert` + `#toasts` live region; topbar icon-only aria-labels, gear menu
+    `aria-expanded`/`role=menu`/`menuitem` + arrow/Escape focus handling; consistent focus-visible
+    rings; match tabs `tablist/tab/aria-selected` + arrow switching; clip action aria-labels; Compare
+    lobby error + retry. 1100x680 EN screenshots of Overview/Highlights/Settings/Clips/Compare
+    inspected (layout unchanged).
+  - Tests: new `tests/deaths.test.js`, `tests/weapons.test.js`, `tests/store-events-cache.test.js`,
+    `tests/modal-a11y.test.js`, `tests/steam-client-lazy.test.js`; updated
+    `pages.test.js`/`topbar.test.js`/`demo-service.test.js`; HTML script assertions moved to
+    `src="file"` substring matching for `defer` compatibility. Full suite 696 tests / 691 pass /
+    5 skipped; headless Electron smoke (boot, on-demand utility/settings render, modal
+    role/focus/Escape/restore, screenshot) passed. Local oxlint/oxfmt still crash locally; CI to check.
+  - Remaining handoff: M3 training service/training+scenario IPC, M5 auto-process/downloads extraction,
+    optional composition-root cleanup; page render invalidation only with explicit per-page tests;
+    Windows/GPU paint + real-machine startup/RSS validation deferred.

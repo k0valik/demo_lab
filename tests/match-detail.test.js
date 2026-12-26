@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(root, 'src', 'renderer', 'match-detail.
 const html = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
 
 test('match-detail.js loads after app.js with renderDetail, tab list and highlights view', () => {
-  assert.ok(html.indexOf('<script src="match-detail.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="match-detail.js"') > html.indexOf('src="app.js"'));
   const ctx = vm.createContext({ state: {} });
   vm.runInContext(
     `${source}\nthis.__detail = { PENCIL, MATCH_TABS, renderDetail, highlightsView };`,

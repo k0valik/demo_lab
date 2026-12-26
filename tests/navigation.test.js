@@ -66,7 +66,7 @@ function loadNavigation() {
 }
 
 test('navigation.js loads after app.js and exposes history helpers', () => {
-  assert.ok(html.indexOf('<script src="navigation.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="navigation.js"') > html.indexOf('src="app.js"'));
   const { state, nav } = loadNavigation();
   for (const name of ['markNav', 'openHighlightStudio', 'navBatch', 'navBack', 'navForward', 'initNavHistory'])
     assert.equal(typeof nav[name], 'function', `${name} is a global function`);

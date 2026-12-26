@@ -2,11 +2,20 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const SteamUser = require('steam-user');
-const GlobalOffensive = require('globaloffensive');
-const { LoginSession, EAuthTokenPlatformType, EAuthSessionGuardType } = require('steam-session');
-const GCLanguage = require('globaloffensive/language');
-const GCProtos = require('globaloffensive/protobufs/generated/_load');
+// Steam libraries are lazy-loaded: `steam-user` pulls in the Steam protocol stack (~1.1 s require on
+// startup) and `globaloffensive` adds protobufs (~250 ms), but neither is needed until the user
+// actually signs in or reads storage. Keeping them out of the main module graph keeps app startup
+// fast; the first Steam action pays the load cost once.
+let SteamUserLib = null,
+  GlobalOffensiveLib = null,
+  SteamSessionLib = null,
+  GCLanguageLib = null,
+  GCProtosLib = null;
+const SteamUser = () => (SteamUserLib ||= require('steam-user'));
+const GlobalOffensive = () => (GlobalOffensiveLib ||= require('globaloffensive'));
+const SteamSession = () => (SteamSessionLib ||= require('steam-session'));
+const GCLanguage = () => (GCLanguageLib ||= require('globaloffensive/language'));
+const GCProtos = () => (GCProtosLib ||= require('globaloffensive/protobufs/generated/_load'));
 
 const runFile = promisify(execFile);
 async function closeSteam({ run = runFile, platform = process.platform } = {}) {
@@ -95,9 +104,12 @@ class SteamClient {
       onGuard = () => {},
       onProgress = () => {},
       stopSteam = closeSteam,
-      makeUser = () => new SteamUser({ dataDirectory: null, autoRelogin: false, renewRefreshTokens: true }),
-      makeGC = user => new GlobalOffensive(user),
-      makeSession = () => new LoginSession(EAuthTokenPlatformType.SteamClient)
+      makeUser = () => new (SteamUser())({ dataDirectory: null, autoRelogin: false, renewRefreshTokens: true }),
+      makeGC = user => new (GlobalOffensive())(user),
+      makeSession = () => {
+        const { LoginSession, EAuthTokenPlatformType } = SteamSession();
+        return new LoginSession(EAuthTokenPlatformType.SteamClient);
+      }
     } = {}
   ) {
     Object.assign(this, { dir, log, encrypt, decrypt, isGameRunning, onGuard, onProgress, stopSteam, makeUser, makeGC, makeSession });
@@ -191,6 +203,7 @@ class SteamClient {
       if (!op.active()) throw new Error('Cancelled');
       if (result.actionRequired) {
         const actions = result.validActions || [];
+        const { EAuthSessionGuardType } = SteamSession();
         prompts = actions.flatMap(action => {
           if (action.type === EAuthSessionGuardType.EmailCode) return [{ kind: 'email', domain: action.detail || null }];
           if (action.type === EAuthSessionGuardType.DeviceCode) return [{ kind: 'app', domain: null }];
@@ -252,13 +265,13 @@ class SteamClient {
           let remove;
           const contents = new Promise(resolve => {
             remove = op.listen(gc, 'itemCustomizationNotification', (ids, type) => {
-              if (String(ids[0]) === id && type === GlobalOffensive.ItemCustomizationNotification.CasketContents) {
+              if (String(ids[0]) === id && type === GlobalOffensive().ItemCustomizationNotification.CasketContents) {
                 resolve(gc.inventory.filter(item => String(item.casket_id) === id));
               }
             });
           });
           try {
-            gc._send(GCLanguage.CasketItemLoadContents, GCProtos.CMsgCasketItem, {
+            gc._send(GCLanguage().CasketItemLoadContents, GCProtos().CMsgCasketItem, {
               casket_item_id: id,
               item_item_id: id
             });
@@ -360,7 +373,7 @@ class SteamClient {
     };
     const error = err => {
       if (closing || cancelled) return;
-      const name = SteamUser.EResult[err.eresult];
+      const name = SteamUser().EResult[err.eresult];
       if (reading && INVALID_TOKEN.has(name)) {
         try {
           this._forget();

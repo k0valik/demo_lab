@@ -33,8 +33,8 @@ function loadRadar(maps) {
 
 test('radar/map/zoom modules load before app.js and expose pure geometry helpers', () => {
   for (const f of ['map-art.js', 'radar-images.js', 'zoom-pan.js']) {
-    const at = html.indexOf(`<script src="${f}"></script>`);
-    assert.ok(at > 0 && at < html.indexOf('<script src="app.js"></script>'), `${f} loads before app.js`);
+    const at = html.indexOf(`src="${f}"`);
+    assert.ok(at > 0 && at < html.indexOf('src="app.js"'), `${f} loads before app.js`);
   }
   const ctx = loadRadar({
     de_mirage: { x: -3230, y: 1713, scale: 4.4, rooms: { roomparty: { x: 100, y: 200, scale: 2 } } }

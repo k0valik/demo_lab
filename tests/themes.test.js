@@ -42,7 +42,7 @@ function loadThemes(extra = {}) {
 }
 
 test('themes.js loads after app.js and exposes the theme globals', () => {
-  assert.ok(html.indexOf('<script src="themes.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="themes.js"') > html.indexOf('src="app.js"'));
   const { themes } = loadThemes();
   for (const name of [
     'THEMES',

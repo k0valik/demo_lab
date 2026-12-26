@@ -120,7 +120,9 @@ class DemoStore {
     } catch {}
     if (data) {
       this.events.set(id, data);
-      if (this.events.size > 8) this.events.delete(this.events.keys().next().value);
+      // Keep a full 12-demo corpus resident so profile/lobby/weapons aggregates reuse the parsed
+      // events instead of re-reading/parsing ~1 MB JSON files across consecutive startup requests.
+      if (this.events.size > 16) this.events.delete(this.events.keys().next().value);
     }
     return data;
   }

@@ -56,11 +56,18 @@ state.ut = {
   view: newView()
 };
 
-async function loadUtility() {
-  const r = await guard(() => api.utilityList());
-  if (r) Object.assign(state.ut, { items: r.items, imageDir: r.imageDir, loaded: true });
-  $('#utilCount').textContent = state.ut.items.length || '';
-  if (state.view === 'utility') renderUtility();
+let utilityLoadPromise = null;
+function loadUtility() {
+  if (utilityLoadPromise) return utilityLoadPromise;
+  utilityLoadPromise = (async () => {
+    const r = await guard(() => api.utilityList());
+    if (r) Object.assign(state.ut, { items: r.items, imageDir: r.imageDir, loaded: true });
+    $('#utilCount').textContent = state.ut.items.length || '';
+    if (state.view === 'utility') renderUtility();
+  })().finally(() => {
+    utilityLoadPromise = null;
+  });
+  return utilityLoadPromise;
 }
 const utImg = f => {
   const x = state.ut.items.find(x => x.images?.includes(f));

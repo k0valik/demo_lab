@@ -39,7 +39,7 @@ function loadDemosUi() {
 }
 
 test('demos-ui.js loads after app.js and initializes demo/player/filter state', () => {
-  assert.ok(html.indexOf('<script src="demos-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  assert.ok(html.indexOf('src="demos-ui.js"') > html.indexOf('src="app.js"'));
   const { state, demos } = loadDemosUi();
   for (const name of [
     'loadDemos',
