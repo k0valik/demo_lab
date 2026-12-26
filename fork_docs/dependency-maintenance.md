@@ -2,6 +2,8 @@
 
 Status: **authoritative operational model** as of 2026-12-24. Read this first when doing a DemoLab release, bumping FragLight/demoparser/HLAE/FFmpeg pins, changing packaging, or touching the asset update flow. If code and this document disagree, fix them together; do not silently continue with two update paths.
 
+> Planned successor (2026-12-25): [`runtime-dependencies.md`](runtime-dependencies.md) inventories every runtime dependency (including FragLight/Gegenschlag/OBS/OCR/geometry/Node/replay/parser) and proposes a unified manifest, generic manager/executor ownership, dependency state model and consent-first UI/update flow with a staged plan. The HLAE/FFmpeg/recording-asset model below remains authoritative until those phases land; keep both consistent meanwhile.
+
 Related docs: [`packaging-release.md`](packaging-release.md) (release CI/OIDC details), [`dependencies.md`](dependencies.md) (npm/Rust pin + security policy), [`demoparser.md`](demoparser.md) (parser rebuild), [`recording-engine.md`](recording-engine.md) (sidecar contract), [`adr/0020-recording-engine-handoff.md`](adr/0020-recording-engine-handoff.md), [`windows-runtime-validation.md`](windows-runtime-validation.md).
 
 ## Product constraint and mental model

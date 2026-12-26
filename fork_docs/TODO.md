@@ -177,6 +177,21 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [x] **Direct Overview customize entry point (2026-12-22):** added `OverviewEditor.button()` in `overview-customize.js` and placed the localized `Customize overview` button next to the player name in the Overview header; hidden while editing so the editor bar stays the only Save/Cancel surface; account menu shortcut kept; default layout unchanged and direct button click covered in `tests/overview-layout.test.js`.
 - [x] **Post-release UX pass (2026-12-22):** top-left Back/Forward history buttons (Alt+Left/Right) with route snapshots for top-level views, open match + tab/POV, Highlight studio filters and scroll positions; scroll preservation across match-detail rerenders (`renderDetail`, replay round changes) and keyed page renderers; Matches → Highlights & clips action to add selected highlights to the Highlight studio Clip queue; calibrated 1–5 star bands (15/30/50/70, 5★ reachable); shared player ranking (shared matches → teammates → total matches → recency) and default hiding of <2 shared-match players when >1 parsed demo (search still finds everyone; single-demo library shows all); new `tests/highlight-rating.test.js`, `tests/player-rank.test.js`, EN/HU copy, headless smoke validation.
 
+## Unified runtime dependency manager (proposal 2026-12-25, branch `feature/runtime-dependency-manager`)
+
+See [`runtime-dependencies.md`](runtime-dependencies.md) (inventory, target architecture, state model, UX, release path, staged plan, open decisions) and [`artifacts/runtime-dependencies/inventory.json`](artifacts/runtime-dependencies/inventory.json). Nothing below is wired into runtime yet.
+
+- [x] Phase 0 — inventory + architecture/plan doc + pure manifest/state prototype (`runtimeDependencyManifest.js`/`runtimeDependencyState.js`) + fixture tests; README/TODO pointers.
+- [ ] Decide open questions in `runtime-dependencies.md` §10 (FragLight/Gegenschlag bundled vs release-download, OBS managed portable download, helper Node bundling/download, OCR/MNN packaging, geometry consent, app updater auto behavior, manifest single-source location, release asset naming/attestation, Linux scope, path overrides).
+- [ ] Phase 1 — unified `vendor/runtime-dependencies/PIN.json` composed/validated from existing pins (`scripts/runtime-dependencies.js`), embedded in package/release, release notes diff, drift tests; no runtime behavior change.
+- [ ] Phase 2 — pure probe/store/generic downloader/safe-extract executors (`dependencyProbe`/`Store`/`Download`/`Executors`) with fake transport + temp-dir tests; keep existing FragLight sidecar adapter.
+- [ ] Phase 3 — `dependencyManager` + IPC/preload + shared renderer Dependency Center popover/Settings card + top-bar dependency chips; migrate HLAE/FFmpeg controls onto generic module (same sidecar contract); EN/HU; screenshots 1920/1440/1100; remove duplicate update UI paths.
+- [ ] Phase 4 — probes for parser/replay/helper/Gegenschlag/OBS/CS2; first-run onboarding; post-app-update manifest diff prompt; generic feature preflight modals; busy guards; central path resolution.
+- [ ] Phase 5 — geometry explicit first-use consent/decline + unified pin (remove hidden auto-download), radar fallback preserved.
+- [ ] Phase 6 — own release workflows in FragLight/Gegenschlag (tagged binaries + manifest/SHA256SUMS/attestation); pin/stage/bundle or runtime-download Gegenschlag; OBS 33.0.3 Windows portable pin/download/install + engine path wiring, Linux external; helper/Node and FFmpeg-Linux decisions implemented; release CI hash verification.
+- [ ] Phase 7 — when OCR/vision goes live: pinned OCR model pack release assets (small/medium) + Windows MNN build pin, optional consent download/status UI.
+- [ ] Phase 8 — cleanup duplicate pins/legacy IPC/fallbacks; security review of generic downloader/redirects/extraction; manual Windows validation (update/tamper/offline/busy/rollback/OBS/Gegenschlag); docs/notices.
+
 ## Later / keep in mind
 
 - [ ] 3D viewer is Dust II only; multi-map support remains open. Cargo CI/build/packaging and preview integration seams are in place (`.github/workflows/replay.yml`, `release.yml`, `scripts/dist.js`, `src/lib/replay3d.js`); next is multi-map parameterisation + preview contract integration. See [`replay-and-maps.md`](replay-and-maps.md).
