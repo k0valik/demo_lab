@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const P1 = '76561190000000001';
 const V1 = '76561190000000002';
 
-function runExtract(fireBullets) {
+function runExtract(fireBullets, rowsOverride = null) {
   const adapterPath = require.resolve('../src/lib/parserAdapter');
   const demoPath = require.resolve('../src/lib/demo');
   const previousAdapter = require.cache[adapterPath];
@@ -31,7 +31,7 @@ function runExtract(fireBullets) {
     { event_name: 'weapon_fire', tick: 380, user_steamid: P1, weapon: 'weapon_ak47', user_X: 10, user_Y: 20, user_Z: 30 },
     ...fireBullets
   ];
-  const rows = [
+  const rows = rowsOverride || [
     { tick: 200, steamid: P1, name: 'POV', team_num: 3, is_alive: true, user_id: 0 },
     { tick: 200, steamid: V1, name: 'Victim', team_num: 2, is_alive: true, user_id: 6 }
   ];
@@ -145,4 +145,17 @@ test('parseHealth warns when raw fire_bullets events exist but extraction drops 
   assert.equal(result.events.fireBullets.length, 0);
   assert.equal(result.health.level, 'warn');
   assert(result.health.issues.some(issue => issue.code === 'no_fire_bullets'));
+});
+
+test('parseHealth reports a roster tick property dropped by the parser', () => {
+  const result = runExtract([], [
+    { tick: 200, steamid: P1, name: 'POV', team_num: 3, is_alive: true },
+    { tick: 200, steamid: V1, name: 'Victim', team_num: 2, is_alive: true }
+  ]);
+  assert.equal(result.health.level, 'warn');
+  assert.deepEqual(result.health.issues.find(issue => issue.code === 'missing_tick_props'), {
+    code: 'missing_tick_props',
+    fields: ['user_id']
+  });
+  assert.equal(result.core.rounds[0].roster[P1].userId, null);
 });

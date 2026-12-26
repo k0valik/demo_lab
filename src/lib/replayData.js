@@ -3,6 +3,18 @@
 // or downloads assets.
 const { weaponName } = require('./weaponNames');
 
+function dedupeBomb(...lists) {
+  const seen = new Set();
+  const out = [];
+  for (const item of lists.flatMap(list => (Array.isArray(list) ? list : [])).sort((a, b) => a.tick - b.tick)) {
+    const key = `${item.tick}|${item.type || ''}|${item.player || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 function buildReplayPayload({ core, events, track }) {
   if (!core || typeof core !== 'object') throw new Error('Demo facts are required.');
   if (!events || typeof events !== 'object') throw new Error('Demo events are required.');
@@ -36,7 +48,9 @@ function buildReplayPayload({ core, events, track }) {
     nades: extra?.nades || [],
     shots: extra?.shots || [],
     timers: extra?.timers || {},
-    bomb: [...(events.bomb || []), ...(extra?.bomb || [])].sort((a, b) => a.tick - b.tick),
+    // demo.events.bomb and track.extra.bomb both carry bomb_pickup/bomb_dropped (and defuse starts on
+    // demos that emit them); merge by tick/type/player so the replay timeline does not list duplicates.
+    bomb: dedupeBomb(events.bomb, extra?.bomb),
     track: { header, data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) }
   };
 }

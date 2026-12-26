@@ -18,13 +18,53 @@ Status: design note for ADR-0012. The standard 2D radar replay is the review rep
 1. Run `node scripts/extract-radars.js <Source2Viewer-CLI.exe> [<CS2 game/csgo folder>]` on Windows with the map installed.
 2. Confirm `maps.json` has the map and its `x`/`y`/`scale`; check `lowerBelow` for multi-floor maps and `rooms` for Rush if relevant.
 3. Parse a real demo on that map and verify positions, round boundaries and replay alignment.
-4. Add a small regression test/fixture if a map reveals a coordinate/lower-floor bug.
+4. Run the read-only coverage audit (see below) and add a regression test/fixture if a map reveals a coordinate/lower-floor bug.
+
+### Coverage audit (2026-12-26, local 12-demo corpus)
+
+Read-only tooling: `node scripts/audit-radars.js [--demo-dir <dir>|--local-demos] [--positions] [--json] [--out <file>]`.
+It validates `maps.json` transforms/rooms, every referenced PNG (existence/PNG header/1024 px size),
+unreferenced images, launcher/Rust descriptor consistency, demo-header map resolution (exact entries,
+`_(night|v\d+)` fallbacks, unknown maps) and optional sampled world-position bounds/lower-level usage.
+The pure resolution/transform/room rules live in `src/lib/radarMaps.js` (shared by the renderer and
+the audit script; tests in `tests/radar-maps.test.js` + `tests/map-geometry-ui.test.js`).
+
+- **Local corpus result: covered.** The 12 local demos use 7 maps — `de_dust2` (3), `de_inferno` (2),
+  `de_ancient` (2), `de_cache` (2), `de_mirage` (1), `de_anubis` (1), `de_nuke` (1). Every map resolves
+  to its exact `maps.json` entry (`0` fallbacks, `0` missing maps/images), with all 18 map entries and
+  42 radar PNGs present/referenced. Sampled player positions across all 12 demos are 0 out of bounds
+  on the overview rectangle (10,060 position samples); `de_nuke` exercises the lower level (`lowerBelow -495`:
+  72/880 samples below threshold; `de_nuke_lower.png` present and selected by `onLower`/`radarFrame`).
+  `replay/src/map.rs` (18 descriptors) and `replay3d.MAPS` match `maps.json` with 0 transform drift.
+- **Rush support confirmed at the 2D metadata/module level:** `rush_001` has 20 room entries with 20
+  room PNGs; `bestRoom` multi-room selection, room frames and whole-hotel fallback are unit-tested;
+  all room rectangles are inside the overview except `convoy` (extends 1,204 world units below the
+  overview bottom — flagged as a warning; a real Rush demo is still needed to judge whether the
+  whole-hotel view should cover it or if convoy rooms always use the room image). No Rush demo is in
+  the 12-demo local corpus, so Rush position alignment is not runtime-validated yet.
+- **Asset anomaly flagged, not faked:** `rush_001_room401.png` is 1024×1025 (all other 41 PNGs are
+  1024×1024); it is drawn scaled into the 1024 px canvas. Regenerate from source rather than editing
+  the inherited PNG by hand.
+- **Extraction blockers on this Linux host:** `scripts/extract-radars.js` requires
+  `Source2Viewer-CLI.exe` (ValveResourceFormat `cli-windows-x64.zip`) and a complete CS2 install with
+  `game/csgo/pak01_dir.vpk`. The local partial Steam download only has `pak01_000..382.vpk`/map VPKs
+  (no `pak01_dir.vpk`), and no Source2Viewer/VRF CLI is installed, so extraction/regeneration cannot run
+  here. Exact command when available (Windows or Wine + complete CS2):
+  `node scripts/extract-radars.js <path>\Source2Viewer-CLI.exe "<Steam>/steamapps/common/Counter-Strike Global Offensive/game/csgo"`,
+  then re-run `node scripts/audit-radars.js --positions --json` and add a regression test if a map
+  reveals a bug. Partial map VPKs present without radar metadata (`de_cbble`, `de_eldorado`,
+  `de_poseidon`, `ar_pool_day`, vanity variants) are not used by any local demo; add them via the
+  same extraction flow if the friend group plays them.
 
 ### Open map work
 
-- Validate coverage against the friend group's actual map pool/demo corpus; add any missing maps via the extraction script.
-- Decide whether Rush support is needed for this group; if not, the Rush-specific radar/patch surface can potentially shrink later (do not remove prematurely while parser rebuild depends on it).
-- Confirm offline/asset regeneration workflow for development on Linux (radar extraction itself requires CS2/Source2Viewer on Windows, but generated assets are committed).
+- Add radar metadata/images for maps outside the 12-demo local corpus if the friend group plays them
+  (needs complete CS2 `pak01_dir.vpk` + Source2Viewer-CLI; see blockers above).
+- Runtime-validate Rush room alignment and the `convoy` overview-bounds question with a real Rush demo;
+  re-check `rush_001_room401.png` dimensions when assets are regenerated. Rush-specific parser/radar
+  handling stays for now (do not remove prematurely while parser rebuild depends on it).
+- Offline/asset regeneration remains Windows/Source2Viewer-dependent for radar extraction; generated
+  assets stay committed (audit tooling runs on Linux).
 
 ## Standalone 3D viewer (map-generic, locally validated on five maps)
 

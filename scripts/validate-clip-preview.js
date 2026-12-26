@@ -8,13 +8,14 @@
 //   node scripts/validate-clip-preview.js --local-demos
 //   node scripts/validate-clip-preview.js demos/m1.dem
 //   DEMOLAB_REAL_DEMOS=local node scripts/validate-clip-preview.js
+const fs = require('fs');
 const path = require('path');
 const { extractDemo } = require('../src/lib/demo');
-const { extractSnapshots } = require('../src/lib/highlightSnapshots');
-const { extractKillMoves } = require('../src/lib/killMoves');
+const { extractSnapshots, SNAPSHOT_VERSION } = require('../src/lib/highlightSnapshots');
+const { extractKillMoves, MOVES_VERSION } = require('../src/lib/killMoves');
 const { buildDemoCandidatePool, rankForStack } = require('../src/lib/highlightAnalysis');
 const { buildRecordingJob } = require('../src/lib/recordingJob');
-const { extractTrack } = require('../src/lib/track');
+const { extractTrack, packTrack, unpackTrack } = require('../src/lib/track');
 const { buildReplayPayload } = require('../src/lib/replayData');
 const { getBuiltinPreset } = require('../src/lib/recordingPresets');
 const ClipPreview = require('../src/lib/clipPreview');
@@ -22,20 +23,75 @@ const ClipPreviewRender = require('../src/lib/clipPreviewRender');
 const { resolveDemoPaths } = require('../src/lib/realDemoValidation');
 
 const USAGE =
-  'Usage: node scripts/validate-clip-preview.js [--local-demos] [--json] [files...]\n' +
+  'Usage: node scripts/validate-clip-preview.js [--local-demos] [--cache-dir <dir>] [--json] [files...]\n' +
   'Env: DEMOLAB_REAL_DEMO=<file> | DEMOLAB_REAL_DEMOS=local|<files separated by ,/newline/path delimiter>';
 const PRESETS = ['pov-only', 'death-orbit', 'death-pan', 'kill-zoom', 'static-angle', 'killer-chase'];
 
-function validateDemo(file, { presets = PRESETS } = {}) {
+function cachePaths(cacheDir, file) {
+  if (!cacheDir) return null;
+  const st = fs.statSync(file);
+  const base = path.join(cacheDir, `${path.basename(file)}.${st.size}.${Math.round(st.mtimeMs)}`);
+  return {
+    core: `${base}.core.json`,
+    snapshots: `${base}.snapshots.json`,
+    moves: `${base}.moves.json`,
+    track: `${base}.track.bin`
+  };
+}
+function readJson(file, versionKey, version) {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return !versionKey || data[versionKey] === version ? data : null;
+  } catch {
+    return null;
+  }
+}
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(value));
+}
+function loadTrack(file, core, trackPath) {
+  if (trackPath) {
+    try {
+      const cached = unpackTrack(fs.readFileSync(trackPath));
+      if (cached && cached.header?.players?.length === core.players.length) return cached;
+    } catch {}
+  }
+  const track = extractTrack(file, core);
+  if (trackPath) {
+    fs.mkdirSync(path.dirname(trackPath), { recursive: true });
+    try {
+      fs.writeFileSync(trackPath, packTrack(track));
+    } catch {}
+  }
+  return track;
+}
+
+function validateDemo(file, { presets = PRESETS, cacheDir = null } = {}) {
   const started = Date.now();
-  const { core, events } = extractDemo(file);
-  const snapshots = extractSnapshots(file, core);
-  const moves = extractKillMoves(file, core, events.shots);
+  const paths = cachePaths(cacheDir, file);
+  let extracted = paths && readJson(paths.core, 'cacheVersion', 1);
+  if (!extracted) {
+    const demo = extractDemo(file);
+    extracted = { core: demo.core, events: demo.events };
+    if (paths) writeJson(paths.core, { cacheVersion: 1, ...extracted });
+  }
+  const { core, events } = extracted;
+  let snapshots = paths && readJson(paths.snapshots, 'version', SNAPSHOT_VERSION);
+  if (!snapshots) {
+    snapshots = extractSnapshots(file, core);
+    if (paths) writeJson(paths.snapshots, snapshots);
+  }
+  let moves = paths && readJson(paths.moves, 'version', MOVES_VERSION);
+  if (!moves) {
+    moves = extractKillMoves(file, core, events.shots);
+    if (paths) writeJson(paths.moves, moves);
+  }
   const pool = buildDemoCandidatePool({ demoId: file, demoFile: file, core, events, snapshots, moves });
   const ranked = rankForStack(pool, null);
   if (!ranked.length) throw new Error('No ranked candidates produced');
   const top = ranked[0];
-  const track = extractTrack(file, core);
+  const track = loadTrack(file, core, paths?.track || null);
   const replay = buildReplayPayload({ core, events, track });
   const results = [];
   for (const presetId of presets) {
@@ -112,45 +168,63 @@ function formatSummary(result) {
   return `${path.basename(result.file)}: ${result.map} · top ${result.candidates?.top?.id || '?'} · ${presets} · ${elapsed}s`;
 }
 
-function main(argv = process.argv.slice(2), env = process.env) {
-  if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(USAGE);
-    return 0;
+function parseArgs(argv) {
+  const out = { files: [], json: false, cacheDir: null, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') out.help = true;
+    else if (arg === '--json') out.json = true;
+    else if (arg === '--cache-dir') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error('Missing value for --cache-dir');
+      out.cacheDir = value;
+    } else out.files.push(arg);
   }
-  const json = argv.includes('--json');
-  const args = argv.filter(arg => arg !== '--json');
-  let files;
+  return out;
+}
+
+function main(argv = process.argv.slice(2), env = process.env) {
+  let options;
   try {
-    files = resolveDemoPaths({ argv: args, env });
+    options = parseArgs(argv);
+    if (options.help) {
+      console.log(USAGE);
+      return 0;
+    }
+    options.files = resolveDemoPaths({ argv: options.files, env });
   } catch (error) {
     console.error(error.message);
     return 2;
   }
-  if (!files.length) {
-    console.log(
-      'No real demos supplied; skipping. Pass --local-demos, --demo/--demo-dir or set DEMOLAB_REAL_DEMO/DEMOLAB_REAL_DEMOS=local.'
-    );
+  if (!options.files.length) {
+    if (options.json)
+      console.log(JSON.stringify({ demos: [], failed: 0, skipped: true }, null, 2));
+    else
+      console.log(
+        'No real demos supplied; skipping. Pass --local-demos, --demo/--demo-dir or set DEMOLAB_REAL_DEMO/DEMOLAB_REAL_DEMOS=local.'
+      );
     return 0;
   }
-  console.log(`Validating clip preview on ${files.length} real demo(s): ${files.map(file => path.basename(file)).join(', ')}`);
+  if (!options.json)
+    console.log(`Validating clip preview on ${options.files.length} real demo(s): ${options.files.map(file => path.basename(file)).join(', ')}`);
   const results = [];
   let failed = 0;
-  for (const file of files) {
+  for (const file of options.files) {
     try {
-      const result = validateDemo(file);
+      const result = validateDemo(file, { cacheDir: options.cacheDir });
       results.push(result);
-      if (!json) console.log(formatSummary(result));
+      if (!options.json) console.log(formatSummary(result));
     } catch (error) {
       failed++;
-      if (json) results.push({ file, error: error.message });
+      if (options.json) results.push({ file, error: error.message });
       else console.error(`FAIL ${path.basename(file)}: ${error.message}`);
     }
   }
-  if (json) console.log(JSON.stringify({ demos: results, failed }, null, 2));
-  console.log(`${files.length - failed}/${files.length} demo(s) passed`);
+  if (options.json) console.log(JSON.stringify({ demos: results, failed }, null, 2));
+  else console.log(`${options.files.length - failed}/${options.files.length} demo(s) passed`);
   return failed ? 1 : 0;
 }
 
 if (require.main === module) process.exit(main());
 
-module.exports = { main, validateDemo, PRESETS };
+module.exports = { main, parseArgs, validateDemo, PRESETS, cachePaths };

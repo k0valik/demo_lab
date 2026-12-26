@@ -30,11 +30,12 @@ function main(argv = process.argv.slice(2), env = process.env) {
     return 2;
   }
   if (!files.length) {
-    console.log('No real demos supplied; skipping. Pass --local-demos, --demo/--demo-dir or set DEMOLAB_REAL_DEMO/DEMOLAB_REAL_DEMOS=local.');
+    if (json) console.log(JSON.stringify({ demos: [], failed: 0, elapsedMs: 0, skipped: true }, null, 2));
+    else console.log('No real demos supplied; skipping. Pass --local-demos, --demo/--demo-dir or set DEMOLAB_REAL_DEMO/DEMOLAB_REAL_DEMOS=local.');
     return 0;
   }
   const started = Date.now();
-  console.log(`Validating ${files.length} real demo(s): ${files.map(file => path.basename(file)).join(', ')}`);
+  if (!json) console.log(`Validating ${files.length} real demo(s): ${files.map(file => path.basename(file)).join(', ')}`);
   const results = [];
   let failed = 0;
   for (const file of files) {
@@ -51,7 +52,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
   }
   const elapsed = Date.now() - started;
   if (json) console.log(JSON.stringify({ demos: results, failed, elapsedMs: elapsed }, null, 2));
-  console.log(`${files.length - failed}/${files.length} real demo(s) passed in ${elapsed}ms`);
+  else console.log(`${files.length - failed}/${files.length} real demo(s) passed in ${elapsed}ms`);
   return failed ? 1 : 0;
 }
 

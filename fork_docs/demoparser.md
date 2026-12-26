@@ -59,3 +59,44 @@ Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `https://github.com/L
 - Rush support is dropped; the parser patch surface is gone.
 - The `.node` binary is built in Windows CI and its SHA-256 is pinned in `vendor/demoparser2/SHA256SUM`.
 - First slice landed around core extraction (`demo.js`) and worker header reads; remaining question: which normalized shapes to expose for the lazy passes (`rounds`, `track`, `integrity`, `moves`, `meta`, `drill`) as each is migrated behind `parserAdapter.js`.
+
+## Event/property contract audit (2026-12-26, local 12-demo corpus)
+
+Machine-readable diagnosis: `tests/fixtures/parser-contract/demoparser-contract.json` (schema
+`demolab.parser-contract` v1: 29 requested events, 44 tick properties, consumed fields with
+confirmed/nullable/absent-local statuses, 10 recorded discrepancies/bugs, aggregate local counts only).
+Reproducible checks: `node scripts/audit-parser-contract.js [--upstream <clone>] [--demo-dir <dir>] [--json] [--out <file>]`
+and `tests/parser-contract.test.js`; local probe run on all 12 demos is under gitignored
+`eval/local-corpus/parser-contract-12.json`. Static references: pinned upstream clone (`857808f`, `maps.rs`,
+`second_pass/game_events.rs`, `second_pass/collect_data.rs`, `e2e_test.rs`) and Valve/GameTracking-CS2
+`mod.gameevents` (fetched reference, not committed).
+
+- **Confirmed on all 12 local demos:** `player_death`, `player_hurt`, `weapon_fire`, `round_start`,
+  `round_freeze_end`, `round_end`, `bomb_planted/defused/exploded/dropped/pickup`, `fire_bullets`,
+  `smokegrenade_detonate/expired`, `flashbang_detonate`, `hegrenade_detonate`, `inferno_startburn/expire`,
+  `server_cvar`, `begin_new_match` (9/12), `decoy_started` (4/12), all 44 requested tick properties
+  (`X/Y/Z`, velocities, usercmd view/mouse/angle-change, `is_alive`, `team_num`, `duck_amount`,
+  `approximate_spotted_by` as SteamID array, `is_scoped`, `is_airborne`, `user_id`, `yaw`/`pitch`,
+  `health`, `active_weapon_name` via the `weapon_name` alias, economy/loadout/place fields, rank/
+  crosshair fields, `game_time`, buttons, `is_walking`) and `parsePlayerInfo` (`name/steamid/team_number`).
+- **Absent on all 12 local GOTV demos but source/reference-confirmed optional:** `player_blind`,
+  `bomb_beginplant`, `bomb_begindefuse`, `bomb_abortdefuse`, `player_footstep`, `player_jump`,
+  `weapon_reload`. Consequences: `events.blinds` empty; `integrity.js` footstep `audible()` only hears
+  shots; track jump/defuse-start/plant-start metadata empty (planted/defused/exploded states still come
+  from demo events); training-only blind/reload tracking inert on such demos. Extraction/health tolerate
+  absence; no events are fabricated. `bullet_damage` is legacy/passthrough-only (absent local, fields
+  match Valve `mod.gameevents`; not runtime-verified); `fire_bullets` is the real CS2 firing event
+  though `player_inair`/`player_scoped` are null in all 30,736 local rows.
+- **Bug found/mitigated — silent unknown `parseTicks` properties:** unknown property names are silently
+  omitted from rows (no throw), so a renamed/removed property would silently degrade extraction. `demo.js`
+  now passes the requested roster props (`team_num`, `is_alive`, `user_id`) and observed row columns to
+  `parseHealth`, which emits `missing_tick_props` when one disappears (`tests/demo-extraction.test.js`,
+  `tests/parse-health.test.js`). Other property lists are locked by the fixture/audit script.
+- **Other contract notes:** `listGameEvents` omitted parser-generated `round_start`/`round_end` on local
+  demos while `parseEvents` returned them (use source/fixture for custom events); `server_cvar` has
+  `tick=-1`/null `is_warmup_period` on early rows (track consumes only `name`/`value`); `game_time` source
+  is `net_tick as f32 / 64.0` and is linear with demo `tick/64` plus a constant per-demo offset
+  (`recordingAnchors` `gameTimeOffset` validated on all 12 demos); `attacker_*`/`weapon` fields are
+  nullable on world/self-damage rows and consumers handle null; `begin_new_match` absent demos had zero
+  warmup rows so the `matchStart` fallback is safe; `buildReplayPayload` now dedupes the overlapping
+  bomb pickup/drop events from demo and track facts (`tests/replay-data.test.js`).

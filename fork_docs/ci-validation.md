@@ -55,6 +55,49 @@ Status: implemented baseline (ADR-0007). Current dev machine is Linux; target fr
 - **Local demo corpus:** `/demos/` is gitignored (`*.dem`/`*.dem.info` also ignored); user supplies real demos for Windows/host or Windows-container parse/analysis inspection. Never commit real demos.
 - **Windows real-life validation:** depends on running under Windows with CS2 installed (this machine has it; friend's build is Windows-oriented). Parse/analysis inspection can use a Windows Docker image; full app/Steam/HLAE validation uses the Windows host.
 
+## Local 12-demo corpus validation harness (2026-12-26, `feature/local-corpus-validation`)
+
+- **Harness:** `node scripts/validate-local-corpus.js --demo-dir <demos> [--geometry-dir <dir>] [--cache-dir <dir>] [--aim] [--baseline] [--track] [--preview] [--json] [--out <file>]`
+  (`src/lib` modules + optional gitignored cache). It runs header/radar resolution + position bounds,
+  `extractDemo`/`parseHealth`, stats/rating/KAST, rounds/economy/callouts, player meta, snapshots, kill
+  moves, candidates/ranking, the existing `validateRealDemo` recording job/request+camera-anchor pipeline,
+  an editor-handoff manifest/renderer check from top candidates, and optional AIM/community-baseline,
+  track/replay-payload and deterministic clip-preview checks. Reports are sanitized (demo labels, counts,
+  timings/status; no player names, SteamIDs, demo filenames or local paths). Opt-in summary test:
+  `tests/local-corpus-real-demo.test.js` (skips cleanly without `DEMOLAB_REAL_DEMO(S)`).
+- **12-demo local results (gitignored reports under `eval/local-corpus/`):**
+  - `validate-recording-demo.js --demo-dir <demos> --json`: 12/12 pass, 0 failed, ~127.7 s; health ok,
+    snapshots/moves/candidates/POV+orbit anchors present for every demo (fires `fire_bullets` rows, 0
+    `blinds`). `--json` output is pure JSON (fixed).
+  - `validate-aim-demo.js --demo-dir <demos> --geometry-dir /tmp/demolab-geometry --cache-dir ... --json`:
+    12/12 geometry-backed, 0 invariant issues, ~535.5 s (cached aim facts reused by later runs).
+  - `validate-community-baseline.js --demo-dir <demos> --geometry-dir ... --cache-dir ... --json --out`:
+    12/12 geometry demos, 120 player-matches, reaction n=3,161 / TTD n=1,983 / crosshair n=8,437,
+    37 review flags all merged, ~86.9 s (reusing aim cache).
+  - `validate-clip-preview.js --demo-dir <demos> --json` (now supports `--cache-dir`): 12/12 pass, all 6
+    built-in presets × 48 deterministic SVG frames per demo (camera modes pov/orbit/pan/zoom/static/chase,
+    no POV fallbacks), ~972 s cold (track extraction dominates; cache makes reruns fast); `--json` pure.
+  - `audit-radars.js --demo-dir <demos> --positions --json`: 7 demo maps exact-resolved, 0 missing
+    maps/images, 0/10,060 sampled positions out of overview bounds, Nuke lower level exercised
+    (72/880 below -495), 18 maps/42 PNGs consistent with Rust/launcher descriptors; warnings only for
+    `rush_001_room401.png` (1024×1025) and `convoy` room bounds (see [`replay-and-maps.md`](replay-and-maps.md)).
+  - `audit-parser-contract.js --demo-dir <demos> --json`: 0 errors, 44/44 properties found in pinned
+    source and present locally, 29 events classified, 8 absent-local events confirmed by source/tests/
+    reference; fixture/discrepancies in [`demoparser.md`](demoparser.md).
+  - `validate-local-corpus.js --demo-dir <demos> --geometry-dir /tmp/demolab-geometry --cache-dir eval/local-corpus/cache --aim --baseline --json`: 12/12 pass, 0 errors/warnings,
+    1,358 candidates, stats/rounds/meta/editor-handoff checks pass, baseline 12/12 geometry/120 player-matches/37 flags,
+    ~212 s cold / ~71 s with cache. Track/preview path smoke-tested on one demo (48 deterministic frames,
+    247 nade paths, 1,492 shots); full 12-demo all-preset preview is covered by `validate-clip-preview.js`.
+  - Opt-in Node tests: `tests/recording-real-demo.test.js` + `tests/local-corpus-real-demo.test.js` pass on
+    the 12-demo corpus (~162 s; timeout raised to 15 min for recording/1 h for clip preview); local
+    `oxlint`/`oxfmt` crash SIGILL on this host, CI/pnpm check remains the lint/format gate.
+- **Corpus fixes landed:** pure JSON CLI output (`validate-recording-demo.js`, `validate-clip-preview.js`);
+  `--cache-dir` for clip-preview core/snapshots/moves/track; shared-cache corpus harness; opt-in test
+  timeouts scaled for 12 demos; `parseHealth` missing roster tick-property warning; replay bomb-event
+  deduplication. Existing gaps outside local scope remain: no Windows/HLAE/CS2 recording runtime,
+  no real Electron/GPU validation, no Rush demo in the corpus, and radar regeneration needs
+  `pak01_dir.vpk` + Source2Viewer-CLI.
+
 ## Open questions
 
 - Windows installer build is planned in GitHub Actions on tagged releases (ADR-0018); exact signing/attestation/artifact details are open (GitHub OIDC provenance is the baseline).

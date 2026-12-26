@@ -196,3 +196,32 @@ test('DemoStore persists health warnings per parser build and clears them on rew
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('flags roster tick properties missing from parseTicks rows', () => {
+  const fixture = healthy();
+  const result = checkParseHealth({
+    header: fixture.header,
+    rawEvents: fixture.rawEvents,
+    core: fixture.core,
+    events: fixture.events,
+    tickProbe: { props: ['team_num', 'is_alive', 'user_id'], observed: ['name', 'steamid', 'tick', 'team_num', 'is_alive'], rows: 10 }
+  });
+  assert.equal(result.level, 'warn');
+  assert.deepEqual(result.issues, [{ code: 'missing_tick_props', fields: ['user_id'] }]);
+  const noRows = checkParseHealth({
+    header: fixture.header,
+    rawEvents: fixture.rawEvents,
+    core: fixture.core,
+    events: fixture.events,
+    tickProbe: { props: ['user_id'], observed: [], rows: 0 }
+  });
+  assert.equal(noRows.level, 'ok');
+  const complete = checkParseHealth({
+    header: fixture.header,
+    rawEvents: fixture.rawEvents,
+    core: fixture.core,
+    events: fixture.events,
+    tickProbe: { props: ['team_num', 'is_alive', 'user_id'], observed: ['tick', 'steamid', 'name', 'team_num', 'is_alive', 'user_id'], rows: 10 }
+  });
+  assert.equal(complete.level, 'ok');
+});

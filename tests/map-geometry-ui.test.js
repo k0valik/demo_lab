@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
+const radarMapsSource = fs.readFileSync(path.join(root, 'src', 'lib', 'radarMaps.js'), 'utf8');
 const radarSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'radar-images.js'), 'utf8');
 const zoomSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'zoom-pan.js'), 'utf8');
 const mapArtSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'map-art.js'), 'utf8');
@@ -23,19 +24,17 @@ function loadRadar(maps) {
       }
     }
   });
-  vm.runInContext(
-    `${radarSource}\nthis.__radar = { RADAR_SIZE, radarInfo, radarImage, radarName, toPx, radarFrame, bestRoom, roomLabel, roomSelect, onLower };`,
-    ctx
-  );
+  vm.runInContext(`${radarMapsSource}\n${radarSource}\nthis.__radar = { RADAR_SIZE, radarInfo, radarImage, radarName, toPx, radarFrame, bestRoom, roomLabel, roomSelect, onLower };`, ctx);
   if (maps) vm.runInContext(`radarMaps = ${JSON.stringify(maps)};`, ctx);
   return ctx;
 }
 
 test('radar/map/zoom modules load before app.js and expose pure geometry helpers', () => {
-  for (const f of ['map-art.js', 'radar-images.js', 'zoom-pan.js']) {
+  for (const f of ['map-art.js', '../lib/radarMaps.js', 'radar-images.js', 'zoom-pan.js']) {
     const at = html.indexOf(`src="${f}"`);
     assert.ok(at > 0 && at < html.indexOf('src="app.js"'), `${f} loads before app.js`);
   }
+  assert.ok(html.indexOf('../lib/radarMaps.js') < html.indexOf('radar-images.js'), 'radarMaps.js loads before radar-images.js');
   const ctx = loadRadar({
     de_mirage: { x: -3230, y: 1713, scale: 4.4, rooms: { roomparty: { x: 100, y: 200, scale: 2 } } }
   });
