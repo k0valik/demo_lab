@@ -161,11 +161,12 @@ Workflow hardening / changes:
   publish only on tag push in `k0vaclanker/FragLight`.
 - `sidecar/README.md` contract/release section; existing CI unchanged otherwise.
 
-### 2.3 Gegenschlag (`feature/ci-hardening`, commit `1749064`)
+### 2.3 Gegenschlag (merged main; current pin `f174ce9`, initial hardening commit `1749064`)
 
 - `contracts/demolab-contract.json` — exported contract schema 1: engine `gegenschlag-engine`
-  `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, license/repository, modes `live`, 12 pinned features,
-  22 methods, 5 events, protocol fixture list, docs list, OBS `33.0.3`/`5.7.6`, OCR/MNN pins
+  `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, license/repository, modes `live`, initially 12 pinned
+  features / 22 methods / 5 events; current pinned main `f174ce9` adds slice5 (16 features, 26
+  methods/6 events, fixture `slice5.jsonl`), protocol fixture list, docs list, OBS `33.0.3`/`5.7.6`, OCR/MNN pins
   (validatedAt, ocr-rs commit, MNN archive size/SHA, small/medium model/charset paths/sizes/SHAs),
   release asset names/roots/binaries for `win32-x64` and `linux-x64`.
 - `scripts/check_contracts.py` (+ `--self-test`) — stdlib offline check of contract vs engine source

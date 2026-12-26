@@ -388,10 +388,11 @@
     ]
   },
   "openDecisions": [
-    "Re-pin DemoLab vendor/fraglight/PIN.json + vendor/gegenschlag/PIN.json to merged main commits after feature/ci-hardening branches merge (and refresh Gegenschlag mirror/contract snapshot).",
+    "Done 2026-12-26: re-pinned vendor/fraglight/PIN.json (8de9990) + vendor/gegenschlag/PIN.json (f174ce9, slice5), refreshed mirror/contract snapshot/manifest/release-pin fixtures.",
     "Whether DemoLab release consumes FragLight/Gegenschlag release assets or keeps building FragLight from pinned source (current release path preserved).",
     "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md §10).",
-    "Gegenschlag main checkout is concurrently advancing (slice 5 economy features observed in dirty worktree); pin must be bumped deliberately after those changes land on main and mirror/contracts regenerate.",
+    "Gegenschlag slice5 landed and was re-pinned (f174ce9); new slice5 methods/features are contract-pinned only until additive runtime/UI work.",
     "Whether to retire duplicated sub-pins into vendor/runtime-dependencies/PIN.json as single source (phase 1+)."
-  ]
+  ],
+  "constraints": []
 }

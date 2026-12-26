@@ -548,7 +548,7 @@
       "statusProbe": "Economy page pill: Engine missing / Starting / Live / Waiting / Error; engineMissing flag + hello features; no top-bar economy chip; no version/protocol comparison against DemoLab expectations; no hash check",
       "gaps": [
         "No staging, bundling or package extraResources/runtime delivery entry yet (runtime phase 6)",
-        "Pinned main commit predates exported contracts/demolab-contract.json (hardening branch feature/ci-hardening adds it; re-pin after merge)",
+        "Main includes exported contracts/demolab-contract.json; current pin f174ce9 includes slice5 (committed pin/re-pin re-validated).",
         "DemoLab runtime client does not enforce protocol/features at hello; no top-bar/dependency-center visibility or install/update path",
         "Protocol 0 unstable; concurrent Gegenschlag main workstream may advance (re-sync mirror + bump pin deliberately)",
         "Windows/CS2 GSI runtime validation pending"
