@@ -94,6 +94,10 @@ Live status and router for the fork. Check items off as they land; keep it short
 - [ ] **Future (not implemented): visibility/pre-aim/wall-awareness heuristics** — wait for user-supplied prior-art repos; extend `deriveReviewEvents`/`signals` seam in `src/lib/communityBaseline.js` without changing candidate/queue/recording/export semantics. See [`community-baseline.md`](community-baseline.md).
 - [ ] Validate 2D radar map coverage against the friend group's demo corpus; add missing maps via `scripts/extract-radars.js`; confirm Rush support. See [`replay-and-maps.md`](replay-and-maps.md).
 - [ ] Split monolithic `src/main.js` and renderer `app.js` into domain modules around demos/library, analysis/candidates, review, recording and settings without stripping retained features.
+  - [ ] Follow [`monolith-decomposition-plan.md`](monolith-decomposition-plan.md) (staged R0–R8 renderer, M0–M7 main, P1–P3 perf/UX; zero behavior change, characterization tests migrated from source slices, perf gates).
+  - [x] R0 foundation (`142987f`): extracted shared renderer UI kit (`src/renderer/ui-kit.js`) and formatting/locale helpers (`src/renderer/format.js`, `setFormatLanguage`) from `app.js`; `tests/renderer-kit.test.js`; runtime-perf/i18n tests updated.
+  - [x] M0 foundation (`adbdad3`): extracted OS shell/dialog/window-icon IPC into `src/lib/shellIpc.js` (injectable primitives); `tests/shell-ipc.test.js` incl. preload parity. Full suite 577 tests / 573 pass / 4 skipped; headless Electron smoke passed.
+  - [ ] Next: R1 renderer state + page registry, R2 recording-ui extraction, R3 clips-ui, R4 themes/settings, then M1 IPC contract test + demo service split (see plan §10 handoff).
 
 ## Phase 5 — parser, CI, web investigation
 

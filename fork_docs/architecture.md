@@ -5,7 +5,7 @@ Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlig
 ## Runtime shape (current)
 
 ```
-Electron main process (src/main.js, ~2.4k lines)
+Electron main process (src/main.js, ~4k lines; decomposition plan in monolith-decomposition-plan.md)
   ├─ preload (src/preload.js) — contextBridge `window.api`
   ├─ renderer (src/renderer/index.html + app.js + page modules) — contextIsolation, no nodeIntegration, strict CSP
   ├─ worker threads (src/lib/parseWorker.js, sight.js, integrity.js) — demo parsing/analysis off the UI thread
@@ -43,6 +43,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 ### Ingestion / downloads (retained; CS.Money/FACEIT removal only)
 
+- `main.js` OS shell/dialog/window-chrome IPC (`window:icon`, `dialog:*`, `shell:*`) is registered through injectable `src/lib/shellIpc.js`; remaining IPC handlers still live in `main.js` until the staged decomposition (`monolith-decomposition-plan.md`) moves them to domain registrars.
 - `main.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
 - `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folder scanning is the friend workflow path; app-managed demo archive is out of scope).
 - `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. **Retained**; remove only FACEIT/CS.Money capture paths.
@@ -67,7 +68,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads the GitHub release installer from `k0valik/demo_lab`, requires the GitHub asset `sha256:` digest, verifies it, and runs the installer silently on quit/restart.
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
-- Renderer modules: `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `community-baseline.js` (local-pool comparison cards + review-flag UI helpers), `recording-director.js`, `clip-preview.js` (animated 3D blockout preview modal), `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`, `perf.js` (opt-in renderer perf recorder, enabled by `DEMOLAB_PERF=1`). Main has matching opt-in `src/lib/perfLog.js`; `scripts/perf-bench.js` drives reproducible CDP measurements (see [`runtime-performance.md`](runtime-performance.md)).
+- Renderer modules: `ui-kit.js` (shared DOM builders/icons/scroll-preserving renderContent/toasts/modals/form controls/clipboard), `format.js` (locale date/number/duration formatting, map labels, stars, warning marks, relative time; `setFormatLanguage`), `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `community-baseline.js` (local-pool comparison cards + review-flag UI helpers), `recording-director.js`, `clip-preview.js` (animated 3D blockout preview modal), `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`, `perf.js` (opt-in renderer perf recorder, enabled by `DEMOLAB_PERF=1`). Main has matching opt-in `src/lib/perfLog.js`; `scripts/perf-bench.js` drives reproducible CDP measurements (see [`runtime-performance.md`](runtime-performance.md)).
 
 ## Intended analysis/review pipeline
 
