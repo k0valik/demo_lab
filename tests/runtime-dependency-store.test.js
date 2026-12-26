@@ -111,7 +111,7 @@ test('store preferences persist declined components and last seen release safely
     const seen = { schema: 1, release: { name: 'CS2 DemoLab', version: '1.0.0' }, dependencies: [] };
     store.saveSeenManifest(seen);
     assert.deepEqual(store.seenManifest(), seen);
-    assert.equal(fs.statSync(store.seenManifestFile).mode & 0o077, 0, 'seen manifest file is private to the user');
+    if (process.platform !== 'win32') assert.equal(fs.statSync(store.seenManifestFile).mode & 0o077, 0, 'seen manifest file is private to the user');
     fs.writeFileSync(store.seenManifestFile, '{broken');
     assert.equal(store.seenManifest(), null);
   } finally {

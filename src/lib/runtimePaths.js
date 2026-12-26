@@ -92,7 +92,8 @@ function normalizeOptions(options = {}) {
           try {
             const st = statOf(file);
             if (!st || !st.isFile()) return false;
-            fs.accessSync(file, platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK);
+            const windowsSemantics = process.platform === 'win32' || platform === 'win32';
+            fs.accessSync(file, windowsSemantics ? fs.constants.F_OK : fs.constants.X_OK);
             return true;
           } catch {
             return false;
@@ -279,7 +280,7 @@ function systemFfmpegCandidates(opts) {
     if (raw) out.push({ path: raw, tier: 'system', source: 'system', label: 'system/PATH' });
   };
   if (!opts.skipPath) {
-    const delimiter = opts.platform === 'win32' ? ';' : ':';
+    const delimiter = path.delimiter;
     for (const dir of String(opts.pathEnv || '').split(delimiter)) {
       if (dir) add(path.join(dir, name));
     }
@@ -580,7 +581,7 @@ function obsSystemCandidates(opts) {
     add('/usr/bin/obs');
     add('/usr/local/bin/obs');
     add('/snap/bin/obs');
-    const delimiter = ':';
+    const delimiter = path.delimiter;
     for (const dir of String(opts.pathEnv || '').split(delimiter)) {
       if (dir) add(path.join(dir, name));
     }

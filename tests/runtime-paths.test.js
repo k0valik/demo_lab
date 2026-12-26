@@ -322,7 +322,7 @@ test('3D replay, parser, OBS and geometry use the shared resolver and agree with
     const sysInfo = resolveRuntimePath('obs', { ...opts, env: {}, pathEnv: path.dirname(sysObs) });
     // Known Linux locations are checked before PATH; both are system/external candidates.
     assert.equal(sysInfo.tier, 'external');
-    assert.equal(sysInfo.path.endsWith('/obs'), true);
+    assert.equal(path.basename(sysInfo.path), 'obs');
 
     // Geometry cache path is centralized.
     assert.equal(geometryDirFor({ userData: opts.userData }), path.join(opts.userData, 'geometry'));
