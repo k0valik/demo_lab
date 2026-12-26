@@ -225,7 +225,7 @@ function parseGegenschlagSource(source) {
   const eventsSet = new Set();
   for (const text of [engine, source.captureRuntime || '', protocol]) {
     const prod = stripTestModule(text);
-    for (const match of prod.matchAll(/push_event\("([^"]+)"|event\("([^"]+)"|emit_event\("([^"]+)"/g)) {
+    for (const match of prod.matchAll(/push_event\(\s*"([^"]+)"|event\(\s*"([^"]+)"|emit_event\(\s*"([^"]+)"/g)) {
       eventsSet.add(match[1] || match[2] || match[3]);
     }
   }

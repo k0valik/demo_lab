@@ -1,7 +1,7 @@
 {
   "repository": "k0vaclanker/Gegenschlag",
   "source": "https://github.com/k0vaclanker/Gegenschlag",
-  "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
+  "commit": "f174ce93af84da7669d50dd000881e656fc0149c",
   "version": "0.1.0",
   "license": "MIT",
   "binary": "gegenschlag-engine",
@@ -23,7 +23,11 @@
     "enemy-priors",
     "calibration",
     "enemy-economy",
-    "obs-capture"
+    "obs-capture",
+    "economy-foundation",
+    "economy-forecast",
+    "economy-observations",
+    "economy-adaptive"
   ],
   "rustToolchain": "1.100.1",
   "contractFile": "contracts/demolab-contract.json",

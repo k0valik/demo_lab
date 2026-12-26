@@ -33,7 +33,7 @@ are included in the repository and, where applicable, in the built installer (`r
 ## FragLight fork (`fraglight-engine` sidecar)
 
 - **Component:** FragLight fork (`k0vaclanker/FragLight`) commit
-  `2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0` (v0.28.0, headless recording sidecar
+  `8de9990bfd3c14c33771028feb99509e2a8f7e96` (v0.28.0, headless recording sidecar
   `fraglight-engine`, workspace member `sidecar`; forked from `BeanDx/FragLight` v0.28.0 commit
   `b2541b257f3183e2e6f9e17cc4c4e19dc0528884`)
 - **Source:** https://github.com/k0vaclanker/FragLight (fork of
@@ -100,7 +100,7 @@ are included in the repository and, where applicable, in the built installer (`r
 ## Recording helper (`scripts/hud.cjs` + parser shim)
 
 - **Component:** FragLight `scripts/hud.cjs` snapshot from the pinned
-  `k0vaclanker/FragLight` commit `2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0` (v0.28.0; forked from
+  `k0vaclanker/FragLight` commit `8de9990bfd3c14c33771028feb99509e2a8f7e96` (v0.28.0; forked from
   `BeanDx/FragLight`, MIT license, copyright BeanDx, fork modifications by k0valik)
 - **Source:** https://github.com/k0vaclanker/FragLight (`scripts/hud.cjs` at the commit pinned in
   `vendor/fraglight/PIN.json`)

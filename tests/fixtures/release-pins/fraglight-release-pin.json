@@ -3,7 +3,7 @@
   "id": "fraglight-engine",
   "repository": "k0vaclanker/FragLight",
   "tag": "v0.28.0",
-  "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+  "commit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
   "version": "0.28.0",
   "engine": "fraglight-sidecar",
   "protocol": 1,

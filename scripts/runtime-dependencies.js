@@ -369,7 +369,11 @@ function validateAll(root = ROOT) {
     if (fs.existsSync(contractPath)) contract = readJson(contractPath);
     errors.push(...compareGegenschlagPin(gegPin, { sync, mirrorFiles: listMirrorFiles(root) }));
     if (contract) errors.push(...compareGegenschlagContractSnapshot(gegPin, contract));
-    for (const slice of ['protocol.md', 'rules.md', 'slice1.jsonl', 'slice2.jsonl', 'slice3.jsonl', 'slice4.jsonl']) {
+    const contractFixtures = Array.isArray(contract?.protocolFixtures)
+      ? contract.protocolFixtures
+      : ['slice1.jsonl', 'slice2.jsonl', 'slice3.jsonl', 'slice4.jsonl'];
+    const mirrorRequired = new Set(['protocol.md', 'rules.md', ...contractFixtures]);
+    for (const slice of [...mirrorRequired].sort()) {
       if (!fs.existsSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol', slice))) {
         errors.push(`Gegenschlag mirror missing ${slice}`);
       }

@@ -3,7 +3,7 @@
   "id": "gegenschlag-engine",
   "repository": "https://github.com/k0vaclanker/Gegenschlag",
   "tag": "v0.1.0",
-  "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
+  "commit": "f174ce93af84da7669d50dd000881e656fc0149c",
   "version": "0.1.0",
   "engine": "gegenschlag-engine",
   "protocol": 0,
@@ -20,7 +20,11 @@
     "enemy-priors",
     "calibration",
     "enemy-economy",
-    "obs-capture"
+    "obs-capture",
+    "economy-foundation",
+    "economy-forecast",
+    "economy-observations",
+    "economy-adaptive"
   ],
   "license": "MIT",
   "releaseAssets": {

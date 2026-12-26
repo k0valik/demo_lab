@@ -53,7 +53,7 @@
       "executor": "bundled-verify",
       "pin": {
         "version": "0.28.0",
-        "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+        "commit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
         "protocol": 1,
         "features": [
           "record",
@@ -261,7 +261,7 @@
       "optional": true,
       "pin": {
         "version": "22.12.0",
-        "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+        "commit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
         "hudSha256": "6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff",
         "nodeSize": 82818704,
         "nodeSha256": "b3b117a08ee61efee09e6fd523ab33c0c018da1b570bde08e4fd914dc1170ed6"
