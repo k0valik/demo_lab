@@ -141,7 +141,7 @@ function normalizeCameraSample(row) {
 }
 
 // Only returns a path for an already cached `<map>.mesh` under the userData geometry folder. This is
-// deliberately a plain existence check: recording must never trigger ensureGeometry/downloads.
+// deliberately a plain existence check: recording must never trigger dependency downloads.
 function geometryMeshPath(geometryDir, map, exists = fs.existsSync) {
   if (typeof geometryDir !== 'string' || !geometryDir.trim()) return null;
   const safeMap = typeof map === 'string' ? map.trim().toLowerCase() : '';

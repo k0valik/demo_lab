@@ -1,4 +1,4 @@
-/* global api, state, h, warnMark, worseWarn, warnKey, WARN_LABEL, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, kv, barList, big,
+/* global api, state, h, trKey, warnMark, worseWarn, warnKey, WARN_LABEL, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, kv, barList, big,
    select, modal, closeModal, renderDetail, showInReplay, viewInCs2Button, statsPending, radarInfo, radarFrame, radarImage, toPx, viewPt, applyView,
    viewScale, zoomable, newView, resetZoom, RADAR_SIZE, NADE_COLOR, SMOKE_RADIUS, MOLOTOV_RADIUS, utLabel, UT_TYPES, UT_MOVES, UT_CLICKS, utImg,
    utMoved, renderUtility, onLower, loadProfile, reloadProfileSoon, renderOverview, shownProfile, renderClips, loadClips, playClip, utMapKey, pickMap, pickSvg, PICK_ICONS */
@@ -481,18 +481,18 @@ function aimData() {
   if (state.aimLoading !== d.id) {
     state.aimLoading = d.id;
     state.aimProgress = 0;
-    api
-      .aim(d.path)
-      .then(v => {
+    (async () => {
+      try {
+        if (globalThis.DependencyActions?.geometryGate) await globalThis.DependencyActions.geometryGate({ reason: 'aim' });
+        const v = await api.aim(d.path);
         state.aimRes = { id: d.id, value: v };
-      })
-      .catch(e => {
+      } catch (e) {
         state.aimRes = { id: d.id, error: e.message };
-      })
-      .finally(() => {
+      } finally {
         if (state.aimLoading === d.id) state.aimLoading = null;
         if (state.demo?.id === d.id && state.tab === 'aim') renderDetail();
-      });
+      }
+    })();
   }
   return null;
 }
@@ -502,7 +502,7 @@ api.onIntegrityProgress(({ id, progress, phase }) => {
   const el = document.getElementById('aim-progress');
   if (el)
     el.textContent = trText(
-      phase === 'geometry' ? 'Downloading the map geometry first (57 MB, only once)…' : `${Math.round(progress * 100)}%`
+      phase === 'radar' ? trKey('dependencies.geometry_radar_fallback') : `${Math.round(progress * 100)}%`
     );
 });
 
@@ -728,11 +728,7 @@ function aimView() {
     ),
     st.value.lineOfSight
       ? null
-      : h(
-          'div',
-          { class: 'integ-note' },
-          'No map geometry for this map, so who could see whom comes from the in-game radar, which mostly updates when an enemy is shot. Reaction time, time to damage, crosshair placement, first-bullet and spray numbers are rough estimates; anomaly warnings are off until map geometry is available.'
-        ),
+      : h('div', { class: 'integ-note' }, trKey('dependencies.geometry_unavailable_aim')),
     h('div', { class: 'sb-wrap' }, table),
     warnKey({ aim: true }),
     h('div', { class: 'section-head' }, h('h3', { class: 'with-avatar' }, avatar(sel.name, sel.steamid, 'sm'), sel.name)),

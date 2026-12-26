@@ -103,7 +103,6 @@ const { decodeCrosshair } = require('./lib/crosshair');
 const { Hltv } = require('./lib/hltv');
 const { Replay3d } = require('./lib/replay3d');
 const share = require('./lib/share');
-const { ensureGeometry } = require('./lib/geometry');
 const { MatchDownloader, fetchGcMatches } = require('./lib/matches');
 const { decode } = require('./lib/proto');
 const { Community, signIn, signOut, watchCookies, loginCookieSummary, PARTITION } = require('./lib/community');
@@ -1435,7 +1434,7 @@ app.whenReady().then(() => {
   parserThreads(settings.get().lowEnd);
   store = new DemoStore(app.getPath('userData'), DATA_VERSION, parserBuild());
   demoService = createDemoService({
-    fs, path, app, net, Worker, Notification, log, send, trMain, ClipTiming, decode, ensureGeometry,
+    fs, path, app, net, Worker, Notification, log, send, trMain, ClipTiming, decode,
     buildParserHealthState, unpackTrack, buildReplayPayload, heatPoints, matchSummary, roundPositions,
     aimTotals, reviewDeaths, deathTagCounts, buildMatchStats, utilityStats, gameMode, decodeCrosshair, buildWeapons,
     reactionsOf, buildBaseline, deriveReviewEvents, mergeReviewFlags, buildDemoCandidatePool, rankForStack,
@@ -1589,6 +1588,7 @@ app.whenReady().then(() => {
     getEnv: () => env,
     assetsBridge,
     getGegenschlagStatus: () => economyLive?.getStatus() || null,
+    fetchImpl: (url, init) => net.fetch(url, init),
     getBlockedReason: () => {
       if (recorder || cs2Ownership.is('recording')) return 'Wait until the recording is finished.';
       if (isCs2Running()) return 'Close CS2 before updating recording assets.';

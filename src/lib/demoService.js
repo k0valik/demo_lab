@@ -17,7 +17,6 @@ function createDemoService(ctx) {
     trMain,
     ClipTiming,
     decode,
-    ensureGeometry,
     buildParserHealthState,
     unpackTrack,
     buildReplayPayload,
@@ -242,32 +241,15 @@ async function demoTrack(file) {
   return tracking.get(id);
 }
 
-// Map collision meshes for line of sight (see lib/geometry.js): downloaded once, the first time a
-// match is checked. Without them (offline, unknown map) the check falls back on radar spotting.
-let geometryJob = null;
-const missingMeshes = new Set();
+// Map collision meshes for line of sight (see lib/geometry.js). Analysis never downloads geometry:
+// only an existing local cache (<userData>/geometry/<map>.mesh, including caches installed from the
+// pinned awpy-data release through the Dependency Center) is used. Without it (not installed,
+// declined, offline, unknown map) the check falls back on radar spotting.
 async function geometryDir(map) {
   const dir = path.join(app.getPath('userData'), 'geometry');
-  if (meshFor(dir, map) || missingMeshes.has(map)) return dir;
-  if (geometryJob) {
-    await geometryJob;
-    return geometryDir(map);
-  }
-  geometryJob = ensureGeometry(dir, net.fetch, m => log('geometry:', m), map)
-    .then(() => {
-      if (!meshFor(dir, map)) missingMeshes.add(map);
-      return dir;
-    })
-    .catch(err => {
-      log('geometry: unavailable', err.message);
-      return null;
-    })
-    .finally(() => {
-      geometryJob = null;
-    });
-  return geometryJob;
+  return meshFor(dir, map) ? dir : null;
 }
-const meshFor = (dir, map) => dir && fs.existsSync(path.join(dir, `${map}.mesh`));
+const meshFor = (dir, map) => { try { return !!(dir && fs.existsSync(path.join(dir, `${map}.mesh`))); } catch { return false; } };
 
 // Aim and visibility facts for the Integrity and Aim tabs: one pass over every tick, built once per
 // demo (same queue), then read from <id>.integrity.json and <id>.aim.json. Progress goes to the
@@ -283,7 +265,7 @@ async function demoIntegrity(file, { gentle = false } = {}) {
   if (!checking.has(id)) {
     const job = (async () => {
       if (!meshFor(path.join(app.getPath('userData'), 'geometry'), core.map))
-        send('integrity:progress', { id, progress: 0, phase: 'geometry' });
+        send('integrity:progress', { id, progress: 0, phase: 'radar' });
       const dir = await geometryDir(core.map);
       if (cached && cachedAim && !meshFor(dir, core.map)) return { facts: cached, aim: cachedAim };
       const run = parseQueue.then(

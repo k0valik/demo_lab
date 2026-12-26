@@ -1,12 +1,19 @@
 # Runtime dependency management, pinning, fetch/update UX and release-carried bumps
 
-Status: **phases 1–3 basics implemented** on `feature/runtime-dependency-ui` (2026-12-26): the unified
-manifest, local-only probe/store/manager layer, narrow `dependencies:*` IPC/preload surface, top-bar
-chips + Dependency Center popover and Settings → Dependencies card are wired and validated locally
-(`node scripts/test.js`, headless Electron screenshots). The FragLight sidecar remains the only
-executor for HLAE/FFmpeg downloads; generic downloads, onboarding/post-release prompt, geometry
-consent and component release artifact consumption remain staged follow-ups below. The operational
-model for HLAE/FFmpeg/recording assets remains
+Status: **phases 1–5 basics implemented** on `feature/recording-engine-handoff` (2026-12-26, built on
+`feature/runtime-dependency-ui`): the unified manifest, local-only probe/store/manager layer, narrow
+`dependencies:*` IPC/preload surface, top-bar chips + Dependency Center popover and Settings →
+Dependencies card are wired and validated locally. Next-phase additions landed: the generic verified
+`builtin-download` executor (injected transport, official-origin/pinned-URL/size/SHA-256 checks, safe
+zip/tar.gz/file extraction, atomic staging/rollback, progress/error/busy guards), first-run dependency
+onboarding and post-app-update manifest-diff consent dialogs (bundled vs downloadable, per-item
+confirmation, persisted declined/opt-out/enable preferences, copy diagnostics, EN/HU copy), and the
+geometry hidden-download gap is closed (analysis reads only a local cache; explicit first-use consent
+dialog/opt-in action with pinned size/SHA-256/origin, decline/keep-local/progress/errors, manifest
+pin derived from the unified manifest). The FragLight sidecar remains the only executor for HLAE/FFmpeg
+downloads; component release artifact consumption (Gegenschlag/OBS/OCR model packs/FFmpeg Linux
+`tar.xz`), Windows validation and central path/preflight consolidation remain staged follow-ups below.
+The operational model for HLAE/FFmpeg/recording assets remains
 [`dependency-maintenance.md`](dependency-maintenance.md) (now surfaced through the shared
 Dependencies view); this document is the architecture/reference for everything required at runtime.
 
@@ -25,6 +32,9 @@ Companion artifacts in this branch:
 
 - [`artifacts/runtime-dependencies/inventory.json`](artifacts/runtime-dependencies/inventory.json) —
   machine-readable inventory of every component, pin, acquisition path, probe, UI visibility and gap.
+- [`artifacts/runtime-dependencies/next-phase-validation.json`](artifacts/runtime-dependencies/next-phase-validation.json) —
+  record of the next-phase landed scope (verified download executor, onboarding/release diff, geometry
+  consent), test/smoke results and remaining gaps.
 - [`cross-repo-ci.md`](cross-repo-ci.md) + [`artifacts/cross-repo/dependency-graph.json`](artifacts/cross-repo/dependency-graph.json) —
   cross-repo dependency/collaboration graph, CI hardening/checks, release artifact/pin consumption
   scaffold and findings.
@@ -108,22 +118,68 @@ asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), 
   update-pill-visible shots at 1920×1080 and 1100×680, no renderer/main errors. Local oxlint/oxfmt native binaries still crash (`SIGILL`, no AVX2) — CI must verify lint
   and the non-blocking format check.
 
+**Landed in the next-phase pass (2026-12-26, `feature/recording-engine-handoff`)**
+
+- **Generic verified `builtin-download` executor (`src/lib/runtimeDependencyDownload.js`):** injectable
+  transport (`fetchImpl` passed from `main.js` as Electron `net.fetch`; never invoked on startup or by
+  probes); exact official-origin allowlist + pinned tag URL prefix, manual redirect following limited
+  to trusted GitHub CDN/nodejs hosts, exact size/SHA-256 streaming verification, safe zip/tar.gz/file
+  extraction (path traversal/absolute/backslash/drive/device/reserved-name rejection, symlink/hardlink/
+  special/encrypted entry rejection, CRC/header checks, entry count/entry size/total size/ratio limits,
+  ZIP64/PAX/GNU long-name explicit rejection, `tar.xz` explicit `DOWNLOAD_ARCHIVE_UNSUPPORTED`), required
+  layout/executable validation, root-prefix stripping, hidden `.demolab-install.json` provenance marker,
+  atomic staging/swap with backup rollback and temp cleanup. Manager `update` runs it only for explicit
+  user-selected ids with the existing busy/recording/CS2 guard, emits normalized progress/log/error
+  events and saves install records; without a transport it returns `DOWNLOAD_EXECUTOR_UNAVAILABLE`
+  with no network request. Geometry is the manifest entry wired to this executor; HLAE/FFmpeg remain
+  `fraglight-assets` sidecar-owned and external/bundled entries keep guidance-only actions. Component
+  downloads whose real release assets are not published yet remain external/stub guidance (no invented
+  URLs).
+- **Onboarding + post-app-update manifest diff (`runtimeDependencyManager.js`, `runtimeDependencyStore.js`,
+  `runtimeDependencyIpc.js`, `preload.js`, renderer `dependencies*.js`):** manager state now derives
+  `onboarding` (required/optional downloadable items with size/license/source/URL/SHA-256/availability,
+  required preselected, optional unchecked) and `releaseUpdate` (diff of the stored previous seen
+  manifest vs embedded manifest, bundled updates marked included in the app, downloadable updates with
+  from→to versions and per-item checkboxes, external guidance, removed entries not deleted). Store
+  persists private `manifest-seen.json` + preferences (`onboarded`, `lastSeenRelease`,
+  `dismissedRelease`, `declined`). New whitelisted IPC `dependencies:setPreference` (`declined`/`enable`
+  optional items, `onboarded`, `releaseSeen`, `dismissRelease`) with renderer dialogs using the shared
+  focus-trapped `modal()` (Escape/restore focus), persisted Skip/Later/Don't-remind/Enable behavior,
+  never auto-downloading. Dependency Center adds copy-diagnostics, release-notes reopen, decline/enable
+  row actions, SHA-256 detail and 1100×680/1920×1080/2560×1440 EN/HU responsive dialog layouts.
+- **Geometry hidden-download gap closed:** `src/lib/geometry.js` no longer contains a hardcoded pin or
+  downloader (`ensureGeometry`/`GEOMETRY_RELEASE` removed); `demoService.geometryDir` reads only the
+  local `<userData>/geometry/<map>.mesh` cache (legacy `manifest.json` local caches and new managed
+  `.demolab-install.json` caches both accepted by the probe; never network during analysis). First use
+  of geometry-dependent Integrity/Aim analysis opens an explicit consent dialog (pinned version, size,
+  license, origin/source URL, SHA-256, later/don't-ask-again/download; live progress and retryable error
+  inside the dialog; Escape/Not now proceeds with radar fallback). Declining persists via preferences;
+  explicit Enable/Install remains available in the Dependency Center. Geometry manifest pin validation
+  now checks the unified manifest entry's internal consistency (no duplicate pin in `geometry.js`).
+- **Validation/fixtures:** new `tests/runtime-dependency-download.test.js` (fake transport, safe/tampered
+  zip/tar.gz/file fixtures, redirects, traversal/symlink/bomb/encryption/layout rejection, atomic
+  rollback, no-transport); extended manager/store/ipc/probe/geometry/demo-service tests (onboarding,
+  release diff, preferences, marker/legacy geometry probe, no-analysis-network) and renderer
+  model/UI tests (dialogs, EN/HU copy, progress/error/retry, diagnostics, decline/enable); new
+  `scripts/smoke-dependencies-electron.js` (headless Electron/Xvfb screenshots at 1100×680/1920×1080/
+  2560×1440 EN + 1100×680 HU; real fresh-userdata onboarding dialog and real previous-manifest diff
+  dialog confirming no automatic download/preference mutation). Local `oxlint`/`oxfmt` still crash
+  (`SIGILL`), CI must verify lint/format.
+
 **Remaining / follow-ups**
 
-- Phase 3 remainder: first-run onboarding and post-app-release manifest-diff prompt (the manager
-  already exposes `releaseChanged`/preferences and `diffManifests` exists), encode/disable optional
-  entries through IPC, copy-diagnostics/copy-log action, keyboard focus trap in the popover, and
-  retiring the legacy `recording-assets.js` module/tests once no longer referenced.
+- Phase 3 remainder: keyboard focus trap inside the popover itself (dialogs already use the shared
+  `modal()` trap), retiring the legacy `recording-assets.js` module/tests once no longer referenced,
+  and optional copy-log action (copy-diagnostics is implemented).
 - Phase 4: generic preflight modal using dependency states (HLAE/FFmpeg-specific modals still work);
   centralize effective path resolution across helper/ffmpeg/replay/Gegenschlag; real Windows hello
   and packaged-binary validation; more detailed Gegenschlag/OBS/OCR rows (cached GSI/session detail
   is collected in probes but not yet rendered).
-- Phase 5: move geometry from its existing automatic analysis download to explicit first-use
-  consent using the manager/store (today it is reported as an optional cache; the generic
-  `builtin-download` executor is intentionally a no-network scaffold).
 - Phases 6–7: publish/consume component release artifacts (Gegenschlag/OBS/FFmpeg Linux/OCR model
-  packs), replace external stubs with pinned `download` entries and implement the generic
-  verified downloader; retire duplicate sub-pin files.
+  packs), replace external stubs with pinned `download` entries (real URLs/releases still not ready
+  here; `builtin-download` rejects `tar.xz` so FFmpeg Linux remains sidecar/external until a vetted
+  asset/decision exists), real end-to-end geometry download validation against the 47 MB awpy-data
+  asset and Windows validation, and retiring duplicate sub-pin files.
 
 ## 1. Goal and non-negotiable constraints
 

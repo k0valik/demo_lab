@@ -1,4 +1,4 @@
-/* global $, api, state, h, icon, ICONS, clamp, pct, fmtNum, fmtDate, warnMark, worseWarn, WARN_LABEL, spinner, toast, guard, copyText, renderDetail, renderContent, mapName, avatar, sideIcon, showInReplay, openDemo */
+/* global $, api, state, h, icon, ICONS, clamp, pct, fmtNum, fmtDate, warnMark, worseWarn, WARN_LABEL, spinner, toast, guard, copyText, renderDetail, renderContent, mapName, avatar, sideIcon, showInReplay, openDemo, trKey, DependencyActions */
 'use strict';
 
 // Integrity tab (extracted from app.js; loaded after it): integrity data/progress, anomaly view,
@@ -13,24 +13,26 @@ function integrityData() {
     state.integLoading = d.id;
     state.integProgress = 0;
     state.integPhase = null;
-    api
-      .integrity(d.path)
-      .then(v => {
+    (async () => {
+      try {
+        // First-use consent for the optional map geometry pack (explicit download action only;
+        // skipping continues with the radar fallback and never downloads).
+        if (globalThis.DependencyActions?.geometryGate) await globalThis.DependencyActions.geometryGate({ reason: 'integrity' });
+        const v = await api.integrity(d.path);
         state.integ = { id: d.id, value: v };
-      })
-      .catch(e => {
+      } catch (e) {
         state.integ = { id: d.id, error: e.message };
-      })
-      .finally(() => {
+      } finally {
         if (state.integLoading === d.id) state.integLoading = null;
         if (state.demo?.id === d.id && state.tab === 'integrity') renderDetail();
-      });
+      }
+    })();
   }
   return null;
 }
 const integProgressText = () =>
-  state.integPhase === 'geometry'
-    ? 'Downloading the map geometry first (57 MB, only once)…'
+  state.integPhase === 'radar'
+    ? trKey('dependencies.geometry_radar_fallback')
     : `${Math.round((state.integProgress || 0) * 100)}%`;
 api.onIntegrityProgress(({ id, progress, phase }) => {
   if (state.integLoading !== id) return;
@@ -139,11 +141,7 @@ function integrityView() {
     ),
     st.value.lineOfSight
       ? null
-      : h(
-          'div',
-          { class: 'integ-note' },
-          'No map geometry for this map (or it could not be downloaded), so who could see whom comes from the in-game radar, which lags behind quick peeks. The wall-related numbers are rougher than usual.'
-        ),
+      : h('div', { class: 'integ-note' }, trKey('dependencies.geometry_unavailable_integrity')),
     h('div', { class: 'sb-wrap' }, table),
     ...integrityMoments(sel)
   ];

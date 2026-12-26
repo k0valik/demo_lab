@@ -14295,6 +14295,170 @@
     "progress_with_percent": {
       "en": "{step} ({percent}%)",
       "hu": "{step} ({percent}%)"
+    },
+    "label_sha256": {
+      "en": "SHA-256",
+      "hu": "SHA-256"
+    },
+    "label_required": {
+      "en": "Required component",
+      "hu": "Kötelező komponens"
+    },
+    "label_new": {
+      "en": "New in this release",
+      "hu": "Új ebben a kiadásban"
+    },
+    "provenance_download": {
+      "en": "Downloaded from the pinned release",
+      "hu": "Rögzített kiadásból letöltve"
+    },
+    "action_enable": {
+      "en": "Enable download",
+      "hu": "Letöltés engedélyezése"
+    },
+    "action_enable_title": {
+      "en": "Allow this optional dependency to be downloaded again",
+      "hu": "Opcionális függőség engedélyezése ismételt letöltésre"
+    },
+    "action_skip": {
+      "en": "Skip this item",
+      "hu": "Elem kihagyása"
+    },
+    "action_skip_title": {
+      "en": "Do not offer this optional download; you can enable it again here later",
+      "hu": "Az opcionális letöltés kihagyása; később itt újra engedélyezhető"
+    },
+    "action_unavailable": {
+      "en": "No verified download transport is available in this build; no network request can be made.",
+      "hu": "Ebben a buildben nincs ellenőrzött letöltési csatorna; hálózati kérés nem lehetséges."
+    },
+    "action_release_notes": {
+      "en": "What changed in {version}",
+      "hu": "Mi változott a(z) {version} kiadásban"
+    },
+    "action_copy_diagnostics": {
+      "en": "Copy diagnostics",
+      "hu": "Diagnosztika másolása"
+    },
+    "toast_diagnostics_copied": {
+      "en": "Dependency diagnostics copied",
+      "hu": "Függőségi diagnosztika másolva"
+    },
+    "onboarding_title": {
+      "en": "Set up DemoLab {version}",
+      "hu": "DemoLab {version} beállítása"
+    },
+    "onboarding_desc": {
+      "en": "These pinned runtime components are not installed yet. Required components are preselected; optional ones are unchecked and stay off until you choose them. Nothing is downloaded automatically.",
+      "hu": "Ezek a rögzített futásidejű komponensek még nincsenek telepítve. A kötelezők előre ki vannak jelölve, az opcionálisak nincsenek bejelölve, és kikapcsolva maradnak, amíg nem választod őket. Semmi sem töltődik le automatikusan."
+    },
+    "onboarding_available": {
+      "en": "Components available to install",
+      "hu": "Telepíthető komponensek"
+    },
+    "onboarding_nothing": {
+      "en": "Everything bundled or already installed is ready.",
+      "hu": "Minden csomagolt vagy már telepített komponens rendben van."
+    },
+    "onboarding_selected": {
+      "en": "{count} selected · {size}",
+      "hu": "{count} kijelölve · {size}"
+    },
+    "onboarding_skip": {
+      "en": "Skip for now",
+      "hu": "Kihagyás most"
+    },
+    "onboarding_confirm": {
+      "en": "Install selected",
+      "hu": "Kijelöltek telepítése"
+    },
+    "release_title": {
+      "en": "DemoLab {from} → {to}: pinned component changes",
+      "hu": "DemoLab {from} → {to}: rögzített komponens változások"
+    },
+    "release_desc": {
+      "en": "Bundled components are already updated with this DemoLab release. Downloadable components need your confirmation and are never downloaded automatically.",
+      "hu": "A csomagolt komponensek már ezzel a DemoLab kiadással frissültek. A letölthető komponensek megerősítést igényelnek, és soha nem töltődnek le automatikusan."
+    },
+    "release_bundled_title": {
+      "en": "Included in this DemoLab release",
+      "hu": "Ebben a DemoLab kiadásban benne van"
+    },
+    "release_download_title": {
+      "en": "Pinned downloads",
+      "hu": "Rögzített letöltések"
+    },
+    "release_external_title": {
+      "en": "External or system components",
+      "hu": "Külső vagy rendszerkomponensek"
+    },
+    "release_removed_title": {
+      "en": "No longer pinned",
+      "hu": "Már nincs rögzítve"
+    },
+    "release_removed_note": {
+      "en": "Removed from the pinned manifest (was {version}); existing files are not deleted automatically.",
+      "hu": "Eltávolítva a rögzített manifestből (korábban {version}); a meglévő fájlok nem törlődnek automatikusan."
+    },
+    "release_later": {
+      "en": "Later",
+      "hu": "Később"
+    },
+    "release_dismiss": {
+      "en": "Don’t remind me for this release",
+      "hu": "Ne emlékeztess erre a kiadásra"
+    },
+    "release_confirm": {
+      "en": "Update selected",
+      "hu": "Kijelöltek frissítése"
+    },
+    "geometry_consent_title": {
+      "en": "Install map collision geometry?",
+      "hu": "Telepítsük a térképütközés-geometriát?"
+    },
+    "geometry_consent_desc": {
+      "en": "Integrity, Aim and community-baseline accuracy use map collision meshes for line-of-sight checks. Without them DemoLab falls back to the radar-based estimate.",
+      "hu": "Az Integrity, Aim és közösségi alapvonal pontossága térképütközés-hálókat használ a rálátás ellenőrzéséhez. Ezek nélkül a DemoLab a radar alapú becslésre vált."
+    },
+    "geometry_consent_note": {
+      "en": "The pack is downloaded once from the exact pinned release below and verified by size and SHA-256 before use; an existing local cache is kept. If you skip it, analysis continues with the radar fallback and you can install it later from Settings → Dependencies.",
+      "hu": "A csomag egyszer töltődik le az alábbi rögzített kiadásból, és használat előtt méret- és SHA-256-ellenőrzésen esik át; a meglévő helyi gyorsítótár megmarad. Kihagyás esetén az elemzés a radar alapú becsléssel folytatódik, és később a Beállítások → Függőségek alatt telepíthető."
+    },
+    "geometry_consent_later": {
+      "en": "Not now",
+      "hu": "Most nem"
+    },
+    "geometry_consent_decline": {
+      "en": "Don’t ask again",
+      "hu": "Ne kérdezze többé"
+    },
+    "geometry_consent_download": {
+      "en": "Download geometry ({size})",
+      "hu": "Geometria letöltése ({size})"
+    },
+    "geometry_radar_fallback": {
+      "en": "No map geometry installed — using the radar fallback.",
+      "hu": "Nincs telepített térképgeometria — radar alapú becslés használata."
+    },
+    "geometry_unavailable_integrity": {
+      "en": "No map geometry is installed for this map, so who could see whom comes from the in-game radar, which lags behind quick peeks. The wall-related numbers are rougher than usual. You can install map geometry from Settings → Dependencies.",
+      "hu": "Ehhez a térképhez nincs telepített térképgeometria, ezért az, hogy ki kit láthatott, a játékbeli radarból származik, ami lemarad a gyors peekek mögött. A falhoz kapcsolódó számok szokásosnál durvábbak. Térképgeometria a Beállítások → Függőségek alatt telepíthető."
+    },
+    "geometry_unavailable_aim": {
+      "en": "No map geometry is installed for this map, so who could see whom comes from the in-game radar, which mostly updates when an enemy is shot. Reaction time, time to damage, crosshair placement, first-bullet and spray numbers are rough estimates; anomaly warnings are off until map geometry is available. You can install map geometry from Settings → Dependencies.",
+      "hu": "Ehhez a térképhez nincs telepített térképgeometria, ezért az, hogy ki kit láthatott, a játékbeli radarból származik, ami többnyire akkor frissül, amikor egy ellenfelet meglőnek. A reakcióidő, a sebzésig eltelt idő, a crosshair elhelyezés, az első golyó és a spray számok durva becslések; az anomáliák figyelmeztetései kikapcsoltak, amíg nincs térképgeometria. Térképgeometria a Beállítások → Függőségek alatt telepíthető."
+    },
+    "release_bundled_note": {
+      "en": "Included in this DemoLab release — updated automatically, no download needed.",
+      "hu": "Ebben a DemoLab kiadásban benne van — automatikusan frissült, letöltés nem szükséges."
+    },
+    "geometry_consent_downloading": {
+      "en": "Downloading and verifying map geometry…",
+      "hu": "Térképgeometria letöltése és ellenőrzése…"
+    },
+    "geometry_consent_downloading_hint": {
+      "en": "The archive is checked against the pinned size and SHA-256 before it is unpacked into DemoLab’s app-data folder.",
+      "hu": "Az archívum a rögzített méret- és SHA-256-ellenőrzés után kerül kicsomagolásra a DemoLab alkalmazásadat mappájába."
     }
   },
   "editorHandoff": {

@@ -165,20 +165,51 @@ function compareDemoparserPin(manifest, { baseCommit, sumsText, packageJson, fil
   return errors;
 }
 
-function compareGeometryPin(manifest, geometryRelease) {
+// Geometry has no separate hardcoded pin anymore: the unified manifest is the single source of
+// truth. This comparator validates its internal consistency (official awpy-data origin, tag-prefixed
+// URL, identical archive size/SHA-256 per platform, safe layout, optional built-in download) and,
+// when `geometryRelease` is supplied, compares against that expected descriptor (used by drift tests
+// and maintainer pin bumps).
+function compareGeometryPin(manifest, geometryRelease = null) {
   const errors = [];
   const dep = findDep(manifest, 'geometry');
   if (!dep) return ['manifest missing geometry'];
-  diff(errors, 'geometry.pin.version', geometryRelease.tag, dep.pin?.version);
-  diff(errors, 'geometry.pin.tag', geometryRelease.tag, dep.pin?.tag);
-  diff(errors, 'geometry.source', `https://github.com/pnxenopoulos/awpy-data/releases/tag/${geometryRelease.tag}`, dep.source);
-  for (const key of ['win32-x64', 'linux-x64']) {
-    const target = dep.targets?.[key] || {};
-    diff(errors, `geometry.${key}.url`, geometryRelease.geometryUrl, target.url);
-    diff(errors, `geometry.${key}.size`, geometryRelease.geometrySize, target.size);
-    diff(errors, `geometry.${key}.sha256`, geometryRelease.geometrySha256, target.sha256);
+  const origin = 'awpy-data';
+  const prefix = 'https://github.com/pnxenopoulos/awpy-data/releases/download/';
+  if (dep.origin !== origin) errors.push(`geometry.origin must be ${origin}`);
+  if (dep.delivery !== 'download') errors.push('geometry.delivery must be download');
+  if (dep.executor !== 'builtin-download') errors.push('geometry.executor must be builtin-download');
+  if (dep.optional !== true) errors.push('geometry must be optional');
+  if (dep.managedDir !== 'geometry') errors.push('geometry.managedDir must be geometry');
+  if (dep.pin?.repository !== 'pnxenopoulos/awpy-data') errors.push('geometry.pin.repository must be pnxenopoulos/awpy-data');
+  if (!dep.pin?.tag || dep.pin?.tag !== dep.pin?.version) errors.push('geometry.pin.tag must equal geometry.pin.version');
+  const expectedSource = `https://github.com/pnxenopoulos/awpy-data/releases/tag/${dep.pin?.tag}`;
+  diff(errors, 'geometry.source', expectedSource, dep.source);
+  const targets = ['win32-x64', 'linux-x64'].map(key => [key, dep.targets?.[key] || {}]);
+  for (const [key, target] of targets) {
+    diff(errors, `geometry.${key}.url`, `${prefix}${dep.pin?.tag}/geometry.zip`, target.url);
+    if (target.archive !== 'zip') errors.push(`geometry.${key}.archive must be zip`);
+    if (!Array.isArray(target.files) || !target.files.length) errors.push(`geometry.${key}.files must list required meshes`);
   }
-  return errors;
+  const [firstKey, first] = targets[0];
+  for (const [key, target] of targets.slice(1)) {
+    diff(errors, `geometry.${key}.size`, first.size, target.size);
+    diff(errors, `geometry.${key}.sha256`, first.sha256, target.sha256);
+    diff(errors, `geometry.${key}.files`, first.files, target.files);
+  }
+  if (!Number.isSafeInteger(first.size) || first.size <= 0) errors.push(`geometry.${firstKey}.size must be a positive integer`);
+  if (!/^[0-9a-f]{64}$/.test(String(first.sha256 || ''))) errors.push(`geometry.${firstKey}.sha256 must be a lowercase 64-char digest`);
+  if (geometryRelease) {
+    diff(errors, 'geometry.pin.version', geometryRelease.tag, dep.pin?.version);
+    diff(errors, 'geometry.pin.tag', geometryRelease.tag, dep.pin?.tag);
+    diff(errors, 'geometry.source', geometryRelease.source || `https://github.com/pnxenopoulos/awpy-data/releases/tag/${geometryRelease.tag}`, dep.source);
+    for (const [key, target] of targets) {
+      diff(errors, `geometry.${key}.url`, geometryRelease.geometryUrl, target.url);
+      diff(errors, `geometry.${key}.size`, geometryRelease.geometrySize, target.size);
+      diff(errors, `geometry.${key}.sha256`, geometryRelease.geometrySha256, target.sha256);
+    }
+  }
+  return [...new Set(errors)];
 }
 
 function compareGegenschlagPin(gegPin, { sync, mirrorFiles } = {}) {
@@ -395,8 +426,7 @@ function validateAll(root = ROOT) {
   errors.push(...compareFraglightPin(manifest, { fragPin, helperPin, nodePin }));
   errors.push(...compareRecordingAssetsPin(manifest, assetPin));
   errors.push(...compareDemoparserPin(manifest, { baseCommit, sumsText, packageJson, files }));
-  const geometryRelease = require(path.join(root, 'src', 'lib', 'geometry.js')).GEOMETRY_RELEASE;
-  errors.push(...compareGeometryPin(manifest, geometryRelease));
+  errors.push(...compareGeometryPin(manifest));
   errors.push(...checkLicenseFiles(root, manifest));
 
   if (packageJson.version !== manifest.release?.version) {

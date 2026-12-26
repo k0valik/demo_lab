@@ -13,7 +13,7 @@ test('store writes sanitized install records atomically under userData and ignor
     const store = createRuntimeDependencyStore({ userData: dir, clock: () => 1234567890 });
     assert.equal(store.record('hlae'), null);
     assert.deepEqual(store.records(), {});
-    assert.deepEqual(store.preferences(), { declined: [], lastSeenRelease: '', onboarded: false });
+    assert.deepEqual(store.preferences(), { declined: [], lastSeenRelease: '', onboarded: false, dismissedRelease: '' });
 
     const saved = store.saveRecord('hlae', {
       version: 'v2.193.2',
@@ -98,13 +98,22 @@ test('store preferences persist declined components and last seen release safely
     store.markReleaseSeen('1.0.1');
     assert.equal(store.preferences().lastSeenRelease, '1.0.1');
     assert.equal(store.preferences().onboarded, false);
-    assert.deepEqual(sanitizePreferences({ declined: ['ok', 'bad id', 'ok', 4], lastSeenRelease: ' 1.0.1 ', onboarded: 1 }), {
+    assert.deepEqual(sanitizePreferences({ declined: ['ok', 'bad id', 'ok', 4], lastSeenRelease: ' 1.0.1 ', onboarded: 1, dismissedRelease: ' 1.0.1 ' }), {
       declined: ['ok'],
       lastSeenRelease: '1.0.1',
-      onboarded: true
+      onboarded: true,
+      dismissedRelease: '1.0.1'
     });
     fs.writeFileSync(store.preferencesFile, JSON.stringify({ declined: ['../evil', 'geometry'] }));
     assert.deepEqual(store.preferences().declined, ['geometry']);
+
+    assert.equal(store.seenManifest(), null);
+    const seen = { schema: 1, release: { name: 'CS2 DemoLab', version: '1.0.0' }, dependencies: [] };
+    store.saveSeenManifest(seen);
+    assert.deepEqual(store.seenManifest(), seen);
+    assert.equal(fs.statSync(store.seenManifestFile).mode & 0o077, 0, 'seen manifest file is private to the user');
+    fs.writeFileSync(store.seenManifestFile, '{broken');
+    assert.equal(store.seenManifest(), null);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

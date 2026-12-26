@@ -132,15 +132,50 @@ const PAGE_DEFS = [
     wait: 1800
   },
   {
+    name: 'dependencies-onboarding',
+    eval: buildDependencyFixtureEval('onboarding'),
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="onboarding"]\')',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-release',
+    eval: buildDependencyFixtureEval('release'),
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="release"]\')',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-geometry',
+    eval: buildDependencyFixtureEval('geometry'),
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="geometry-consent"]\')',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-onboarding-real',
+    waitFor: 'state.dependencies && state.dependencies.data && !!document.querySelector(\'[data-dep-dialog="onboarding"]\')',
+    timeout: 25000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-release-real',
+    waitFor: 'state.dependencies && state.dependencies.data && !!document.querySelector(\'[data-dep-dialog="release"]\')',
+    timeout: 25000,
+    wait: 1200
+  },
+  {
     name: 'dependencies-center',
-    eval: "document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click();",
+    eval:
+      "(async () => { DependencyUI.closeActiveDialogs?.(); closeModal?.(); state.dependencies.onboardingShown = true; state.dependencies.releaseShown = true; if (state.dependencies.open) DependencyActions.closePopover(); await DependencyActions.load({ force: true }); document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click(); })();",
     waitFor: 'state.dependencies && state.dependencies.open && !!document.querySelector("#dependencyCenter .dep-row")',
     timeout: 20000,
     wait: 1200
   },
   {
     name: 'dependencies-center-update-pill',
-    eval: "const pill = document.querySelector('#updatePill'); if (pill) { pill.classList.remove('hidden'); pill.textContent = 'Update available'; } document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click();",
+    eval:
+      "(async () => { DependencyUI.closeActiveDialogs?.(); closeModal?.(); state.dependencies.onboardingShown = true; state.dependencies.releaseShown = true; if (state.dependencies.open) DependencyActions.closePopover(); await DependencyActions.load({ force: true }); const pill = document.querySelector('#updatePill'); if (pill) { pill.classList.remove('hidden'); pill.textContent = 'Update available'; } document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click(); })();",
     waitFor:
       'state.dependencies && state.dependencies.open && !!document.querySelector("#updatePill:not(.hidden)") && !!document.querySelector("#dependencyCenter .dep-row")',
     timeout: 20000,
@@ -227,7 +262,9 @@ if (hasFlag('--help') || hasFlag('-h')) {
   --steamid <id>      SteamID64 to show as the active player (default: most frequent player in demos)
   --lang <en|hu|system> interface language (default: system; system locale is en-US unless --system-locale is set)
   --system-locale <locale> simulate the OS locale for first-run language detection (e.g. hu-HU)
-  --fresh             remove screenshots/.userdata before running
+  --fresh             remove screenshots/.userdata (or --userdata dir) before running
+  --userdata <dir>    use a specific app-data folder (default screenshots/.userdata)
+  --no-prefs-seed     do not pre-mark dependencies as onboarded/current (for real onboarding shots)
   --size <WxH>        window content size (default: 1920x1080; try 2560x1440 or 1100x680)
   --timeout <ms>      app timeout (default 120000)`);
   process.exit(0);
@@ -560,6 +597,168 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
 })();`;
 }
 
+function buildDependencyFixtureEval(mode) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'vendor', 'runtime-dependencies', 'PIN.json'), 'utf8'));
+  const dep = id => manifest.dependencies.find(entry => entry.id === id) || null;
+  const targetFor = id => {
+    const entry = dep(id);
+    return entry?.targets?.['win32-x64'] || entry?.targets?.['linux-x64'] || {};
+  };
+  if (mode === 'onboarding') {
+    const items = ['hlae', 'ffmpeg', 'geometry'].map(id => {
+      const entry = dep(id);
+      const target = targetFor(id);
+      return {
+        kind: 'download',
+        id,
+        title: entry.title,
+        required: !entry.optional,
+        optional: !!entry.optional,
+        state: 'missing',
+        needsAction: true,
+        available: true,
+        action: 'install',
+        version: entry.pin.version,
+        size: target.size || 0,
+        license: entry.license,
+        source: entry.source,
+        url: target.url || '',
+        sha256: target.sha256 || '',
+        executor: entry.executor,
+        selectedDefault: !entry.optional
+      };
+    });
+    return `(async () => {
+  closeModal?.();
+  const __data = await api.dependenciesState();
+  __data.preferences = { declined: [], lastSeenRelease: '', onboarded: false, dismissedRelease: '' };
+  __data.onboarding = { pending: true, onboarded: false, items: ${JSON.stringify(items)} };
+  __data.releaseUpdate = { ...( __data.releaseUpdate || {}), changed: false, pending: false };
+  state.dependencies.onboardingShown = false;
+  state.dependencies.releaseShown = true;
+  DependencyActions.applyState(__data);
+})();`;
+  }
+  if (mode === 'release') {
+    const hlae = dep('hlae');
+    const geometry = dep('geometry');
+    const fraglight = dep('fraglight-engine');
+    const items = [
+      {
+        kind: 'bundled',
+        id: 'fraglight-engine',
+        title: fraglight.title,
+        optional: !!fraglight.optional,
+        required: !fraglight.optional,
+        version: fraglight.pin.version,
+        fromVersion: '0.27.0',
+        toVersion: fraglight.pin.version,
+        state: 'ready',
+        includedInApp: true,
+        needsAction: false,
+        action: null,
+        selectedDefault: false
+      },
+      {
+        kind: 'download',
+        id: 'hlae',
+        title: hlae.title,
+        required: true,
+        optional: false,
+        needsAction: true,
+        available: true,
+        selectedDefault: true,
+        state: 'outdated',
+        version: hlae.pin.version,
+        fromVersion: 'v2.192.0',
+        toVersion: hlae.pin.version,
+        size: targetFor('hlae').size || 0,
+        license: hlae.license,
+        source: hlae.source,
+        url: targetFor('hlae').url || '',
+        sha256: targetFor('hlae').sha256 || '',
+        executor: hlae.executor
+      },
+      {
+        kind: 'download',
+        id: 'geometry',
+        title: geometry.title,
+        required: false,
+        optional: true,
+        needsAction: true,
+        available: true,
+        selectedDefault: false,
+        state: 'missing',
+        version: geometry.pin.version,
+        fromVersion: '',
+        toVersion: geometry.pin.version,
+        added: true,
+        size: targetFor('geometry').size || 0,
+        license: geometry.license,
+        source: geometry.source,
+        url: targetFor('geometry').url || '',
+        sha256: targetFor('geometry').sha256 || '',
+        executor: geometry.executor
+      },
+      { kind: 'removed', id: 'legacy-asset', title: 'Legacy pinned asset', fromVersion: '1.0.0', version: '1.0.0', needsAction: false }
+    ];
+    return `(async () => {
+  closeModal?.();
+  const __data = await api.dependenciesState();
+  __data.release = { ...( __data.release || {}), version: ${JSON.stringify(manifest.release.version)} };
+  __data.preferences = { declined: [], lastSeenRelease: '1.0.0', onboarded: true, dismissedRelease: '' };
+  __data.onboarding = { ...( __data.onboarding || {}), pending: false, onboarded: true, items: [] };
+  __data.releaseUpdate = {
+    changed: true,
+    pending: true,
+    dismissed: false,
+    previousRelease: '1.0.0',
+    currentRelease: ${JSON.stringify(manifest.release.version)},
+    diffAvailable: true,
+    counts: { bundled: 1, download: 2, actionable: 2, removed: 1 },
+    items: ${JSON.stringify(items)}
+  };
+  state.dependencies.onboardingShown = true;
+  state.dependencies.releaseShown = false;
+  DependencyActions.applyState(__data);
+})();`;
+  }
+  if (mode === 'geometry') {
+    const geometry = dep('geometry');
+    const target = targetFor('geometry');
+    const pinned = {
+      version: geometry.pin.version,
+      sha256: target.sha256 || '',
+      size: target.size || 0,
+      url: target.url || '',
+      path: '',
+      source: geometry.source,
+      license: geometry.license
+    };
+    return `(async () => {
+  closeModal?.();
+  const __data = await api.dependenciesState();
+  const __geo = __data.states.find(item => item.id === 'geometry');
+  if (__geo) {
+    __geo.state = 'missing';
+    __geo.needsAction = false;
+    __geo.action = { type: 'install', reason: 'not-installed' };
+    __geo.pinned = ${JSON.stringify(pinned)};
+    __geo.source = ${JSON.stringify(geometry.source)};
+    __geo.license = ${JSON.stringify(geometry.license)};
+    __geo.version = ${JSON.stringify(geometry.pin.version)};
+    __geo.title = ${JSON.stringify(geometry.title)};
+  }
+  __data.summary.byId.geometry = __geo;
+  state.dependencies.onboardingShown = true;
+  state.dependencies.releaseShown = true;
+  DependencyActions.applyState(__data);
+  DependencyUI.showGeometryConsent({});
+})();`;
+  }
+  return '';
+}
+
 const pagesArg = argValue('--pages');
 const selectedNames = pagesArg
   ? pagesArg
@@ -585,12 +784,29 @@ const pages = selectedNames.map(n => {
 });
 
 const screenshotsRoot = path.join(root, 'screenshots');
-const userData = path.join(screenshotsRoot, '.userdata');
+const userDataArg = argValue('--userdata');
+const userData = userDataArg ? path.resolve(userDataArg) : path.join(screenshotsRoot, '.userdata');
 const runDir = outOverride ? path.resolve(outOverride) : uniqueDir(path.join(screenshotsRoot, timestamp()));
 fs.mkdirSync(runDir, { recursive: true });
 
 if (hasFlag('--fresh')) fs.rmSync(userData, { recursive: true, force: true });
 fs.mkdirSync(userData, { recursive: true });
+if (!hasFlag('--no-prefs-seed')) {
+  // Keep the shared screenshot app-data in a deterministic "already onboarded/current release"
+  // state so non-dependency pages are not covered by the first-run onboarding dialog.
+  const depsDir = path.join(userData, 'dependencies');
+  fs.mkdirSync(depsDir, { recursive: true });
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  fs.writeFileSync(
+    path.join(depsDir, 'preferences.json'),
+    JSON.stringify(
+      { schema: 1, declined: [], lastSeenRelease: pkg.version, onboarded: true, dismissedRelease: '' },
+      null,
+      2
+    )
+  );
+  fs.rmSync(path.join(depsDir, 'manifest-seen.json'), { force: true });
+}
 
 const demosDir = path.resolve(argValue('--demos') || process.env.DEMOLAB_DEMO_DIR || path.join(root, 'demos'));
 const steamid = argValue('--steamid') || discoverSteamId(demosDir);

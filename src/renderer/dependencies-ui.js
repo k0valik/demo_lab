@@ -1,4 +1,4 @@
-/* global state, DependencyModel, DependencyActions, hL, loc, trKey, icon, ICONS, modal, closeModal, toast, renderStatus */
+/* global state, DependencyModel, DependencyActions, hL, loc, trKey, icon, ICONS, modal, closeModal, toast, renderStatus, copyText, renderDetail */
 'use strict';
 
 // Dependency Center renderer (top-bar chips + popover + Settings card body). Uses keyed localization
@@ -19,6 +19,7 @@ const DependencyUI = (() => {
   const setAttr = (el, name, value) => {
     if (typeof el?.setAttribute === 'function') el.setAttribute(name, value);
   };
+  const stringOf = value => (value === undefined || value === null ? '' : String(value).trim());
 
   function mergedErrors(model) {
     return { ...(model.errors || {}), ...(d().lastErrors || {}) };
@@ -67,6 +68,16 @@ const DependencyUI = (() => {
           { class: 'dep-detail' },
           hL('span', { class: 'dep-k' }, locValue('dependencies.label_download')),
           hL('span', { class: 'mono' }, String(state.pinned.url))
+        )
+      );
+    }
+    if (state.pinned?.sha256) {
+      nodes.push(
+        hL(
+          'div',
+          { class: 'dep-detail' },
+          hL('span', { class: 'dep-k' }, locValue('dependencies.label_sha256')),
+          hL('span', { class: 'mono' }, String(state.pinned.sha256))
         )
       );
     }
@@ -149,7 +160,7 @@ const DependencyUI = (() => {
     const ui = d();
     const errors = mergedErrors(model);
     const busy = !!(ui.busy || ui.checking);
-    const outcome = DependencyModel.actionsForState(state, { busy });
+    const outcome = DependencyModel.actionsForState(state, { busy, capabilities: model.capabilities });
     const nodes = [];
     for (const btn of outcome.buttons || []) {
       const disabled = !!(btn.disabled || busy || ui.busy || state.state === 'updating');
@@ -170,6 +181,8 @@ const DependencyUI = (() => {
           }
           if (btn.onclick === 'update') DependencyActions.update([state.id]);
           else if (btn.onclick === 'check') DependencyActions.check();
+          else if (btn.onclick === 'decline') DependencyActions.setDeclined(state.id, true);
+          else if (btn.onclick === 'enable') DependencyActions.setDeclined(state.id, false);
         };
       }
       nodes.push(hL('button', attrs, label));
@@ -223,8 +236,11 @@ const DependencyUI = (() => {
         ? tr('dependencies.center_checked_at', { time: checkedAt.toLocaleTimeString() })
         : '';
     const busy = !!(ui.loading || ui.checking || ui.busy);
+    const summaryById = model.summary?.byId || {};
     const candidates = model.ready
-      ? DependencyModel.updateCandidates({ summary: model.summary }, null, { executor: 'fraglight-assets' })
+      ? DependencyModel.updateCandidates({ summary: model.summary }, null, { capabilities: model.capabilities }).filter(
+          id => !summaryById[id]?.optional || summaryById[id]?.action?.type === 'update'
+        )
       : [];
     const buttons = [
       hL(
@@ -239,6 +255,21 @@ const DependencyUI = (() => {
         ui.checking ? tr('dependencies.action_checking') : tr('dependencies.action_check')
       )
     ];
+    if (model.releaseUpdate?.changed) {
+      buttons.push(
+        hL(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            'data-dep-action': 'release-notes',
+            disabled: ui.busy ? true : undefined,
+            onclick: () => showReleaseUpdate()
+          },
+          tr('dependencies.action_release_notes', { version: model.releaseUpdate.currentRelease || model.release?.version || '?' })
+        )
+      );
+    }
     if (candidates.length) {
       buttons.push(
         hL(
@@ -254,6 +285,18 @@ const DependencyUI = (() => {
         )
       );
     }
+    buttons.push(
+      hL(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          'data-dep-action': 'copy-diagnostics',
+          onclick: () => copyDiagnostics(model)
+        },
+        tr('dependencies.action_copy_diagnostics')
+      )
+    );
     if (popover) {
       buttons.push(
         hL(
@@ -386,28 +429,521 @@ const DependencyUI = (() => {
     setChildren(body, bodyNodes(modelFor(), { popover: false }));
   }
 
+  let activeGeometryConsent = null;
+
   function renderAll() {
     if (typeof renderStatus === 'function') renderStatus();
     else renderTopbar(typeof document !== 'undefined' && document.querySelector ? document.querySelector('#status') : null, state);
     renderPopover();
     updateSettingsCard();
+    if (activeGeometryConsent) activeGeometryConsent.update();
+    maybeAutoDialogs();
+  }
+
+  function modalBusy() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+    try {
+      const overlay = document.querySelector('#overlay');
+      return !!overlay && typeof overlay.classList?.contains === 'function' && !overlay.classList.contains('hidden');
+    } catch {
+      return false;
+    }
+  }
+
+  function maybeAutoDialogs() {
+    const ui = d();
+    if (!ui.data || typeof modal !== 'function' || modalBusy()) return;
+    const model = modelFor();
+    if (model.onboarding?.pending && !ui.onboardingShown) {
+      ui.onboardingShown = true;
+      showOnboarding();
+      return;
+    }
+    if (model.releaseUpdate?.pending && !ui.releaseShown) {
+      ui.releaseShown = true;
+      showReleaseUpdate();
+    }
+  }
+
+  function itemMetaLine(item, { fromVersion = '', toVersion = '', added = false } = {}) {
+    const parts = [];
+    if (fromVersion && toVersion) parts.push(`${fromVersion} → ${toVersion}`);
+    else if (toVersion) parts.push(tr('dependencies.label_pinned', { version: toVersion }));
+    if (item.size) parts.push(DependencyModel.formatSize(item.size));
+    if (item.license) parts.push(tr('dependencies.label_license', { license: item.license }));
+    if (item.executor === 'builtin-download') parts.push(tr('dependencies.provenance_download'));
+    if (added) parts.push(tr('dependencies.label_new'));
+    return parts.join(' · ');
+  }
+
+  function consentItemRow(item, { selected, onToggle, kind = 'download' } = {}) {
+    const checkbox =
+      kind === 'download' && item.needsAction && item.available !== false
+        ? hL('input', {
+            type: 'checkbox',
+            checked: selected.has(item.id),
+            'data-dep-pick': item.id,
+            onchange: ev => {
+              if (ev?.target?.checked) selected.add(item.id);
+              else selected.delete(item.id);
+              onToggle?.();
+            }
+          })
+        : null;
+    const badges = [
+      item.optional ? hL('span', { class: 'dep-badge' }, locValue('dependencies.label_optional')) : null,
+      item.required ? hL('span', { class: 'dep-badge dep-badge-required' }, locValue('dependencies.label_required')) : null
+    ].filter(Boolean);
+    const extra = [];
+    if (kind === 'bundled') extra.push(hL('span', { class: 'hint' }, locValue('dependencies.release_bundled_note')));
+    if (kind === 'external' || kind === 'prerequisite') extra.push(hL('span', { class: 'hint' }, locValue('dependencies.action_external_note')));
+    if (kind === 'download' && item.needsAction && item.available === false) {
+      extra.push(hL('span', { class: 'hint dep-error' }, locValue('dependencies.action_unavailable')));
+    }
+    if (item.blocked) extra.push(hL('span', { class: 'hint dep-error' }, tr('dependencies.status_blocked', { reason: DependencyModel.reasonText(item.blockedReason || item.reason) || '?' })));
+    if (kind === 'download' && item.needsAction && item.state && item.state !== 'missing') {
+      extra.push(hL('span', { class: 'hint' }, DependencyModel.pill({ ...item, id: item.id }, {})?.text || ''));
+    }
+    return hL(
+      'label',
+      { class: `dep-confirm-row dep-consent-row ${checkbox ? '' : 'static'}`.trim(), 'data-dep-id': item.id, 'data-dep-kind': kind },
+      checkbox,
+      hL(
+        'span',
+        { class: 'dep-confirm-text' },
+        hL('strong', {}, DependencyModel.titleLoc(item.id, item.title), ...badges),
+        hL('span', { class: 'hint' }, itemMetaLine(item, { fromVersion: item.fromVersion, toVersion: item.toVersion || item.version, added: item.added })),
+        item.source ? hL('span', { class: 'mono' }, String(item.source)) : null,
+        item.url && item.url !== item.source ? hL('span', { class: 'mono' }, String(item.url)) : null,
+        item.sha256 ? hL('span', { class: 'mono' }, `SHA-256 ${item.sha256}`) : null,
+        ...extra
+      )
+    );
+  }
+
+  function showOnboarding() {
+    const model = modelFor();
+    const onboarding = model.onboarding;
+    if (!onboarding || !Array.isArray(onboarding.items)) return;
+    d().onboardingShown = true;
+    const items = onboarding.items;
+    const selected = new Set(items.filter(item => item.selectedDefault && item.available !== false).map(item => item.id));
+    const totalNode = hL('strong', { 'data-dep-selected-total': 'true' }, '');
+    const updateTotal = () => {
+      const bytes = items.filter(item => selected.has(item.id)).reduce((sum, item) => sum + (Number(item.size) || 0), 0);
+      const text = tr('dependencies.onboarding_selected', { count: selected.size, size: DependencyModel.formatSize(bytes) || '0 KB' });
+      if (totalNode) totalNode.textContent = text;
+    };
+    updateTotal();
+    const rows = items.map(item =>
+      consentItemRow(item, {
+        selected,
+        onToggle: updateTotal,
+        kind: 'download'
+      })
+    );
+    const content = hL(
+      'div',
+      { class: 'dep-dialog dep-onboarding', 'data-dep-dialog': 'onboarding' },
+      hL('h3', {}, tr('dependencies.onboarding_title', { version: model.release?.version || '?' })),
+      hL(
+        'div',
+        { class: 'dep-dialog-body' },
+        hL('div', { class: 'desc' }, tr('dependencies.onboarding_desc')),
+        hL(
+          'div',
+          { class: 'dep-onboarding-section' },
+          hL('h4', {}, locValue('dependencies.onboarding_available')),
+          hL('div', { class: 'dep-confirm-list' }, ...(rows.length ? rows : [hL('div', { class: 'dep-empty' }, locValue('dependencies.onboarding_nothing'))]))
+        ),
+        hL('div', { class: 'dep-consent' }, locValue('dependencies.consent_note'))
+      ),
+      hL('div', { class: 'dep-dialog-foot' }, totalNode),
+      hL(
+        'div',
+        { class: 'dep-confirm-actions' },
+        hL(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            'data-dep-action': 'onboarding-skip',
+            onclick: async () => {
+              closeModal?.();
+              DependencyActions.closeOnboarding();
+              await DependencyActions.setPreference({ onboarded: true });
+            }
+          },
+          tr('dependencies.onboarding_skip')
+        ),
+        hL(
+          'button',
+          {
+            class: 'btn primary',
+            type: 'button',
+            'data-dep-action': 'onboarding-install',
+            onclick: async () => {
+              const chosen = items.filter(item => selected.has(item.id)).map(item => item.id);
+              closeModal?.();
+              DependencyActions.closeOnboarding();
+              if (chosen.length) await DependencyActions.update(chosen);
+              await DependencyActions.setPreference({ onboarded: true });
+            }
+          },
+          tr('dependencies.onboarding_confirm')
+        )
+      )
+    );
+    modal(content);
+  }
+
+  function showReleaseUpdate() {
+    const model = modelFor();
+    const update = model.releaseUpdate;
+    if (!update) return;
+    d().releaseShown = true;
+    const items = Array.isArray(update.items) ? update.items : [];
+    const selected = new Set(
+      items.filter(item => item.kind === 'download' && item.needsAction && item.available !== false && item.selectedDefault).map(item => item.id)
+    );
+    const totalNode = hL('strong', { 'data-dep-selected-total': 'true' }, '');
+    const updateTotal = () => {
+      const bytes = items.filter(item => selected.has(item.id)).reduce((sum, item) => sum + (Number(item.size) || 0), 0);
+      if (totalNode) totalNode.textContent = tr('dependencies.onboarding_selected', { count: selected.size, size: DependencyModel.formatSize(bytes) || '0 KB' });
+    };
+    updateTotal();
+    const removedRow = item =>
+      hL(
+        'div',
+        { class: 'dep-consent-row static dep-removed-row', 'data-dep-id': item.id, 'data-dep-kind': 'removed' },
+        hL(
+          'span',
+          { class: 'dep-confirm-text' },
+          hL('strong', {}, DependencyModel.titleLoc(item.id, item.title)),
+          hL('span', { class: 'hint' }, tr('dependencies.release_removed_note', { version: item.fromVersion || item.version || '?' }))
+        )
+      );
+    const bundled = items.filter(item => item.kind === 'bundled');
+    const downloads = items.filter(item => item.kind === 'download');
+    const others = items.filter(item => ['external', 'prerequisite'].includes(item.kind));
+    const removed = items.filter(item => item.kind === 'removed');
+    const sections = [];
+    if (bundled.length) {
+      sections.push(
+        hL(
+          'section',
+          { class: 'dep-onboarding-section', 'data-dep-release-group': 'bundled' },
+          hL('h4', {}, locValue('dependencies.release_bundled_title')),
+          hL('div', { class: 'dep-confirm-list' }, ...bundled.map(item => consentItemRow(item, { selected, onToggle: updateTotal, kind: 'bundled' })))
+        )
+      );
+    }
+    if (downloads.length) {
+      sections.push(
+        hL(
+          'section',
+          { class: 'dep-onboarding-section', 'data-dep-release-group': 'download' },
+          hL('h4', {}, locValue('dependencies.release_download_title')),
+          hL('div', { class: 'dep-confirm-list' }, ...downloads.map(item => consentItemRow(item, { selected, onToggle: updateTotal, kind: 'download' })))
+        )
+      );
+    }
+    if (others.length) {
+      sections.push(
+        hL(
+          'section',
+          { class: 'dep-onboarding-section', 'data-dep-release-group': 'external' },
+          hL('h4', {}, locValue('dependencies.release_external_title')),
+          hL('div', { class: 'dep-confirm-list' }, ...others.map(item => consentItemRow(item, { selected, onToggle: updateTotal, kind: item.kind })))
+        )
+      );
+    }
+    if (removed.length) {
+      sections.push(
+        hL(
+          'section',
+          { class: 'dep-onboarding-section', 'data-dep-release-group': 'removed' },
+          hL('h4', {}, locValue('dependencies.release_removed_title')),
+          hL('div', { class: 'dep-confirm-list' }, ...removed.map(removedRow))
+        )
+      );
+    }
+    const content = hL(
+      'div',
+      { class: 'dep-dialog dep-release-update', 'data-dep-dialog': 'release' },
+      hL('h3', {}, tr('dependencies.release_title', { from: update.previousRelease || '?', to: update.currentRelease || model.release?.version || '?' })),
+      hL(
+        'div',
+        { class: 'dep-dialog-body' },
+        hL('div', { class: 'desc' }, locValue('dependencies.release_desc')),
+        ...sections,
+        hL('div', { class: 'dep-consent' }, locValue('dependencies.consent_note'))
+      ),
+      hL('div', { class: 'dep-dialog-foot' }, totalNode),
+      hL(
+        'div',
+        { class: 'dep-confirm-actions' },
+        hL(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            'data-dep-action': 'release-later',
+            onclick: () => {
+              closeModal?.();
+              DependencyActions.closeReleaseUpdate();
+            }
+          },
+          tr('dependencies.release_later')
+        ),
+        hL(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            'data-dep-action': 'release-dismiss',
+            onclick: async () => {
+              closeModal?.();
+              DependencyActions.closeReleaseUpdate();
+              await DependencyActions.setPreference({ dismissRelease: true });
+            }
+          },
+          tr('dependencies.release_dismiss')
+        ),
+        hL(
+          'button',
+          {
+            class: 'btn primary',
+            type: 'button',
+            'data-dep-action': 'release-confirm',
+            onclick: async () => {
+              const chosen = items
+                .filter(item => item.kind === 'download' && selected.has(item.id))
+                .map(item => item.id);
+              closeModal?.();
+              DependencyActions.closeReleaseUpdate();
+              if (chosen.length) await DependencyActions.update(chosen);
+              await DependencyActions.setPreference({ releaseSeen: true });
+            }
+          },
+          tr('dependencies.release_confirm')
+        )
+      )
+    );
+    modal(content);
+  }
+
+  function showGeometryConsent({ onDownload, onDecline, onLater } = {}) {
+    const model = modelFor();
+    const geo = model.states.find(item => item.id === 'geometry') || null;
+    const pinned = geo?.pinned || {};
+    let settled = false;
+    let busy = false;
+    let error = '';
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      activeGeometryConsent = null;
+      closeModal?.();
+    };
+    const cancelFromModal = () => {
+      if (settled) return;
+      settled = true;
+      activeGeometryConsent = null;
+      try {
+        onLater?.();
+      } catch {}
+    };
+    const progressInfo = () => {
+      const ui = d();
+      const local = ui.progress?.geometry || null;
+      const stateGeo = modelFor().states.find(item => item.id === 'geometry') || null;
+      const op = local || stateGeo?.operation || null;
+      if (!op || op.phase === 'error') return { percent: null, step: '' };
+      const raw = Number(op.progress);
+      const percent = Number.isFinite(raw) ? Math.round(Math.max(0, Math.min(1, raw)) * 100) : null;
+      return { percent, step: op.step || op.phase || '' };
+    };
+    const build = () => {
+      const rows = [
+        hL(
+          'div',
+          { class: 'dep-confirm-row static' },
+          hL(
+            'span',
+            { class: 'dep-confirm-text' },
+            hL('strong', {}, DependencyModel.titleLoc('geometry', geo?.title || 'Map collision geometry')),
+            hL(
+              'span',
+              { class: 'hint' },
+              `${tr('dependencies.label_pinned', { version: geo?.version || pinned.version || '?' })}${pinned.size ? ` · ${DependencyModel.formatSize(pinned.size)}` : ''}${geo?.license || pinned.license ? ` · ${tr('dependencies.label_license', { license: geo?.license || pinned.license })}` : ''}`
+            ),
+            geo?.source || pinned.source ? hL('span', { class: 'mono' }, String(geo?.source || pinned.source)) : null,
+            pinned.url ? hL('span', { class: 'mono' }, String(pinned.url)) : null,
+            pinned.sha256 ? hL('span', { class: 'mono' }, `SHA-256 ${pinned.sha256}`) : null
+          )
+        )
+      ];
+      const progressNodes = [];
+      if (busy) {
+        const info = progressInfo();
+        const label = info.percent !== null
+          ? tr('dependencies.progress_with_percent', { step: info.step || tr('dependencies.progress_label'), percent: info.percent })
+          : tr('dependencies.geometry_consent_downloading');
+        progressNodes.push(
+          hL(
+            'div',
+            { class: 'dep-progress', 'data-dep-geometry-progress': 'true' },
+            hL('div', { class: 'hint' }, label),
+            hL(
+              'div',
+              { class: 'dep-progress-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', ...(info.percent !== null ? { 'aria-valuenow': String(info.percent) } : {}) },
+              hL('span', { class: 'dep-progress-fill', style: { width: `${info.percent ?? 0}%` } })
+            ),
+            hL('div', { class: 'hint' }, locValue('dependencies.geometry_consent_downloading_hint'))
+          )
+        );
+      }
+      if (error) progressNodes.push(hL('div', { class: 'dep-error', 'data-dep-geometry-error': 'true' }, error));
+      return hL(
+        'div',
+        { class: 'dep-dialog dep-geometry-consent', 'data-dep-dialog': 'geometry-consent' },
+        hL('h3', {}, locValue('dependencies.geometry_consent_title')),
+        hL(
+          'div',
+          { class: 'dep-dialog-body' },
+          hL('div', { class: 'desc' }, locValue('dependencies.geometry_consent_desc')),
+          hL('div', { class: 'dep-confirm-list' }, ...rows),
+          ...progressNodes,
+          hL('div', { class: 'dep-consent' }, locValue('dependencies.geometry_consent_note'))
+        ),
+        hL(
+          'div',
+          { class: 'dep-confirm-actions' },
+          hL(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              'data-dep-action': 'geometry-later',
+              disabled: busy ? true : undefined,
+              onclick: () => {
+                if (busy) return;
+                finish();
+                try {
+                  onLater?.();
+                } catch {}
+              }
+            },
+            tr('dependencies.geometry_consent_later')
+          ),
+          hL(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              'data-dep-action': 'geometry-decline',
+              disabled: busy ? true : undefined,
+              onclick: async () => {
+                if (busy) return;
+                busy = true;
+                error = '';
+                render();
+                try {
+                  await onDecline?.();
+                } catch {}
+                finish();
+              }
+            },
+            tr('dependencies.geometry_consent_decline')
+          ),
+          hL(
+            'button',
+            {
+              class: 'btn primary',
+              type: 'button',
+              'data-dep-action': 'geometry-download',
+              disabled: busy ? true : undefined,
+              onclick: async () => {
+                if (busy) return;
+                busy = true;
+                error = '';
+                render();
+                let result;
+                try {
+                  result = await onDownload?.();
+                } catch (e) {
+                  result = { ok: false, error: e?.message || String(e) };
+                }
+                if (result && result.ok === false) {
+                  busy = false;
+                  error = stringOf(result.error) || tr('dependencies.toast_failed', { error: '?' });
+                  render();
+                  return;
+                }
+                busy = false;
+                finish();
+              }
+            },
+            tr('dependencies.geometry_consent_download', { size: DependencyModel.formatSize(pinned.size) || '' })
+          )
+        )
+      );
+    };
+    const render = () => {
+      if (settled) return;
+      modal(build(), { onClose: cancelFromModal });
+    };
+    activeGeometryConsent = {
+      update: render,
+      cancel: () => {
+        if (settled) return;
+        settled = true;
+        activeGeometryConsent = null;
+        closeModal?.();
+        try {
+          onLater?.();
+        } catch {}
+      }
+    };
+    render();
+  }
+
+  function closeActiveDialogs() {
+    if (activeGeometryConsent) activeGeometryConsent.cancel();
+    else closeModal?.();
+  }
+
+  function copyDiagnostics(model) {
+    const data = d().data || {};
+    const report = DependencyModel.diagnostics(data, state.env);
+    const done = () => {
+      if (typeof toast === 'function') toast(tr('dependencies.toast_diagnostics_copied'), 'ok');
+    };
+    if (typeof copyText === 'function') {
+      copyText(report).then(done, () => {});
+      return report;
+    }
+    return report;
   }
 
   function confirmUpdate(ids = []) {
     const model = modelFor();
     if (!model.ready) return;
-    const candidates = (Array.isArray(ids) ? ids : [ids]).filter(id => DependencyModel.updateCandidates({ summary: model.summary }, [id], { executor: 'fraglight-assets' }).length);
+    const candidates = (Array.isArray(ids) ? ids : [ids]).filter(
+      id => DependencyModel.updateCandidates({ summary: model.summary }, [id], { capabilities: model.capabilities }).length
+    );
     if (!candidates.length) {
       if (typeof toast === 'function') toast(tr('dependencies.toast_nothing_to_update'), '');
       return;
     }
-    const selected = new Set(candidates);
     const summary = model.summary.byId || {};
+    const selected = new Set(candidates.filter(id => !summary[id]?.optional));
     const rows = candidates.map(id => {
       const item = summary[id] || {};
       const box = hL('input', {
         type: 'checkbox',
-        checked: true,
+        checked: selected.has(id),
         onchange: ev => {
           if (ev?.target?.checked) selected.add(id);
           else selected.delete(id);
@@ -415,14 +951,15 @@ const DependencyUI = (() => {
       });
       return hL(
         'label',
-        { class: 'dep-confirm-row' },
+        { class: 'dep-confirm-row', 'data-dep-id': id },
         box,
         hL(
           'span',
           { class: 'dep-confirm-text' },
-          hL('strong', {}, DependencyModel.titleLoc(id, item.title)),
-          hL('span', { class: 'hint' }, `${tr('dependencies.label_pinned', { version: item.version || '?' })}${item.pinned?.size ? ` · ${DependencyModel.formatSize(item.pinned.size)}` : ''}${item.license ? ` · ${tr('dependencies.label_license', { license: item.license })}` : ''}`),
-          item.source ? hL('span', { class: 'mono' }, String(item.source)) : null
+          hL('strong', {}, DependencyModel.titleLoc(id, item.title), item.optional ? hL('span', { class: 'dep-badge' }, locValue('dependencies.label_optional')) : null),
+          hL('span', { class: 'hint' }, `${tr('dependencies.label_pinned', { version: item.version || '?' })}${item.pinned?.size ? ` · ${DependencyModel.formatSize(item.pinned.size)}` : ''}${item.license ? ` · ${tr('dependencies.label_license', { license: item.license })}` : ''}${item.executor === 'builtin-download' ? ` · ${locValue('dependencies.provenance_download')}` : ''}`),
+          item.source ? hL('span', { class: 'mono' }, String(item.source)) : null,
+          item.pinned?.sha256 ? hL('span', { class: 'mono' }, String(item.pinned.sha256)) : null
         )
       );
     });
@@ -469,7 +1006,12 @@ const DependencyUI = (() => {
     bodyNodes,
     rowNode,
     confirmUpdate,
-    overallInfo
+    overallInfo,
+    showOnboarding,
+    showReleaseUpdate,
+    showGeometryConsent,
+    closeActiveDialogs,
+    copyDiagnostics
   };
 })();
 

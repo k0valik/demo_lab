@@ -365,3 +365,25 @@ test('lobbyOf uses the one-pass death tag counts for all players', () => {
   assert.deepEqual(p2[18], { opening: 1 });
   assert.deepEqual(value.rows[0].slice(0, 3), ['p1', 10, 1.1]);
 });
+
+test('geometryDir uses only the local cached mesh and never downloads during analysis', async t => {
+  const userData = tempDir(t, 'demolab-demo-service-geo-');
+  const fetchCalls = [];
+  const { service } = makeService({
+    app: { getPath: () => userData },
+    net: {
+      fetch: async (...args) => {
+        fetchCalls.push(args);
+        throw new Error('analysis must not trigger network');
+      }
+    }
+  });
+  assert.equal(await service.geometryDir('de_dust2'), null);
+  fs.mkdirSync(path.join(userData, 'geometry'), { recursive: true });
+  fs.writeFileSync(path.join(userData, 'geometry', 'de_dust2.mesh'), 'AWMH');
+  assert.equal(await service.geometryDir('de_dust2'), path.join(userData, 'geometry'));
+  assert.equal(await service.geometryDir('de_mirage'), null);
+  assert.equal(fetchCalls.length, 0);
+  const source = fs.readFileSync(require.resolve('../src/lib/demoService'), 'utf8');
+  assert.doesNotMatch(source, /ensureGeometry|net\.fetch/);
+});

@@ -223,6 +223,7 @@ contextBridge.exposeInMainWorld('api', {
   dependenciesState: () => call('dependencies:state'),
   dependenciesCheck: () => call('dependencies:check'),
   dependenciesUpdate: input => call('dependencies:update', input || {}),
+  dependenciesSetPreference: input => call('dependencies:setPreference', input || {}),
   onDependenciesUpdate: on('dependencies:update'),
   updateState: () => call('update:state'),
   updateCheck: () => call('update:check'),

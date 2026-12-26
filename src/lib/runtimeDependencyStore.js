@@ -43,12 +43,13 @@ function sanitizeRecord(raw) {
 }
 
 function sanitizePreferences(raw) {
-  if (!isObject(raw)) return { declined: [], lastSeenRelease: '', onboarded: false };
+  if (!isObject(raw)) return { declined: [], lastSeenRelease: '', onboarded: false, dismissedRelease: '' };
   const declined = Array.isArray(raw.declined)
     ? [...new Set(raw.declined.filter(value => typeof value === 'string' && ID_RE.test(value)))].slice(0, 100)
     : [];
   const lastSeenRelease = safeString(raw.lastSeenRelease, 80);
-  return { declined, lastSeenRelease, onboarded: !!raw.onboarded };
+  const dismissedRelease = safeString(raw.dismissedRelease, 80);
+  return { declined, lastSeenRelease, onboarded: !!raw.onboarded, dismissedRelease };
 }
 
 function createRuntimeDependencyStore({ userData, fs: fsImpl = fs, clock = Date.now } = {}) {
@@ -57,6 +58,7 @@ function createRuntimeDependencyStore({ userData, fs: fsImpl = fs, clock = Date.
   const dependenciesRoot = path.join(root, 'dependencies');
   const recordsFile = path.join(dependenciesRoot, 'records.json');
   const preferencesFile = path.join(dependenciesRoot, 'preferences.json');
+  const seenManifestFile = path.join(dependenciesRoot, 'manifest-seen.json');
   const tempRoot = path.join(dependenciesRoot, '.tmp');
 
   const exists = file => {
@@ -171,6 +173,19 @@ function createRuntimeDependencyStore({ userData, fs: fsImpl = fs, clock = Date.
     return savePreferences({ lastSeenRelease: safeString(version, 80) });
   }
 
+  // Previous manifest snapshot used for the post-app-update diff prompt (local file, no network).
+  function seenManifest() {
+    const raw = readJson(seenManifestFile, null);
+    if (!isObject(raw)) return null;
+    return isObject(raw.manifest) ? raw.manifest : raw;
+  }
+
+  function saveSeenManifest(manifest) {
+    if (!isObject(manifest)) throw new Error('Seen manifest must be an object');
+    writeJsonAtomic(seenManifestFile, { schema: SCHEMA, manifest });
+    return manifest;
+  }
+
   function tempDir(id) {
     const key = safeId(id);
     fsImpl.mkdirSync(tempRoot, { recursive: true, mode: 0o700 });
@@ -204,6 +219,7 @@ function createRuntimeDependencyStore({ userData, fs: fsImpl = fs, clock = Date.
     dependenciesRoot,
     recordsFile,
     preferencesFile,
+    seenManifestFile,
     tempRoot,
     managedPath,
     records,
@@ -214,6 +230,8 @@ function createRuntimeDependencyStore({ userData, fs: fsImpl = fs, clock = Date.
     savePreferences,
     setDeclined,
     markReleaseSeen,
+    seenManifest,
+    saveSeenManifest,
     tempDir,
     cleanupTemp
   };

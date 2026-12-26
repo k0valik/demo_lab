@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
+const crypto = require('node:crypto');
 const { createRuntimeDependencyManager, redactLogMessage, progressPhase, compactSummary } = require('../src/lib/runtimeDependencyManager');
 const { createRuntimeDependencyStore } = require('../src/lib/runtimeDependencyStore');
 
@@ -49,6 +51,7 @@ function makeManager(overrides = {}) {
   const events = [];
   const probeCalls = [];
   const bridgeCalls = [];
+  const downloadCalls = [];
   const state = { installedAssets: !!overrides.installedAssets, geometryReady: !!overrides.geometryReady };
   let failUpdate = overrides.failUpdate || null;
   const assetsBridge = {
@@ -74,13 +77,23 @@ function makeManager(overrides = {}) {
     }
   };
   const manager = createRuntimeDependencyManager({
-    manifest,
+    manifest: overrides.manifest || manifest,
     platform: 'win32',
     arch: 'x64',
     root,
     userData: dir,
     store,
     assetsBridge,
+    ...(overrides.fetchImpl
+      ? {
+          fetchImpl: async (url, init) => {
+            downloadCalls.push({ url, init });
+            if (overrides.fetchImpl) return overrides.fetchImpl(url, init, state);
+            return { ok: false, status: 500 };
+          }
+        }
+      : {}),
+    ...(overrides.downloader ? { downloader: overrides.downloader } : {}),
     getSettings: () => ({}),
     getEnv: () => ({}),
     emit: (channel, payload) => events.push({ channel, payload }),
@@ -101,6 +114,7 @@ function makeManager(overrides = {}) {
     events,
     probeCalls,
     bridgeCalls,
+    downloadCalls,
     state,
     setFailUpdate: error => {
       failUpdate = error;
@@ -318,6 +332,234 @@ test('manager handles normalized asset progress/log/result events, declined pref
     assert.equal(state.releaseChanged, false);
     assert.equal(progressPhase('verify_executable'), 'verifying');
     assert.equal(redactLogMessage('password=abc path=/x'), 'password=[redacted] path=/x');
+  } finally {
+    h.cleanup();
+  }
+});
+
+function makeZip(entries) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, 'utf8');
+    const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data || '');
+    const crcTable = (() => {
+      const table = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c >>> 0;
+      }
+      return table;
+    })();
+    let crc = 0xffffffff;
+    for (const byte of data) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    chunks.push(local, name, data);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt32LE(crc, 16);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(name.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    central.push(cd, name);
+    offset += 30 + name.length + data.length;
+  }
+  const cdBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(cdBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, cdBuf, end]);
+}
+
+function response(body) {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    arrayBuffer: async () => body
+  };
+}
+
+test('manager builtin-download verifies and atomically installs manifest-pinned archives with progress', async () => {
+  const payload = makeZip([{ name: 'de_dust2.mesh', data: 'mesh-dust2' }, { name: 'de_mirage.mesh', data: 'mesh-mirage' }]);
+  const testManifest = JSON.parse(JSON.stringify(manifest));
+  const geometry = testManifest.dependencies.find(dep => dep.id === 'geometry');
+  for (const target of Object.values(geometry.targets)) {
+    target.size = payload.length;
+    target.sha256 = crypto.createHash('sha256').update(payload).digest('hex');
+    target.files = ['de_dust2.mesh'];
+  }
+  const events = [];
+  const h = makeManager({
+    manifest: testManifest,
+    fetchImpl: async (url, init, state) => {
+      state.geometryReady = true;
+      assert.match(url, /^https:\/\/github\.com\/pnxenopoulos\/awpy-data\/releases\/download\/2000955\/geometry\.zip$/);
+      assert.equal(init.redirect, 'manual');
+      return response(payload);
+    }
+  });
+  try {
+    const initial = await h.manager.getState();
+    assert.equal(initial.summary.byId.geometry.state, 'missing');
+    assert.equal(initial.capabilities.builtinDownload, true);
+    const outcome = await h.manager.update({ id: 'geometry' });
+    assert.deepEqual(outcome.updated, ['geometry']);
+    assert.deepEqual(outcome.failed, []);
+    assert.equal(outcome.results.geometry.ok, true);
+    assert.equal(h.downloadCalls.length, 1);
+    const installed = path.join(h.dir, 'geometry');
+    assert.equal(fs.readFileSync(path.join(installed, 'de_dust2.mesh'), 'utf8'), 'mesh-dust2');
+    assert.equal(fs.existsSync(path.join(installed, '.demolab-install.json')), true);
+    const record = h.store.record('geometry');
+    assert.equal(record.version, '2000955');
+    assert.equal(record.path, installed);
+    assert.equal(record.executor, 'builtin-download');
+    assert.equal(record.manifestRelease, manifest.release.version);
+    assert.equal(outcome.state.summary.byId.geometry.state, 'ready');
+    const progress = h.events.filter(ev => ev.payload.type === 'progress' && ev.payload.ids?.includes('geometry'));
+    assert.ok(progress.length >= 3);
+    assert.ok(progress.some(ev => ev.payload.phase === 'verifying'));
+    assert.ok(progress.some(ev => ev.payload.phase === 'installing'));
+    assert.ok(h.events.some(ev => ev.payload.type === 'log' && /verified/.test(ev.payload.message)));
+    assert.ok(h.events.some(ev => ev.payload.type === 'complete' && ev.payload.updated.includes('geometry')));
+    assert.equal(events.length, 0);
+
+    // Bad checksum keeps the previous install and reports a retryable error.
+    const bad = makeManager({
+      manifest: testManifest,
+      fetchImpl: async () => response(Buffer.from('tampered'))
+    });
+    try {
+      await bad.manager.getState();
+      const failed = await bad.manager.update({ id: 'geometry' });
+      assert.deepEqual(failed.updated, []);
+      assert.equal(failed.failed.length, 1);
+      assert.match(failed.failed[0].error, /size mismatch|checksum/i);
+      assert.equal(bad.store.record('geometry'), null);
+      assert.equal(failed.state.summary.byId.geometry.state, 'error');
+    } finally {
+      bad.cleanup();
+    }
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('manager derives first-run onboarding and persists skip/decline preferences without downloading', async () => {
+  const h = makeManager();
+  try {
+    let state = await h.manager.getState();
+    assert.equal(state.onboarding.pending, true);
+    assert.equal(state.onboarding.onboarded, false);
+    const ids = state.onboarding.items.map(item => item.id);
+    assert.ok(ids.includes('hlae') && ids.includes('ffmpeg') && ids.includes('geometry'));
+    const hlae = state.onboarding.items.find(item => item.id === 'hlae');
+    assert.equal(hlae.required, true);
+    assert.equal(hlae.selectedDefault, true);
+    assert.equal(hlae.available, true);
+    assert.equal(hlae.size, 9137061);
+    assert.equal(hlae.license, 'MIT');
+    assert.ok(hlae.source.includes('advancedfx/advancedfx/releases/tag/v2.193.2'));
+    assert.match(hlae.sha256, /^[0-9a-f]{64}$/);
+    const geometry = state.onboarding.items.find(item => item.id === 'geometry');
+    assert.equal(geometry.optional, true);
+    assert.equal(geometry.required, false);
+    assert.equal(geometry.available, false, 'no injected transport in this test manager');
+    assert.equal(geometry.selectedDefault, false);
+    assert.equal(state.onboarding.selectedBytes, 9137061 + 92959975);
+    assert.equal(state.preferences.onboarded, false, 'deriving onboarding does not mutate preferences');
+    assert.equal(h.downloadCalls.length, 0);
+    assert.equal(h.bridgeCalls.filter(call => call.method === 'update').length, 0);
+
+    await assert.rejects(async () => h.manager.setPreference({ id: 'hlae', declined: true }), /required and cannot be skipped/);
+    state = h.manager.setPreference({ id: 'geometry', declined: true });
+    assert.equal(state.summary.byId.geometry.state, 'declined');
+    assert.equal(state.onboarding.items.some(item => item.id === 'geometry'), false);
+    assert.equal(state.preferences.declined.includes('geometry'), true);
+
+    state = h.manager.setPreference({ id: 'geometry', declined: false });
+    assert.equal(state.preferences.declined.includes('geometry'), false);
+    assert.equal(h.store.preferences().onboarded, false);
+
+    state = h.manager.setPreference({ onboarded: true });
+    assert.equal(state.onboarding.pending, false);
+    assert.equal(state.preferences.onboarded, true);
+    assert.equal(state.preferences.lastSeenRelease, manifest.release.version);
+    assert.equal(state.releaseChanged, false);
+    assert.deepEqual(h.store.seenManifest(), manifest);
+    assert.throws(() => h.manager.setPreference({}), /No dependency preference change/);
+    assert.throws(() => h.manager.setPreference({ id: 'no-such', declined: true }), /Unknown runtime dependency/);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('manager compares the previous seen manifest for the post-update prompt and persists dismissal/acknowledgement', async () => {
+  const previous = JSON.parse(JSON.stringify(manifest));
+  previous.release.version = '1.0.0';
+  const prevFrag = previous.dependencies.find(dep => dep.id === 'fraglight-engine');
+  prevFrag.pin.version = '0.27.0';
+  const prevHlae = previous.dependencies.find(dep => dep.id === 'hlae');
+  prevHlae.pin.version = 'v2.192.0';
+  prevHlae.pin.tag = 'v2.192.0';
+  prevHlae.source = 'https://github.com/advancedfx/advancedfx/releases/tag/v2.192.0';
+  prevHlae.targets['win32-x64'].url = 'https://github.com/advancedfx/advancedfx/releases/download/v2.192.0/hlae_2_192_0.zip';
+  prevHlae.targets['win32-x64'].sha256 = '1'.repeat(64);
+  const h = makeManager();
+  try {
+    await h.manager.getState();
+    h.store.saveSeenManifest(previous);
+    h.store.markReleaseSeen('1.0.0');
+    await h.manager.refresh({ includeHello: false });
+    let state = await h.manager.getState();
+    assert.equal(state.releaseChanged, true);
+    assert.equal(state.releaseUpdate.changed, true);
+    assert.equal(state.releaseUpdate.pending, true);
+    assert.equal(state.releaseUpdate.previousRelease, '1.0.0');
+    assert.equal(state.releaseUpdate.currentRelease, manifest.release.version);
+    assert.equal(state.releaseUpdate.diffAvailable, true);
+    const bundled = state.releaseUpdate.items.find(item => item.id === 'fraglight-engine');
+    assert.equal(bundled.kind, 'bundled');
+    assert.equal(bundled.includedInApp, true);
+    assert.equal(bundled.fromVersion, '0.27.0');
+    assert.equal(bundled.toVersion, '0.28.0');
+    assert.equal(bundled.needsAction, false);
+    const hlae = state.releaseUpdate.items.find(item => item.id === 'hlae');
+    assert.equal(hlae.kind, 'download');
+    assert.equal(hlae.fromVersion, 'v2.192.0');
+    assert.equal(hlae.toVersion, 'v2.193.2');
+    assert.equal(hlae.needsAction, true);
+    assert.equal(hlae.selectedDefault, true);
+    assert.equal(state.releaseUpdate.counts.bundled >= 1, true);
+    assert.equal(state.releaseUpdate.counts.actionable >= 1, true);
+    assert.equal(state.onboarding.pending, true, 'preferences still un-onboarded in this test');
+
+    state = h.manager.setPreference({ dismissRelease: true });
+    assert.equal(state.releaseUpdate.dismissed, true);
+    assert.equal(state.releaseUpdate.pending, false);
+    assert.equal(state.preferences.dismissedRelease, manifest.release.version);
+    assert.equal(h.store.preferences().lastSeenRelease, '1.0.0', 'dismissing does not acknowledge the release');
+
+    state = h.manager.setPreference({ releaseSeen: true });
+    assert.equal(state.releaseChanged, false);
+    assert.equal(state.releaseUpdate.pending, false);
+    assert.equal(state.preferences.lastSeenRelease, manifest.release.version);
+    assert.equal(state.preferences.dismissedRelease, '');
+    assert.deepEqual(h.store.seenManifest(), manifest);
   } finally {
     h.cleanup();
   }

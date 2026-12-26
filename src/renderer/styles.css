@@ -20953,6 +20953,92 @@ table.sb {
   }
 }
 
+/* Onboarding / post-release manifest-diff / geometry consent dialogs (inside .modal) */
+.modal:has(.dep-dialog) {
+  width: auto;
+  max-width: 94vw;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.dep-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 40px));
+  max-height: min(86vh, 720px);
+  overflow: hidden;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  user-select: text;
+}
+.dep-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 2px;
+  scrollbar-gutter: stable;
+}
+.dep-dialog > h3,
+.dep-dialog > .dep-dialog-foot,
+.dep-dialog > .dep-confirm-actions {
+  flex: none;
+}
+.dep-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.dep-dialog .desc {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.dep-onboarding-section {
+  margin-top: 12px;
+}
+.dep-onboarding-section h4 {
+  margin: 0 0 6px;
+  font: 650 10.5px/1.35 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.dep-consent-row.static {
+  cursor: default;
+}
+.dep-consent-row input {
+  margin-top: 3px;
+  flex: none;
+}
+.dep-badge-required {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: #ffe4a3;
+}
+.dep-removed-row {
+  border-style: dashed;
+  opacity: 0.85;
+}
+.dep-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dep-dialog .dep-confirm-actions {
+  flex-wrap: wrap;
+}
+.dep-confirm-row.static {
+  cursor: default;
+}
+
 /* Compact the right-side dependency chips before they squeeze the top navigation.
    Auto-scale keeps 1080p/1440p/4K desktops within roughly 1900–2150 CSS px. */
 @media (max-width: 2100px) {

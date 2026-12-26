@@ -489,6 +489,14 @@ fs.writeFileSync(
     2
   )
 );
+// Keep recording screenshots deterministic: suppress the first-run dependency onboarding dialog.
+fs.mkdirSync(path.join(userData, 'dependencies'), { recursive: true });
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+fs.writeFileSync(
+  path.join(userData, 'dependencies', 'preferences.json'),
+  JSON.stringify({ schema: 1, declined: [], lastSeenRelease: pkgVersion, onboarded: true, dismissedRelease: '' }, null, 2)
+);
+fs.rmSync(path.join(userData, 'dependencies', 'manifest-seen.json'), { force: true });
 
 let command;
 let commandArgs;

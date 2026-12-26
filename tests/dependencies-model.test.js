@@ -216,9 +216,19 @@ test('dependency model actions distinguish sidecar updates, future downloads, bu
   assert.equal(busy.buttons[0].disabled, true);
 
   const geometry = model.actionsForState(sampleData().summary.byId.geometry, { busy: false });
-  assert.equal(geometry.buttons[0].disabled, true);
+  assert.equal(geometry.buttons[0].disabled, false);
+  assert.equal(geometry.buttons[0].kind, 'update');
   assert.equal(geometry.buttons[0].labelKey, 'dependencies.action_install');
-  assert.equal(geometry.note, 'dependencies.action_future_note');
+  assert.equal(geometry.buttons[0].onclick, 'update');
+  assert.equal(geometry.note, '');
+  assert.equal(geometry.buttons[1].kind, 'decline');
+  assert.equal(geometry.buttons[1].labelKey, 'dependencies.action_skip');
+  const unavailable = model.actionsForState(sampleData().summary.byId.geometry, { busy: false, capabilities: { builtinDownload: false } });
+  assert.equal(unavailable.buttons[0].disabled, true);
+  assert.equal(unavailable.note, 'dependencies.action_unavailable');
+  const declinedEnable = model.actionsForState(makeState('geometry', { state: 'declined', action: { type: 'enable', reason: 'user-declined' } }), { busy: false });
+  assert.equal(declinedEnable.buttons[0].kind, 'enable');
+  assert.equal(declinedEnable.buttons[0].onclick, 'enable');
 
   const frag = model.actionsForState(sampleData().summary.byId['fraglight-engine'], { busy: false });
   assert.equal(frag.buttons.length, 0);
@@ -232,7 +242,12 @@ test('dependency model actions distinguish sidecar updates, future downloads, bu
   const data = sampleData();
   assert.deepEqual(Array.from(model.updateCandidates({ summary: data.summary }, null, { executor: 'fraglight-assets' })), ['hlae', 'ffmpeg']);
   assert.deepEqual(Array.from(model.updateCandidates({ summary: data.summary })), ['hlae', 'ffmpeg', 'geometry']);
+  assert.deepEqual(Array.from(model.updateCandidates({ summary: data.summary }, null, { capabilities: { builtinDownload: false } })), ['hlae', 'ffmpeg']);
   assert.deepEqual(Array.from(model.updateCandidates({ summary: data.summary }, ['ffmpeg'])), ['ffmpeg']);
+  const report = model.diagnostics(sampleData(), { capabilities: { platform: 'win32' } });
+  assert.match(report, /DemoLab runtime dependencies report/);
+  assert.match(report, /\[geometry\] geometry — missing \(optional\)/);
+  assert.match(report, /pinned: 1\.0\.0/);
 });
 
 function loadActions() {
@@ -261,6 +276,10 @@ function loadActions() {
         results: {},
         state: { ...sampleData(), release: { version: '1.0.1' } }
       };
+    },
+    async dependenciesSetPreference(input) {
+      apiCalls.push({ method: 'setPreference', input });
+      return { ...sampleData() };
     }
   };
   const toasts = [];
@@ -344,6 +363,12 @@ test('dependency actions load/check/update through whitelisted IPC and handle ev
   assert.equal(h.actions.errorFor('ffmpeg'), 'checksum mismatch');
   assert.equal(h.actions.state.progress.hlae, undefined);
 
+  await h.actions.setDeclined('geometry', true);
+  assert.equal(h.apiCalls.at(-1).method, 'setPreference');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.apiCalls.at(-1).input)), { id: 'geometry', declined: true });
+  await h.actions.setPreference({ onboarded: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(h.apiCalls.at(-1).input)), { onboarded: true });
+
   h.actions.openPopover('recording');
   assert.equal(h.actions.state.open, true);
   assert.equal(h.actions.state.focus, 'recording');
@@ -354,4 +379,170 @@ test('dependency actions load/check/update through whitelisted IPC and handle ev
   assert.equal(h.actions.state.focus, 'all');
   h.actions.closePopover();
   assert.equal(h.actions.state.open, false);
+});
+
+test('dependency model onboarding, release-update and geometry consent helpers stay explicit and conservative', async () => {
+  const { model } = loadModel();
+  const base = sampleData();
+  const withOnboarding = {
+    ...base,
+    preferences: { onboarded: false, lastSeenRelease: '', declined: [], dismissedRelease: '' },
+    onboarding: {
+      pending: true,
+      onboarded: false,
+      items: [
+        {
+          kind: 'download',
+          id: 'ffmpeg',
+          title: 'FFmpeg',
+          required: true,
+          optional: false,
+          state: 'missing',
+          needsAction: true,
+          available: true,
+          action: 'install',
+          version: '1.0.0',
+          size: 1024 * 1024,
+          license: 'GPLv3',
+          source: 'https://example.invalid/source',
+          url: 'https://example.invalid/dl',
+          sha256: 'c'.repeat(64),
+          selectedDefault: true
+        },
+        {
+          kind: 'download',
+          id: 'geometry',
+          title: 'Geometry',
+          required: false,
+          optional: true,
+          state: 'missing',
+          needsAction: true,
+          available: true,
+          action: 'install',
+          version: '2000955',
+          size: 47 * 1024 * 1024,
+          selectedDefault: false
+        }
+      ]
+    },
+    releaseUpdate: {
+      changed: true,
+      pending: true,
+      previousRelease: '1.0.0',
+      currentRelease: '1.0.1',
+      dismissed: false,
+      diffAvailable: true,
+      items: [
+        { kind: 'bundled', id: 'fraglight-engine', title: 'FragLight', version: '0.28.0', fromVersion: '0.27.0', toVersion: '0.28.0', includedInApp: true, needsAction: false },
+        { kind: 'download', id: 'hlae', title: 'HLAE', required: true, optional: false, needsAction: true, available: true, selectedDefault: true, version: 'v2.193.2', fromVersion: 'v2.192.0', toVersion: 'v2.193.2', size: 9137061, sha256: 'd'.repeat(64) },
+        { kind: 'removed', id: 'old-item', title: 'Old item', fromVersion: '1.0.0' }
+      ]
+    },
+    capabilities: { fraglightAssets: true, builtinDownload: true }
+  };
+  const built = model.model(withOnboarding, {});
+  assert.equal(built.onboarding.pending, true);
+  assert.equal(built.releaseUpdate.pending, true);
+  assert.equal(built.capabilities.builtinDownload, true);
+  const depsChip = built.chips.find(chip => chip.id === 'deps');
+  assert.equal(depsChip.kind, 'bad');
+  assert.equal(depsChip.count, 3, 'attention count plus pending release prompt');
+
+  const clean = sampleData();
+  clean.states = clean.states.map(item => ({ ...item, state: 'ready', action: null, needsAction: false }));
+  clean.summary.attentionCount = 0;
+  clean.summary.overall = 'ready';
+  const releaseOnly = model.model({ ...clean, releaseUpdate: { changed: true, pending: true, items: [] } }, {});
+  const releaseChip = releaseOnly.chips.find(chip => chip.id === 'deps');
+  assert.equal(releaseChip.kind, 'warn');
+  assert.equal(releaseChip.count, 1);
+
+  const report = model.diagnostics(withOnboarding, {});
+  assert.match(report, /Onboarding pending: 2 item\(s\)/);
+  assert.match(report, /Release update prompt: 1\.0\.0 -> 1\.0\.1/);
+  assert.match(report, /declined: \(none\)/);
+});
+
+test('geometry consent gate asks once per session and never downloads without the user action', async () => {
+  const state = { env: null, dependencies: {} };
+  let modalOptions = null;
+  const calls = [];
+  const api = {
+    onDependenciesUpdate: () => () => {},
+    async dependenciesState() {
+      calls.push({ method: 'state' });
+      const data = sampleData();
+      data.summary.byId.geometry.state = 'missing';
+      data.summary.byId.geometry.action = { type: 'install', reason: 'not-installed' };
+      return data;
+    },
+    async dependenciesUpdate(input) {
+      calls.push({ method: 'update', input });
+      return { updated: input.ids || [], failed: [], results: {}, state: sampleData() };
+    },
+    async dependenciesSetPreference(input) {
+      calls.push({ method: 'setPreference', input });
+      return sampleData();
+    }
+  };
+  const context = {
+    state,
+    api,
+    trKey: (key, vars) => interpolate(entries[key]?.en || key, vars),
+    loc: key => key,
+    toast: () => {},
+    refreshEnv: async () => {},
+    console
+  };
+  context.DependencyUI = {
+    renderAll: () => {},
+    showGeometryConsent: opts => {
+      modalOptions = opts;
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(`${source}\nthis.__actions = DependencyActions;`, context);
+  const actions = context.__actions;
+
+  const gate = actions.geometryGate({ reason: 'integrity' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(modalOptions, 'geometry consent dialog requested');
+  assert.equal(calls.filter(call => call.method === 'update').length, 0, 'no download before user choice');
+  modalOptions.onLater();
+  assert.equal(await gate, true);
+  assert.equal(actions.state.geometryPrompted, true);
+  assert.equal(calls.filter(call => call.method === 'update').length, 0);
+  assert.equal(await actions.geometryGate(), true, 'not prompted again this session');
+  assert.equal(calls.filter(call => call.method === 'state').length, 1, 'cached state reused');
+
+  // A fresh session: declining persists the preference and never downloads.
+  actions.state.geometryPrompted = false;
+  modalOptions = null;
+  const gate2 = actions.geometryGate();
+  await new Promise(resolve => setImmediate(resolve));
+  modalOptions.onDecline();
+  assert.equal(await gate2, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), { method: 'setPreference', input: { id: 'geometry', declined: true } });
+  assert.equal(calls.filter(call => call.method === 'update').length, 0);
+
+  // A fresh session: pressing Download performs the explicit update, then analysis proceeds.
+  actions.state.geometryPrompted = false;
+  modalOptions = null;
+  const gate3 = actions.geometryGate();
+  await new Promise(resolve => setImmediate(resolve));
+  modalOptions.onDownload();
+  assert.equal(await gate3, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(call => call.method === 'update'))), [{ method: 'update', input: { ids: ['geometry'], force: false } }]);
+
+  // Ready or declined geometry skips the prompt entirely.
+  actions.state.geometryPrompted = false;
+  api.dependenciesState = async () => {
+    const data = sampleData();
+    data.summary.byId.geometry.state = 'ready';
+    return data;
+  };
+  await actions.load({ force: true });
+  assert.equal(await actions.geometryGate(), true);
+  assert.equal(modalOptions?.onLater !== undefined, true, 'no new modal was opened');
 });

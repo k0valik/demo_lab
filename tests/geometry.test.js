@@ -3,53 +3,51 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { ensureGeometry, GEOMETRY_RELEASE } = require('../src/lib/geometry');
+const geometry = require('../src/lib/geometry');
+const { MapGeometry, loadGeometry } = geometry;
 
-test('existing geometry pack checks for missing Cobblestone but skips installed and unsupported maps', async t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geometry-'));
-  t.after(() => fs.rmSync(dir, { recursive: true }));
-  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ release: GEOMETRY_RELEASE.tag }));
-  fs.writeFileSync(path.join(dir, 'de_nuke.mesh'), 'installed');
-  const calls = [];
-  const manifest = {
-    maps: ['de_cbble'],
-    artifacts: { 'geometry.zip': { sha256: GEOMETRY_RELEASE.geometrySha256 } }
-  };
-  const fetch = async url => {
-    calls.push(url);
-    if (url === GEOMETRY_RELEASE.geometryUrl) return { ok: false, status: 503 };
-    if (url === GEOMETRY_RELEASE.manifestUrl) return { ok: true, json: async () => manifest };
-    throw new Error(`Unexpected URL: ${url}`);
-  };
-  const ensure = map => ensureGeometry(dir, fetch, undefined, map);
-  await ensure('de_nuke');
-  assert.equal(calls.length, 0);
-  await ensure('unknown');
-  assert.equal(calls.length, 1);
-  await assert.rejects(ensure('de_cbble'), /503/);
-  assert.equal(calls.length, 3);
-  assert.equal(calls.at(-1), GEOMETRY_RELEASE.geometryUrl);
-  assert.equal(fs.readFileSync(path.join(dir, 'de_nuke.mesh'), 'utf8'), 'installed');
+// Minimal valid AWMH mesh (the format documented in src/lib/geometry.js): one triangle in the XY plane.
+function meshBuffer() {
+  const buf = Buffer.alloc(16 + 3 * 12 + 1 * 12);
+  buf.write('AWMH', 0, 'latin1');
+  buf.writeUInt32LE(1, 4);
+  buf.writeUInt32LE(3, 8);
+  buf.writeUInt32LE(1, 12);
+  let offset = 16;
+  for (const vertex of [
+    [0, 0, 0],
+    [100, 0, 0],
+    [0, 100, 0]
+  ]) {
+    for (const value of vertex) {
+      buf.writeFloatLE(value, offset);
+      offset += 4;
+    }
+  }
+  for (const index of [0, 1, 2]) {
+    buf.writeUInt32LE(index, offset);
+    offset += 4;
+  }
+  return buf;
+}
+
+test('loadGeometry reads local cached meshes and returns null when absent', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geometry-local-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  assert.equal(loadGeometry(dir, 'de_dust2'), null);
+  fs.writeFileSync(path.join(dir, 'de_dust2.mesh'), meshBuffer());
+  const geo = loadGeometry(dir, 'de_dust2');
+  assert.ok(geo instanceof MapGeometry);
+  assert.equal(geo.triangles, 1);
+  assert.equal(geo.blocked(25, 25, 10, 25, 25, -10), true, 'ray crossing the triangle is blocked');
+  assert.equal(geo.blocked(25, 25, 10, 25, 25, 5), false, 'ray above the triangle is clear');
+  assert.equal(loadGeometry(dir, '../de_dust2'), null, 'map names are joined as plain file names only');
 });
 
-test('refuses a geometry manifest or archive that does not match the pinned release', async t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geometry-'));
-  t.after(() => fs.rmSync(dir, { recursive: true }));
-  const manifest = { maps: ['de_cbble'], artifacts: { 'geometry.zip': { sha256: '0'.repeat(64) } } };
-  const badManifest = async url => {
-    if (url === GEOMETRY_RELEASE.manifestUrl) return { ok: true, json: async () => manifest };
-    throw new Error(`Unexpected URL: ${url}`);
-  };
-  await assert.rejects(ensureGeometry(dir, badManifest, undefined, 'de_cbble'), /manifest does not match/i);
-
-  const goodManifest = async url => {
-    if (url === GEOMETRY_RELEASE.manifestUrl)
-      return {
-        ok: true,
-        json: async () => ({ maps: ['de_cbble'], artifacts: { 'geometry.zip': { sha256: GEOMETRY_RELEASE.geometrySha256 } } })
-      };
-    if (url === GEOMETRY_RELEASE.geometryUrl) return { ok: true, arrayBuffer: async () => Buffer.alloc(GEOMETRY_RELEASE.geometrySize) };
-    throw new Error(`Unexpected URL: ${url}`);
-  };
-  await assert.rejects(ensureGeometry(dir, goodManifest, undefined, 'de_cbble'), /checksum mismatch/i);
+test('geometry module performs no downloads itself and no longer exports a downloader/pin', () => {
+  assert.deepEqual(Object.keys(geometry).sort(), ['MapGeometry', 'loadGeometry']);
+  assert.equal(geometry.ensureGeometry, undefined);
+  assert.equal(geometry.GEOMETRY_RELEASE, undefined);
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'geometry.js'), 'utf8');
+  assert.doesNotMatch(source, /require\(['"](?:https?|net|tls|dns)['"]\)|require\(['"]crypto['"]\)|require\(['"]zlib['"]\)|\bfetch\(|ensureGeometry/);
 });

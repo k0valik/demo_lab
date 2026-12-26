@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "capturedAt": "2026-12-26",
+  "branch": "feature/recording-engine-handoff",
+  "baseCommit": "c79e050",
+  "note": "Runtime dependency manager next phase: generic verified builtin-download executor, onboarding + post-app-update manifest-diff consent UX, geometry hidden-download closure with explicit first-use consent. See fork_docs/runtime-dependencies.md section 0.",
+  "landed": {
+    "downloadExecutor": {
+      "module": "src/lib/runtimeDependencyDownload.js",
+      "executors": ["builtin-download"],
+      "checks": [
+        "official origin allowlist and pinned tag URL prefix",
+        "trusted redirect hosts only (GitHub CDN hosts / nodejs.org), manual redirects with cap",
+        "exact pinned size and lowercase SHA-256 streaming verification",
+        "safe zip/tar.gz/file extraction: traversal/absolute/drive/backslash/device names, symlinks/hardlinks/special/encrypted entries, CRC/header validation, entry/total/ratio limits",
+        "explicit DOWNLOAD_ARCHIVE_UNSUPPORTED for tar.xz; explicit DOWNLOAD_EXECUTOR_UNAVAILABLE without injected transport",
+        "required files/executable layout validation, optional archive root stripping, hidden .demolab-install.json provenance marker",
+        "atomic staging/swap with backup rollback and temp cleanup"
+      ],
+      "managerIntegration": "explicit update() only; busy/recording/CS2 guard; normalized progress/log/error events; install records; no startup/background download"
+    },
+    "onboardingAndReleaseDiff": {
+      "stateFields": ["onboarding", "releaseUpdate", "preferences", "capabilities"],
+      "storeFiles": ["dependencies/records.json", "dependencies/preferences.json", "dependencies/manifest-seen.json"],
+      "preferences": ["declined", "onboarded", "lastSeenRelease", "dismissedRelease"],
+      "ipc": ["dependencies:state", "dependencies:check", "dependencies:update", "dependencies:setPreference"],
+      "ui": [
+        "first-run onboarding dialog (required preselected, optional unchecked, Skip for now, Install selected)",
+        "post-update manifest diff dialog (bundled included in app, downloadable per-item checkboxes, external guidance, removed entries not deleted; Later / Don't remind / Update selected)",
+        "Dependency Center copy diagnostics, reopen release notes, decline/enable, SHA-256 detail",
+        "EN/HU catalog keys; shared modal focus trap/Escape/restore; responsive 1100x680/1920x1080/2560x1440"
+      ]
+    },
+    "geometryConsent": {
+      "removed": ["src/lib/geometry.js hardcoded GEOMETRY_RELEASE and ensureGeometry downloader"],
+      "analysis": "demoService.geometryDir reads only local <userData>/geometry/<map>.mesh; never network during analysis",
+      "probe": "accepts legacy local cache manifest.json and managed .demolab-install.json marker with version/id/sha validation",
+      "consent": "Integrity/Aim first use opens explicit consent dialog (pinned version/size/license/origin/source URL/SHA-256, Not now, Don't ask again, Download with live progress and retryable errors; Escape/backdrop proceeds with radar fallback)",
+      "pinSource": "vendor/runtime-dependencies/PIN.json geometry entry; scripts/runtime-dependencies.js validates internal consistency instead of duplicating pin in geometry.js"
+    }
+  },
+  "validation": {
+    "tests": {
+      "command": "node scripts/test.js",
+      "total": 754,
+      "pass": 746,
+      "fail": 0,
+      "skipped": 8,
+      "newFiles": ["tests/runtime-dependency-download.test.js"],
+      "extendedFiles": [
+        "tests/runtime-dependency-store.test.js",
+        "tests/runtime-dependency-manager.test.js",
+        "tests/runtime-dependency-ipc.test.js",
+        "tests/runtime-dependency-probe.test.js",
+        "tests/dependencies-model.test.js",
+        "tests/dependencies-ui.test.js",
+        "tests/geometry.test.js",
+        "tests/demo-service.test.js",
+        "tests/runtime-dependencies.test.js"
+      ]
+    },
+    "manifestValidation": "node scripts/runtime-dependencies.js --validate => OK (14 dependencies, 3 download, 5 bundled; supplemental Gegenschlag pin cb6eb3ec)",
+    "crossRepo": "scripts/check-cross-repo-contracts.js on this local checkout reports only the sibling /home/k0valik/projects/Gegenschlag checkout drift (HEAD 65c27b1 vs pinned cb6eb3e, being edited by another agent); DemoLab contract/pin fixtures/tests are unchanged and green. CI checks out the pinned commits.",
+    "electronSmoke": {
+      "script": "scripts/smoke-dependencies-electron.js",
+      "outDir": "screenshots/dependencies-electron-smoke (gitignored local artifacts)",
+      "screenshotSizes": ["1100x680 en", "1920x1080 en", "2560x1440 en", "1100x680 hu"],
+      "pages": [
+        "dependencies-onboarding",
+        "dependencies-release",
+        "dependencies-geometry",
+        "dependencies-center",
+        "dependencies-center-update-pill"
+      ],
+      "realFlows": [
+        "fresh userdata: real onboarding dialog opens from manager state; preferences not marked onboarded; no records installed",
+        "previous seen manifest: real post-update diff dialog opens from stored manifest; lastSeenRelease/dismissal unchanged"
+      ],
+      "result": "PASS"
+    },
+    "lintFormat": "Local oxlint/oxfmt native binaries crash (SIGILL, no AVX2); delegated to CI as before."
+  },
+  "remaining": [
+    "real component release artifact pins/consumption (Gegenschlag, OBS portable ZIP, FFmpeg Linux tar.xz/native decision, OCR model packs) - not published/pinned yet; no URLs invented",
+    "real awpy-data geometry.zip end-to-end download validation and Windows runtime validation",
+    "centralized effective path resolution and generic feature preflight modal",
+    "popover-internal keyboard focus trap",
+    "retire legacy recording-assets.js module/tests and duplicate sub-pin files"
+  ]
+}

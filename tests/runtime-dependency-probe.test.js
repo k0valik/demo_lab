@@ -280,3 +280,44 @@ test('probes surface missing files, hash/size drift and hello failures locally',
     fs.rmSync(fixture.temp, { recursive: true, force: true });
   }
 });
+
+test('geometry probe accepts both legacy local caches and managed install markers, rejecting drift', async () => {
+  const fixture = makeProbeFixture();
+  try {
+    const geometry = fixture.manifest.dependencies.find(dep => dep.id === 'geometry');
+    const expectedSha = geometry.targets['win32-x64'].sha256;
+    const dir = path.join(fixture.userData, 'geometry');
+    // Existing local cache (legacy manifest.json) keeps working (covered in the main probe test).
+    let probe = await fixture.probe.probeDependency(fixture.manifest, 'geometry', 'win32-x64');
+    assert.equal(probe.ok, true);
+    assert.equal(probe.source, 'local-cache');
+
+    fs.rmSync(path.join(dir, 'manifest.json'));
+    fs.writeFileSync(
+      path.join(dir, '.demolab-install.json'),
+      JSON.stringify({ schema: 1, id: 'geometry', version: '2000955', sha256: expectedSha })
+    );
+    probe = await fixture.probe.probeDependency(fixture.manifest, 'geometry', 'win32-x64');
+    assert.equal(probe.ok, true);
+    assert.equal(probe.source, 'managed');
+    assert.equal(probe.sha256, expectedSha);
+    assert.equal(probe.version, '2000955');
+
+    fs.writeFileSync(
+      path.join(dir, '.demolab-install.json'),
+      JSON.stringify({ schema: 1, id: 'geometry', version: '2000955', sha256: 'f'.repeat(64) })
+    );
+    probe = await fixture.probe.probeDependency(fixture.manifest, 'geometry', 'win32-x64');
+    assert.equal(probe.ok, false);
+    assert.ok(probe.missingFiles.includes('.demolab-install.json'));
+
+    fs.writeFileSync(
+      path.join(dir, '.demolab-install.json'),
+      JSON.stringify({ schema: 1, id: 'geometry', version: '2000000', sha256: expectedSha })
+    );
+    probe = await fixture.probe.probeDependency(fixture.manifest, 'geometry', 'win32-x64');
+    assert.equal(probe.ok, false);
+  } finally {
+    fs.rmSync(fixture.temp, { recursive: true, force: true });
+  }
+});

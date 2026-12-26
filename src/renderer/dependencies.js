@@ -261,12 +261,13 @@ const DependencyModel = (() => {
     };
     return new Map(Object.entries(fallbackStates));
   }
-  function buildChips(stateMap, summary) {
+  function buildChips(stateMap, summary, releaseUpdate) {
     const chips = [];
     for (const def of CHIPS) {
       const states = def.ids ? def.ids.map(id => stateMap.get(id)).filter(Boolean) : [...stateMap.values()];
-      const kind = def.id === 'deps' ? depsKind(stateMap, summary) : aggregateKind(states);
-      const attention = def.id === 'deps' ? Number(summary?.attentionCount || 0) : 0;
+      const kind = def.id === 'deps' ? depsKind(stateMap, summary, releaseUpdate) : aggregateKind(states);
+      const releasePending = def.id === 'deps' && releaseUpdate?.pending ? 1 : 0;
+      const attention = def.id === 'deps' ? Number(summary?.attentionCount || 0) + releasePending : 0;
       const chip = {
         id: def.id,
         labelKey: def.labelKey,
@@ -286,12 +287,12 @@ const DependencyModel = (() => {
     }
     return chips;
   }
-  function depsKind(stateMap, summary) {
+  function depsKind(stateMap, summary, releaseUpdate) {
     const states = [...stateMap.values()];
     const kinds = new Set(states.map(stateKind));
     if (kinds.has('bad')) return 'bad';
     if (kinds.has('busy') || summary?.overall === 'updating') return 'busy';
-    if (kinds.has('warn') || summary?.overall === 'attention' || Number(summary?.attentionCount || 0) > 0) return 'warn';
+    if (kinds.has('warn') || summary?.overall === 'attention' || Number(summary?.attentionCount || 0) > 0 || releaseUpdate?.pending) return 'warn';
     if (kinds.has('ok')) return 'ok';
     return 'muted';
   }
@@ -314,22 +315,47 @@ const DependencyModel = (() => {
     const states = data.states.filter(isObject);
     const stateMap = new Map(states.map(state => [state.id, state]));
     const summary = data.summary || {};
+    const releaseUpdate = isObject(data.releaseUpdate) ? data.releaseUpdate : null;
     return {
       ready: true,
       states,
       groups: buildGroups(states),
-      chips: buildChips(stateMap, summary),
+      chips: buildChips(stateMap, summary, releaseUpdate),
       summary,
       release: data.release || null,
       checkedAt: data.checkedAt || null,
       releaseChanged: !!data.releaseChanged,
       preferences: data.preferences || null,
+      onboarding: isObject(data.onboarding) ? data.onboarding : null,
+      releaseUpdate,
+      capabilities: isObject(data.capabilities) ? data.capabilities : null,
       errors: data.errors || {}
     };
   }
-  function actionsForState(state, { busy = false } = {}) {
+  function executorReady(executor, capabilities) {
+    if (executor === 'builtin-download') return !capabilities || capabilities.builtinDownload !== false;
+    if (executor === 'fraglight-assets') return !capabilities || capabilities.fraglightAssets !== false;
+    return false;
+  }
+  function actionsForState(state, { busy = false, capabilities = null } = {}) {
     if (!state || state.state === 'updating') return { buttons: [], note: '' };
     const action = state.action;
+    if (action && action.type === 'enable') {
+      return {
+        buttons: [
+          {
+            id: state.id,
+            kind: 'enable',
+            labelKey: 'dependencies.action_enable',
+            labelVars: {},
+            disabled: !!busy,
+            title: tr('dependencies.action_enable_title'),
+            onclick: 'enable'
+          }
+        ],
+        note: ''
+      };
+    }
     if (!action || action.type === null) {
       if (state.state === 'ready' || state.state === 'unsupported' || state.state === 'declined') return { buttons: [], note: '' };
       return { buttons: [], note: '' };
@@ -338,41 +364,41 @@ const DependencyModel = (() => {
       if (state.delivery !== 'download') {
         return { buttons: [], note: state.delivery === 'bundled' ? 'dependencies.action_bundled_note' : 'dependencies.action_external_note' };
       }
-      if (state.executor === 'fraglight-assets') {
+      if (state.executor === 'fraglight-assets' || state.executor === 'builtin-download') {
+        const available = executorReady(state.executor, capabilities);
         const labelKey = action.type === 'update' ? 'dependencies.action_update' : 'dependencies.action_install';
         const blocked = !!state.blocked;
-        return {
-          buttons: [
-            {
-              id: state.id,
-              kind: 'update',
-              labelKey,
-              labelVars: { version: state.version || '?' },
-              disabled: busy || blocked,
-              title: blocked ? tr('dependencies.action_blocked', { reason: reasonText(state.blockedReason || state.reason) }) : '',
-              onclick: 'update'
-            }
-          ],
-          note: ''
-        };
+        const disabled = busy || blocked || !available;
+        const title = !available
+          ? tr('dependencies.action_unavailable')
+          : blocked
+            ? tr('dependencies.action_blocked', { reason: reasonText(state.blockedReason || state.reason) })
+            : '';
+        const buttons = [
+          {
+            id: state.id,
+            kind: 'update',
+            labelKey,
+            labelVars: { version: state.version || '?' },
+            disabled,
+            title,
+            onclick: available && !disabled ? 'update' : null
+          }
+        ];
+        if (state.optional) {
+          buttons.push({
+            id: state.id,
+            kind: 'decline',
+            labelKey: 'dependencies.action_skip',
+            labelVars: {},
+            disabled: !!busy || state.state === 'updating',
+            title: tr('dependencies.action_skip_title'),
+            onclick: 'decline'
+          });
+        }
+        return { buttons, note: available ? '' : 'dependencies.action_unavailable' };
       }
-      if (state.executor === 'builtin-download') {
-        return {
-          buttons: [
-            {
-              id: state.id,
-              kind: 'update',
-              labelKey: action.type === 'update' ? 'dependencies.action_update' : 'dependencies.action_install',
-              labelVars: { version: state.version || '?' },
-              disabled: true,
-              title: tr('dependencies.action_future_note'),
-              onclick: null
-            }
-          ],
-          note: 'dependencies.action_future_note'
-        };
-      }
-      return { buttons: [], note: 'dependencies.action_future_note' };
+      return { buttons: [], note: 'dependencies.action_unavailable' };
     }
     if (action.type === 'verify' || action.type === 'check') {
       return {
@@ -388,7 +414,7 @@ const DependencyModel = (() => {
     }
     return { buttons: [], note: '' };
   }
-  function updateCandidates(modelData, ids = null, { executor = null } = {}) {
+  function updateCandidates(modelData, ids = null, { executor = null, capabilities = null } = {}) {
     if (!modelData?.summary?.byId) return [];
     const wanted = ids ? new Set(ids) : null;
     const out = [];
@@ -400,9 +426,51 @@ const DependencyModel = (() => {
       if (state.blocked) continue;
       if (state.state === 'updating') continue;
       if (executor && state.executor !== executor) continue;
+      if (!executorReady(state.executor, capabilities || modelData.capabilities)) continue;
       out.push(id);
     }
     return out;
+  }
+  // Plain-text diagnostics report for the "Copy diagnostics" action (no secrets; safe to share).
+  function diagnostics(data, env) {
+    const built = model(data, env);
+    const lines = [
+      'DemoLab runtime dependencies report',
+      `Generated: ${new Date().toISOString()}`,
+      `DemoLab release: ${built.release?.version || '?'}`,
+      `Platform: ${data?.platformKey || env?.capabilities?.platform || '?'}`,
+      `Checked: ${built.checkedAt ? new Date(built.checkedAt).toISOString() : 'never'}`,
+      `Overall: ${built.summary?.overall || 'unknown'}`,
+      `Capabilities: fraglightAssets=${built.capabilities?.fraglightAssets ?? '?'} builtinDownload=${built.capabilities?.builtinDownload ?? '?'}`,
+      ''
+    ];
+    for (const state of built.states) {
+      const pinned = state.pinned || {};
+      lines.push(`[${state.id}] ${state.title || state.id} — ${state.state}${state.optional ? ' (optional)' : ''}`);
+      lines.push(`  delivery: ${state.delivery || '?'} · executor: ${state.executor || '?'} · provenance: ${state.provenance || 'none'}`);
+      lines.push(`  pinned: ${state.version || '?'}${pinned.sha256 ? ` · sha256 ${pinned.sha256}` : ''}${pinned.size ? ` · size ${pinned.size}` : ''}`);
+      if (state.installed?.version || state.installed?.path) {
+        lines.push(`  installed: ${state.installed?.version || '?'}${state.installed?.path ? ` · ${state.installed.path}` : ''}`);
+      }
+      if (state.reason) lines.push(`  reason: ${state.reason}`);
+      if (state.error) lines.push(`  error: ${state.error}`);
+      if (state.operation?.phase) lines.push(`  operation: ${state.operation.phase}${state.operation.error ? ` (${state.operation.error})` : ''}`);
+      if (state.source) lines.push(`  source: ${state.source}`);
+      if (pinned.url) lines.push(`  url: ${pinned.url}`);
+    }
+    const prefs = built.preferences;
+    if (prefs) {
+      lines.push('', 'Preferences:');
+      lines.push(`  onboarded: ${!!prefs.onboarded} · lastSeenRelease: ${prefs.lastSeenRelease || ''} · dismissedRelease: ${prefs.dismissedRelease || ''}`);
+      lines.push(`  declined: ${(prefs.declined || []).join(', ') || '(none)'}`);
+    }
+    if (built.onboarding?.pending) lines.push(`Onboarding pending: ${built.onboarding.items.length} item(s)`);
+    if (built.releaseUpdate?.changed) {
+      lines.push(
+        `Release update prompt: ${built.releaseUpdate.previousRelease} -> ${built.releaseUpdate.currentRelease} · pending=${!!built.releaseUpdate.pending} · dismissed=${!!built.releaseUpdate.dismissed} · items=${built.releaseUpdate.items.length}`
+      );
+    }
+    return lines.join('\n');
   }
   return {
     ITEM_TITLE_KEYS,
@@ -420,7 +488,9 @@ const DependencyModel = (() => {
     attentionOf,
     model,
     actionsForState,
-    updateCandidates
+    updateCandidates,
+    executorReady,
+    diagnostics
   };
 })();
 
@@ -438,7 +508,12 @@ const DependencyActions = (() => {
       logs: {},
       lastErrors: {},
       open: false,
-      focus: 'all'
+      focus: 'all',
+      onboardingOpen: false,
+      onboardingShown: false,
+      releaseOpen: false,
+      releaseShown: false,
+      geometryPrompted: false
     },
     state.dependencies && typeof state.dependencies === 'object' ? state.dependencies : {}
   );
@@ -599,6 +674,13 @@ const DependencyActions = (() => {
           toast(tr('dependencies.toast_failed', { error: failed[0].error || '?' }), 'error');
         }
       }
+      if (updated.includes('geometry')) {
+        try {
+          state.integ = null;
+          state.aimRes = null;
+          if (typeof renderDetail === 'function' && state.demo && (state.tab === 'integrity' || state.tab === 'aim')) renderDetail();
+        } catch {}
+      }
       if (typeof refreshEnv === 'function') {
         try {
           await refreshEnv();
@@ -633,6 +715,92 @@ const DependencyActions = (() => {
     if (d.open && (!focus || d.focus === focus)) closePopover();
     else openPopover(focus);
   }
+  async function setDeclined(id, declined) {
+    ensureSubscribed();
+    if (typeof api === 'undefined' || !api || typeof api.dependenciesSetPreference !== 'function') return null;
+    try {
+      const next = await api.dependenciesSetPreference({ id, declined: !!declined });
+      if (next && Array.isArray(next.states)) applyState(next);
+      return next;
+    } catch (error) {
+      const message = error?.message || String(error);
+      if (typeof toast === 'function') toast(tr('dependencies.toast_failed', { error: message }), 'error');
+      return null;
+    }
+  }
+
+  async function setPreference(patch) {
+    ensureSubscribed();
+    if (typeof api === 'undefined' || !api || typeof api.dependenciesSetPreference !== 'function') return null;
+    try {
+      const next = await api.dependenciesSetPreference(patch || {});
+      if (next && Array.isArray(next.states)) applyState(next);
+      return next;
+    } catch (error) {
+      const message = error?.message || String(error);
+      if (typeof toast === 'function') toast(tr('dependencies.toast_failed', { error: message }), 'error');
+      return null;
+    }
+  }
+
+  function openOnboarding() {
+    d.onboardingOpen = true;
+    notify();
+  }
+  function closeOnboarding() {
+    d.onboardingOpen = false;
+    notify();
+  }
+  function openReleaseUpdate() {
+    d.releaseOpen = true;
+    notify();
+  }
+  function closeReleaseUpdate() {
+    d.releaseOpen = false;
+    notify();
+  }
+  // Explicit first-use geometry consent gate: callers await this before running geometry-dependent
+  // analysis. Returns true to continue (consent granted, declined, already ready, or skipped for this
+  // session). It never downloads without the user pressing the download action in the dialog.
+  async function geometryGate({ reason = 'analysis' } = {}) {
+    const data = await load();
+    const geo = data?.summary?.byId?.geometry || null;
+    d.geometryPrompted = d.geometryPrompted || false;
+    if (!data || !geo) return true;
+    if (['ready', 'declined', 'updating', 'unsupported'].includes(geo.state)) return true;
+    if (!['missing', 'outdated', 'incompatible', 'error', 'blocked', 'unknown'].includes(geo.state)) return true;
+    if (d.geometryPrompted) return true;
+    if (typeof globalThis.DependencyUI === 'undefined' || typeof globalThis.DependencyUI.showGeometryConsent !== 'function') {
+      d.geometryPrompted = true;
+      return true;
+    }
+    d.geometryPrompted = true;
+    return new Promise(resolve => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve(true);
+      };
+      globalThis.DependencyUI.showGeometryConsent({
+        reason,
+        onDownload: async () => {
+          const result = await update(['geometry']);
+          const failed = Array.isArray(result?.failed) ? result.failed : [];
+          if (failed.length) return { ok: false, error: failed[0]?.error || tr('dependencies.toast_failed', { error: '?' }) };
+          done();
+          return { ok: true };
+        },
+        onDecline: async () => {
+          await setDeclined('geometry', true);
+          done();
+        },
+        onLater: () => {
+          done();
+        }
+      });
+    });
+  }
   function errorFor(id) {
     return textOf(d.lastErrors?.[id]) || '';
   }
@@ -647,6 +815,13 @@ const DependencyActions = (() => {
     update,
     applyState,
     handleEvent,
+    setDeclined,
+    setPreference,
+    openOnboarding,
+    closeOnboarding,
+    openReleaseUpdate,
+    closeReleaseUpdate,
+    geometryGate,
     openPopover,
     closePopover,
     togglePopover,

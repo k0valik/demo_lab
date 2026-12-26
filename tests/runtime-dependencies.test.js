@@ -29,7 +29,6 @@ const assetPin = require('../vendor/recording-assets/PIN.json');
 const baseCommit = fs.readFileSync(path.join(ROOT, 'vendor', 'demoparser2', 'BASE_COMMIT'), 'utf8').trim();
 const sumsText = fs.readFileSync(path.join(ROOT, 'vendor', 'demoparser2', 'SHA256SUMS'), 'utf8');
 const packageJson = require('../package.json');
-const { GEOMETRY_RELEASE } = require('../src/lib/geometry');
 const gegPin = require('../vendor/gegenschlag/PIN.json');
 const sync = require('../tests/fixtures/gegenschlag-protocol/SYNC.json');
 const gegContract = require('../tests/fixtures/gegenschlag-contract/demolab-contract.json');
@@ -80,9 +79,24 @@ test('pin comparators detect drift in fraglight/helper, recording assets, demopa
   assert(parserErrors.some(e => e.includes('win32-x64.file.sha256')));
   assert(parserErrors.some(e => e.includes('linux-x64.file.size')));
 
-  const geoErrors = compareGeometryPin(manifest, { ...GEOMETRY_RELEASE, geometrySha256: '7'.repeat(64), geometrySize: 1 });
+  const manifestGeo = manifest.dependencies.find(dep => dep.id === 'geometry');
+  const geometryExpected = {
+    tag: manifestGeo.pin.tag,
+    geometryUrl: manifestGeo.targets['win32-x64'].url,
+    geometrySize: manifestGeo.targets['win32-x64'].size,
+    geometrySha256: manifestGeo.targets['win32-x64'].sha256
+  };
+  assert.deepEqual(compareGeometryPin(manifest), []);
+  const geoErrors = compareGeometryPin(manifest, { ...geometryExpected, geometrySha256: '7'.repeat(64), geometrySize: 1 });
   assert(geoErrors.some(e => e.includes('geometry.win32-x64.sha256')));
   assert(geoErrors.some(e => e.includes('geometry.linux-x64.size')));
+  const geometryDrift = clone(manifest);
+  const driftGeo = geometryDrift.dependencies.find(dep => dep.id === 'geometry');
+  driftGeo.pin.tag = 'other-tag';
+  driftGeo.targets['linux-x64'].sha256 = '8'.repeat(64);
+  const internalErrors = compareGeometryPin(geometryDrift);
+  assert(internalErrors.some(e => e.includes('geometry.source')));
+  assert(internalErrors.some(e => e.includes('geometry.linux-x64.sha256')));
 
   assert(checkLicenseFiles(ROOT, manifest).length === 0);
   const missingLicense = clone(manifest);

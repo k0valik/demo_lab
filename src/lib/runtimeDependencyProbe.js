@@ -13,6 +13,7 @@ const { resolveHlaeDir } = require('./recordingAssets');
 const { resolveEnginePathInfo: resolveFraglightPath } = require('./recordingEngine');
 const { resolveEnginePathInfo: resolveGegenschlagPath } = require('./gegenschlagEngine');
 const { resolveRecordingHelperInfo } = require('./recordingHelper');
+const { INSTALL_MARKER } = require('./runtimeDependencyDownload');
 
 const DEFAULT_TIMEOUT_MS = 3000;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -532,14 +533,28 @@ function createRuntimeDependencyProbe(options = {}) {
   async function probeGeometry(effective) {
     const dir = userData ? path.join(userData, effective.managedDir || 'geometry') : '';
     if (!dir) return { ok: false, error: 'No app-data directory for map geometry', missingFiles: ['manifest.json'] };
-    const marker = readJsonFile(path.join(dir, 'manifest.json'), fsImpl);
     const expectedRelease = effective.version;
     const required = Array.isArray(effective.download?.files) ? effective.download.files : [];
-    if (!marker || String(marker.release || '') !== String(expectedRelease)) {
+    const installMarker = readJsonFile(path.join(dir, INSTALL_MARKER), fsImpl);
+    let markerSource = '';
+    let markerOk = false;
+    if (installMarker) {
+      markerOk =
+        String(installMarker.version || '') === String(expectedRelease) &&
+        (!installMarker.id || installMarker.id === effective.id) &&
+        (!installMarker.sha256 || String(installMarker.sha256).toLowerCase() === String(effective.download?.sha256 || '').toLowerCase());
+      markerSource = 'managed';
+    } else {
+      // Legacy local geometry cache written by the previous automatic download: keep using it.
+      const legacy = readJsonFile(path.join(dir, 'manifest.json'), fsImpl);
+      markerOk = !!legacy && String(legacy.release || '') === String(expectedRelease);
+      markerSource = 'local-cache';
+    }
+    if (!markerOk) {
       return {
         ok: false,
         error: 'Map geometry cache is not present or belongs to another pinned release',
-        missingFiles: ['manifest.json', ...required],
+        missingFiles: ['.demolab-install.json', ...required],
         path: dir
       };
     }
@@ -547,7 +562,13 @@ function createRuntimeDependencyProbe(options = {}) {
     if (missing.length) {
       return { ok: false, error: 'Map geometry cache is incomplete', missingFiles: missing, path: dir };
     }
-    return { ok: true, path: dir, version: String(expectedRelease) };
+    return {
+      ok: true,
+      path: dir,
+      version: String(expectedRelease),
+      source: markerSource,
+      ...(installMarker?.sha256 ? { sha256: String(installMarker.sha256).toLowerCase() } : {})
+    };
   }
 
   function requiredFilter(baseDir, files) {
