@@ -519,9 +519,9 @@ test('locale keys and static UI/IPC wiring for the handoff export are complete',
   assert.match(clipsUi, /EditorHandoffUI\.button\(\)/);
   const preload = read('src/preload.js');
   assert.match(preload, /exportEditorHandoff:.*clips:exportHandoff/);
-  const main = read('src/main.js');
-  assert.match(main, /handle\('clips:exportHandoff'/);
-  assert.match(main, /writeEditorHandoffBundle/);
+  const clipsIpc = read('src/lib/clipsIpc.js');
+  assert.match(clipsIpc, /handle\('clips:exportHandoff'/);
+  assert.match(clipsIpc, /writeEditorHandoffBundle/);
   assert.match(source, /type: 'button'/);
   assert(!/innerHTML/.test(source));
 

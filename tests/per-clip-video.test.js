@@ -90,7 +90,7 @@ test('preferBest is used only for plain size targets', () => {
 });
 
 test('IPC aligns overrides with seconds and preserves plain rows', async () => {
-  const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+  const main = fs.readFileSync(path.join(__dirname, '../src/lib/clipsIpc.js'), 'utf8');
   let handler;
   const ctx = vm.createContext({
     s: () => ({ hlae: src }),
