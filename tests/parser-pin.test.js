@@ -16,10 +16,13 @@ test('vendored parser binaries match the pinned upstream commit and SHA-256', ()
   const commit = fs.readFileSync(path.join(vendor, 'BASE_COMMIT'), 'utf8').trim();
   assert.match(commit, /^[0-9a-f]{40}$/);
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'parser.yml'), 'utf8');
-  assert(workflow.includes(`PARSER_COMMIT: ${commit}`));
-  assert(workflow.includes(`ref: ${commit}`));
+  assert(workflow.includes("tr -d '[:space:]' < vendor/demoparser2/BASE_COMMIT"), 'workflow reads BASE_COMMIT pin');
+  assert(workflow.includes('ref: ${{ steps.parser.outputs.commit }}'), 'workflow checks out the BASE_COMMIT pin');
+  assert(!workflow.includes(commit), 'workflow must not duplicate the pinned commit SHA');
   assert.match(workflow, /RUST_TOOLCHAIN: \d+\.\d+\.\d+/);
   for (const target of ['win32-x64-msvc', 'linux-x64-gnu']) assert(workflow.includes(`target: ${target}`));
+  assert.match(workflow, /actions\/checkout@[0-9a-f]{40}/, 'checkout pinned by SHA');
+  assert.match(workflow, /actions\/upload-artifact@[0-9a-f]{40}/, 'upload-artifact pinned by SHA');
 
   const sums = Object.fromEntries(
     fs

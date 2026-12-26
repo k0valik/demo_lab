@@ -1,0 +1,13 @@
+{
+  "tag_name": "33.0.3",
+  "name": "OBS Studio 33.0.3",
+  "html_url": "https://github.com/obsproject/obs-studio/releases/tag/33.0.3",
+  "published_at": "2026-12-15T00:00:00Z",
+  "assets": [
+    {
+      "name": "OBS-Studio-33.0.3-Windows-x64.zip",
+      "size": 160000000,
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

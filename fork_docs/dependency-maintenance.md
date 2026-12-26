@@ -3,6 +3,8 @@
 Status: **authoritative operational model** as of 2026-12-24. Read this first when doing a DemoLab release, bumping FragLight/demoparser/HLAE/FFmpeg pins, changing packaging, or touching the asset update flow. If code and this document disagree, fix them together; do not silently continue with two update paths.
 
 > Planned successor (2026-12-25): [`runtime-dependencies.md`](runtime-dependencies.md) inventories every runtime dependency (including FragLight/Gegenschlag/OBS/OCR/geometry/Node/replay/parser) and proposes a unified manifest, generic manager/executor ownership, dependency state model and consent-first UI/update flow with a staged plan. The HLAE/FFmpeg/recording-asset model below remains authoritative until those phases land; keep both consistent meanwhile.
+>
+> Cross-repo CI hardening (2026-12-25, branches `feature/runtime-dependency-manager` / component `feature/ci-hardening`): see [`cross-repo-ci.md`](cross-repo-ci.md) for pinned cross-repo contract checks, exported contracts, release workflow scaffolds and the unified manifest drift tooling (`vendor/runtime-dependencies/PIN.json` + `scripts/runtime-dependencies.js`). The operational release/pin-bump workflow below still applies; component release artifacts are scaffolded/dry-run only until merged and re-pinned.
 
 Related docs: [`packaging-release.md`](packaging-release.md) (release CI/OIDC details), [`dependencies.md`](dependencies.md) (npm/Rust pin + security policy), [`demoparser.md`](demoparser.md) (parser rebuild), [`recording-engine.md`](recording-engine.md) (sidecar contract), [`adr/0020-recording-engine-handoff.md`](adr/0020-recording-engine-handoff.md), [`windows-runtime-validation.md`](windows-runtime-validation.md).
 

@@ -12,12 +12,15 @@ const root = path.join(__dirname, '..');
 const MIRROR_PROTOCOL = path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol');
 const MIRROR_GSI = path.join(root, 'tests', 'fixtures', 'gegenschlag-gsi');
 const MIRROR_PARITY = path.join(root, 'tests', 'fixtures', 'gegenschlag-parity');
+const PIN_FILE = path.join(root, 'vendor', 'gegenschlag', 'PIN.json');
 
 function parseArgs(argv) {
-  const out = { check: false, engine: null };
+  const out = { check: false, engine: null, require: false, allowPinMismatch: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--check') out.check = true;
+    else if (arg === '--require') out.require = true;
+    else if (arg === '--allow-pin-mismatch') out.allowPinMismatch = true;
     else if (arg === '--engine') out.engine = argv[++i];
     else if (arg.startsWith('--engine=')) out.engine = arg.slice('--engine='.length);
   }
@@ -73,6 +76,19 @@ function mirrorPath(relative) {
   if (relative.startsWith('gsi/')) return path.join(MIRROR_GSI, relative.slice(4));
   if (relative.startsWith('parity/')) return path.join(MIRROR_PARITY, relative.slice(7));
   return path.join(MIRROR_PROTOCOL, relative);
+}
+
+function loadPin() {
+  if (!fs.existsSync(PIN_FILE)) return null;
+  return JSON.parse(fs.readFileSync(PIN_FILE, 'utf8'));
+}
+
+function mirrorFiles() {
+  return [
+    ...listFiles(MIRROR_PROTOCOL),
+    ...listFiles(MIRROR_GSI).map(file => `gsi/${file}`),
+    ...listFiles(MIRROR_PARITY).map(file => `parity/${file}`)
+  ].sort();
 }
 
 function syncMode(engineDir) {
@@ -133,9 +149,35 @@ function engineCommit(engineDir) {
   }
 }
 
-function checkMode(engineDir) {
+function checkMirrorOffline() {
+  const drift = [];
+  const pin = loadPin();
+  const syncPath = path.join(MIRROR_PROTOCOL, 'SYNC.json');
+  if (!pin) return { drift: ['vendor/gegenschlag/PIN.json is missing'], pin: null, sync: null };
+  if (!fs.existsSync(syncPath)) return { drift: ['mirror SYNC.json is missing'], pin, sync: null };
+  let sync;
+  try {
+    sync = JSON.parse(fs.readFileSync(syncPath, 'utf8'));
+  } catch (error) {
+    return { drift: [`mirror SYNC.json is unreadable: ${error.message}`], pin, sync: null };
+  }
+  if (sync.engineCommit !== pin.commit) drift.push(`SYNC.json engineCommit ${sync.engineCommit} != pin commit ${pin.commit}`);
+  const actual = mirrorFiles();
+  const expected = Array.isArray(sync.files) ? [...sync.files].sort() : [];
+  for (const file of expected) if (!actual.includes(file)) drift.push(`missing mirror file ${file}`);
+  for (const file of actual) if (!expected.includes(file)) drift.push(`unlisted mirror file ${file}`);
+  if (!actual.includes('SYNC.json')) drift.push('missing SYNC.json');
+  return { drift, pin, sync };
+}
+
+function checkMode(engineDir, { allowPinMismatch = false } = {}) {
   const plan = sourcePlan(engineDir);
   const drift = [];
+  const head = engineCommit(engineDir);
+  const pin = loadPin();
+  if (pin && head !== pin.commit && !allowPinMismatch) {
+    drift.push(`engine checkout ${engineDir} is at ${head}, expected pinned commit ${pin.commit}`);
+  }
   for (const [relative, source] of plan) {
     const target = mirrorPath(relative);
     const expected = fs.readFileSync(source);
@@ -153,13 +195,31 @@ function checkMode(engineDir) {
   for (const stale of mirrorProtocol) drift.push(`stale mirror ${stale}`);
   for (const stale of mirrorGsi) drift.push(`stale mirror gsi/${stale}`);
   for (const stale of mirrorParity) drift.push(`stale mirror parity/${stale}`);
+  const syncPath = path.join(MIRROR_PROTOCOL, 'SYNC.json');
+  let sync = null;
+  if (!fs.existsSync(syncPath)) drift.push('mirror SYNC.json is missing');
+  else {
+    try {
+      sync = JSON.parse(fs.readFileSync(syncPath, 'utf8'));
+    } catch (error) {
+      drift.push(`mirror SYNC.json is unreadable: ${error.message}`);
+    }
+  }
+  if (sync) {
+    if (sync.engineCommit !== head && !allowPinMismatch) drift.push(`SYNC.json engineCommit ${sync.engineCommit} != engine HEAD ${head}`);
+    if (pin && sync.engineCommit !== pin.commit) drift.push(`SYNC.json engineCommit ${sync.engineCommit} != pin commit ${pin.commit}`);
+    const actual = mirrorFiles();
+    const expected = Array.isArray(sync.files) ? [...sync.files].sort() : [];
+    for (const file of expected) if (!actual.includes(file)) drift.push(`missing mirror file ${file}`);
+    for (const file of actual) if (!expected.includes(file)) drift.push(`unlisted mirror file ${file}`);
+  }
   if (drift.length) {
     console.error(`Gegenschlag fixture mirror drift (${engineDir}):`);
     for (const line of drift) console.error(`  - ${line}`);
     console.error('Run: node scripts/sync-gegenschlag-protocol.js');
     return 1;
   }
-  console.log(`Gegenschlag fixture mirror is in sync with ${engineDir}.`);
+  console.log(`Gegenschlag fixture mirror is in sync with ${engineDir}${pin ? ` @ pinned ${pin.commit.slice(0, 8)}` : ''}.`);
   return 0;
 }
 
@@ -167,16 +227,54 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const engineDir = resolveEngineRepo(args.engine);
   if (!engineDir) {
+    if (args.engine) {
+      console.error(`Gegenschlag engine repo not found at ${args.engine}.`);
+      return 1;
+    }
+    if (args.require) {
+      console.error('Gegenschlag engine repo is required (--require) but was not found. Use --engine <path> or GEGENSCHLAG_REPO.');
+      return 1;
+    }
     if (args.check) {
-      console.log('Gegenschlag engine repo not available; mirror check skipped (checked-in mirror still used by tests).');
+      const offline = checkMirrorOffline();
+      if (!offline.pin) {
+        console.log('Gegenschlag engine repo and pin not available; mirror check skipped.');
+        return 0;
+      }
+      if (offline.drift.length) {
+        console.error('Gegenschlag mirror offline check failed:');
+        for (const line of offline.drift) console.error(`  - ${line}`);
+        return 1;
+      }
+      console.log(`Gegenschlag mirror is in sync with pin ${offline.pin.commit.slice(0, 8)} (offline check; engine checkout not present).`);
       return 0;
     }
     console.error('Gegenschlag engine repo not found. Use --engine <path>, GEGENSCHLAG_REPO, or sibling ../Gegenschlag.');
     return 1;
   }
-  return args.check ? checkMode(engineDir) : syncMode(engineDir);
+  const pin = loadPin();
+  if (pin && engineCommit(engineDir) !== pin.commit && !args.allowPinMismatch) {
+    if (args.check) return checkMode(engineDir, { allowPinMismatch: false });
+    console.error(
+      `Gegenschlag checkout ${engineDir} is at ${engineCommit(engineDir)}, expected pinned commit ${pin.commit}. Check out the pin or pass --allow-pin-mismatch.`
+    );
+    return 1;
+  }
+  return args.check ? checkMode(engineDir, { allowPinMismatch: args.allowPinMismatch }) : syncMode(engineDir);
 }
 
 if (require.main === module) process.exit(main());
 
-module.exports = { resolveEngineRepo, sourcePlan, mirrorPath, listFiles, MIRROR_PROTOCOL, MIRROR_GSI, MIRROR_PARITY };
+module.exports = {
+  resolveEngineRepo,
+  sourcePlan,
+  mirrorPath,
+  mirrorFiles,
+  listFiles,
+  loadPin,
+  checkMirrorOffline,
+  checkMode,
+  MIRROR_PROTOCOL,
+  MIRROR_GSI,
+  MIRROR_PARITY
+};

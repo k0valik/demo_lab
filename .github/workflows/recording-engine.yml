@@ -11,6 +11,14 @@ on:
       - 'vendor/recording-assets/**'
       - 'scripts/recording-engine.js'
       - 'scripts/check-recording-assets.js'
+      - 'scripts/check-fraglight-contract.js'
+      - 'scripts/check-cross-repo-contracts.js'
+      - 'scripts/runtime-dependencies.js'
+      - 'scripts/sync-gegenschlag-protocol.js'
+      - 'vendor/gegenschlag/**'
+      - 'vendor/runtime-dependencies/**'
+      - 'tests/fixtures/gegenschlag-contract/**'
+      - 'tests/fixtures/gegenschlag-protocol/SYNC.json'
       - 'scripts/node-vendor.js'
       - 'scripts/recording-helper.js'
       - 'scripts/dist.js'
@@ -40,6 +48,14 @@ on:
       - 'vendor/recording-assets/**'
       - 'scripts/recording-engine.js'
       - 'scripts/check-recording-assets.js'
+      - 'scripts/check-fraglight-contract.js'
+      - 'scripts/check-cross-repo-contracts.js'
+      - 'scripts/runtime-dependencies.js'
+      - 'scripts/sync-gegenschlag-protocol.js'
+      - 'vendor/gegenschlag/**'
+      - 'vendor/runtime-dependencies/**'
+      - 'tests/fixtures/gegenschlag-contract/**'
+      - 'tests/fixtures/gegenschlag-protocol/SYNC.json'
       - 'scripts/node-vendor.js'
       - 'scripts/recording-helper.js'
       - 'scripts/dist.js'
@@ -110,6 +126,9 @@ jobs:
       - name: Verify pinned FragLight revision
         shell: bash
         run: test "$(git -C _fraglight rev-parse HEAD)" = "${{ steps.fraglight.outputs.commit }}"
+      - name: Verify FragLight cross-repo contract
+        shell: bash
+        run: node scripts/check-cross-repo-contracts.js --fraglight _fraglight --require
       - name: Build release sidecar
         shell: bash
         working-directory: _fraglight

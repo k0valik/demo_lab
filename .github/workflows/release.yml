@@ -50,6 +50,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check
         run: pnpm run check
+      - name: Validate runtime dependency manifest and offline pins
+        run: |
+          node scripts/runtime-dependencies.js --validate
+          node scripts/sync-gegenschlag-protocol.js --check
       - name: Audit dependencies
         run: pnpm audit --audit-level high
       - name: Read pinned FragLight revision
@@ -84,6 +88,9 @@ jobs:
       - name: Verify pinned FragLight revision
         shell: bash
         run: test "$(git -C _fraglight rev-parse HEAD)" = "${{ steps.fraglight.outputs.commit }}"
+      - name: Verify FragLight cross-repo contract
+        shell: bash
+        run: node scripts/check-cross-repo-contracts.js --fraglight _fraglight --require
       - name: Build recording engine sidecar
         shell: bash
         working-directory: _fraglight

@@ -16,6 +16,7 @@ const protocolDir = path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol')
 const gsiDir = path.join(root, 'tests', 'fixtures', 'gegenschlag-gsi');
 const fakeEngine = path.join(root, 'tests', 'fixtures', 'fake-gegenschlag-engine.js');
 const syncScript = path.join(root, 'scripts', 'sync-gegenschlag-protocol.js');
+const GEGENSCHLAG_PIN = require('../vendor/gegenschlag/PIN.json');
 const {
   resolveEngineRepo,
   sourcePlan,
@@ -156,7 +157,7 @@ function shapeFixtureSnapshots(records) {
   return snapshots;
 }
 
-test('Gegenschlag protocol mirror is present, valid and in sync with the sibling engine repo when available', () => {
+test('Gegenschlag protocol mirror is present, valid and in sync with the sibling engine repo when available', t => {
   assert.ok(fs.existsSync(path.join(protocolDir, 'protocol.md')), 'protocol.md mirror exists');
   for (const name of ['live_player.json', 'empty_object.json', 'partial_provider_only.json']) {
     assert.ok(fs.existsSync(path.join(gsiDir, name)), `GSI fixture mirror ${name} exists`);
@@ -195,9 +196,17 @@ test('Gegenschlag protocol mirror is present, valid and in sync with the sibling
     );
   }
 
+  const sync = JSON.parse(fs.readFileSync(path.join(protocolDir, 'SYNC.json'), 'utf8'));
+  assert.equal(sync.engineCommit, GEGENSCHLAG_PIN.commit, 'mirror SYNC engineCommit matches pinned Gegenschlag commit');
+  assert.ok(sync.files.includes('SYNC.json') && sync.files.includes('contract/') === false, 'SYNC files list shape');
   const engineRepo = resolveEngineRepo(null);
   if (!engineRepo) {
     // CI normally checks out only DemoLab; the checked-in mirror is the contract source there.
+    return;
+  }
+  const head = execFileSync('git', ['-C', engineRepo, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  if (head !== GEGENSCHLAG_PIN.commit) {
+    t.skip(`sibling Gegenschlag checkout ${head.slice(0, 8)} is not pinned ${GEGENSCHLAG_PIN.commit.slice(0, 8)}; cross-repo CI enforces the pinned checkout`);
     return;
   }
   const plan = sourcePlan(engineRepo);
@@ -222,7 +231,7 @@ test('Gegenschlag protocol mirror is present, valid and in sync with the sibling
     `Gegenschlag fixture mirror drifted from ${engineRepo}; run node scripts/sync-gegenschlag-protocol.js`
   );
   // The sync script check mode must agree with the in-process comparison.
-  execFileSync(process.execPath, [syncScript, '--check', '--engine', engineRepo], { stdio: 'pipe' });
+  execFileSync(process.execPath, [syncScript, '--check', '--engine', engineRepo, '--require'], { stdio: 'pipe' });
 });
 
 test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyShape shaping', () => {
@@ -338,6 +347,7 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     };
 
     const hello = await client.hello();
+    assert.deepEqual(hello.features, GEGENSCHLAG_PIN.features, 'fake engine advertises the pinned Gegenschlag features');
     compare('hello.result', first('hello').response.result, hello);
     compare('engine.status.result', first('engine.status').response.result, await client.engineStatus({}));
     compare('engine.status.result', first('engine.status').response.result, await client.engineStatus({}));

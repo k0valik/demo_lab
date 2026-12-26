@@ -1,20 +1,37 @@
 # Runtime dependency management, pinning, fetch/update UX and release-carried bumps
 
 Status: **inventory + target architecture + staged implementation plan + validated pure prototype**
-(branch `feature/runtime-dependency-manager`, 2026-12-25; base `adbdad3`). Nothing in the runtime/UI
-path is wired to the new manifest/state prototype yet. The current operational model for
-HLAE/FFmpeg/recording assets remains [`dependency-maintenance.md`](dependency-maintenance.md); this
-document is the proposed unified successor and handoff for everything required at runtime.
+(branch `feature/runtime-dependency-manager`, 2026-12-25; rebased on `origin/feature/recording-engine-handoff`).
+Nothing in the runtime/UI path is wired to the new manifest/state prototype yet. The current
+operational model for HLAE/FFmpeg/recording assets remains
+[`dependency-maintenance.md`](dependency-maintenance.md); this document is the proposed unified
+successor and handoff for everything required at runtime.
+
+**Cross-repo CI hardening update (same branch, 2026-12-25):** the unified manifest now exists at
+`vendor/runtime-dependencies/PIN.json` with offline drift validation (`scripts/runtime-dependencies.js`,
+included in `pnpm check`), Gegenschlag is pinned for CI/contracts via `vendor/gegenschlag/PIN.json`,
+and DemoLab has real pinned-checkout cross-repo CI checks plus upstream-watch reporting. FragLight and
+Gegenschlag export validated `contracts/demolab-contract.json` files and have release-workflow
+scaffolds on their `feature/ci-hardening` branches. See [`cross-repo-ci.md`](cross-repo-ci.md) and
+[`artifacts/cross-repo/dependency-graph.json`](artifacts/cross-repo/dependency-graph.json) for the
+detailed collaboration graph, checks added per repo, release-order constraints and what remains
+manual/approval-gated.
 
 Companion artifacts in this branch:
 
 - [`artifacts/runtime-dependencies/inventory.json`](artifacts/runtime-dependencies/inventory.json) —
   machine-readable inventory of every component, pin, acquisition path, probe, UI visibility and gap.
+- [`cross-repo-ci.md`](cross-repo-ci.md) + [`artifacts/cross-repo/dependency-graph.json`](artifacts/cross-repo/dependency-graph.json) —
+  cross-repo dependency/collaboration graph, CI hardening/checks, release artifact/pin consumption
+  scaffold and findings.
+- `vendor/runtime-dependencies/PIN.json` + `vendor/gegenschlag/PIN.json` — composed real manifest and
+  pinned Gegenschlag contract metadata (validated offline; runtime manager not wired yet).
 - `src/lib/runtimeDependencyManifest.js` + `src/lib/runtimeDependencyState.js` — pure prototype for
   the proposed unified manifest schema, platform resolution, manifest diff and dependency
   state/action derivation (not wired; no network/filesystem mutation).
 - `tests/runtime-dependency-manifest.test.js` + `tests/runtime-dependency-state.test.js` +
-  `tests/fixtures/runtime-dependencies/manifest.json` — validation, diff and state-machine tests.
+  `tests/runtime-dependencies.test.js` + `tests/fixtures/runtime-dependencies/manifest.json` —
+  validation, diff, drift and state-machine tests.
 
 Related docs: [`dependency-maintenance.md`](dependency-maintenance.md) (current HLAE/FFmpeg/recording
 asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), [`dependencies.md`](dependencies.md)
@@ -84,15 +101,19 @@ Concrete problems found in the inventory (details per component in §3):
   (`GEOMETRY_RELEASE`), FragLight `assets/PINS.json`, Gegenschlag `MODEL_PINS.json` and
   `gegenschlag-capture/src/config.rs` (`EXPECTED_OBS_VERSION`). Several are duplicated or only
   synchronized manually.
-- **Gegenschlag is not pinned or packaged at all.** `gegenschlagEngine.js` searches
+- **Gegenschlag is not staged/packaged or delivered at runtime yet.** `gegenschlagEngine.js` searches
   `DEMOLAB_GEGENSCHLAG_ENGINE`, `settings.gegenschlagEnginePath`, packaged
   `resources/gegenschlag-engine/`, dev `build/`/`tools/`, and sibling `../Gegenschlag/target/{release,debug}`.
-  `package.json` has no `extraResources` entry for it, and there is no `vendor/gegenschlag/PIN.json`.
-  The Economy page only shows `Engine missing` with developer instructions.
-- **FragLight has no own release artifacts.** `k0vaclanker/FragLight` has CI (`ci.yml`, `pages.yml`)
-  but no release workflow; DemoLab release CI checks out the pinned commit and builds
-  `fraglight-engine.exe` from source every time. Same for Gegenschlag (`ci.yml` only). The user's
-  intended model is that both repos have their own CI/release artifacts pinned by DemoLab.
+  `package.json` has no `extraResources` entry for it and no runtime delivery entry. (Cross-repo CI
+  hardening now pins the source/contract commit `779003b…` in `vendor/gegenschlag/PIN.json` + mirror
+  `SYNC.json` + contract snapshot for CI/contract checks; staging/bundling remains runtime phase 6.)
+  The Economy page still only shows `Engine missing` with developer instructions.
+- **Component release workflows are scaffolds only.** Originally `k0vaclanker/FragLight` and
+  `k0vaclanker/Gegenschlag` had CI only (`ci.yml`; FragLight also `pages.yml`), so DemoLab release CI
+  checked out the pinned FragLight commit and built `fraglight-engine.exe` from source every time.
+  The `feature/ci-hardening` branches now add tag/dry-run release workflows with binaries, manifests,
+  SHA256SUMS, OIDC attestations and release-pin candidates, but no tags/releases were created and the
+  DemoLab release path still builds FragLight from source / does not bundle Gegenschlag yet.
 - **OBS is a manual, non-obvious dependency.** Gegenschlag expects OBS Studio `33.0.3`
   (`obs-websocket 5.7.6`), recommends the official Windows portable ZIP extracted to a writable
   folder (installed under Program Files fails isolated config writing), and has no download/pin/UI
@@ -153,7 +174,7 @@ self-update or runtime-download; a new DemoLab release carries any bump.
 | **HLAE** (`HLAE.exe` + `x64/AfxHookSource2.dll`) | `vendor/recording-assets/PIN.json` `hlae`: `v2.193.2`, `https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip` | Explicit user Install/Update only (`assets.update` via FragLight sidecar) → managed `<userData>/hlae`; sidecar validates official origin, size/SHA before extract, required files, atomic swap/rollback, preserves `ffmpeg/bin` + `ffmpeg.ini`, writes `clipforge_version.txt`; refuses while recording/CS2 busy | win32-x64 only | `9,137,061 B` sha `44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86`; MIT | Recording, Watch/Practice, live training/scenario | `assets.status` local-only; `assets.check` local-only vs manifest target (no network); Settings→Recording card installed vs pinned + Check/Install/Update + combined components action; recording preflight `HLAE_MISSING` modal one-click; top-bar `Recorder` dot only shows installed/missing (no version/update badge); managed path primary, dev env `DEMOLAB_HLAE_DIR` warned, `settings.hlae.path` ignored+warned | DemoLab pins/UI; sidecar mechanics. Offline: explicit error, no bundled fallback. Gaps: no onboarding prompt/update badge; no provenance/license panel; only HLAE/FFmpeg in this manager. |
 | **FFmpeg** (FFmpeg-Builds) | `vendor/recording-assets/PIN.json` `ffmpeg`: version/commit `N-130505-g065ec55e1d`, release `autobuild-2026-12-21-12-44`, source tag URL, per-platform archive/url/size/sha/root/executable/files | Same sidecar flow → `<userData>/ffmpeg` (FFmpeg-Builds layout `bin/ffmpeg(.exe)` + DLLs + `LICENSE.txt`, `clipforge_version.txt`); not bundled or build-downloaded; Linux target exists in manifest but no Linux sidecar to install it (dev uses system) | win32-x64 + linux-x64 manifest; packaged runtime Windows only | win zip `92,959,975 B` sha `81085b0f…`; linux tar.xz `65,144,148 B` sha `097ae9eb…`; GPLv3 (`LICENSE-FFMPEG.txt`) | Highlight recording/finalization, clip export/size fit, thumbnails, montage, gallery/share thumbnails | `assets.status/check/update` as above; `ffmpeg.resolve`: `DEMOLAB_FFMPEG_PATH` dev override → `<userData>/ffmpeg/bin` → legacy flattened → dev `build/ffmpeg` → PATH (`where`, `C:\ffmpeg`, `/usr/bin`, `/usr/local/bin`); `pickEncoder` probes nvenc/amf/qsv/x264; top-bar `ffmpeg` dot shows encoder/Missing; Settings Output `ffmpeg` row shares asset control; `env:get` has path/encoder | DemoLab pins/UI; sidecar mechanics. Offline: `FFMPEG_MISSING` preflight modal one-click install. Gaps: Linux PATH fallback can silently use unpinned FFmpeg; no version check against pin at runtime; top bar lacks pinned/update state; no post-install hash check. |
 | **Map geometry** (awpy-data `geometry.zip` + manifest) | Hardcoded `GEOMETRY_RELEASE` in `src/lib/geometry.js`: tag `2000955`, manifest/geometry URLs, `geometrySize=47446596`, `geometrySha256=d24bb0ec…`; not in vendor manifest | **Automatic on-demand** during analysis (`main.js geometryDir(map)` → `ensureGeometry`) into `<userData>/geometry`; downloads manifest then zip, verifies pinned size/SHA, unzips `.mesh` files + done marker; no prompt/opt-in | win32-x64, linux-x64 | `47,446,596 B` sha `d24bb0ec592bf188eaedbe8d6d370f034a0bf489b4648e3d4f597c5263659db1`; MIT/awpy-data | Optional line-of-sight/integrity/aim/community-baseline accuracy; optional `geometryPath` readability for camera planner | `loadGeometry` checks `<map>.mesh`; missing falls back to radar visibility with warnings; **no UI/dependency status** | DemoLab maintainer pin. Gaps: hidden auto network during analysis; duplicate hardcoded pin; not visible/consent/decline; 47 MB. Planned: optional `download` entry + explicit first-use consent + status. |
-| **Gegenschlag live economy engine** (`gegenschlag-engine`) | **No pin in DemoLab yet**: no `vendor/gegenschlag/PIN.json`, no package `extraResources`; repo `k0vaclanker/Gegenschlag`, version `0.1.0`, protocol `0`, features incl. `gsi, sessions, economy-ledger, suggestions, manual-overrides, vision-stub, rules-parity, replay-frames, enemy-priors, calibration, enemy-economy, obs-capture`; Rust `1.100.1`; last validated engine commits `1d677af` (slice 2) / protocol checkpoint `a812e77` | Dev-only resolution: `DEMOLAB_GEGENSCHLAG_ENGINE` → `settings.gegenschlagEnginePath` → `resources/gegenschlag-engine/` → `build/`/`tools/` → sibling `../Gegenschlag/target/release|debug`; service lazily starts on Economy open/connect, keeps alive, crash restart/backoff, stops on quit; args `--stdio --data-dir <userData>/gegenschlag [--port --cs2-dir --csgo-dir]`; data dir stores `gsi.json` token, sessions raw payloads/events/overrides/capture; Gegenschlag has CI only (Ubuntu+Windows), no release workflow | win32-x64 + linux-x64 (CI builds both; Windows runtime not validated) | Binary size/hash not pinned; MIT | Live Economy tab/pop-out, GSI sessions, suggestions/overrides/replay; `obs-capture`/vision future | `gegenschlagService` status: phase/engineMissing/enginePath/source/hello/engineInfo; Economy page pill `Engine missing`/`Starting`/`Live`/`Waiting`/`Error`; **no top-bar chip, no install/update path, no version/protocol check vs DemoLab, no hash check** | Gegenschlag maintainer; DemoLab must pin/bundle. Gaps: no pin/staging/release/bundle; protocol 0 unstable; missing UI/status; data dir/token not in diagnostics UI. |
+| **Gegenschlag live economy engine** (`gegenschlag-engine`) | Pinned for CI/contracts in `vendor/gegenschlag/PIN.json` at commit `779003baa2eb09f1f421d9d05ffcbc9503a91622` (version `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, 12 features incl. `enemy-economy`, `obs-capture`; OBS/OCR pins; mirror + contract snapshot) — **not yet in package `extraResources`/runtime delivery manifest**; hardening branch adds `contracts/demolab-contract.json`, `scripts/check_contracts.py`, Rust contract test and release workflow scaffold | Dev-only resolution: `DEMOLAB_GEGENSCHLAG_ENGINE` → `settings.gegenschlagEnginePath` → `resources/gegenschlag-engine/` → `build/`/`tools/` → sibling `../Gegenschlag/target/release|debug`; service lazily starts on Economy open/connect, keeps alive, crash restart/backoff, stops on quit; args `--stdio --data-dir <userData>/gegenschlag [--port --cs2-dir --csgo-dir]`; data dir stores `gsi.json` token, sessions raw payloads/events/overrides/capture; Gegenschlag has CI only (Ubuntu+Windows), no release workflow | win32-x64 + linux-x64 (CI builds both; Windows runtime not validated) | Binary size/hash not pinned; MIT | Live Economy tab/pop-out, GSI sessions, suggestions/overrides/replay; `obs-capture`/vision future | `gegenschlagService` status: phase/engineMissing/enginePath/source/hello/engineInfo; Economy page pill `Engine missing`/`Starting`/`Live`/`Waiting`/`Error`; **no top-bar chip, no install/update path, no version/protocol check vs DemoLab, no hash check** | Gegenschlag maintainer; DemoLab must pin/bundle. Gaps: no pin/staging/release/bundle; protocol 0 unstable; missing UI/status; data dir/token not in diagnostics UI. |
 | **OBS Studio** (display capture) | Not pinned in DemoLab; Gegenschlag constants `EXPECTED_OBS_VERSION=33.0.3`, `EXPECTED_OBS_WEBSOCKET_VERSION=5.7.6` in `crates/gegenschlag-capture/src/config.rs`; official `obsproject/obs-studio` tag `33.0.3` commit `f2aa9ce`; obs-websocket submodule `e28f849` RPC v1 | Currently **user-installed/external**: engine `resolve_obs_executable` checks `capture.json` `obsExecutable` → env `GEGENSCHLAG_OBS_EXE` → Windows `Program Files`/`Program Files (x86)` `obs-studio/bin/64bit/obs64.exe` → `<dataDir>/obs/bin/64bit/obs64.exe`; Linux `<dataDir>/obs/bin/obs` → `/usr/local/bin/obs` → `/usr/bin/obs` → `PATH`; managed launch uses isolated config: Windows `--portable --multi --minimize-to-tray --disable-missing-files-check --disable-updater --websocket_port <p> --websocket_ipv4_only` with `<obsRoot>/config` (needs writable portable root — installed under Program Files fails `CAPTURE_OBS_CONFIG_FAILED`); Linux `XDG_CONFIG_HOME=<dataDir>/obs/config` with apt `obs` binary; display-capture kinds allowlist (`monitor_capture`, `xshm_input_v2`/legacy, macOS screen/pipewire), rejects game/window capture, best-effort HLAE preflight, auth required, loopback, no SaveSourceScreenshot | win32-x64 official installer/ZIP; linux-x64 official `33.0.3` only Ubuntu 26.04 `.deb` (no official AppImage/tarball); Linux validation used apt OBS 32.1.0 (33.0.3 blocked on host CPU) | No pinned download size/SHA yet; GPL-2.0-or-later; Windows ZIP ~? (official asset to vet); Linux `.deb` package | Economy `obs-capture` (future/engine-only; DemoLab IPC/UI does not expose `capture.*` yet) | Engine exposes capture status/OBS version; version mismatch warnings `OBS_VERSION_UNEXPECTED`/`OBS_WEBSOCKET_VERSION_UNEXPECTED`; DemoLab has no OBS dependency status/UI/top-bar chip | OBS upstream; Gegenschlag owns launch/config/safety; DemoLab should pin/consent/status. Gaps: manual portable-folder setup; no download/install/UI; Linux official artifact gap; capture runtime not wired in DemoLab; installed-Program-Files unsupported. |
 | **PP-OCRv6 models + charsets** (small default / medium optional) | `k0vaclanker/Gegenschlag` `scripts/ocr/MODEL_PINS.json` (schema 1; not in DemoLab): `ocr-rs` fork commit `664a945953e46186b37203fa4902a20d60a32809` (Apache-2.0); small det `4,965,224 B` sha `2c6277ab…`, rec `10,646,760 B` sha `ed59cc29…`, charset `74,947 B` sha `b5f2bfe2…` (18,708 chars); medium det `31,078,716 B` sha `a174009e…`, rec `38,382,108 B` sha `11bbedb5…`, same charset; models pre-converted MNN committed in fork, source PaddlePaddle/PP-OCRv6_* HF repos | Validation-only: `scripts/ocr/validate-ocr.sh` sparse-fetches pinned `ocr-rs` fork into gitignored `prior-art/ocr-rs` and verifies files/hashes; `fetch-hf-models.sh` optional HF provenance; no runtime fetch/bundling/UI | Models Linux validation now; Windows future; model pack not a GitHub release asset yet | ~15.7 MB small / ~69.5 MB medium models; Apache-2.0 | Economy vision/OCR (future; `gegenschlag-core::vision` pure helpers + stub `DisabledVisionProvider`; `gegenschlag-vision` CLI consumes external OCR JSON, model-free) | No runtime probe/status; engine `vision.status` reports stub/false; no UI | Gegenschlag/ocr-rs maintainers; future DemoLab pin/UI. Gaps: no runtime packaging/fetch/consent/provenance; no Windows models; not published as pinned release asset; OCR pipeline not integrated (per user direction interfaces only now). |
 | **MNN 3.6.1 runtime** | `MODEL_PINS.json` `mnn_prebuilt`: `zibo-chen/mnn-native-prebuilds` tag `mnn-3.6.1-d407447e-r1`, archive `mnn-3.6.1-d407447e-r1-linux-x86_64.tar.gz`, `4,552,825 B`, sha `f1cf3e50…`, static `libMNN.a`; crates `mnn-runtime`/`mnn-runtime-sys` `0.1.0` (exact sha256 pins); MNN source `alibaba/MNN@3.6.1` commit `d407447…`; Apache-2.0 + bundled third-party notices; Linux x86_64 gnu, glibc ≥ 2.39 | **Build-time only**: crate downloads/verifies prebuilt archive during probe build and statically links it; runtime local/offline; no MNN source build/cmake/bindgen/libclang | linux-x64 validation only; Windows future | `4.5 MB` archive build-time; static link in vision-enabled binary; see above | Future OCR/vision inference | No runtime resolution/status (statically linked) | Gegenschlag/ocr validation; upstream mnn-runtime-rs. Gaps: Windows prebuilt/MNN not pinned/validated; glibc floor; decide static link in shipped Gegenschlag vs runtime library. |
@@ -695,9 +716,7 @@ on this OS" with no action.
 
 ## 7. Release and update path
 
-### 7.1 Component repositories
-
-**FragLight (`k0vaclanker/FragLight`)** — add a release workflow (currently CI only):
+#| **Gegenschlag live economy engine** (`gegenschlag-engine`) | Pinned for CI/contracts in `vendor/gegenschlag/PIN.json` at commit `779003baa2eb09f1f421d9d05ffcbc9503a91622` (version `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, 12 features incl. `enemy-economy`, `obs-capture`; OBS/OCR pins; mirror + contract snapshot) — **not yet in package `extraResources`/runtime delivery manifest**; hardening branch adds `contracts/demolab-contract.json`, `scripts/check_contracts.py`, Rust contract test and release workflow scaffold | Dev-only resolution:
 
 - Trigger `push` tags `v*` plus `workflow_dispatch` (build-only dry run); least-privilege permissions
   (`contents: write`, `id-token: write`, `attestations: write` only on release job).
@@ -762,8 +781,9 @@ and feature gating. No models bundled in DemoLab.
 
 ### 7.2 DemoLab release manifest composition and CI
 
-1. `scripts/runtime-dependencies.js` (proposed) — `--validate`, `--compose`, `--diff <prev>`,
-   `--json`: composes or validates `vendor/runtime-dependencies/PIN.json` from component pins/slices,
+1. `scripts/runtime-dependencies.js` (implemented offline `--validate`/`--diff`, wired into
+   `pnpm check`/CI/release; `--compose` remains planned) — validates `vendor/runtime-dependencies/PIN.json`
+   against component pins/slices,
    enforces the same validator as `runtimeDependencyManifest.js`, checks no placeholders/latest/
    unofficial origins/unsafe layout, checks all `requires` ids exist, outputs release notes diff
    (`FragLight 0.28.0 → 0.29.0`, etc.).

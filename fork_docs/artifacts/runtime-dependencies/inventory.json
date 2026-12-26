@@ -3,21 +3,36 @@
   "capturedAt": "2026-12-25",
   "branch": "feature/runtime-dependency-manager",
   "baseCommit": "adbdad3",
-  "note": "Machine-readable current-state inventory for the runtime dependency management plan. Pins/hashes are recorded as of the captured date; planned entries for Gegenschlag/OBS/OCR are not pinned in DemoLab yet. See fork_docs/runtime-dependencies.md for the full analysis and target architecture.",
+  "note": "Machine-readable current-state inventory for the runtime dependency management plan. Pins/hashes are recorded as of the captured date; planned entries for Gegenschlag/OBS/OCR are not pinned in DemoLab yet. See fork_docs/runtime-dependencies.md for the full analysis and target architecture. Cross-repo CI hardening (same branch): unified vendor/runtime-dependencies/PIN.json + runtime-dependencies.js validation, vendor/gegenschlag/PIN.json, FragLight/Gegenschlag exported contracts + release workflow scaffolds, cross-repo CI checks; see fork_docs/cross-repo-ci.md.",
   "components": [
     {
       "id": "demolab-app",
       "title": "DemoLab app (Electron)",
       "category": "app",
-      "features": ["all"],
+      "features": [
+        "all"
+      ],
       "currentPin": {
         "packageVersion": "1.0.1",
-        "files": ["package.json", "pnpm-lock.yaml", "electron 44.9.1", "electron-builder 26.18.0", "pnpm 12.30.1"],
+        "files": [
+          "package.json",
+          "pnpm-lock.yaml",
+          "electron 44.9.1",
+          "electron-builder 26.18.0",
+          "pnpm 12.30.1"
+        ],
         "release": "k0valik/demo_lab GitHub Releases v1.0.1 (latest published); updater REPO=k0valik/demo_lab"
       },
       "acquisition": "bundled-app-update",
-      "releaseArtifacts": ["CS2-DemoLab-Setup-<version>.exe", "SHA256SUMS", "CS2-DemoLab-Setup-<version>.intoto.jsonl"],
-      "platforms": ["win32-x64 (release target)", "linux-x64 (AppImage/--dir validation)"],
+      "releaseArtifacts": [
+        "CS2-DemoLab-Setup-<version>.exe",
+        "SHA256SUMS",
+        "CS2-DemoLab-Setup-<version>.intoto.jsonl"
+      ],
+      "platforms": [
+        "win32-x64 (release target)",
+        "linux-x64 (AppImage/--dir validation)"
+      ],
       "license": "fork of Ze-Chr0ME/demo_lab (see THIRD-PARTY-NOTICES.md)",
       "owner": "DemoLab maintainer",
       "resolution": {
@@ -28,7 +43,8 @@
       "gaps": [
         "App update auto-checks/auto-downloads by default (existing behavior) rather than explicit first-run consent",
         "Linux updater disabled; Linux builds are local validation only",
-        "No runtime-dependency manifest inside the installer yet"
+        "No runtime-dependency manifest inside the installer yet",
+        "Unified runtime manifest + drift validation and cross-repo CI checks added on feature/runtime-dependency-manager; runtime UI/updater wiring still pending"
       ],
       "planned": "App release embeds the unified runtime-dependency manifest; dependency bumps are diffed after app update and prompted with explicit consent."
     },
@@ -36,12 +52,22 @@
       "id": "demoparser2",
       "title": "Demoparser NAPI binaries (@laihoe/demoparser2)",
       "category": "parser",
-      "features": ["analysis", "matches", "2d-replay", "highlights", "recording.helper"],
+      "features": [
+        "analysis",
+        "matches",
+        "2d-replay",
+        "highlights",
+        "recording.helper"
+      ],
       "currentPin": {
         "upstreamRepo": "LaihoE/demoparser",
         "baseCommit": "857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17",
         "npmPackage": "@laihoe/demoparser2 0.42.0",
-        "files": ["vendor/demoparser2/SHA256SUMS", "vendor/demoparser2/BASE_COMMIT", "vendor/demoparser2/LICENSE"],
+        "files": [
+          "vendor/demoparser2/SHA256SUMS",
+          "vendor/demoparser2/BASE_COMMIT",
+          "vendor/demoparser2/LICENSE"
+        ],
         "win32": {
           "file": "vendor/demoparser2/demoparser2.win32-x64-msvc.node",
           "size": 4448768,
@@ -54,7 +80,10 @@
         }
       },
       "acquisition": "bundled (built from pinned upstream in .github/workflows/parser.yml, Rust 1.100.1, win+linux matrix)",
-      "platforms": ["win32-x64", "linux-x64"],
+      "platforms": [
+        "win32-x64",
+        "linux-x64"
+      ],
       "license": "MIT (vendor/demoparser2/LICENSE)",
       "owner": "DemoLab maintainer (app-coupled; never runtime self-updated)",
       "resolution": {
@@ -75,24 +104,51 @@
       "id": "fraglight-engine",
       "title": "FragLight recording engine sidecar (fraglight-engine)",
       "category": "sidecar",
-      "features": ["recording", "recording.camera.v2", "recording.hud.none", "recording.effects.v2", "recording.assets"],
+      "features": [
+        "recording",
+        "recording.camera.v2",
+        "recording.hud.none",
+        "recording.effects.v2",
+        "recording.assets"
+      ],
       "currentPin": {
         "repository": "k0vaclanker/FragLight",
         "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
         "version": "0.28.0",
         "protocol": 1,
-        "features": ["record", "autoStart", "pov-target", "assets", "effects.v2", "camera.v2", "hud.none"],
+        "features": [
+          "record",
+          "autoStart",
+          "pov-target",
+          "assets",
+          "effects.v2",
+          "camera.v2",
+          "hud.none"
+        ],
         "rustToolchain": "1.100.1",
-        "files": ["vendor/fraglight/PIN.json", "vendor/fraglight/LICENSE"],
-        "build": "cargo build --release -p fraglight-engine"
+        "files": [
+          "vendor/fraglight/PIN.json",
+          "vendor/fraglight/LICENSE"
+        ],
+        "build": "cargo build --release -p fraglight-engine",
+        "contract": "contracts/demolab-contract.json exported on feature/ci-hardening (commit 8de9990); release workflow scaffold added; DemoLab pinned source commit 2eea2c4 predates contract file (source/POV/hud hashes checked)"
       },
       "acquisition": "bundled (DemoLab release/recording-engine CI checks out pinned commit, builds, stages build/recording-engine → resources/recording-engine with manifest.json + LICENSE + pov/)",
-      "platforms": ["win32-x64 (packaged/required)", "linux-x64 (optional staging; full workspace Windows-only because clipforge-core imports windows_sys)"],
+      "platforms": [
+        "win32-x64 (packaged/required)",
+        "linux-x64 (optional staging; full workspace Windows-only because clipforge-core imports windows_sys)"
+      ],
       "license": "MIT (vendor/fraglight/LICENSE)",
       "owner": "FragLight repo maintainer; DemoLab pins the commit; currently no FragLight release workflow (only ci.yml/pages.yml)",
       "resolution": {
         "resolver": "src/lib/recordingEngine.js resolveEnginePathInfo",
-        "order": ["settings.recordingEnginePath", "DEMOLAB_RECORDING_ENGINE", "resources/recording-engine", "build/recording-engine (dev)", "tools/recording-engine (dev)"],
+        "order": [
+          "settings.recordingEnginePath",
+          "DEMOLAB_RECORDING_ENGINE",
+          "resources/recording-engine",
+          "build/recording-engine (dev)",
+          "tools/recording-engine (dev)"
+        ],
         "staging": "scripts/recording-engine.js --stage/--verify/--ensure",
         "stagedManifest": "build/recording-engine/manifest.json (commit/version/size/sha256/pov hashes)"
       },
@@ -110,7 +166,9 @@
       "id": "pov-hook",
       "title": "Patched HLAE POV hook (AfxHookSource2.dll)",
       "category": "asset",
-      "features": ["recording.hud.game"],
+      "features": [
+        "recording.hud.game"
+      ],
       "currentPin": {
         "file": "resources/recording-engine/pov/AfxHookSource2.dll (from FragLight res/pov)",
         "size": 5622784,
@@ -118,21 +176,32 @@
         "enginePin": "FragLight assets/PINS.json (schema 2, pov.sha256)",
         "version": "hlae-v2.193.2-mirv_pov+clipforge-parts",
         "license": "MIT / HLAE (res/pov/LICENSE-HLAE.txt)",
-        "related": ["pov/README.md", "pov/clipforge-parts.patch"]
+        "related": [
+          "pov/README.md",
+          "pov/clipforge-parts.patch"
+        ]
       },
       "acquisition": "bundled with FragLight sidecar staging; never downloaded from third parties",
-      "platforms": ["win32-x64"],
+      "platforms": [
+        "win32-x64"
+      ],
       "owner": "FragLight repo (built from HLAE v2.193.2 + advancedfx#1174 + clipforge-parts.patch)",
       "resolution": "Sidecar looks next to its exe (pov/AfxHookSource2.dll); staging verifies hash against FragLight assets/PINS.json; runtime sidecar checks hash and falls back hud:game → full with warning",
       "statusProbe": "Settings → Recording POV hook row (available/missing/path/warning) via assets.status pov",
-      "gaps": ["Comes transitively with FragLight bundle, not individually listed in a unified manifest/UI", "Windows runtime validation pending"],
+      "gaps": [
+        "Comes transitively with FragLight bundle, not individually listed in a unified manifest/UI",
+        "Windows runtime validation pending"
+      ],
       "planned": "Explicit bundled entry in unified manifest with size/sha256; probe verifies hash and reports tamper/missing via dependency center."
     },
     {
       "id": "recording-helper",
       "title": "Recording helper (Node.js 22.12.0 + hud.cjs + demoparser2 shim)",
       "category": "helper",
-      "features": ["recording.hud.match", "recording.keys"],
+      "features": [
+        "recording.hud.match",
+        "recording.keys"
+      ],
       "optional": true,
       "currentPin": {
         "node": {
@@ -152,12 +221,20 @@
         "parser": "vendor/demoparser2 binary + @laihoe/demoparser2 shim staged via scripts/recording-helper.js"
       },
       "acquisition": "bundled (scripts/node-vendor.js downloads pinned node.exe at build time into build/node/; scripts/recording-helper.js stages build/recording-helper/; no runtime download; Linux optional uses NODE_EXE/process.execPath)",
-      "platforms": ["win32-x64 (packaged)", "linux-x64 (optional dev staging)"],
+      "platforms": [
+        "win32-x64 (packaged)",
+        "linux-x64 (optional dev staging)"
+      ],
       "license": "MIT + Node MIT (vendor/node/LICENSE) + demoparser license",
       "owner": "DemoLab pins Node/hud/parser; FragLight owns hud.cjs source",
       "resolution": {
         "resolver": "src/lib/recordingHelper.js resolveRecordingHelperInfo",
-        "order": ["settings.recordingHelperPath", "DEMOLAB_RECORDING_HELPER_DIR", "resources/recording-helper", "build/recording-helper (dev)"]
+        "order": [
+          "settings.recordingHelperPath",
+          "DEMOLAB_RECORDING_HELPER_DIR",
+          "resources/recording-helper",
+          "build/recording-helper (dev)"
+        ]
       },
       "statusProbe": "env:get exposes recordingHelper available/source/nodePath/parserDir + error; existence checks only, no runtime hash verification; Settings has no helper status row; missing logs fallback",
       "gaps": [
@@ -172,22 +249,38 @@
       "id": "replay3d",
       "title": "First-party 3D replay viewer (dust-replay)",
       "category": "tool",
-      "features": ["replay3d", "clip-preview.real-map (future)"],
+      "features": [
+        "replay3d",
+        "clip-preview.real-map (future)"
+      ],
       "optional": true,
       "currentPin": {
         "source": "DemoLab replay/ (Rust 1.100.1, Cargo.lock exact deps)",
         "version": "0.1.0 (package.json version in replay/Cargo.toml)",
-        "files": ["replay/", "replay/Cargo.lock", "replay/rust-toolchain.toml"],
+        "files": [
+          "replay/",
+          "replay/Cargo.lock",
+          "replay/rust-toolchain.toml"
+        ],
         "built": ".github/workflows/replay.yml (linux+windows) and release.yml (Windows) → resources/replay/dust-replay(.exe)"
       },
       "acquisition": "bundled with DemoLab release (scripts/dist.js requires binary; dev can cargo build --locked --release)",
-      "platforms": ["win32-x64", "linux-x64"],
-      "runtimePrerequisites": ["installed CS2 assets (maps/de_dust2.vpk, pak01_dir.vpk, HUD/radar/fonts, avatars)", "GPU/OpenGL + display/window (X11/Wayland/Windows); Linux ALSA libs"],
+      "platforms": [
+        "win32-x64",
+        "linux-x64"
+      ],
+      "runtimePrerequisites": [
+        "installed CS2 assets (maps/de_dust2.vpk, pak01_dir.vpk, HUD/radar/fonts, avatars)",
+        "GPU/OpenGL + display/window (X11/Wayland/Windows); Linux ALSA libs"
+      ],
       "license": "project license + pinned crate licenses (see THIRD-PARTY-NOTICES.md)",
       "owner": "DemoLab repo (first-party intended work); unfrozen",
       "resolution": {
         "resolver": "src/lib/replay3d.js Replay3d",
-        "order": ["resources/replay/dust-replay(.exe)", "replay/target/release/dust-replay(.exe) (dev)"]
+        "order": [
+          "resources/replay/dust-replay(.exe)",
+          "replay/target/release/dust-replay(.exe) (dev)"
+        ]
       },
       "statusProbe": "replay3d:status returns maps/platformSupported/supported/ready/buildable/building/running; top bar does not show replay readiness; no CS2 asset/GPU preflight surfaced; Dust II only",
       "gaps": [
@@ -202,42 +295,68 @@
       "id": "radars-2d",
       "title": "2D radar images and overview metadata",
       "category": "asset",
-      "features": ["replay2d", "maps"],
+      "features": [
+        "replay2d",
+        "maps"
+      ],
       "currentPin": {
-        "files": ["src/renderer/radar/maps.json (18 maps)", "src/renderer/radar/*.png"],
+        "files": [
+          "src/renderer/radar/maps.json (18 maps)",
+          "src/renderer/radar/*.png"
+        ],
         "generator": "scripts/extract-radars.js (Source2Viewer-CLI + CS2 pak01_dir.vpk, offline/manual)"
       },
       "acquisition": "bundled/committed assets",
-      "platforms": ["all"],
+      "platforms": [
+        "all"
+      ],
       "license": "Valve assets extracted from CS2; committed in repo (existing inherited approach)",
       "owner": "DemoLab maintainer",
       "resolution": "Renderer loads committed radars; no runtime download",
       "statusProbe": "Missing map falls back to text/placeholder; no dependency status needed",
-      "gaps": ["Map coverage vs friend group corpus not validated; offline regeneration requires Windows CS2"],
+      "gaps": [
+        "Map coverage vs friend group corpus not validated; offline regeneration requires Windows CS2"
+      ],
       "planned": "No runtime download; optional maintenance check only."
     },
     {
       "id": "hlae",
       "title": "HLAE (Windows recording injector)",
       "category": "asset",
-      "features": ["recording.hlae", "watch", "practice", "training.live", "scenario.record"],
+      "features": [
+        "recording.hlae",
+        "watch",
+        "practice",
+        "training.live",
+        "scenario.record"
+      ],
       "currentPin": {
         "version": "v2.193.2",
         "source": "https://github.com/advancedfx/advancedfx/releases/tag/v2.193.2",
         "url": "https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip",
         "size": 9137061,
         "sha256": "44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86",
-        "files": ["HLAE.exe", "x64/AfxHookSource2.dll"],
+        "files": [
+          "HLAE.exe",
+          "x64/AfxHookSource2.dll"
+        ],
         "license": "MIT",
         "pin": "vendor/recording-assets/PIN.json (schema 1)"
       },
       "acquisition": "runtime download on explicit user Install/Update via FragLight sidecar assets.update into <userData>/hlae; never bundled",
-      "platforms": ["win32-x64"],
+      "platforms": [
+        "win32-x64"
+      ],
       "license": "MIT (vendor/recording-assets/LICENSE-HLAE.txt)",
       "owner": "DemoLab pins/UI/status; FragLight sidecar owns verified download/extract/install mechanics",
       "resolution": {
         "resolver": "src/lib/recordingAssets.js resolveHlaeDir",
-        "order": ["DEMOLAB_HLAE_DIR (dev override, warned)", "<userData>/hlae", "tools/hlae (dev)", "build/hlae (dev)"],
+        "order": [
+          "DEMOLAB_HLAE_DIR (dev override, warned)",
+          "<userData>/hlae",
+          "tools/hlae (dev)",
+          "build/hlae (dev)"
+        ],
         "ignored": "settings.hlae.path (legacy, ignored with warning)"
       },
       "statusProbe": "assets.status local-only; assets.check compares installed vs manifest target locally (no network); top bar Recorder dot shows installed/missing; Settings Recording card shows version/path/source/usable + Check/Install/Update; preflight HLAE_MISSING modal one-click installs and retries",
@@ -255,7 +374,13 @@
       "id": "ffmpeg",
       "title": "FFmpeg (FFmpeg-Builds)",
       "category": "tool",
-      "features": ["recording.ffmpeg", "clips.export", "clips.thumbnail", "montage", "gallery.share.thumbnail"],
+      "features": [
+        "recording.ffmpeg",
+        "clips.export",
+        "clips.thumbnail",
+        "montage",
+        "gallery.share.thumbnail"
+      ],
       "currentPin": {
         "version": "N-130505-g065ec55e1d",
         "release": "autobuild-2026-12-21-12-44",
@@ -267,7 +392,17 @@
           "sha256": "81085b0f9ab1bebfa9cb4431d81a3843213ceac813d132cb05ac94510ae26117",
           "root": "ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared",
           "executable": "bin/ffmpeg.exe",
-          "files": ["bin/ffmpeg.exe", "bin/avcodec-63.dll", "bin/avdevice-63.dll", "bin/avfilter-12.dll", "bin/avformat-63.dll", "bin/avutil-61.dll", "bin/swresample-7.dll", "bin/swscale-10.dll", "LICENSE.txt"]
+          "files": [
+            "bin/ffmpeg.exe",
+            "bin/avcodec-63.dll",
+            "bin/avdevice-63.dll",
+            "bin/avfilter-12.dll",
+            "bin/avformat-63.dll",
+            "bin/avutil-61.dll",
+            "bin/swresample-7.dll",
+            "bin/swscale-10.dll",
+            "LICENSE.txt"
+          ]
         },
         "linux": {
           "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-linux64-gpl.tar.xz",
@@ -275,17 +410,29 @@
           "sha256": "097ae9eb4215e26109643a845649faa13fa54777fb9fae33431737f248ae1898",
           "root": "ffmpeg-N-130505-g065ec55e1d-linux64-gpl",
           "executable": "bin/ffmpeg",
-          "files": ["bin/ffmpeg", "LICENSE.txt"]
+          "files": [
+            "bin/ffmpeg",
+            "LICENSE.txt"
+          ]
         },
         "pin": "vendor/recording-assets/PIN.json (schema 1)"
       },
       "acquisition": "runtime download on explicit user Install/Update via FragLight sidecar into <userData>/ffmpeg (FFmpeg-Builds layout); not bundled; Linux dev falls back to system ffmpeg",
-      "platforms": ["win32-x64", "linux-x64 (manifest target; no Linux FragLight sidecar to install it)"],
+      "platforms": [
+        "win32-x64",
+        "linux-x64 (manifest target; no Linux FragLight sidecar to install it)"
+      ],
       "license": "GPLv3 (vendor/recording-assets/LICENSE-FFMPEG.txt)",
       "owner": "DemoLab pins/UI/status; FragLight sidecar mechanics",
       "resolution": {
         "resolver": "src/lib/ffmpeg.js resolve + src/main.js resolveFfmpegPath",
-        "order": ["DEMOLAB_FFMPEG_PATH (dev override, warned)", "<userData>/ffmpeg/bin/ffmpeg(.exe)", "<userData>/ffmpeg/ffmpeg(.exe) (legacy flattened)", "repo build/ffmpeg (dev)", "Windows where/PATH + C:\\ffmpeg; Linux PATH + /usr/bin,/usr/local/bin"],
+        "order": [
+          "DEMOLAB_FFMPEG_PATH (dev override, warned)",
+          "<userData>/ffmpeg/bin/ffmpeg(.exe)",
+          "<userData>/ffmpeg/ffmpeg(.exe) (legacy flattened)",
+          "repo build/ffmpeg (dev)",
+          "Windows where/PATH + C:\\ffmpeg; Linux PATH + /usr/bin,/usr/local/bin"
+        ],
         "ignored": "settings.ffmpegPath (legacy, ignored with warning)"
       },
       "statusProbe": "ffmpeg.resolve checks existence/executable bit; pickEncoder probes nvenc/amf/qsv/x264 via lavfi; top bar ffmpeg dot shows encoder or Missing; Settings Output row has asset control; env:get exposes ffmpeg path/encoder",
@@ -302,7 +449,13 @@
       "id": "geometry",
       "title": "Map collision geometry (awpy-data)",
       "category": "asset",
-      "features": ["analysis.lineOfSight", "integrity", "aim", "community-baseline", "recording.camera.geometryPath"],
+      "features": [
+        "analysis.lineOfSight",
+        "integrity",
+        "aim",
+        "community-baseline",
+        "recording.camera.geometryPath"
+      ],
       "optional": true,
       "currentPin": {
         "releaseTag": "2000955",
@@ -314,7 +467,10 @@
         "pin": "hardcoded GEOMETRY_RELEASE in src/lib/geometry.js (not in a vendor manifest)"
       },
       "acquisition": "automatic on-demand download during analysis (main.js geometryDir → ensureGeometry) into <userData>/geometry; verifies pinned size/sha256; no user prompt",
-      "platforms": ["win32-x64", "linux-x64"],
+      "platforms": [
+        "win32-x64",
+        "linux-x64"
+      ],
       "license": "awpy-data project license (MIT; map data derived from CS2)",
       "owner": "DemoLab maintainer pin; automatic download currently in app code",
       "resolution": {
@@ -334,33 +490,64 @@
       "id": "gegenschlag-engine",
       "title": "Gegenschlag live economy sidecar (gegenschlag-engine)",
       "category": "sidecar",
-      "features": ["economy.live", "economy.gsi", "economy.sessions", "economy.suggestions", "economy.capture (future)", "economy.vision (stub)"],
+      "features": [
+        "economy.live",
+        "economy.gsi",
+        "economy.sessions",
+        "economy.suggestions",
+        "economy.capture (future)",
+        "economy.vision (stub)"
+      ],
       "currentPin": {
         "repository": "k0vaclanker/Gegenschlag",
-        "commit": "not pinned in DemoLab (last validated engine slices 1d677af / protocol checkpoint a812e77; local sibling release binary)",
+        "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622 (pinned for CI/contracts; last verified smoke on engine 1d677af slice2 at the time of integration)",
         "version": "0.1.0 (workspace Cargo.toml)",
         "protocol": 0,
         "rustToolchain": "1.100.1",
-        "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture"],
-        "pin": "absent: no vendor/gegenschlag/PIN.json, no package.json extraResources, no release workflow (only .github/workflows/ci.yml)"
+        "features": [
+          "gsi",
+          "sessions",
+          "economy-ledger",
+          "suggestions",
+          "manual-overrides",
+          "vision-stub",
+          "rules-parity",
+          "replay-frames",
+          "enemy-priors",
+          "calibration",
+          "enemy-economy",
+          "obs-capture"
+        ],
+        "pin": "vendor/gegenschlag/PIN.json (commit 779003baa2eb09f1f421d9d05ffcbc9503a91622; protocol 0; 12 features; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC 779003b); not yet in package extraResources/runtime manifest delivery"
       },
       "acquisition": "not packaged; dev only via DEMOLAB_GEGENSCHLAG_ENGINE / settings.gegenschlagEnginePath / sibling ../Gegenschlag/target/release|debug",
-      "platforms": ["win32-x64", "linux-x64 (CI builds both; Windows runtime not validated)"],
+      "platforms": [
+        "win32-x64",
+        "linux-x64 (CI builds both; Windows runtime not validated)"
+      ],
       "license": "MIT",
       "owner": "Gegenschlag repo maintainer; DemoLab pins/stages/bundles in future",
       "resolution": {
         "resolver": "src/lib/gegenschlagEngine.js resolveEnginePathInfo",
-        "order": ["DEMOLAB_GEGENSCHLAG_ENGINE", "settings.gegenschlagEnginePath", "resources/gegenschlag-engine/gegenschlag-engine(.exe)", "build/gegenschlag-engine (dev)", "tools/gegenschlag-engine (dev)", "sibling ../Gegenschlag/target/release|debug (dev)"],
+        "order": [
+          "DEMOLAB_GEGENSCHLAG_ENGINE",
+          "settings.gegenschlagEnginePath",
+          "resources/gegenschlag-engine/gegenschlag-engine(.exe)",
+          "build/gegenschlag-engine (dev)",
+          "tools/gegenschlag-engine (dev)",
+          "sibling ../Gegenschlag/target/release|debug (dev)"
+        ],
         "service": "src/lib/gegenschlagService.js lazy start on Economy open, keep alive, crash restart/backoff, args --stdio --data-dir <userData>/gegenschlag [--port --cs2-dir --csgo-dir]",
-        "dataDir": "<userData>/gegenschlag (gsi.json with token, sessions/<id>/payloads.ndjson, events/overrides, capture/)"
+        "dataDir": "<userData>/gegenschlag (gsi.json with token, sessions/<id>/payloads.ndjson, events/overrides, capture/)",
+        "mirror": "tests/fixtures/gegenschlag-protocol/SYNC.json (engineCommit matches vendor/gegenschlag/PIN.json)"
       },
       "statusProbe": "Economy page pill: Engine missing / Starting / Live / Waiting / Error; engineMissing flag + hello features; no top-bar economy chip; no version/protocol comparison against DemoLab expectations; no hash check",
       "gaps": [
-        "No pin, staging, bundling, packaging, or release in DemoLab",
-        "Gegenschlag has CI but no release workflow yet",
-        "No top-bar/dependency-center visibility; only Economy page error when missing",
-        "No install/update path; protocol 0 unstable",
-        "GSI cfg coexistence with training cfg handled by engine, but token/data dir not surfaced in DemoLab dependency status"
+        "No staging, bundling or package extraResources/runtime delivery entry yet (runtime phase 6)",
+        "Pinned main commit predates exported contracts/demolab-contract.json (hardening branch feature/ci-hardening adds it; re-pin after merge)",
+        "DemoLab runtime client does not enforce protocol/features at hello; no top-bar/dependency-center visibility or install/update path",
+        "Protocol 0 unstable; concurrent Gegenschlag main workstream may advance (re-sync mirror + bump pin deliberately)",
+        "Windows/CS2 GSI runtime validation pending"
       ],
       "planned": "Add vendor/gegenschlag/PIN.json and own release workflow (Windows+Linux binaries, SHA256SUMS, attestation); bundle or download via unified manager; probe version/protocol/hello features; top-bar Economy chip and dependency center; pass managed paths/OBS config."
     },
@@ -368,7 +555,9 @@
       "id": "obs-studio",
       "title": "OBS Studio 33.0.3 (display capture for Gegenschlag)",
       "category": "runtime",
-      "features": ["economy.capture"],
+      "features": [
+        "economy.capture"
+      ],
       "optional": true,
       "currentPin": {
         "version": "33.0.3",
@@ -380,7 +569,10 @@
         "demoLabPin": "none (not in vendor/ or manifest)"
       },
       "acquisition": "currently user-installed/external; engine resolves capture.json obsExecutable → env GEGENSCHLAG_OBS_EXE → Windows Program Files obs-studio/bin/64bit/obs64.exe → <dataDir>/obs/bin/64bit/obs64.exe; Linux <dataDir>/obs/bin/obs → /usr/local/bin/obs → /usr/bin/obs → PATH; no downloads",
-      "platforms": ["win32-x64 (recommended official portable ZIP extracted to writable folder)", "linux-x64 (official 33.0.3 has Ubuntu 26.04 .deb only; no official AppImage/tarball; validated with apt OBS 32.1.0)"],
+      "platforms": [
+        "win32-x64 (recommended official portable ZIP extracted to writable folder)",
+        "linux-x64 (official 33.0.3 has Ubuntu 26.04 .deb only; no official AppImage/tarball; validated with apt OBS 32.1.0)"
+      ],
       "license": "GPL-2.0-or-later",
       "owner": "OBS project upstream; Gegenschlag owns launch/config/version constants; DemoLab should own pin/consent/status",
       "resolution": {
@@ -403,25 +595,55 @@
       "id": "ocr-models",
       "title": "PP-OCRv6 models and charsets (small default / medium optional)",
       "category": "model",
-      "features": ["economy.vision (future; currently trait/status stub only)"],
+      "features": [
+        "economy.vision (future; currently trait/status stub only)"
+      ],
       "optional": true,
       "currentPin": {
         "manifest": "k0vaclanker/Gegenschlag scripts/ocr/MODEL_PINS.json (schema_version 1; not in DemoLab)",
         "ocrRsFork": "k0vaclanker/ocr-rs commit 664a945953e46186b37203fa4902a20d60a32809 (Apache-2.0)",
         "small": {
-          "det": { "path": "models/PP-OCRv6_small_det.mnn", "size": 4965224, "sha256": "2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619" },
-          "rec": { "path": "models/PP-OCRv6_small_rec.mnn", "size": 10646760, "sha256": "ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be" },
-          "charset": { "path": "models/ppocr_keys_v6_small.txt", "chars": 18708, "size": 74947, "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d" }
+          "det": {
+            "path": "models/PP-OCRv6_small_det.mnn",
+            "size": 4965224,
+            "sha256": "2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619"
+          },
+          "rec": {
+            "path": "models/PP-OCRv6_small_rec.mnn",
+            "size": 10646760,
+            "sha256": "ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be"
+          },
+          "charset": {
+            "path": "models/ppocr_keys_v6_small.txt",
+            "chars": 18708,
+            "size": 74947,
+            "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"
+          }
         },
         "medium": {
-          "det": { "path": "models/PP-OCRv6_medium_det.mnn", "size": 31078716, "sha256": "a174009ef81dd84f29034047cd56e50b73ef624a3a409226418be63ffc46ca60" },
-          "rec": { "path": "models/PP-OCRv6_medium_rec.mnn", "size": 38382108, "sha256": "11bbedb5af3a33cb7fee505de19223243d85b82c7b507af51e345ea1b4e68e72" },
-          "charset": { "path": "models/ppocr_keys_v6_medium.txt", "chars": 18708, "size": 74947, "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d" }
+          "det": {
+            "path": "models/PP-OCRv6_medium_det.mnn",
+            "size": 31078716,
+            "sha256": "a174009ef81dd84f29034047cd56e50b73ef624a3a409226418be63ffc46ca60"
+          },
+          "rec": {
+            "path": "models/PP-OCRv6_medium_rec.mnn",
+            "size": 38382108,
+            "sha256": "11bbedb5af3a33cb7fee505de19223243d85b82c7b507af51e345ea1b4e68e72"
+          },
+          "charset": {
+            "path": "models/ppocr_keys_v6_medium.txt",
+            "chars": 18708,
+            "size": 74947,
+            "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"
+          }
         },
         "license": "Apache-2.0 (models converted to MNN committed in ocr-rs fork; source PaddlePaddle/PP-OCRv6_* HF repos)"
       },
       "acquisition": "validation-only: scripts/ocr/validate-ocr.sh sparse-clones fork/models; model binaries not committed to DemoLab or bundled; no runtime fetch/resolution/UI",
-      "platforms": ["linux-x64 validation only; Windows models/runtime future"],
+      "platforms": [
+        "linux-x64 validation only; Windows models/runtime future"
+      ],
       "owner": "Gegenschlag/ocr-rs maintainers; DemoLab future pin/UI if used at runtime",
       "resolution": "none in app; Gegenschlag engine vision.status reports stub/false; gegenschlag-vision CLI consumes external OCR JSON and is model-free",
       "statusProbe": "none; no UI",
@@ -437,7 +659,9 @@
       "id": "mnn-runtime",
       "title": "MNN 3.6.1 inference runtime (build-time static)",
       "category": "runtime",
-      "features": ["economy.vision (future)"],
+      "features": [
+        "economy.vision (future)"
+      ],
       "optional": true,
       "currentPin": {
         "crates": "mnn-runtime 0.1.0 (sha256 4f2710f326ac586e6e9ab7906c94c7ab36f85dcb9f66020d55ebb09843af1c7e), mnn-runtime-sys 0.1.0 (sha256 d46c397d53097d9b9aef77a61a285be2099351e91a5d73b4ac2798029eef0038)",
@@ -447,51 +671,91 @@
           "archive": "mnn-3.6.1-d407447e-r1-linux-x86_64.tar.gz",
           "size": 4552825,
           "sha256": "f1cf3e509deb82769db038f55af7eb63aeab1c5ffd8d4ba80efbf9af38b17474",
-          "platform": { "os": "linux", "arch": "x86_64", "abi": "gnu", "min_glibc": "2.39" }
+          "platform": {
+            "os": "linux",
+            "arch": "x86_64",
+            "abi": "gnu",
+            "min_glibc": "2.39"
+          }
         },
         "mnnSource": "alibaba/MNN 3.6.1 commit d407447ed56c4121a11ccbd266dc184ca1ead0c2",
         "license": "Apache-2.0 (bundles flatbuffers/protobuf/rapidjson/half notices)",
         "pin": "Gegenschlag scripts/ocr/MODEL_PINS.json (not in DemoLab)"
       },
       "acquisition": "build-time only (mnn-runtime crate downloads + SHA-256 verifies pinned prebuilt archive during probe build, statically links libMNN.a); runtime local/offline",
-      "platforms": ["linux-x64 only currently (glibc >= 2.39)"],
+      "platforms": [
+        "linux-x64 only currently (glibc >= 2.39)"
+      ],
       "owner": "Gegenschlag/ocr validation; upstream mnn-runtime-rs",
       "resolution": "none at runtime; static link into future vision-enabled binary",
       "statusProbe": "none",
-      "gaps": ["Windows prebuilt/MNN not pinned or validated", "glibc 2.39 floor for Linux", "No runtime DLL/distribution decision yet"],
+      "gaps": [
+        "Windows prebuilt/MNN not pinned or validated",
+        "glibc 2.39 floor for Linux",
+        "No runtime DLL/distribution decision yet"
+      ],
       "planned": "Keep build-time static linkage for vision-enabled Gegenschlag builds; pin Windows prebuilt archive in MODEL_PINS/release if not statically linked into a shipped binary; no runtime download if linked."
     },
     {
       "id": "maps3d-cache",
       "title": "Local cached 3D map geometry for clip preview (map.bin)",
       "category": "asset",
-      "features": ["clip-preview.real-map"],
+      "features": [
+        "clip-preview.real-map"
+      ],
       "optional": true,
       "currentPin": {
         "format": "S3D2/S3D1 map.bin at <userData>/maps3d/<map>/map.bin",
         "helper": "committed maintainer-only scripts/map-export (Rust, heatel 0.2.0) + FragLight scripts/slim-map.cjs"
       },
       "acquisition": "local-only manual export from CS2 VPKs; never downloaded or bundled (Valve assets)",
-      "platforms": ["all (loader/renderer cross-platform; export workflow Windows/CS2 VPK dependent)"],
+      "platforms": [
+        "all (loader/renderer cross-platform; export workflow Windows/CS2 VPK dependent)"
+      ],
       "license": "no Valve assets committed; loader reads local files",
       "owner": "user/maintainer",
       "resolution": "src/lib/clipPreviewMap.js reads only <userData>/maps3d; missing/invalid falls back to synthetic blockout with localized notice",
       "statusProbe": "scripts/check-clip-preview-map.js; no dependency status UI",
-      "gaps": ["Material/texture-colored validation pending; not a downloadable dependency by design"],
+      "gaps": [
+        "Material/texture-colored validation pending; not a downloadable dependency by design"
+      ],
       "planned": "Expose as optional local/status entry or leave out of fetch manager (user-provided cache; do not download Valve assets)."
     },
     {
       "id": "cs2-game-files",
       "title": "Steam + Counter-Strike 2 installation",
       "category": "prerequisite",
-      "features": ["demos.scan", "steam-community-download", "recording", "replay3d", "theme-art", "training", "maps"],
+      "features": [
+        "demos.scan",
+        "steam-community-download",
+        "recording",
+        "replay3d",
+        "theme-art",
+        "training",
+        "maps"
+      ],
       "currentPin": {
         "version": "user-installed via Steam (no pin; discovered)",
-        "paths": ["registry/VDF (Windows)", "~/.steam/steam, ~/.steam/root, ~/.local/share/Steam, Flatpak, Snap (Linux)", "DEMOLAB_STEAM_DIR", "settings.cs2Dir"],
-        "neededFiles": ["game/bin/win64/cs2.exe", "game/csgo", "game/csgo/steam.inf", "game/csgo/replays/*.dem", "maps/*.vpk + pak01_dir.vpk (replay3d/theme art)", "HUD/radar/fonts assets (replay3d)"]
+        "paths": [
+          "registry/VDF (Windows)",
+          "~/.steam/steam, ~/.steam/root, ~/.local/share/Steam, Flatpak, Snap (Linux)",
+          "DEMOLAB_STEAM_DIR",
+          "settings.cs2Dir"
+        ],
+        "neededFiles": [
+          "game/bin/win64/cs2.exe",
+          "game/csgo",
+          "game/csgo/steam.inf",
+          "game/csgo/replays/*.dem",
+          "maps/*.vpk + pak01_dir.vpk (replay3d/theme art)",
+          "HUD/radar/fonts assets (replay3d)"
+        ]
       },
       "acquisition": "user-installed via Steam; never downloaded by DemoLab",
-      "platforms": ["win32-x64 (primary)", "linux-x64 (path discovery validated)"],
+      "platforms": [
+        "win32-x64 (primary)",
+        "linux-x64 (path discovery validated)"
+      ],
       "owner": "user/Valve",
       "resolution": "src/lib/steam.js; src/lib/themeArt.js; src/lib/replay3d.js --csgo; map preview; training cfg dir",
       "statusProbe": "Top bar CS2 dot Installed/Running/Not found; Settings CS2 folder; env cs2Dir/csgoDir/cs2Running",
@@ -506,7 +770,12 @@
       "id": "platform-prerequisites",
       "title": "OS, runtime and hardware prerequisites",
       "category": "prerequisite",
-      "features": ["app", "recording", "replay3d", "capture"],
+      "features": [
+        "app",
+        "recording",
+        "replay3d",
+        "capture"
+      ],
       "currentPin": {
         "os": "Windows 10/11 x64 (release target); Linux x64 dev/validation",
         "runtime": "Visual C++ Redistributable x64 (documented)",
@@ -515,18 +784,27 @@
         "audio": "default audio output (replay3d rodio; Linux ALSA)"
       },
       "acquisition": "user/environment-provided (OS packages on Linux; bundled/auto on Windows)",
-      "platforms": ["win32-x64", "linux-x64"],
+      "platforms": [
+        "win32-x64",
+        "linux-x64"
+      ],
       "owner": "user/OS",
       "resolution": "capabilities.js + feature-specific errors; ffmpeg.pickEncoder probes hardware encoders",
       "statusProbe": "Partial: capability flags; no explicit VC++/GPU/display probe; encoder shown in top bar",
-      "gaps": ["No prerequisite diagnostics in dependency center", "Linux runtime libs (ALSA/X11/Wayland) not probed"],
+      "gaps": [
+        "No prerequisite diagnostics in dependency center",
+        "Linux runtime libs (ALSA/X11/Wayland) not probed"
+      ],
       "planned": "Prerequisite entries with non-blocking diagnostics/guidance; no downloads."
     },
     {
       "id": "dev-toolchain",
       "title": "Build/dev toolchain (not end-user runtime)",
       "category": "prerequisite",
-      "features": ["development", "release-ci"],
+      "features": [
+        "development",
+        "release-ci"
+      ],
       "currentPin": {
         "node": "22.12.0",
         "pnpm": "12.30.1",
@@ -536,11 +814,15 @@
         "actions": "full-SHA pinned in workflows"
       },
       "acquisition": "developer/CI only (pnpm install, rustup, cargo)",
-      "platforms": ["developer/CI linux+windows"],
+      "platforms": [
+        "developer/CI linux+windows"
+      ],
       "owner": "developer/CI",
       "resolution": "package.json/lockfile, rust-toolchain.toml, workflows",
       "statusProbe": "pnpm check / CI",
-      "gaps": ["replay3d.build()/cargo fallback from app is a dev aid that can fetch crates.io; not an end-user runtime path"],
+      "gaps": [
+        "replay3d.build()/cargo fallback from app is a dev aid that can fetch crates.io; not an end-user runtime path"
+      ],
       "planned": "Do not include in end-user dependency manager; document dev-only overrides."
     }
   ],
@@ -563,5 +845,12 @@
       "Steam profile avatars (cached in <userData>/avatars)",
       "local loopback: training GSI 3790, Gegenschlag GSI 3791, HLAE console port 2121, OBS WebSocket port"
     ]
+  },
+  "crossRepo": {
+    "graph": "fork_docs/artifacts/cross-repo/dependency-graph.json",
+    "plan": "fork_docs/cross-repo-ci.md",
+    "unifiedManifest": "vendor/runtime-dependencies/PIN.json",
+    "gegenschlagPin": "vendor/gegenschlag/PIN.json",
+    "gegenschlagContractSnapshot": "tests/fixtures/gegenschlag-contract/demolab-contract.json"
   }
 }

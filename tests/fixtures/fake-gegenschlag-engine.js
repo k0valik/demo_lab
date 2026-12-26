@@ -1,5 +1,5 @@
 // Scripted fake Gegenschlag sidecar for client/service/UI tests: newline-delimited JSON over stdio.
-// Shapes mirror the Gegenschlag protocol v0 contract (engine commit 326452b: TrackedValue snapshot,
+// Shapes mirror the Gegenschlag protocol v0 contract (pinned engine commit 779003b: TrackedValue snapshot,
 // additive team/enemy fields, manual override schema, no-session/historical-session edge behavior).
 // Usage: node fake-gegenschlag-engine.js [scenario] [--data-dir <dir>] [--cs2-dir <dir>] [--csgo-dir <dir>] [--port <n>]
 // Scenarios: happy (default), no-session, events, crash-after-hello, crash-on-start, exit-on-hello,
@@ -1135,7 +1135,7 @@ function handleLine(line) {
     }
     const features = (
       process.env.FAKE_GEGENSCHLAG_FEATURES ||
-      'gsi,sessions,economy-ledger,suggestions,manual-overrides,vision-stub,rules-parity,replay-frames,enemy-priors,calibration'
+      'gsi,sessions,economy-ledger,suggestions,manual-overrides,vision-stub,rules-parity,replay-frames,enemy-priors,calibration,enemy-economy,obs-capture'
     )
       .split(',')
       .map(s => s.trim())

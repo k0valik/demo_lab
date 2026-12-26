@@ -58,6 +58,57 @@ jobs:
       # bundled). That is too heavy for every push; release.yml supports a build-only
       # workflow_dispatch dry run.
 
+  contracts:
+    name: Cross-repo contracts and dependency manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate runtime dependency manifest and offline pins
+        run: node scripts/runtime-dependencies.js --validate
+      - name: Read pinned FragLight and Gegenschlag revisions
+        id: pins
+        shell: bash
+        run: |
+          echo "fraglight_repository=$(node -p "require('./vendor/fraglight/PIN.json').repository")" >> "$GITHUB_OUTPUT"
+          echo "fraglight_commit=$(node -p "require('./vendor/fraglight/PIN.json').commit")" >> "$GITHUB_OUTPUT"
+          echo "gegenschlag_repository=$(node -p "require('./vendor/gegenschlag/PIN.json').repository")" >> "$GITHUB_OUTPUT"
+          echo "gegenschlag_commit=$(node -p "require('./vendor/gegenschlag/PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - name: Check out pinned FragLight source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pins.outputs.fraglight_repository }}
+          ref: ${{ steps.pins.outputs.fraglight_commit }}
+          path: _fraglight
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check out pinned Gegenschlag source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pins.outputs.gegenschlag_repository }}
+          ref: ${{ steps.pins.outputs.gegenschlag_commit }}
+          path: _gegenschlag
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify checkout revisions
+        shell: bash
+        run: |
+          test "$(git -C _fraglight rev-parse HEAD)" = "${{ steps.pins.outputs.fraglight_commit }}"
+          test "$(git -C _gegenschlag rev-parse HEAD)" = "${{ steps.pins.outputs.gegenschlag_commit }}"
+      - name: Validate cross-repo contracts, pins and fixture mirror
+        run: |
+          node scripts/check-cross-repo-contracts.js --fraglight _fraglight --gegenschlag _gegenschlag --require
+          node scripts/sync-gegenschlag-protocol.js --check --engine _gegenschlag --require
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
