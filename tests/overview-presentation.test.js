@@ -3,16 +3,29 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
+const statsSource = fs.readFileSync(require.resolve('../src/renderer/overview-stats.js'), 'utf8');
+const overviewSource = fs.readFileSync(require.resolve('../src/renderer/overview.js'), 'utf8');
 const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat(Infinity).filter(x => x != null) });
 const descendants = node => (typeof node === 'object' ? [node, ...node.children.flatMap(descendants)] : []);
 
+function loadOverview(stubs = {}) {
+  const context = vm.createContext({
+    state: { ov: {} },
+    h,
+    document: { body: { append() {} }, addEventListener() {}, querySelectorAll: () => [] },
+    api: { onAvatars() {} },
+    clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+    fmtNum: String,
+    ...stubs
+  });
+  vm.runInContext(statsSource, context);
+  vm.runInContext(overviewSource, context);
+  return context;
+}
+
 test('stat values compare with fixed player references independently of recent form and match count', () => {
-  const context = vm.createContext({ h });
-  vm.runInContext(
-    source.slice(source.indexOf('const STAT_BENCHMARKS ='), source.indexOf('const RATING_LEVELS =')) + '\nthis.statTile = statTile;',
-    context
-  );
+  const context = loadOverview({ h });
+  vm.runInContext('this.statTile = statTile;', context);
   const render = (value, recent, id = 'kd', low = false, count = 11) => {
     const def = { id, k: 'Test', d: 2, low, m: m => m.value, t: t => t.value };
     const list = Array.from({ length: count }, () => ({ value }));
@@ -45,11 +58,8 @@ test('stat values compare with fixed player references independently of recent f
 });
 
 test('unavailable stat charts say why and do not leave an empty panel', () => {
-  const context = vm.createContext({ h });
-  vm.runInContext(
-    source.slice(source.indexOf('const STAT_BENCHMARKS ='), source.indexOf('const RATING_LEVELS =')) + '\nthis.statTile = statTile;',
-    context
-  );
+  const context = loadOverview({ h });
+  vm.runInContext('this.statTile = statTile;', context);
   const def = { id: 'unknown', k: 'Test', d: 0, empty: 'Measure a match first.', m: m => m.value, t: t => t.value };
   const missing = descendants(context.statTile(def, [{ value: null }], { value: null }, { value: null }, true));
   assert(missing.some(node => node.attrs?.class === 'tile-empty-note' && node.children.includes('Measure a match first.')));
@@ -61,7 +71,10 @@ test('unavailable stat charts say why and do not leave an empty panel', () => {
 
 function trendContext() {
   let onresize, chart, opened;
-  const context = vm.createContext({
+  const openMatch = match => {
+    opened = match;
+  };
+  const context = loadOverview({
     h: (tag, attrs, ...children) => {
       const node = h(tag, attrs, ...children);
       if (attrs?.class === 'trend-wrap') {
@@ -77,12 +90,9 @@ function trendContext() {
       }
       return node;
     },
-    card: (title, content) => ({ title, content }),
     mapName: name => name,
     fmtShort: d => String(d),
-    openMatch: match => {
-      opened = match;
-    },
+    openMatch,
     ResizeObserver: class {
       constructor(callback) {
         onresize = callback;
@@ -93,11 +103,10 @@ function trendContext() {
       disconnect() {}
     }
   });
-  vm.runInContext(
-    source.slice(source.indexOf('function smoothRatingPath('), source.indexOf('\nfunction multiCard(')) +
-      '\nthis.curve = smoothRatingPath; this.trend = trendCard;',
-    context
-  );
+  // The loaded dashboard defines card()/openMatch() as globals; keep the test wrappers in control.
+  context.card = (title, content) => ({ title, content });
+  context.openMatch = openMatch;
+  vm.runInContext('this.curve = smoothRatingPath; this.trend = trendCard;', context);
   return {
     context,
     get chart() {

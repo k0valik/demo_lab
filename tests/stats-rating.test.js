@@ -157,12 +157,7 @@ test('side filters and sides summaries limit each side and keep team rounds cons
 });
 
 test('overview aggregate round-weights match ratings, equal to rating2 on pooled stats', () => {
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
-  const ctx = vm.createContext({});
-  vm.runInContext(
-    source.slice(source.indexOf('function aggregate(list)'), source.indexOf('// Small building blocks')) + '\nthis.aggregate = aggregate;',
-    ctx
-  );
+  const { aggregate } = require('../src/renderer/overview-stats');
   const sample = [
     { rounds: 20, kills: 18, deaths: 14, assists: 5, damage: 1700, kastRounds: 16, map: 'de_cache', result: 'W', score: [13, 9] },
     { rounds: 24, kills: 14, deaths: 16, assists: 3, damage: 1500, kastRounds: 15, map: 'de_inferno', result: 'L', score: [10, 13] },
@@ -190,7 +185,7 @@ test('overview aggregate round-weights match ratings, equal to rating2 on pooled
       adr: m.damage / m.rounds
     })
   }));
-  const t = ctx.aggregate(sample);
+  const t = aggregate(sample);
   const pooled = rating2({
     rounds: t.rounds,
     kills: t.kills,
@@ -204,13 +199,8 @@ test('overview aggregate round-weights match ratings, equal to rating2 on pooled
 });
 
 test('rating colours use the same thresholds as the overview rating levels and display to 2 decimals', () => {
+  const { RATING_LEVELS: levels } = require('../src/renderer/overview-stats');
   const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
-  const levelCtx = {};
-  vm.runInNewContext(
-    source.slice(source.indexOf('const RATING_LEVELS ='), source.indexOf('// Left panel')) + '\nthis.RATING_LEVELS = RATING_LEVELS;',
-    levelCtx
-  );
-  const levels = levelCtx.RATING_LEVELS;
   const classCtx = {};
   vm.runInNewContext(
     source.slice(source.indexOf('const ratingClass ='), source.indexOf('// [header, tooltip')) + '\nthis.ratingClass = ratingClass;',

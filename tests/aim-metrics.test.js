@@ -205,27 +205,19 @@ test('radar fallback suppresses anomaly warnings and keeps los=false through tot
 });
 
 test('overview aggregation drops radar-fallback timing samples and keeps geometry samples', () => {
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
-  const ctx = vm.createContext({});
-  vm.runInContext(
-    source.slice(source.indexOf('function aggregate(list)'), source.indexOf('// Small building blocks')) +
-      source.slice(source.indexOf('const per ='), source.indexOf('// Distribution of a stat')) +
-      '\nthis.tiles = TILES;',
-    ctx
-  );
+  const { aggregate, TILES } = require('../src/renderer/overview-stats');
   const match = (aim, date = 1) => ({ date, rounds: 10, kills: 5, deaths: 5, clutches: {}, multi: {}, weapons: {}, aim });
   const matches = [
     match({ los: true, reaction: [300, 400], ttd: [350, 450] }),
     match({ los: false, reaction: [0, 10], ttd: [1, 2] }),
     match({ reaction: [500], ttd: [550] }) // legacy/unknown vis treated as normal
   ];
-  ctx.matches = matches;
-  const totals = ctx.aggregate(matches);
+  const totals = aggregate(matches);
   assert.equal(totals.aimFallback, 1);
   assert.deepEqual(Array.from(totals.aim.reaction), [300, 400, 500]);
   assert.deepEqual(Array.from(totals.aim.ttd), [350, 450, 550]);
-  const reaction = ctx.tiles.find(t => t.k === 'Reaction time');
-  const damage = ctx.tiles.find(t => t.k === 'Time to Damage');
+  const reaction = TILES.find(t => t.k === 'Reaction time');
+  const damage = TILES.find(t => t.k === 'Time to Damage');
   assert.equal(reaction.m(matches[1]), null);
   assert.equal(damage.m(matches[1]), null);
   assert.equal(reaction.t(totals), 400);
