@@ -93,3 +93,33 @@ test('renderStatus paints capability rows and renderMeCard shows the selected pl
   topbar.renderMeCard();
   assert.match(JSON.stringify(el('#whoCard').children), /Viewing · 1 match/);
 });
+
+test('renderStatus delegates to DependencyUI chips when the dependency module is loaded', () => {
+  const state = {
+    env: {
+      capabilities: { recording: true },
+      cs2Dir: '/cs2',
+      cs2Running: true,
+      ffmpeg: '/ffmpeg',
+      encoder: 'h264_nvenc',
+      hlae: { installed: true, version: '2.193.2' },
+      mySteamId: '76561198000000000',
+      steamUser: { name: 'Me' }
+    },
+    profile: { name: 'Me', matches: [1] },
+    who: null
+  };
+  const { ctx, el, topbar } = loadTopbar(state);
+  const calls = [];
+  ctx.DependencyUI = {
+    renderTopbar(statusEl, currentState) {
+      assert.equal(currentState, state);
+      calls.push(currentState);
+      statusEl.replaceChildren({ chip: 'deps' });
+    }
+  };
+  topbar.renderStatus();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(el('#status').children, [{ chip: 'deps' }]);
+  assert.match(JSON.stringify(el('#whoCard').children), /"Me"/);
+});

@@ -52,6 +52,8 @@ const { registerDemoIpc } = require('./lib/demoIpc');
 const { registerUtilityIpc } = require('./lib/utilityIpc');
 const { registerClipsIpc } = require('./lib/clipsIpc');
 const { registerAppIpc } = require('./lib/appIpc');
+const { createRuntimeDependencyManager } = require('./lib/runtimeDependencyManager');
+const { registerRuntimeDependencyIpc } = require('./lib/runtimeDependencyIpc');
 const { registerRecordingIpc } = require('./lib/recordingIpc');
 const { registerPreviewIpc } = require('./lib/previewIpc');
 const { registerSessionIpc } = require('./lib/sessionIpc');
@@ -184,6 +186,7 @@ function isCs2Running() {
   return cs2Ownership.isBusy() || sessions.isActive() || hlae.cs2Pids().length > 0;
 }
 let assetsBridge = null;
+let dependenciesManager = null;
 let encoderReady = Promise.resolve();
 const sizeProbeCache = new Map();
 let downloader;
@@ -681,7 +684,7 @@ async function startTraining(req) {
   const missing = hlae.missingFiles(hlaeDir());
   if (missing.length)
     throw new Error(
-      `HLAE_MISSING: Training in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording (Install recording components).`
+      `HLAE_MISSING: Training in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Dependencies (Install / update recording components).`
     );
   const drill = req.drill;
   const def = DRILLS[drill];
@@ -828,7 +831,7 @@ async function startRecorder(map) {
   const missing = hlae.missingFiles(hlaeDir());
   if (missing.length)
     throw new Error(
-      `HLAE_MISSING: Recording in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording (Install recording components).`
+      `HLAE_MISSING: Recording in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Dependencies (Install / update recording components).`
     );
   const g = gsiServer();
   try {
@@ -1084,7 +1087,13 @@ function registerIpc() {
     getFfmpegFound: () => ffmpegFound, getCommunityState: () => communityState,
     setCommunityState: v => { communityState = v; }, getMarketImportRunning: () => marketImportRunning,
     setMarketImportRunning: v => { marketImportRunning = v; }, getRecorder: () => recorder,
-    getAutoRunning: () => auto.running, setUpdating: v => { updating = v; }
+    getAutoRunning: () => auto.running, setUpdating: v => { updating = v; },
+    getDependenciesSummary: () => dependenciesManager?.getSummary() || null
+  });
+  registerRuntimeDependencyIpc({
+    handle,
+    manager: dependenciesManager,
+    log: (...parts) => log('dependencies:', ...parts)
   });
   registerDemoIpc({
     handle, fs, path, s, log, send, mySteamId, requireCapability, env, store, matchStacks, hltv, replay3d, themeArt,
@@ -1457,7 +1466,10 @@ app.whenReady().then(() => {
       return () => cs2Ownership.release('assetUpdate');
     },
     log: (...parts) => log(...parts),
-    emit: (channel, payload) => send(channel, payload)
+    emit: (channel, payload) => {
+      send(channel, payload);
+      if (channel === 'assets:update') dependenciesManager?.ingestAssetEvent(payload);
+    }
   });
   encoderReady = ffmpeg.pickEncoder(settings.get().encoder);
   downloader = new MatchDownloader({
@@ -1502,13 +1514,41 @@ app.whenReady().then(() => {
       economyPopout?.send(channel, payload);
     }
   });
+  dependenciesManager = createRuntimeDependencyManager({
+    root: path.join(__dirname, '..'),
+    userData: app.getPath('userData'),
+    resourcesPath: app.isPackaged ? process.resourcesPath : '',
+    platform: process.platform,
+    arch: process.arch,
+    env: process.env,
+    getSettings: () => s(),
+    getEnv: () => env,
+    assetsBridge,
+    getGegenschlagStatus: () => economyLive?.getStatus() || null,
+    getBlockedReason: () => {
+      if (recorder || cs2Ownership.is('recording')) return 'Wait until the recording is finished.';
+      if (isCs2Running()) return 'Close CS2 before updating recording assets.';
+      return '';
+    },
+    onUpdated: async () => {
+      refreshEnv();
+    },
+    emit: (channel, payload) => send(channel, payload),
+    log: (...parts) => log('dependencies:', ...parts)
+  });
+  dependenciesManager.getState().catch(e => log('dependencies: initial state failed:', e.message));
   registerIpc();
   createWindow();
   scheduleAutoCheck();
   startAutoProcessing();
   // Local-only status refresh so Settings has data without an automatic network check.
   setTimeout(() => {
-    if (currentCapabilities().hlae) assetsBridge.refreshStatusCache().catch(e => log('assets status:', e.message));
+    if (currentCapabilities().hlae) {
+      assetsBridge
+        .refreshStatusCache()
+        .then(() => dependenciesManager?.refresh({ includeHello: false }))
+        .catch(e => log('assets status:', e.message));
+    }
   }, 1500);
 });
 

@@ -186,7 +186,16 @@
           />
         </svg>
       </button>
-      <div class="status" id="status"></div>
+      <div class="dep-wrap" id="depWrap">
+        <div
+          class="status"
+          id="status"
+          role="group"
+          aria-label="Dependencies"
+          data-i18n-aria-label="dependencies.chips_label"
+        ></div>
+        <div class="dep-center hidden" id="dependencyCenter" role="dialog" aria-modal="false" aria-hidden="true"></div>
+      </div>
       <div class="psearch" id="playerSearch">
         <label
           class="ps-box"
@@ -323,6 +332,8 @@
     <script src="settings-ui.js"></script>
     <script src="downloads-ui.js"></script>
     <script src="topbar.js"></script>
+    <script src="dependencies.js"></script>
+    <script src="dependencies-ui.js"></script>
     <script src="demos-ui.js"></script>
     <script src="economy-shape-core.js"></script>
     <script src="economy-shape-ledger.js"></script>
@@ -337,7 +348,6 @@
     <script src="economy-live.js"></script>
     <script src="community-baseline.js"></script>
     <script src="perf.js"></script>
-    <script src="recording-assets.js"></script>
     <script src="update-ui.js"></script>
     <script src="../lib/crosshair.js"></script>
     <script src="overview-modules.js"></script>

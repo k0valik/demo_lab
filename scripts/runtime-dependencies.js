@@ -221,6 +221,60 @@ function compareGegenschlagPin(gegPin, { sync, mirrorFiles } = {}) {
   return errors;
 }
 
+function compareSupplementalPins(manifest, gegPin) {
+  const errors = [];
+  if (!isObject(gegPin)) return ['vendor/gegenschlag/PIN.json must be an object for supplemental pin validation'];
+  const find = id => (manifest.dependencies || []).find(dep => dep.id === id) || null;
+  const geg = find('gegenschlag-engine');
+  if (!geg) errors.push('manifest missing gegenschlag-engine');
+  else {
+    diff(errors, 'gegenschlag-engine.pin.version', gegPin.version, geg.pin?.version);
+    diff(errors, 'gegenschlag-engine.pin.commit', gegPin.commit, geg.pin?.commit);
+    diff(errors, 'gegenschlag-engine.pin.repository', gegPin.repository, geg.pin?.repository);
+    diff(errors, 'gegenschlag-engine.source', gegPin.source, geg.source);
+    diff(errors, 'gegenschlag-engine.license', gegPin.license, geg.license);
+    diff(errors, 'gegenschlag-engine.probe.expectVersion', gegPin.version, geg.probe?.expectVersion);
+    diff(errors, 'gegenschlag-engine.probe.expectProtocol', gegPin.protocol, geg.probe?.expectProtocol);
+    for (const feature of ['gsi', 'sessions', 'economy-ledger']) {
+      if (!geg.probe?.expectFeatures?.includes(feature)) {
+        errors.push(`gegenschlag-engine.probe.expectFeatures missing ${feature}`);
+      }
+      if (!Array.isArray(gegPin.features) || !gegPin.features.includes(feature)) {
+        errors.push(`vendor/gegenschlag/PIN.json features missing ${feature}`);
+      }
+    }
+  }
+  const obs = find('obs');
+  if (!obs) errors.push('manifest missing obs');
+  else {
+    diff(errors, 'obs.pin.version', gegPin.obs?.expectedVersion, obs.pin?.version);
+    diff(errors, 'obs.probe.expectVersion', gegPin.obs?.expectedVersion, obs.probe?.expectVersion);
+    if (obs.source !== `https://github.com/obsproject/obs-studio/releases/tag/${gegPin.obs?.expectedVersion}`) {
+      errors.push('obs.source must point at the expected official OBS release tag');
+    }
+  }
+  for (const [id, model] of [
+    ['ocr-small', gegPin.ocr?.models?.small],
+    ['ocr-medium', gegPin.ocr?.models?.medium]
+  ]) {
+    const dep = find(id);
+    if (!dep) errors.push(`manifest missing ${id}`);
+    else {
+      diff(errors, `${id}.pin.commit`, gegPin.ocr?.ocrRsCommit, dep.pin?.commit);
+      if (!gegPin.ocr?.ocrRsCommit || !String(dep.source || '').includes(gegPin.ocr.ocrRsCommit)) {
+        errors.push(`${id}.source must reference the pinned ocr-rs commit`);
+      }
+      const expectedFiles = ['det', 'rec', 'charset'].map(kind => model?.[kind]?.path).filter(Boolean);
+      const requiredFiles = dep.targets?.['win32-x64']?.probe?.requiredFiles || [];
+      diff(errors, `${id}.probe.requiredFiles`, expectedFiles, requiredFiles);
+    }
+  }
+  const mnn = find('ocr-mnn');
+  if (!mnn) errors.push('manifest missing ocr-mnn');
+  else diff(errors, 'ocr-mnn.pin.version', gegPin.ocr?.mnn?.version, mnn.pin?.version);
+  return errors;
+}
+
 function compareGegenschlagContractSnapshot(gegPin, contract) {
   const errors = [];
   if (!isObject(contract)) return ['Gegenschlag contract snapshot missing'];
@@ -369,6 +423,7 @@ function validateAll(root = ROOT) {
     if (fs.existsSync(contractPath)) contract = readJson(contractPath);
     errors.push(...compareGegenschlagPin(gegPin, { sync, mirrorFiles: listMirrorFiles(root) }));
     if (contract) errors.push(...compareGegenschlagContractSnapshot(gegPin, contract));
+    errors.push(...compareSupplementalPins(manifest, gegPin));
     const contractFixtures = Array.isArray(contract?.protocolFixtures)
       ? contract.protocolFixtures
       : ['slice1.jsonl', 'slice2.jsonl', 'slice3.jsonl', 'slice4.jsonl'];
@@ -478,6 +533,7 @@ module.exports = {
   compareGeometryPin,
   compareGegenschlagPin,
   compareGegenschlagContractSnapshot,
+  compareSupplementalPins,
   compareWorkflowPins,
   checkLicenseFiles,
   listMirrorFiles,

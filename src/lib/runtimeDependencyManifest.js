@@ -5,8 +5,10 @@
 // origin allowlists, per-platform targets, delivery modes (bundled / download / external /
 // prerequisite) and manifest-to-manifest diffs for release update prompts.
 const fs = require('fs');
+const path = require('path');
 
 const SUPPORTED_SCHEMA = 1;
+const EMBEDDED_MANIFEST_REL = path.join('vendor', 'runtime-dependencies', 'PIN.json');
 const PLATFORM_RE = /^(win32|linux|darwin)-(x64|arm64|ia32)$/;
 const ID_RE = /^[a-z0-9][a-z0-9._-]*$/;
 const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
@@ -364,6 +366,12 @@ function loadManifest(file) {
   return assertManifest(parsed);
 }
 
+// Loads the vetted manifest embedded in the DemoLab app files (`vendor/runtime-dependencies/PIN.json`).
+// Pure read/validation: no network and no filesystem mutation.
+function loadEmbeddedManifest({ root = path.join(__dirname, '..', '..'), file = null } = {}) {
+  return loadManifest(file || path.join(root, EMBEDDED_MANIFEST_REL));
+}
+
 function findDependency(manifest, id) {
   const dep = Array.isArray(manifest?.dependencies) ? manifest.dependencies.find(entry => entry?.id === id) : null;
   return dep || null;
@@ -554,6 +562,8 @@ module.exports = {
   validateManifest,
   assertManifest,
   loadManifest,
+  EMBEDDED_MANIFEST_REL,
+  loadEmbeddedManifest,
   findDependency,
   resolvePlatform,
   resolveAll,

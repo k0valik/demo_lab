@@ -111,7 +111,7 @@ class HlaeSession {
   // Reuses a CS2 that HLAE already started (console port answering); otherwise launches one.
   async start(isCancelled = () => false) {
     if (this.platform !== 'win32') throw new Error('HLAE recording is only supported on Windows.');
-    if (this.missingFiles(this.dir).length) throw new Error(`HLAE not found in ${this.dir}. Set its folder in Settings → Recording.`);
+    if (this.missingFiles(this.dir).length) throw new Error(`HLAE not found in ${this.dir}. Install recording components from Settings → Dependencies.`);
     if (await this.connectOnce()) {
       this.log('Reusing the running HLAE CS2 session');
       return { launched: false };

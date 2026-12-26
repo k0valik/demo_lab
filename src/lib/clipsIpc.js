@@ -200,7 +200,7 @@ function registerClipsIpc(ctx) {
       .list()
       .find(x => x.id === id);
     if (!c) throw new Error('This clip is no longer in the library.');
-    if (!getFfmpegFound()) throw new Error('FFMPEG_MISSING: FFmpeg is not installed or incomplete. Click "Install recording components" in Settings → Recording.');
+    if (!getFfmpegFound()) throw new Error('FFMPEG_MISSING: FFmpeg is not installed or incomplete. Click "Install recording components" in Settings → Dependencies.');
     await getEncoderReady();
     try {
       const extra = await clipContext(c).catch(e => {
@@ -262,7 +262,7 @@ function registerClipsIpc(ctx) {
     const lib = library();
     const c = lib.list().find(x => x.id === id);
     if (!c) throw new Error('This clip is no longer in the library.');
-    if (!getFfmpegFound()) throw new Error('FFMPEG_MISSING: FFmpeg is not installed or incomplete. Click "Install recording components" in Settings → Recording.');
+    if (!getFfmpegFound()) throw new Error('FFMPEG_MISSING: FFmpeg is not installed or incomplete. Click "Install recording components" in Settings → Dependencies.');
     if (opts.music?.file && !fs.existsSync(opts.music.file)) throw new Error('The music file was not found.');
     const kills = c.kind === 'clip' ? await clipKillsOf(c).catch(() => null) : null;
     const lastKill = kills?.at(-1);

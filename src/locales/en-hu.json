@@ -613,8 +613,8 @@
       "hu": "Frissítés HLAE {version}-ra"
     },
     "pinned_hlae_var_is_available_install_it_in_settings_": {
-      "en": "Pinned HLAE {version} is available — install it in Settings → Recording.",
-      "hu": "Rögzített HLAE {version} elérhető — telepítsd a Beállítások → Felvétel alatt."
+      "en": "Pinned HLAE {version} is available — install it in Settings → Dependencies.",
+      "hu": "Rögzített HLAE {version} elérhető — telepítsd a Beállítások → Függőségek alatt."
     },
     "updates": {
       "en": "Updates",
@@ -10856,12 +10856,12 @@
       "hu": "Váratlan válasz a Steam segédtől."
     },
     "ffmpeg_missing_recording_template": {
-      "en": "FFMPEG_MISSING: FFmpeg is not installed or incomplete in {path}. Click \"Install recording components\" in Settings → Recording or the recording prompt to install the pinned FFmpeg build.",
-      "hu": "FFMPEG_MISSING: Az FFmpeg nincs telepítve vagy hiányos itt: {path}. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Felvétel alatt vagy a felvételi ablakban a rögzített FFmpeg build telepítéséhez."
+      "en": "FFMPEG_MISSING: FFmpeg is not installed or incomplete in {path}. Click \"Install recording components\" in Settings → Dependencies or the recording prompt to install the pinned FFmpeg build.",
+      "hu": "FFMPEG_MISSING: Az FFmpeg nincs telepítve vagy hiányos itt: {path}. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Függőségek alatt vagy a felvételi ablakban a rögzített FFmpeg build telepítéséhez."
     },
     "hlae_missing_recording_template": {
-      "en": "HLAE_MISSING: HLAE is not installed or incomplete in {path} (missing or unreadable: {missing}). If it was installed before, an antivirus may have removed or locked it. Click \"Install recording components\" in Settings → Recording or the recording prompt to install the pinned HLAE build.",
-      "hu": "HLAE_MISSING: A HLAE nincs telepítve vagy hiányos itt: {path} (hiányzik vagy olvashatatlan: {missing}). Ha korábban telepítve volt, egy vírusirtó eltávolíthatta vagy zárolhatta. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Felvétel alatt vagy a felvételi ablakban a rögzített HLAE build telepítéséhez."
+      "en": "HLAE_MISSING: HLAE is not installed or incomplete in {path} (missing or unreadable: {missing}). If it was installed before, an antivirus may have removed or locked it. Click \"Install recording components\" in Settings → Dependencies or the recording prompt to install the pinned HLAE build.",
+      "hu": "HLAE_MISSING: A HLAE nincs telepítve vagy hiányos itt: {path} (hiányzik vagy olvashatatlan: {missing}). Ha korábban telepítve volt, egy vírusirtó eltávolíthatta vagy zárolhatta. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Függőségek alatt vagy a felvételi ablakban a rögzített HLAE build telepítéséhez."
     },
     "recording_output_folder_not_set": {
       "en": "Output folder is not set.",
@@ -13472,7 +13472,7 @@
     "pov_row_label": {
       "en": "Game HUD hook",
       "hu": "Játék HUD hook",
-      "note": "Patched HLAE mirv_pov hook status row in Settings → Recording"
+      "note": "Patched HLAE mirv_pov hook status (shown in Settings → Dependencies)"
     },
     "pov_row_hint": {
       "en": "Patched HLAE hook (mirv_pov) for the As in game HUD. Bundled with the recording sidecar; no separate download.",
@@ -13523,8 +13523,8 @@
       "hu": "Az eszközállapot nem érhető el: {message}"
     },
     "fallback_note": {
-      "en": "Install recording components from Settings → Recording once the recording sidecar is available.",
-      "hu": "A felvételi komponenseket a Beállítások → Felvétel menüpontból telepítheted, amint a felvételi sidecar elérhető."
+      "en": "Install recording components from Settings → Dependencies once the recording sidecar is available.",
+      "hu": "A felvételi komponenseket a Beállítások → Függőségek menüpontból telepítheted, amint a felvételi sidecar elérhető."
     },
     "check_failed_var": {
       "en": "Update check failed: {error}",
@@ -13761,6 +13761,540 @@
     "update_failed_short": {
       "en": "update failed",
       "hu": "frissítés sikertelen"
+    }
+  },
+  "dependencies": {
+    "group_core": {
+      "en": "Demos & analysis",
+      "hu": "Demók és elemzés"
+    },
+    "group_recording": {
+      "en": "Recording",
+      "hu": "Felvétel"
+    },
+    "group_economy": {
+      "en": "Live economy & vision",
+      "hu": "Élő gazdaság és látás"
+    },
+    "group_replay": {
+      "en": "Replay & 3D",
+      "hu": "Visszajátszás és 3D"
+    },
+    "group_other": {
+      "en": "Other",
+      "hu": "Egyéb"
+    },
+    "chip_cs2": {
+      "en": "CS2",
+      "hu": "CS2"
+    },
+    "chip_parser": {
+      "en": "Parser",
+      "hu": "Parser"
+    },
+    "chip_rec": {
+      "en": "Rec",
+      "hu": "Felv"
+    },
+    "chip_eco": {
+      "en": "Eco",
+      "hu": "Gazd"
+    },
+    "chip_obs": {
+      "en": "OBS",
+      "hu": "OBS"
+    },
+    "chip_replay": {
+      "en": "3D",
+      "hu": "3D"
+    },
+    "chip_deps": {
+      "en": "Deps",
+      "hu": "Függ."
+    },
+    "chips_label": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "chip_ready": {
+      "en": "{name}: ready",
+      "hu": "{name}: rendben"
+    },
+    "chip_attention": {
+      "en": "{name}: {count} need attention",
+      "hu": "{name}: {count} figyelmet igényel"
+    },
+    "chip_blocked": {
+      "en": "{name}: blocked ({reason})",
+      "hu": "{name}: blokkolva ({reason})"
+    },
+    "chip_updating": {
+      "en": "{name}: updating…",
+      "hu": "{name}: frissítés…"
+    },
+    "chip_unknown": {
+      "en": "{name}: checking…",
+      "hu": "{name}: ellenőrzés…"
+    },
+    "item_demoparser2": {
+      "en": "Demo parser (demoparser2)",
+      "hu": "Demó parser (demoparser2)"
+    },
+    "item_fraglight": {
+      "en": "FragLight recording engine",
+      "hu": "FragLight felvételi motor"
+    },
+    "item_fraglight_engine": {
+      "en": "FragLight recording engine",
+      "hu": "FragLight felvételi motor"
+    },
+    "item_pov_hook": {
+      "en": "Patched HLAE POV hook",
+      "hu": "Patchelt HLAE POV hook"
+    },
+    "item_pov_hook_dash": {
+      "en": "Patched HLAE POV hook",
+      "hu": "Patchelt HLAE POV hook"
+    },
+    "item_hlae": {
+      "en": "HLAE (Windows recording injector)",
+      "hu": "HLAE (Windows felvételi injector)"
+    },
+    "item_ffmpeg": {
+      "en": "FFmpeg (FFmpeg-Builds)",
+      "hu": "FFmpeg (FFmpeg-Builds)"
+    },
+    "item_recording_helper": {
+      "en": "Recording helper (Node.js + hud.cjs + parser shim)",
+      "hu": "Felvételi segéd (Node.js + hud.cjs + parser shim)"
+    },
+    "item_replay3d": {
+      "en": "First-party 3D replay viewer",
+      "hu": "Első féltől származó 3D visszajátszó"
+    },
+    "item_geometry": {
+      "en": "Map collision geometry (awpy-data)",
+      "hu": "Térképütközés-geometria (awpy-data)"
+    },
+    "item_gegenschlag_engine": {
+      "en": "Gegenschlag live economy engine",
+      "hu": "Gegenschlag élő gazdasági motor"
+    },
+    "item_obs": {
+      "en": "OBS Studio (display capture)",
+      "hu": "OBS Studio (képernyőfelvétel)"
+    },
+    "item_ocr_small": {
+      "en": "PP-OCRv6 small OCR models",
+      "hu": "PP-OCRv6 kicsi OCR modellek"
+    },
+    "item_ocr_medium": {
+      "en": "PP-OCRv6 medium OCR models",
+      "hu": "PP-OCRv6 közepes OCR modellek"
+    },
+    "item_ocr_mnn": {
+      "en": "MNN runtime (static OCR inference)",
+      "hu": "MNN futtatókörnyezet (statikus OCR következtetés)"
+    },
+    "item_cs2": {
+      "en": "Counter-Strike 2 game files",
+      "hu": "Counter-Strike 2 játékfájlok"
+    },
+    "status_ready": {
+      "en": "Ready",
+      "hu": "Rendben"
+    },
+    "status_bundled": {
+      "en": "Bundled with DemoLab",
+      "hu": "A DemoLabbal csomagolva"
+    },
+    "status_managed": {
+      "en": "Managed install",
+      "hu": "Kezelt telepítés"
+    },
+    "status_external": {
+      "en": "External installation",
+      "hu": "Külső telepítés"
+    },
+    "status_prerequisite": {
+      "en": "Prerequisite ready",
+      "hu": "Előfeltétel rendben"
+    },
+    "status_missing": {
+      "en": "Missing",
+      "hu": "Hiányzik"
+    },
+    "status_optional_missing": {
+      "en": "Optional · not installed",
+      "hu": "Opcionális · nincs telepítve"
+    },
+    "status_update_available": {
+      "en": "Update available: {current} → {pinned}",
+      "hu": "Frissítés elérhető: {current} → {pinned}"
+    },
+    "status_install_available": {
+      "en": "Install available: {pinned}",
+      "hu": "Telepíthető: {pinned}"
+    },
+    "status_incompatible": {
+      "en": "Incompatible: {reason}",
+      "hu": "Nem kompatibilis: {reason}"
+    },
+    "status_unsupported": {
+      "en": "Not needed on this OS",
+      "hu": "Ezen az operációs rendszeren nem szükséges"
+    },
+    "status_declined": {
+      "en": "Skipped",
+      "hu": "Kihagyva"
+    },
+    "status_blocked": {
+      "en": "Blocked: {reason}",
+      "hu": "Blokkolva: {reason}"
+    },
+    "status_updating": {
+      "en": "Updating… {percent}%",
+      "hu": "Frissítés… {percent}%"
+    },
+    "status_updating_step": {
+      "en": "Updating: {step}",
+      "hu": "Frissítés: {step}"
+    },
+    "status_error": {
+      "en": "Error: {error}",
+      "hu": "Hiba: {error}"
+    },
+    "status_unknown": {
+      "en": "Not checked",
+      "hu": "Nincs ellenőrizve"
+    },
+    "status_unknown_version": {
+      "en": "Present · version unverified",
+      "hu": "Jelen van · verzió nem ellenőrzött"
+    },
+    "provenance_bundled": {
+      "en": "Included with DemoLab",
+      "hu": "A DemoLabbal együtt érkezik"
+    },
+    "provenance_managed": {
+      "en": "Sidecar-managed download",
+      "hu": "Sidecarral kezelt letöltés"
+    },
+    "provenance_external": {
+      "en": "External installation",
+      "hu": "Külső telepítés"
+    },
+    "provenance_prerequisite": {
+      "en": "Environment prerequisite",
+      "hu": "Környezeti előfeltétel"
+    },
+    "provenance_unknown": {
+      "en": "Not installed",
+      "hu": "Nincs telepítve"
+    },
+    "label_pinned": {
+      "en": "Pinned {version}",
+      "hu": "Rögzített: {version}"
+    },
+    "label_installed": {
+      "en": "Installed {version}",
+      "hu": "Telepített: {version}"
+    },
+    "label_optional": {
+      "en": "Optional",
+      "hu": "Opcionális"
+    },
+    "label_size": {
+      "en": "{size} MB",
+      "hu": "{size} MB"
+    },
+    "label_license": {
+      "en": "License: {license}",
+      "hu": "Licenc: {license}"
+    },
+    "label_features": {
+      "en": "Features: {features}",
+      "hu": "Funkciók: {features}"
+    },
+    "label_source": {
+      "en": "Source",
+      "hu": "Forrás"
+    },
+    "label_path": {
+      "en": "Path",
+      "hu": "Útvonal"
+    },
+    "label_pinned_by": {
+      "en": "Pinned by DemoLab {version}",
+      "hu": "A DemoLab {version} rögzíti"
+    },
+    "label_group_summary": {
+      "en": "{ready} ready · {attention} need attention",
+      "hu": "{ready} rendben · {attention} figyelmet igényel"
+    },
+    "action_check": {
+      "en": "Check again (local)",
+      "hu": "Újraellenőrzés (helyi)"
+    },
+    "action_checking": {
+      "en": "Checking…",
+      "hu": "Ellenőrzés…"
+    },
+    "action_install": {
+      "en": "Install {version}",
+      "hu": "Telepítés: {version}"
+    },
+    "action_update": {
+      "en": "Update to {version}",
+      "hu": "Frissítés: {version}"
+    },
+    "action_repair": {
+      "en": "Repair",
+      "hu": "Javítás"
+    },
+    "action_retry": {
+      "en": "Retry",
+      "hu": "Újra"
+    },
+    "action_install_update_short": {
+      "en": "Update components",
+      "hu": "Komponensek frissítése"
+    },
+    "action_verify": {
+      "en": "Verify locally",
+      "hu": "Helyi ellenőrzés"
+    },
+    "action_blocked": {
+      "en": "Blocked: {reason}",
+      "hu": "Blokkolva: {reason}"
+    },
+    "action_bundled_note": {
+      "en": "Included with DemoLab — update or reinstall the app to repair.",
+      "hu": "A DemoLabbal együtt érkezik — javításhoz frissítsd vagy telepítsd újra az alkalmazást."
+    },
+    "action_external_note": {
+      "en": "Not downloaded by DemoLab; install or configure it externally.",
+      "hu": "A DemoLab nem tölti le; telepítsd vagy állítsd be külsőleg."
+    },
+    "action_future_note": {
+      "en": "Automatic download is not available yet; no network request is made.",
+      "hu": "Az automatikus letöltés még nem érhető el; hálózati kérés nem történik."
+    },
+    "center_title": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "center_release": {
+      "en": "Pinned by DemoLab {version}",
+      "hu": "A DemoLab {version} rögzíti"
+    },
+    "center_checked_at": {
+      "en": "Last local check: {time}",
+      "hu": "Utolsó helyi ellenőrzés: {time}"
+    },
+    "center_overall_ready": {
+      "en": "Dependencies ready",
+      "hu": "Minden függőség rendben"
+    },
+    "center_overall_attention": {
+      "en": "{count} need attention",
+      "hu": "{count} figyelmet igényel"
+    },
+    "center_overall_updating": {
+      "en": "Updating…",
+      "hu": "Frissítés…"
+    },
+    "center_loading": {
+      "en": "Checking local dependencies…",
+      "hu": "Helyi függőségek ellenőrzése…"
+    },
+    "center_error": {
+      "en": "Dependency status unavailable: {error}",
+      "hu": "A függőségi állapot nem érhető el: {error}"
+    },
+    "center_empty": {
+      "en": "No dependency status yet.",
+      "hu": "Még nincs függőségi állapot."
+    },
+    "center_close": {
+      "en": "Close",
+      "hu": "Bezárás"
+    },
+    "consent_note": {
+      "en": "Dependencies are checked locally. Downloads happen only after you click an Install/Update button and only from the exact pinned sources shown here, verified by size and SHA-256 into DemoLab's managed app-data folder. Nothing is downloaded automatically.",
+      "hu": "A függőségek ellenőrzése helyben történik. Letöltés csak a Telepítés/Frissítés gomb megnyomása után indul, kizárólag az itt látható rögzített forrásokból, méret- és SHA-256-ellenőrzéssel a DemoLab kezelt alkalmazásadat mappájába. Semmi sem töltődik le automatikusan."
+    },
+    "consent_modal_title": {
+      "en": "Update selected dependencies?",
+      "hu": "Frissítsük a kijelölt függőségeket?"
+    },
+    "consent_modal_confirm": {
+      "en": "Update selected",
+      "hu": "Kijelöltek frissítése"
+    },
+    "consent_modal_cancel": {
+      "en": "Cancel",
+      "hu": "Mégse"
+    },
+    "progress_updating_var": {
+      "en": "Updating {title}…",
+      "hu": "{title} frissítése…"
+    },
+    "toast_updated": {
+      "en": "Dependencies updated: {items}",
+      "hu": "Függőségek frissítve: {items}"
+    },
+    "toast_failed": {
+      "en": "Dependency update failed: {error}",
+      "hu": "A függőség frissítése sikertelen: {error}"
+    },
+    "toast_check_failed": {
+      "en": "Local dependency check failed: {error}",
+      "hu": "A helyi függőségellenőrzés sikertelen: {error}"
+    },
+    "toast_nothing_to_update": {
+      "en": "No downloadable updates are available yet.",
+      "hu": "Még nincs elérhető letölthető frissítés."
+    },
+    "log_title": {
+      "en": "Update log",
+      "hu": "Frissítési napló"
+    },
+    "progress_label": {
+      "en": "Progress",
+      "hu": "Állapot"
+    },
+    "error_label": {
+      "en": "Error",
+      "hu": "Hiba"
+    },
+    "settings_title": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "settings_desc": {
+      "en": "All runtime prerequisites and components pinned by this DemoLab release, checked locally.",
+      "hu": "A DemoLab kiadás által rögzített összes futásidejű előfeltétel és komponens, helyben ellenőrizve."
+    },
+    "settings_open": {
+      "en": "Open Dependency Center",
+      "hu": "Függőségközpont megnyitása"
+    },
+    "settings_recording_note": {
+      "en": "Recording components (FragLight, HLAE, FFmpeg, helper) are managed in Dependencies.",
+      "hu": "A felvételi komponensek (FragLight, HLAE, FFmpeg, segéd) a Függőségek alatt kezelhetők."
+    },
+    "reason_version_mismatch": {
+      "en": "version mismatch",
+      "hu": "verzióeltérés"
+    },
+    "reason_sha256_mismatch": {
+      "en": "SHA-256 mismatch",
+      "hu": "SHA-256 eltérés"
+    },
+    "reason_size_mismatch": {
+      "en": "size mismatch",
+      "hu": "méreteltérés"
+    },
+    "reason_protocol_mismatch": {
+      "en": "protocol mismatch",
+      "hu": "protokoll eltérés"
+    },
+    "reason_feature_missing": {
+      "en": "missing sidecar features: {features}",
+      "hu": "hiányzó sidecar funkciók: {features}"
+    },
+    "reason_incomplete_install": {
+      "en": "incomplete installation",
+      "hu": "hiányos telepítés"
+    },
+    "reason_not_installed": {
+      "en": "not installed",
+      "hu": "nincs telepítve"
+    },
+    "reason_not_probed": {
+      "en": "not checked yet",
+      "hu": "még nincs ellenőrizve"
+    },
+    "reason_probe_failed": {
+      "en": "local check failed",
+      "hu": "helyi ellenőrzés sikertelen"
+    },
+    "reason_platform_unsupported": {
+      "en": "not available on this OS",
+      "hu": "ezen az operációs rendszeren nem elérhető"
+    },
+    "reason_user_declined": {
+      "en": "skipped by user",
+      "hu": "a felhasználó kihagyta"
+    },
+    "reason_version_unknown": {
+      "en": "version could not be verified",
+      "hu": "a verzió nem ellenőrizhető"
+    },
+    "reason_hud_mismatch": {
+      "en": "hud.cjs hash mismatch",
+      "hu": "hud.cjs hash eltérés"
+    },
+    "reason_hello_failed": {
+      "en": "handshake failed",
+      "hu": "kézfogás sikertelen"
+    },
+    "reason_hello_invalid": {
+      "en": "invalid handshake",
+      "hu": "érvénytelen kézfogás"
+    },
+    "reason_staged_mismatch": {
+      "en": "staged manifest hash mismatch",
+      "hu": "staged manifest hash eltérés"
+    },
+    "error_no_selection": {
+      "en": "Choose at least one runtime dependency to update.",
+      "hu": "Válassz legalább egy frissítendő futásidejű függőséget."
+    },
+    "error_update_in_progress": {
+      "en": "Another dependency update is already running.",
+      "hu": "Már fut egy másik függőségfrissítés."
+    },
+    "error_unknown_dependency": {
+      "en": "Unknown runtime dependency: {id}",
+      "hu": "Ismeretlen futásidejű függőség: {id}"
+    },
+    "error_download_not_available": {
+      "en": "Automatic downloads for {title} are not implemented yet; no network request was made.",
+      "hu": "A(z) {title} automatikus letöltése még nem érhető el; hálózati kérés nem történt."
+    },
+    "error_sidecar_required": {
+      "en": "Recording engine sidecar is required to update {title}.",
+      "hu": "A(z) {title} frissítéséhez a felvételi motor sidecarja szükséges."
+    },
+    "error_no_action": {
+      "en": "No update action is available for {title}.",
+      "hu": "A(z) {title} esetében nincs elérhető frissítési művelet."
+    },
+    "error_unavailable_os": {
+      "en": "{title} is not available on this OS.",
+      "hu": "A(z) {title} ezen az operációs rendszeren nem érhető el."
+    },
+    "message_bundled": {
+      "en": "{title} is included with DemoLab; update or reinstall the DemoLab release to repair it.",
+      "hu": "A(z) {title} a DemoLabbal együtt érkezik; javításhoz frissítsd vagy telepítsd újra a DemoLab kiadást."
+    },
+    "message_external": {
+      "en": "{title} is an external prerequisite and is not downloaded by DemoLab.",
+      "hu": "A(z) {title} külső előfeltétel, a DemoLab nem tölti le."
+    },
+    "label_download": {
+      "en": "Download URL",
+      "hu": "Letöltési URL"
+    },
+    "label_missing_files": {
+      "en": "Missing files",
+      "hu": "Hiányzó fájlok"
+    },
+    "progress_with_percent": {
+      "en": "{step} ({percent}%)",
+      "hu": "{step} ({percent}%)"
     }
   },
   "editorHandoff": {

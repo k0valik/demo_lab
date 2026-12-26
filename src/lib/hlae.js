@@ -1,7 +1,7 @@
 // Local HLAE helpers: file layout, installed version and missing-file checks, plus CS2 process
 // discovery. CS2 session launch/console control lives in src/lib/hlaeSession.js. HLAE/FFmpeg
 // downloads and updates are owned by the FragLight sidecar using the vetted targets from
-// vendor/recording-assets/PIN.json (driven from Settings/recording preflight).
+// vendor/recording-assets/PIN.json (driven from Settings → Dependencies / recording preflight).
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

@@ -204,7 +204,7 @@ test('HlaeSession rejects non-win32, missing HLAE files and already running CS2'
 
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-empty-'));
   try {
-    await assert.rejects(() => makeSession({ dir: empty, platform: 'win32' }).start(), /HLAE not found in .*Set its folder in Settings/);
+    await assert.rejects(() => makeSession({ dir: empty, platform: 'win32' }).start(), /HLAE not found in .*Install recording components from Settings → Dependencies/);
   } finally {
     fs.rmSync(empty, { recursive: true, force: true });
   }

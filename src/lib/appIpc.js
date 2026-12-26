@@ -59,7 +59,8 @@ function registerAppIpc(ctx) {
     setMarketImportRunning,
     getRecorder,
     getAutoRunning,
-    setUpdating
+    setUpdating,
+    getDependenciesSummary = () => null
   } = ctx;
 
   handle('env:get', async () => {
@@ -89,6 +90,7 @@ function registerAppIpc(ctx) {
       assetPins: pinsSummary(loadManifest()),
       assetOverrideWarning: [hlaeOverride, encoderOverride].filter(Boolean).join(' '),
       assets: assetsBridge?.getCachedStatus() || null,
+      dependencies: getDependenciesSummary(),
       recordingHelper: recordingHelper.helper
         ? {
             available: true,

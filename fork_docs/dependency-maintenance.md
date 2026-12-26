@@ -1,6 +1,6 @@
 # Dependency, release and recording-asset maintenance (authoritative)
 
-Status: **authoritative operational model** as of 2026-12-24. Read this first when doing a DemoLab release, bumping FragLight/demoparser/HLAE/FFmpeg pins, changing packaging, or touching the asset update flow. If code and this document disagree, fix them together; do not silently continue with two update paths.
+Status: **authoritative operational model** as of 2026-12-24; since 2026-12-26 the HLAE/FFmpeg status and explicit Install/Update actions are surfaced through the shared **Dependencies** top-bar popover / Settings → Dependencies card built on the unified manifest/probe/manager (see [`runtime-dependencies.md`](runtime-dependencies.md) §0; the sidecar contract, pins, managed folders and `assets.*` flow below are unchanged). Read this first when doing a DemoLab release, bumping FragLight/demoparser/HLAE/FFmpeg pins, changing packaging, or touching the asset update flow. If code and this document disagree, fix them together; do not silently continue with two update paths.
 
 > Planned successor (2026-12-25): [`runtime-dependencies.md`](runtime-dependencies.md) inventories every runtime dependency (including FragLight/Gegenschlag/OBS/OCR/geometry/Node/replay/parser) and proposes a unified manifest, generic manager/executor ownership, dependency state model and consent-first UI/update flow with a staged plan. The HLAE/FFmpeg/recording-asset model below remains authoritative until those phases land; keep both consistent meanwhile.
 >
