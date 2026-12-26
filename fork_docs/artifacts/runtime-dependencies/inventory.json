@@ -500,7 +500,7 @@
       ],
       "currentPin": {
         "repository": "k0vaclanker/Gegenschlag",
-        "commit": "f174ce93af84da7669d50dd000881e656fc0149c (pinned for CI/contracts; merged main includes slice5 economy foundation/forecast/observations/adaptive; last verified real-engine smoke was slice2 1d677af)",
+        "commit": "cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969 (pinned for CI/contracts; merged main includes slice5 economy foundation/forecast/observations/adaptive; last verified real-engine smoke was slice2 1d677af)",
         "version": "0.1.0 (workspace Cargo.toml)",
         "protocol": 0,
         "rustToolchain": "1.100.1",
@@ -522,7 +522,7 @@
           "economy-observations",
           "economy-adaptive"
         ],
-        "pin": "vendor/gegenschlag/PIN.json (commit f174ce93af84da7669d50dd000881e656fc0149c; protocol 0; 16 features; 26 methods/6 events; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC f174ce9 incl. slice5.jsonl); not yet in package extraResources/runtime manifest delivery"
+        "pin": "vendor/gegenschlag/PIN.json (commit cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969; protocol 0; 16 features; 27 methods/6 events; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC cb6eb3e incl. slice5.jsonl); not yet in package extraResources/runtime manifest delivery"
       },
       "acquisition": "not packaged; dev only via DEMOLAB_GEGENSCHLAG_ENGINE / settings.gegenschlagEnginePath / sibling ../Gegenschlag/target/release|debug",
       "platforms": [
@@ -548,9 +548,9 @@
       "statusProbe": "Economy page pill: Engine missing / Starting / Live / Waiting / Error; engineMissing flag + hello features; no top-bar economy chip; no version/protocol comparison against DemoLab expectations; no hash check",
       "gaps": [
         "No staging, bundling or package extraResources/runtime delivery entry yet (runtime phase 6)",
-        "Main includes exported contracts/demolab-contract.json; current pin f174ce9 includes slice5 (committed pin/re-pin re-validated).",
+        "Main includes exported contracts/demolab-contract.json; current pin cb6eb3e includes slice5 (committed pin/re-pin re-validated).",
         "DemoLab runtime client does not enforce protocol/features at hello; no top-bar/dependency-center visibility or install/update path",
-        "Protocol 0 unstable; slice5 landed at pinned f174ce9 (contract-pinned; runtime/UI does not call new methods yet); re-sync mirror + bump pin deliberately on future advances",
+        "Protocol 0 unstable; slice5 landed at pinned cb6eb3e (contract-pinned; runtime/UI does not call new methods yet); re-sync mirror + bump pin deliberately on future advances",
         "Windows/CS2 GSI runtime validation pending"
       ],
       "planned": "Add vendor/gegenschlag/PIN.json and own release workflow (Windows+Linux binaries, SHA256SUMS, attestation); bundle or download via unified manager; probe version/protocol/hello features; top-bar Economy chip and dependency center; pass managed paths/OBS config."

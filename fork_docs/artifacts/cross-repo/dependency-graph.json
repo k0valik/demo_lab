@@ -19,7 +19,7 @@
     },
     "Gegenschlag": {
       "repository": "k0vaclanker/Gegenschlag",
-      "pinnedCommit": "f174ce93af84da7669d50dd000881e656fc0149c",
+      "pinnedCommit": "cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969",
       "pinnedVersion": "0.1.0",
       "hardeningBranch": "feature/ci-hardening",
       "hardeningCommit": "174906417dc81dc8c39470ab48a414597d1c88d6",
@@ -122,7 +122,7 @@
       ],
       "pin": {
         "file": "vendor/gegenschlag/PIN.json",
-        "commit": "f174ce93af84da7669d50dd000881e656fc0149c",
+        "commit": "cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969",
         "version": "0.1.0",
         "protocol": 0,
         "rulesetVersion": "cs2-2025.12",
@@ -388,10 +388,10 @@
     ]
   },
   "openDecisions": [
-    "Done 2026-12-26: re-pinned vendor/fraglight/PIN.json (8de9990) + vendor/gegenschlag/PIN.json (f174ce9, slice5), refreshed mirror/contract snapshot/manifest/release-pin fixtures.",
+    "Done 2026-12-26: re-pinned vendor/fraglight/PIN.json (8de9990) + vendor/gegenschlag/PIN.json (cb6eb3e, slice5), refreshed mirror/contract snapshot/manifest/release-pin fixtures.",
     "Whether DemoLab release consumes FragLight/Gegenschlag release assets or keeps building FragLight from pinned source (current release path preserved).",
     "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md §10).",
-    "Gegenschlag slice5 landed and was re-pinned (f174ce9); new slice5 methods/features are contract-pinned only until additive runtime/UI work.",
+    "Gegenschlag slice5 landed and was re-pinned (cb6eb3e); new slice5 methods/features are contract-pinned only until additive runtime/UI work.",
     "Whether to retire duplicated sub-pins into vendor/runtime-dependencies/PIN.json as single source (phase 1+)."
   ],
   "constraints": []
