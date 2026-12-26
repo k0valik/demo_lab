@@ -115,6 +115,21 @@ const PAGE_DEFS = [
     timeout: 30000,
     wait: 1800
   },
+  {
+    name: 'dependencies-center',
+    eval: "document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click();",
+    waitFor: 'state.dependencies && state.dependencies.open && !!document.querySelector("#dependencyCenter .dep-row")',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-center-update-pill',
+    eval: "const pill = document.querySelector('#updatePill'); if (pill) { pill.classList.remove('hidden'); pill.textContent = 'Update available'; } document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click();",
+    waitFor:
+      'state.dependencies && state.dependencies.open && !!document.querySelector("#updatePill:not(.hidden)") && !!document.querySelector("#dependencyCenter .dep-row")',
+    timeout: 20000,
+    wait: 1200
+  },
   { name: 'settings', eval: "showView('settings')", wait: 1000 },
   { name: 'themes', eval: "showView('themes')", wait: 1500 },
   {

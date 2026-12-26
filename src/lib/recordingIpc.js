@@ -71,7 +71,7 @@ function registerRecordingIpc(ctx) {
           process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
         );
         throw new Error(
-          `FFMPEG_MISSING: FFmpeg is not installed or incomplete in ${managedFfmpeg}. Click "Install recording components" in Settings → Recording or the recording prompt to install the pinned FFmpeg build.`
+          `FFMPEG_MISSING: FFmpeg is not installed or incomplete in ${managedFfmpeg}. Click "Install recording components" in Settings → Dependencies or the recording prompt to install the pinned FFmpeg build.`
         );
       }
       const missing = hlae.missingFiles(hlaeDir());
@@ -84,7 +84,7 @@ function registerRecordingIpc(ctx) {
         }
         log('HLAE check failed in', hlaeDir(), '- missing/unreadable:', missing.join(', '), '- folder:', listing);
         throw new Error(
-          `HLAE_MISSING: HLAE is not installed or incomplete in ${hlaeDir()} (missing or unreadable: ${missing.join(', ')}). If it was installed before, an antivirus may have removed or locked it. Click "Install recording components" in Settings → Recording or the recording prompt to install the pinned HLAE build.`
+          `HLAE_MISSING: HLAE is not installed or incomplete in ${hlaeDir()} (missing or unreadable: ${missing.join(', ')}). If it was installed before, an antivirus may have removed or locked it. Click "Install recording components" in Settings → Dependencies or the recording prompt to install the pinned HLAE build.`
         );
       }
 

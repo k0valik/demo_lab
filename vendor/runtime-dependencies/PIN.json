@@ -312,17 +312,23 @@
       ],
       "targets": {
         "win32-x64": {
-          "path": "resources/replay/dust-replay.exe"
+          "path": "resources/replay/dust-replay.exe",
+          "probe": {
+            "type": "files",
+            "requiredFiles": [
+              "dust-replay.exe"
+            ]
+          }
         },
         "linux-x64": {
-          "path": "resources/replay/dust-replay"
+          "path": "resources/replay/dust-replay",
+          "probe": {
+            "type": "files",
+            "requiredFiles": [
+              "dust-replay"
+            ]
+          }
         }
-      },
-      "probe": {
-        "type": "files",
-        "requiredFiles": [
-          "dust-replay.exe"
-        ]
       }
     },
     {
@@ -369,6 +375,193 @@
             "de_inferno.mesh"
           ]
         }
+      }
+    },
+    {
+      "id": "gegenschlag-engine",
+      "title": "Gegenschlag live economy engine",
+      "kind": "sidecar",
+      "delivery": "external",
+      "executor": "external-probe",
+      "optional": true,
+      "pin": {
+        "version": "0.1.0",
+        "commit": "f174ce93af84da7669d50dd000881e656fc0149c",
+        "repository": "k0vaclanker/Gegenschlag"
+      },
+      "source": "https://github.com/k0vaclanker/Gegenschlag",
+      "license": "MIT",
+      "licenseFiles": [
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "featureGates": [
+        "economy.live"
+      ],
+      "targets": {
+        "win32-x64": {},
+        "linux-x64": {}
+      },
+      "probe": {
+        "type": "hello",
+        "executable": "gegenschlag-engine",
+        "expectVersion": "0.1.0",
+        "expectProtocol": 0,
+        "expectFeatures": [
+          "gsi",
+          "sessions",
+          "economy-ledger"
+        ]
+      }
+    },
+    {
+      "id": "obs",
+      "title": "OBS Studio (display capture)",
+      "kind": "runtime",
+      "delivery": "external",
+      "executor": "external-probe",
+      "optional": true,
+      "pin": {
+        "version": "33.0.3"
+      },
+      "source": "https://github.com/obsproject/obs-studio/releases/tag/33.0.3",
+      "license": "GPL-2.0-or-later",
+      "licenseFiles": [
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "featureGates": [
+        "economy.capture"
+      ],
+      "targets": {
+        "win32-x64": {
+          "probe": {
+            "type": "external",
+            "expectVersion": "33.0.3"
+          }
+        },
+        "linux-x64": {
+          "probe": {
+            "type": "external",
+            "expectVersion": "33.0.3"
+          }
+        }
+      },
+      "probe": {
+        "type": "external",
+        "expectVersion": "33.0.3"
+      }
+    },
+    {
+      "id": "ocr-small",
+      "title": "PP-OCRv6 small OCR models",
+      "kind": "model",
+      "delivery": "external",
+      "executor": "external-probe",
+      "optional": true,
+      "pin": {
+        "version": "664a945",
+        "commit": "664a945953e46186b37203fa4902a20d60a32809",
+        "repository": "k0vaclanker/ocr-rs"
+      },
+      "source": "https://github.com/k0vaclanker/ocr-rs/commit/664a945953e46186b37203fa4902a20d60a32809",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "featureGates": [
+        "economy.vision"
+      ],
+      "targets": {
+        "win32-x64": {
+          "probe": {
+            "type": "files",
+            "requiredFiles": [
+              "models/PP-OCRv6_small_det.mnn",
+              "models/PP-OCRv6_small_rec.mnn",
+              "models/ppocr_keys_v6_small.txt"
+            ]
+          }
+        },
+        "linux-x64": {
+          "probe": {
+            "type": "files",
+            "requiredFiles": [
+              "models/PP-OCRv6_small_det.mnn",
+              "models/PP-OCRv6_small_rec.mnn",
+              "models/ppocr_keys_v6_small.txt"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ocr-medium",
+      "title": "PP-OCRv6 medium OCR models",
+      "kind": "model",
+      "delivery": "external",
+      "executor": "external-probe",
+      "optional": true,
+      "pin": {
+        "version": "664a945",
+        "commit": "664a945953e46186b37203fa4902a20d60a32809",
+        "repository": "k0vaclanker/ocr-rs"
+      },
+      "source": "https://github.com/k0vaclanker/ocr-rs/commit/664a945953e46186b37203fa4902a20d60a32809",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "featureGates": [
+        "economy.vision"
+      ],
+      "targets": {
+        "win32-x64": {
+          "probe": {
+            "type": "files",
+            "requiredFiles": [
+              "models/PP-OCRv6_medium_det.mnn",
+              "models/PP-OCRv6_medium_rec.mnn",
+              "models/ppocr_keys_v6_medium.txt"
+            ]
+          }
+        },
+        "linux-x64": {
+          "probe": {
+            "type": "files",
+            "requiredFiles": [
+              "models/PP-OCRv6_medium_det.mnn",
+              "models/PP-OCRv6_medium_rec.mnn",
+              "models/ppocr_keys_v6_medium.txt"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ocr-mnn",
+      "title": "MNN runtime (static OCR inference)",
+      "kind": "runtime",
+      "delivery": "external",
+      "executor": "external-probe",
+      "optional": true,
+      "pin": {
+        "version": "3.6.1",
+        "repository": "alibaba/MNN"
+      },
+      "source": "https://github.com/alibaba/MNN/releases/tag/3.6.1",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "featureGates": [
+        "economy.vision"
+      ],
+      "targets": {
+        "win32-x64": {},
+        "linux-x64": {}
+      },
+      "probe": {
+        "type": "external",
+        "expectVersion": "3.6.1"
       }
     },
     {

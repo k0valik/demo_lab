@@ -10,6 +10,12 @@ let statusSig = '',
   meCardSig = '';
 function renderStatus() {
   const e = state.env;
+  if (globalThis.DependencyUI && typeof globalThis.DependencyUI.renderTopbar === 'function') {
+    const el = $('#status');
+    if (el) globalThis.DependencyUI.renderTopbar(el, state);
+    renderMeCard();
+    return;
+  }
   if (!e) return;
   const cap = e.capabilities || {};
   const rows = [
@@ -158,6 +164,9 @@ async function refreshEnv() {
   lastEnvRefresh = Date.now();
   state.env = await api.env();
   if (state.env?.assets) state.assets = state.env.assets;
+  if (state.env?.dependencies && globalThis.DependencyActions && !state.dependencies?.loaded) {
+    globalThis.DependencyActions.load();
+  }
   renderStatus();
 }
 // CS2/ffmpeg availability changes rarely; poll gently and only while the window is visible. Window focus

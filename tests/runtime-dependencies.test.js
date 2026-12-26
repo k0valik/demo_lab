@@ -12,6 +12,7 @@ const {
   compareGeometryPin,
   compareGegenschlagPin,
   compareGegenschlagContractSnapshot,
+  compareSupplementalPins,
   compareWorkflowPins,
   checkLicenseFiles,
   parseCli
@@ -38,7 +39,7 @@ test('unified runtime dependency manifest validates and is in sync with all auth
   const report = validateAll(ROOT);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(report.manifest.dependencies.length, 9);
+  assert.equal(report.manifest.dependencies.length, 14);
   assert.equal(report.supplemental.gegenschlagPin.commit, gegPin.commit);
   assert.equal(report.supplemental.contractSnapshotPresent, true);
 });
@@ -99,6 +100,26 @@ test('Gegenschlag pin, mirror SYNC and contract snapshot comparators detect drif
   assert(errors.some(e => e.includes('ocr')) === false);
   assert(compareGegenschlagPin({ ...gegPin, commit: 'bad' }, { sync }).some(e => e.includes('commit must be')));
   assert(compareGegenschlagContractSnapshot(gegPin, { ...gegContract, features: ['gsi'], protocol: 1 }).length >= 2);
+});
+
+test('supplemental component pins mirror the pinned Gegenschlag metadata and detect drift', () => {
+  assert.deepEqual(compareSupplementalPins(manifest, gegPin), []);
+  const drift = JSON.parse(JSON.stringify(manifest));
+  const geg = drift.dependencies.find(dep => dep.id === 'gegenschlag-engine');
+  geg.pin.commit = '1'.repeat(40);
+  geg.probe.expectProtocol = 1;
+  const obs = drift.dependencies.find(dep => dep.id === 'obs');
+  obs.pin.version = '9.9.9';
+  const ocr = drift.dependencies.find(dep => dep.id === 'ocr-small');
+  ocr.targets['win32-x64'].probe.requiredFiles = ['wrong.mnn'];
+  const mnn = drift.dependencies.find(dep => dep.id === 'ocr-mnn');
+  mnn.pin.version = '0.0.0';
+  const errors = compareSupplementalPins(drift, gegPin);
+  assert(errors.some(e => e.includes('gegenschlag-engine.pin.commit')));
+  assert(errors.some(e => e.includes('gegenschlag-engine.probe.expectProtocol')));
+  assert(errors.some(e => e.includes('obs.pin.version')));
+  assert(errors.some(e => e.includes('ocr-small.probe.requiredFiles')));
+  assert(errors.some(e => e.includes('ocr-mnn.pin.version')));
 });
 
 test('workflow pin checker enforces pinned action SHAs, toolchains, Node version and parser pin source', () => {

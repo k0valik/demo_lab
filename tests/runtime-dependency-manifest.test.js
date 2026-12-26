@@ -208,3 +208,16 @@ test('manifest diff reports added, removed, changed and unchanged dependencies',
   assert.equal(safeRelative('a/b.txt'), true);
   assert.equal(safeRelative('../b.txt'), false);
 });
+
+test('embedded unified manifest loads from the repo root and includes supplemental components', () => {
+  const { loadEmbeddedManifest } = require('../src/lib/runtimeDependencyManifest');
+  const root = path.join(__dirname, '..');
+  const embedded = loadEmbeddedManifest({ root });
+  assert.equal(embedded.release.version, require('../package.json').version);
+  assert.equal(embedded.dependencies.length, 14);
+  for (const id of ['gegenschlag-engine', 'obs', 'ocr-small', 'ocr-medium', 'ocr-mnn', 'geometry', 'cs2']) {
+    assert.ok(embedded.dependencies.some(dep => dep.id === id), `embedded manifest includes ${id}`);
+  }
+  assert.equal(embedded.dependencies.find(dep => dep.id === 'hlae').delivery, 'download');
+  assert.equal(embedded.dependencies.find(dep => dep.id === 'gegenschlag-engine').delivery, 'external');
+});

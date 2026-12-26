@@ -253,10 +253,10 @@ test('reverse template lookup handles multiple short placeholders after the min-
   assert.equal(tr.tr('2 of 5 shown'), '2 / 5 látszik');
   assert.equal(tr.tr('3 of 12 matches parsed · Refresh to include newly parsed matches.'), '3 / 12 meccs beolvasva · Frissíts az újonnan beolvasott meccsekhez.');
   const ffmpegError =
-    'FFMPEG_MISSING: FFmpeg is not installed or incomplete in C:\\Users\\Roy\\x. Click "Install recording components" in Settings → Recording or the recording prompt to install the pinned FFmpeg build.';
+    'FFMPEG_MISSING: FFmpeg is not installed or incomplete in C:\\Users\\Roy\\x. Click "Install recording components" in Settings → Dependencies or the recording prompt to install the pinned FFmpeg build.';
   assert.match(tr.tr(ffmpegError), /^FFMPEG_MISSING: Az FFmpeg nincs telepítve vagy hiányos itt: C:\\Users\\Roy\\x\./);
   const hlaeError =
-    'HLAE_MISSING: HLAE is not installed or incomplete in /opt/hlae (missing or unreadable: bin). If it was installed before, an antivirus may have removed or locked it. Click "Install recording components" in Settings → Recording or the recording prompt to install the pinned HLAE build.';
+    'HLAE_MISSING: HLAE is not installed or incomplete in /opt/hlae (missing or unreadable: bin). If it was installed before, an antivirus may have removed or locked it. Click "Install recording components" in Settings → Dependencies or the recording prompt to install the pinned HLAE build.';
   assert.match(tr.tr(hlaeError), /^HLAE_MISSING: A HLAE nincs telepítve vagy hiányos itt: \/opt\/hlae/);
 });
 

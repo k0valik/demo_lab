@@ -1,11 +1,14 @@
 # Runtime dependency management, pinning, fetch/update UX and release-carried bumps
 
-Status: **inventory + target architecture + staged implementation plan + validated pure prototype**
-(merged from `feature/runtime-dependency-manager` into `feature/recording-engine-handoff`, 2026-12-25; re-pinned 2026-12-26).
-Nothing in the runtime/UI path is wired to the new manifest/state prototype yet. The current
-operational model for HLAE/FFmpeg/recording assets remains
-[`dependency-maintenance.md`](dependency-maintenance.md); this document is the proposed unified
-successor and handoff for everything required at runtime.
+Status: **phases 1–3 basics implemented** on `feature/runtime-dependency-ui` (2026-12-26): the unified
+manifest, local-only probe/store/manager layer, narrow `dependencies:*` IPC/preload surface, top-bar
+chips + Dependency Center popover and Settings → Dependencies card are wired and validated locally
+(`node scripts/test.js`, headless Electron screenshots). The FragLight sidecar remains the only
+executor for HLAE/FFmpeg downloads; generic downloads, onboarding/post-release prompt, geometry
+consent and component release artifact consumption remain staged follow-ups below. The operational
+model for HLAE/FFmpeg/recording assets remains
+[`dependency-maintenance.md`](dependency-maintenance.md) (now surfaced through the shared
+Dependencies view); this document is the architecture/reference for everything required at runtime.
 
 **Cross-repo CI hardening update (merged 2026-12-25, re-pinned 2026-12-26):** the unified manifest
 exists at `vendor/runtime-dependencies/PIN.json` with offline drift validation
@@ -26,13 +29,20 @@ Companion artifacts in this branch:
   cross-repo dependency/collaboration graph, CI hardening/checks, release artifact/pin consumption
   scaffold and findings.
 - `vendor/runtime-dependencies/PIN.json` + `vendor/gegenschlag/PIN.json` — composed real manifest and
-  pinned Gegenschlag contract metadata (validated offline; runtime manager not wired yet).
-- `src/lib/runtimeDependencyManifest.js` + `src/lib/runtimeDependencyState.js` — pure prototype for
-  the proposed unified manifest schema, platform resolution, manifest diff and dependency
-  state/action derivation (not wired; no network/filesystem mutation).
-- `tests/runtime-dependency-manifest.test.js` + `tests/runtime-dependency-state.test.js` +
-  `tests/runtime-dependencies.test.js` + `tests/fixtures/runtime-dependencies/manifest.json` —
-  validation, diff, drift and state-machine tests.
+  pinned Gegenschlag contract metadata (validated offline; loaded by the runtime manager for local
+  status/UI; non-sidecar entries remain external/stub until phase 6).
+- `src/lib/runtimeDependencyManifest.js` + `src/lib/runtimeDependencyState.js` — pure manifest schema,
+  platform resolution, manifest diff and dependency state/action derivation (wired through the
+  probe/store/manager; no network/filesystem mutation in these modules).
+- `src/lib/runtimeDependencyProbe.js` + `runtimeDependencyStore.js` + `runtimeDependencyManager.js` +
+  `runtimeDependencyIpc.js` — local-only probes, records/preferences store, orchestrator and narrow
+  IPC; `src/renderer/dependencies.js` + `dependencies-ui.js` — chips/popover/settings view.
+- `tests/runtime-dependency-manifest.test.js` + `runtime-dependency-state.test.js` +
+  `runtime-dependency-probe.test.js` + `runtime-dependency-store.test.js` +
+  `runtime-dependency-manager.test.js` + `runtime-dependency-ipc.test.js` +
+  `runtime-dependencies.test.js` + `tests/dependencies-model.test.js` + `tests/dependencies-ui.test.js`
+  + `tests/fixtures/runtime-dependencies/manifest.json` — validation, drift, probes/store/manager,
+  IPC whitelist, state model and renderer tests.
 
 Related docs: [`dependency-maintenance.md`](dependency-maintenance.md) (current HLAE/FFmpeg/recording
 asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), [`dependencies.md`](dependencies.md)
@@ -41,6 +51,79 @@ asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), 
 [`ocr-inference-validation.md`](ocr-inference-validation.md) (OCR/MNN validation pointer),
 [`linux-support.md`](linux-support.md), [`replay-and-maps.md`](replay-and-maps.md),
 [`windows-runtime-validation.md`](windows-runtime-validation.md), [`TODO.md`](TODO.md).
+
+## 0. Implementation status (phases 1–3 basics, 2026-12-26)
+
+**Landed and wired**
+
+- **Manifest (`vendor/runtime-dependencies/PIN.json`, 14 entries):** existing 9 entries kept
+  unchanged plus additive `gegenschlag-engine` (pinned commit/version/protocol/features from
+  `vendor/gegenschlag/PIN.json`), `obs` (external expectation `33.0.3`),
+  `ocr-small`/`ocr-medium` (pin commit + model/charset layout from the Gegenschlag OCR pin) and
+  `ocr-mnn` (static build-time stub). `scripts/runtime-dependencies.js --validate` now also mirrors
+  these supplemental pins against `vendor/gegenschlag/PIN.json`; `loadEmbeddedManifest()` loads the
+  embedded pin from the app root. Repair probe expectations for `replay3d` are per platform.
+- **Local probe layer (`src/lib/runtimeDependencyProbe.js`):** injectable, local-only probes for all
+  14 components — vendored demoparser size/SHA-256, FragLight staged binary/manifest hash (+
+  optional bounded hello), POV hook hash, HLAE/FFmpeg via cached FragLight `assets.status` bridge
+  (local file fallback/version probe), recording helper files/`hud.cjs` hash/Node size, replay
+  binary, geometry cache marker/meshes, CS2/Steam `steam.inf`, Gegenschlag binary + cached
+  status/hello (or injected local hello), OBS managed/system detection without launching OBS by
+  default, OCR model file layout and explicit MNN stub. No network imports, downloads or mutations;
+  hello/version spawns are injectable and bounded.
+- **Store (`src/lib/runtimeDependencyStore.js`):** atomic `0600` JSON records/preferences under
+  `<userData>/dependencies/` (private user fields only, malformed files ignored), safe
+  `<userData>`-relative managed path normalization rejecting traversal/absolute paths, temp staging
+  dirs and scoped cleanup, declined-component/last-seen-release preferences.
+- **Manager (`src/lib/runtimeDependencyManager.js`):** derives the prototype state/action/summary
+  model from cached probes + install records + operation/blocked state; explicit `check()` re-probes
+  locally (including hello + sidecar status refresh); `update({ id?, ids?, force? })` delegates only
+  `fraglight-assets` updates (HLAE/FFmpeg) to the existing verified sidecar bridge with the existing
+  recording/CS2 busy guards, records provenance after success, normalizes sidecar
+  progress/log/result/error events to `dependencies:update`, saves install records and refreshes
+  state. `builtin-download` entries return an explicit `DOWNLOAD_EXECUTOR_UNAVAILABLE` error with no
+  network/fake progress; bundled/external/prerequisite targets never get download actions.
+- **IPC/preload:** `dependencies:state`, `dependencies:check`, `dependencies:update` (renderer input
+  whitelisted to `{id, ids, force}` in `runtimeDependencyIpc.js`, max 32 ids) and event
+  `dependencies:update`; `env:get.dependencies` carries a compact summary. `main.js` stays thin:
+  manager created in `app.whenReady`, sidecar asset events ingested into the manager, legacy
+  `assets:*`/`hlae:*` channels and the recording preflight `assets.update` flow unchanged.
+- **Renderer UI (`src/renderer/dependencies.js` + `dependencies-ui.js`):** shared model/actions and
+  keyed copy; top-bar dependency chips (`CS2`, `Parser`, `Rec`, `Eco`, `OBS`, `3D`, `Deps` with
+  count/mini-dots) that collapse to a single `Deps` chip at ≤1180 px and stay visible with the
+  update pill; Dependency Center popover (grouped rows with provenance, installed vs pinned
+  version, size, license, feature impact, source/download URL, path/missing files, status pill,
+  error/progress/log state, blocked/updating states, explicit per-row Install/Update for the sidecar
+  path, disabled future-download note, bundled/external guidance, consent footer, combined
+  confirmation modal); Settings → Dependencies card replaces the duplicated Recording/Output HLAE/
+  FFmpeg rows; recording preflight errors now point there. `recording-assets.js` controls are no
+  longer loaded in the app shell (module/tests kept for reference; unload/delete follow-up).
+  `src/locales/en-hu.json` new `dependencies` group (133 keys, EN/HU parity).
+- **Validation:** `node scripts/test.js` 684 tests / 680 pass / 4 skipped (new
+  `runtime-dependency-store/probe/manager/ipc.test.js`, `dependencies-model/ui.test.js` plus
+  manifest/topbar/settings/i18n updates); `node scripts/runtime-dependencies.js --validate`,
+  `node scripts/check-cross-repo-contracts.js --fraglight ../FragLight --gegenschlag ../Gegenschlag`
+  and `scripts/sync-gegenschlag-protocol.js --check` OK; headless Electron screenshots at
+  1920×1080, 2560×1440 and 1100×680 (EN + HU), popover opened via a real chip click, plus
+  update-pill-visible shots at 1920×1080 and 1100×680, no renderer/main errors. Local oxlint/oxfmt native binaries still crash (`SIGILL`, no AVX2) — CI must verify lint
+  and the non-blocking format check.
+
+**Remaining / follow-ups**
+
+- Phase 3 remainder: first-run onboarding and post-app-release manifest-diff prompt (the manager
+  already exposes `releaseChanged`/preferences and `diffManifests` exists), encode/disable optional
+  entries through IPC, copy-diagnostics/copy-log action, keyboard focus trap in the popover, and
+  retiring the legacy `recording-assets.js` module/tests once no longer referenced.
+- Phase 4: generic preflight modal using dependency states (HLAE/FFmpeg-specific modals still work);
+  centralize effective path resolution across helper/ffmpeg/replay/Gegenschlag; real Windows hello
+  and packaged-binary validation; more detailed Gegenschlag/OBS/OCR rows (cached GSI/session detail
+  is collected in probes but not yet rendered).
+- Phase 5: move geometry from its existing automatic analysis download to explicit first-use
+  consent using the manager/store (today it is reported as an optional cache; the generic
+  `builtin-download` executor is intentionally a no-network scaffold).
+- Phases 6–7: publish/consume component release artifacts (Gegenschlag/OBS/FFmpeg Linux/OCR model
+  packs), replace external stubs with pinned `download` entries and implement the generic
+  verified downloader; retire duplicate sub-pin files.
 
 ## 1. Goal and non-negotiable constraints
 

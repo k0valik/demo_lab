@@ -48,7 +48,7 @@ function registerSessionIpc(ctx) {
     const missing = hlae.missingFiles(hlaeDir());
     if (missing.length)
       throw new Error(
-        `HLAE_MISSING: Viewing demos in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording → Install recording components.`
+        `HLAE_MISSING: Viewing demos in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Dependencies → Install / update recording components.`
       );
     cs2Ownership.claim('watch');
     try {
@@ -95,7 +95,7 @@ function registerSessionIpc(ctx) {
     const missing = hlae.missingFiles(hlaeDir());
     if (missing.length)
       throw new Error(
-        `HLAE_MISSING: Practicing in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Recording (Install recording components).`
+        `HLAE_MISSING: Practicing in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Dependencies (Install / update recording components).`
       );
     cs2Ownership.claim('practice');
     try {

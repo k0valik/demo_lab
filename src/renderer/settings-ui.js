@@ -1,4 +1,4 @@
-/* global api, state, guard, h, icon, ICONS, row, num, text, toggle, select, pickSvg, PICK_ICONS, trKey, I18n, ClipTiming, saveLanguage, maybeLoadAssetStatus, componentsCtl, hlaeUpdateCtl, povHookCtl, ffmpegAssetCtl, appUpdateCard, autoProcessCard, refreshEnv, loadDemos, openDemo */
+/* global api, state, guard, h, icon, ICONS, row, num, text, toggle, select, pickSvg, PICK_ICONS, trKey, I18n, ClipTiming, saveLanguage, renderDependenciesSettingsCard, DependencyActions, appUpdateCard, autoProcessCard, refreshEnv, loadDemos, openDemo */
 'use strict';
 
 // Settings page + settings persistence (extracted from app.js; loaded after it): the shared save()
@@ -23,7 +23,7 @@ function renderSettings() {
     e = state.env;
   const cap = e.capabilities || {};
   const sep = cap.platform === 'win32' ? '\\' : '/';
-  if (typeof maybeLoadAssetStatus === 'function') maybeLoadAssetStatus();
+  if (typeof DependencyActions !== 'undefined' && DependencyActions?.load) DependencyActions.load();
 
   const systemLang = I18n.resolveLanguage('', state.i18n?.systemLocale);
   const languageCard = h(
@@ -45,9 +45,20 @@ function renderSettings() {
       'Follows your system language on first run: Hungarian systems start in Hungarian, others in English. The top bar EN/HU button is a quick override.'
     )
   );
+  const dependenciesCard =
+    typeof renderDependenciesSettingsCard === 'function'
+      ? h(
+          'div',
+          { class: 'card', id: 'settingsDependenciesCard' },
+          h('h3', {}, trKey('dependencies.settings_title')),
+          h('div', { class: 'desc' }, trKey('dependencies.settings_desc')),
+          renderDependenciesSettingsCard()
+        )
+      : null;
   const cards = [
     ...(cap.updater !== false ? [appUpdateCard()] : []),
     languageCard,
+    dependenciesCard,
 
     cap.recording !== false
       ? h(
@@ -55,13 +66,7 @@ function renderSettings() {
           { class: 'card' },
           h('h3', {}, 'Recording'),
           h('div', { class: 'desc' }, 'CS2 runs through HLAE, which records in the background while you keep using your PC.'),
-          row(
-            trKey('recordingAssets.components_row_label'),
-            componentsCtl(),
-            trKey('recordingAssets.components_row_hint')
-          ),
-          row('HLAE updates', hlaeUpdateCtl()),
-          row(trKey('recordingAssets.pov_row_label'), povHookCtl(), trKey('recordingAssets.pov_row_hint')),
+          h('div', { class: 'hint' }, trKey('dependencies.settings_recording_note')),
           row(
             'Resolution',
             select(
@@ -304,8 +309,7 @@ function renderSettings() {
             toggle('Keep', st.keepRaw, v => save({ keepRaw: v })),
             "Keeps HLAE's separate video and audio files in a _raw folder."
           )
-        : null,
-      row('ffmpeg', ffmpegAssetCtl())
+        : null
     ),
 
     h(

@@ -62,11 +62,8 @@ function renderSettingsFor(capabilities) {
     refreshEnv: async () => {},
     loadDemos: async () => {},
     renderSettings: () => {},
-    componentsCtl: () => h('ctl', { id: 'recording-components' }),
-    hlaeUpdateCtl: () => h('ctl', { id: 'hlae-updates' }),
-    povHookCtl: () => h('ctl', { id: 'pov-hook' }),
-    ffmpegAssetCtl: () => h('ctl', { id: 'ffmpeg-assets' }),
-    maybeLoadAssetStatus: () => {},
+    renderDependenciesSettingsCard: () => h('div', { id: 'settings-dependencies-body' }, h('div', { class: 'dep-empty' }, 'Dependencies loaded')),
+    DependencyActions: { load: () => {} },
     appUpdateCard: () => h('card', { id: 'updates' }),
     autoProcessCard: () => h('card', { id: 'auto-process' }),
     console
@@ -109,11 +106,15 @@ test('Settings renders all Windows-only recording and update cards', () => {
   assert.ok(copy.includes('Clip timing'), 'renders Clip timing');
   assert.ok(copy.includes('Before') && copy.includes('After'), 'renders both clip timing fields');
   assert.match(JSON.stringify(page), /"min":1\.5/);
-  assert.match(JSON.stringify(page), /"id":"recording-components"/, 'renders the combined recording-components control');
-  assert.match(JSON.stringify(page), /"id":"hlae-updates"/, 'renders the HLAE asset update control');
-  assert.match(JSON.stringify(page), /"id":"pov-hook"/, 'renders the patched game HUD hook status row');
-  assert.match(JSON.stringify(page), /"id":"ffmpeg-assets"/, 'renders the FFmpeg asset status/update control');
-  assert.match(JSON.stringify(page), /recordingAssets\.pov_row_label/, 'localized game HUD hook row label');
+  assert.match(JSON.stringify(page), /"id":"settingsDependenciesCard"/, 'renders the shared Dependencies card');
+  assert.match(JSON.stringify(page), /"id":"settings-dependencies-body"/, 'renders the shared dependency list body');
+  assert.ok(copy.includes('dependencies.settings_title'), 'localized Dependencies heading');
+  assert.ok(copy.includes('dependencies.settings_desc'), 'localized Dependencies description');
+  assert.ok(copy.includes('dependencies.settings_recording_note'), 'redirects recording components to the shared view');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"recording-components"/, 'no duplicated recording-components control');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"hlae-updates"/, 'no duplicated HLAE update row');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"pov-hook"/, 'no duplicated POV hook row');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"ffmpeg-assets"/, 'no duplicated FFmpeg asset row');
 });
 
 test('Settings still renders on Linux capability gating', () => {

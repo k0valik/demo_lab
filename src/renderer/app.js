@@ -13,6 +13,7 @@ function applyLanguage() {
   setFormatLanguage(lang);
   I18n.applyStatic(document);
   if (globalThis.ParserHealth) ParserHealth.render();
+  if (globalThis.DependencyUI) globalThis.DependencyUI.renderPopover();
   const btn = $('#langBtn');
   if (!btn) return;
   const next = lang === 'hu' ? 'en' : 'hu';
@@ -150,6 +151,7 @@ Pages.define('economy', { render: () => renderEconomyLive(), repaint: () => rend
   applyScale();
   radarMaps = await api.radarMaps().catch(() => ({}));
   await refreshEnv();
+  globalThis.DependencyActions?.load?.();
   Perf.mark?.('boot:env-ready');
   renderOverview();
   renderDetail();
