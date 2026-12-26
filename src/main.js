@@ -35,6 +35,7 @@ const { runRecording, Cancelled } = require('./lib/recordingRun');
 const { createGegenschlagService } = require('./lib/gegenschlagService');
 const { createEconomyPopout } = require('./lib/economyPopout');
 const { registerEconomyLiveIpc } = require('./lib/economyLiveIpc');
+const { registerShellIpc } = require('./lib/shellIpc');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
 const { resolveHlaeDir, overrideWarning: hlaeOverrideWarning } = require('./lib/recordingAssets');
@@ -2051,12 +2052,16 @@ function syncFinishKey() {
 }
 
 function registerIpc() {
-  // The taskbar icon: the logo in the theme's colors, drawn by the renderer (windowIcon in app.js).
-  handle('window:icon', async png => {
-    const img = nativeImage.createFromDataURL(png);
-    if (img.isEmpty()) return;
-    auto.icon = img;
-    if (win && !win.isDestroyed()) win.setIcon(img);
+  registerShellIpc({
+    handle,
+    dialog,
+    shell,
+    nativeImage,
+    getWindow: () => win,
+    trMain,
+    setAppIcon: img => {
+      auto.icon = img;
+    }
   });
   handle('env:get', async () => {
     await encoderReady;
@@ -2117,15 +2122,6 @@ function registerIpc() {
     if (patch.lowEnd !== undefined) parserThreads(next.lowEnd);
     if (patch.demoFolders !== undefined || patch.cs2Dir !== undefined) watchDemoFolders();
     return next;
-  });
-
-  handle('dialog:folder', async title => {
-    const r = await dialog.showOpenDialog(win, { title: trMain(title), properties: ['openDirectory', 'createDirectory'] });
-    return r.canceled ? null : r.filePaths[0];
-  });
-  handle('dialog:file', async (title, filters) => {
-    const r = await dialog.showOpenDialog(win, { title: trMain(title), properties: ['openFile'], filters });
-    return r.canceled ? null : r.filePaths[0];
   });
 
   handle('demos:list', () => {
@@ -3361,25 +3357,6 @@ function registerIpc() {
       await shell.trashItem(item.file).catch(() => {});
       if (item.thumb) await shell.trashItem(item.thumb).catch(() => {});
     }
-    return true;
-  });
-  handle('shell:reveal', file => {
-    shell.showItemInFolder(file);
-    return true;
-  });
-  handle('shell:open', file => shell.openPath(file));
-  handle('shell:github', () => {
-    shell.openExternal('https://github.com/k0valik/demo_lab');
-    return true;
-  });
-  handle('shell:market', name => {
-    if (typeof name !== 'string' || !name || name.length > 200) return false;
-    shell.openExternal(`https://steamcommunity.com/market/listings/730/${encodeURIComponent(name)}`);
-    return true;
-  });
-  handle('shell:steamProfile', steamid => {
-    if (!/^7656\d{13}$/.test(String(steamid))) return false; // bots and unknown players have no profile
-    shell.openExternal(`https://steamcommunity.com/profiles/${steamid}`);
     return true;
   });
 
