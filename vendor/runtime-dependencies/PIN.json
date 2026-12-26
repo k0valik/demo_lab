@@ -386,7 +386,7 @@
       "optional": true,
       "pin": {
         "version": "0.1.0",
-        "commit": "9b0f925b75d07225ba90c6c69b605a72f0615fcf",
+        "commit": "73c770ef1ff1c17183a091cc7c0f3cad5fd38f7d",
         "repository": "k0vaclanker/Gegenschlag"
       },
       "source": "https://github.com/k0vaclanker/Gegenschlag",

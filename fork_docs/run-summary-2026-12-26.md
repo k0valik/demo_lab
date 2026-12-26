@@ -8,12 +8,12 @@ no release/tag/installer was published.
 ## Repository endpoints
 
 - **DemoLab:** `feature/recording-engine-handoff` (clean; includes final Gegenschlag pin
-  `9b0f925b75d07225ba90c6c69b605a72f0615fcf`, FragLight pin
+  `73c770ef1ff1c17183a091cc7c0f3cad5fd38f7d`, FragLight pin
   `8de9990bfd3c14c33771028feb99509e2a8f7e96`, and this summary).
 - **FragLight:** `main` at `8de9990bfd3c14c33771028feb99509e2a8f7e96` (includes exported
   DemoLab contract, contract checks/tests, release-manifest script and release workflow
   scaffold).
-- **Gegenschlag:** `main` at `9b0f925b75d07225ba90c6c69b605a72f0615fcf` (economy
+- **Gegenschlag:** `main` at `73c770ef1ff1c17183a091cc7c0f3cad5fd38f7d` (economy
   foundation iterations 1–5, OCR small/medium validation + hardened vision extraction,
   OBS capture, optional local vision runtime, contract/release scaffold, protocol slices
   1–7).
@@ -35,7 +35,7 @@ no release/tag/installer was published.
 - OBS clean display-capture subsystem (Gegenschlag) + DemoLab Live Economy capture UI/pop-out
   (IPC/preload/validation/shape/cards/frame preview/quick actions; local OBS 32.1.0 smoke and
   artifacts under `fork_docs/artifacts/live-economy-capture/`).
-- Optional local vision runtime seam (Gegenschlag `9b0f925`): pure
+- Optional local vision runtime seam (Gegenschlag `73c770e`): pure
   `gegenschlag_core::vision::runtime`, model-free `gegenschlag-vision-runtime` crate/CLI
   (`plan` works without models; `check`/`run` use external local `ocr-probe` +
   `gegenschlag-vision`, validated pins/limits, no model crate deps/network/background OCR),
@@ -131,10 +131,10 @@ no release/tag/installer was published.
 - **DemoLab `node scripts/test.js`:** 812 tests / 805 pass / 0 fail / 7 skipped.
 - **Gegenschlag:** `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D
   warnings`, `cargo test --locked`, `python3 scripts/check_contracts.py` all passed for
-  final `9b0f925` workspace (vision runtime included; model-free).
+  final `73c770e` workspace (vision runtime included; model-free).
 - **DemoLab checks:** `runtime-dependencies.js --validate`, `sync-gegenschlag-protocol.js
   --check --require`, `check-cross-repo-contracts.js --require` OK against `FragLight 8de9990`
-  and `Gegenschlag 9b0f925`; headless Electron/Economy/dependency smokes and screenshots
+  and `Gegenschlag 73c770e`; headless Electron/Economy/dependency smokes and screenshots
   passed; GitHub CI green on latest code commits (final pin/docs commit triggers a new run).
 - **Local tooling caveat:** `oxlint`/`oxfmt` crash with `SIGILL` on this old CPU; direct CI
   lint/format gates cover them (format check non-blocking repo-wide).
