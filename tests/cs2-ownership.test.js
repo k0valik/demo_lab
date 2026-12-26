@@ -169,12 +169,14 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   const watch = sessionIpc.slice(sessionIpc.indexOf("handle('demo:watch'"), sessionIpc.indexOf("handle('practice:goto'"));
   assert.match(watch, /cs2Ownership\.is\('practice'\)/);
   assert.match(watch, /cs2Ownership\.claim\('watch'\)/);
+  assert.match(watch, /setWatching\(open\)/);
   assert.match(watch, /prepareWatchCommands\(/);
   assert.match(watch, /sessions\.session\(\)/);
 
   const practice = sessionIpc.slice(sessionIpc.indexOf("handle('practice:goto'"), sessionIpc.indexOf('\n}\n\nmodule.exports'));
   assert.match(practice, /cs2Ownership\.canClaim\('practice'\)/);
   assert.match(practice, /cs2Ownership\.claim\('practice'\)/);
+  assert.match(practice, /setWatching\(open\)/);
   assert.match(practice, /preparePracticeLoadCommands\(\)/);
   assert.match(practice, /preparePracticeServerCommands\(side\)/);
   assert.match(practice, /preparePracticeGotoCommands\(/);

@@ -161,7 +161,7 @@ function registerRecordingIpc(ctx) {
       send('record:update', { state: 'running', total: jobs.length, step: 'Starting…', progress: 0 });
       r.done
         .then(clips => {
-          const lib = ctx.library();
+          const lib = library();
           clips.forEach(c => lib.add(c));
           send('record:update', {
             state: 'done',

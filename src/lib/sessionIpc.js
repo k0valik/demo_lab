@@ -114,6 +114,7 @@ function registerSessionIpc(ctx) {
         }
         await session.send(preparePracticeGotoCommands({ from, angle, type, side }));
       })();
+      setWatching(open);
       await open;
     } finally {
       setWatching(null);
