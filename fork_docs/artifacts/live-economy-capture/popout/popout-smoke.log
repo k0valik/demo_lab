@@ -1,0 +1,2 @@
+libva error: /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so init failed
+PASS electron pop-out smoke (alwaysOnTop native + pin toggle, bounds 480x620 persisted/reopened, screenshot popout.png)

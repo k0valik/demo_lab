@@ -1,4 +1,4 @@
-/* global h, icon, spinner, EconomyShape */
+/* global h, icon, spinner, EconomyShape, EconomyCapture */
 'use strict';
 // Economy live page section/card builders. Pure DOM view code (no fs/process access); state and
 // actions live in economy-live.js. Split out to keep the page composition small and testable.
@@ -22,8 +22,10 @@ const EconomyLiveSections = (() => {
       uninstallGsi,
       openReplay,
       closeReplay,
-      openMemberEditor
+      openMemberEditor,
+      capture
     } = ctx;
+    const CaptureUI = typeof EconomyCapture !== 'undefined' ? EconomyCapture.createUI({ kvRow }) : null;
 
   function badges(info) {
     if (!info) return null;
@@ -803,6 +805,18 @@ const EconomyLiveSections = (() => {
       h(
         'div',
         { class: 'econ-grid' },
+        CaptureUI
+          ? CaptureUI.captureCard(st, {
+              runPreflight: () => capture?.runPreflight(),
+              refreshCapture: () => capture?.refresh({ quiet: false }),
+              refreshFrames: quiet => capture?.refreshFrames(quiet),
+              selectFrame: frameId => capture?.selectFrame(frameId),
+              applyConfig: () => capture?.applyConfig(),
+              requestAction: action => capture?.requestAction(action),
+              confirmAction: () => capture?.confirmAction(),
+              cancelAction: () => capture?.cancelAction()
+            })
+          : null,
         gsiCard(st),
         localCard(st),
         h(

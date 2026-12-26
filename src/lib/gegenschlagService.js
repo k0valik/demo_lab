@@ -9,6 +9,16 @@ const {
   resolveEnginePathInfo,
   DEFAULT_REQUEST_TIMEOUTS
 } = require('./gegenschlagEngine');
+const {
+  captureSupportedFromHello,
+  captureGuardState,
+  captureError,
+  normalizeCaptureConfigureInput,
+  normalizeCaptureFramesInput,
+  normalizeCaptureFrameGetInput,
+  sanitizeCapturePreflight,
+  safeCaptureError
+} = require('./gegenschlagCapture');
 
 const DATA_DIR_NAME = 'gegenschlag';
 const GSI_SECTIONS = new Set([
@@ -426,6 +436,9 @@ class GegenschlagService {
     this.getPlatform = typeof options.getPlatform === 'function' ? options.getPlatform : () => process.platform;
     this.getRepoRoot = typeof options.getRepoRoot === 'function' ? options.getRepoRoot : () => path.join(__dirname, '..', '..');
     this.getAppVersion = typeof options.getAppVersion === 'function' ? options.getAppVersion : () => '';
+    this.getRecordingActive =
+      typeof options.getRecordingActive === 'function' ? options.getRecordingActive : () => false;
+    this.getCs2Owner = typeof options.getCs2Owner === 'function' ? options.getCs2Owner : () => 'idle';
     this.log = typeof options.log === 'function' ? options.log : () => {};
     this.emit = typeof options.emit === 'function' ? options.emit : () => {};
     this.fsImpl = options.fsImpl || fs;
@@ -457,6 +470,9 @@ class GegenschlagService {
     this.hello = null;
     this.engineInfo = null;
     this.gsi = null;
+    this.capture = null;
+    this.captureSupported = false;
+    this._lastCaptureFrameKey = '';
     this.snapshot = null;
     this.overrides = null;
     this.sessions = null;
@@ -501,6 +517,18 @@ class GegenschlagService {
     }
   }
 
+  _captureGuard() {
+    let recordingActive = false;
+    let cs2Owner = 'idle';
+    try {
+      recordingActive = !!this.getRecordingActive();
+    } catch {}
+    try {
+      cs2Owner = this.getCs2Owner() || 'idle';
+    } catch {}
+    return captureGuardState({ recordingActive, cs2Owner });
+  }
+
   _statusRaw() {
     const running = this.phase === 'running' && !!this.client && !this.client.exited;
     return {
@@ -519,6 +547,9 @@ class GegenschlagService {
       hello: this.hello,
       engine: this.engineInfo,
       gsi: this.gsi,
+      capture: this.capture,
+      captureSupported: this.captureSupported,
+      captureGuard: this._captureGuard(),
       overrides: this.overrides || {},
       warnings: this.warnings,
       restart: this.restartState,
@@ -537,10 +568,11 @@ class GegenschlagService {
     return sanitizeValue(this._statusRaw());
   }
 
-  _emitUpdate(type, warning) {
+  _emitUpdate(type, warning, extra = {}) {
     this.lastUpdateAtMs = this.now();
     const payload = { type, status: this._statusRaw(), snapshot: this.snapshot || null };
     if (warning) payload.warning = warning;
+    if (extra && typeof extra === 'object') Object.assign(payload, extra);
     try {
       this.emit('economyLive:update', sanitizeValue(payload));
     } catch (error) {
@@ -550,6 +582,41 @@ class GegenschlagService {
 
   latestUpdatePayload(type = 'state') {
     return sanitizeValue({ type, status: this._statusRaw(), snapshot: this.snapshot || null });
+  }
+
+  _emitCaptureStatus(status) {
+    try {
+      this.emit('economyLive:captureStatus', sanitizeValue(status));
+    } catch (error) {
+      this._log('capture status emit failed', error?.message || error);
+    }
+  }
+
+  _setCaptureStatus(raw, { emitDedicated = false, type = 'capture.status' } = {}) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const status = sanitizeValue(raw);
+    this.capture = status;
+    if (emitDedicated) this._emitCaptureStatus(status);
+    this._emitUpdate(type, null, { capture: status });
+    return status;
+  }
+
+  _emitCaptureFrame(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const frame = sanitizeValue(raw);
+    const key = `${frame.sessionId || ''}:${frame.frameId ?? ''}:${frame.capturedAtMs ?? ''}`;
+    if (key === this._lastCaptureFrameKey) return frame;
+    this._lastCaptureFrameKey = key;
+    if (this.capture && typeof this.capture === 'object') {
+      this.capture = sanitizeValue({ ...this.capture, lastFrame: frame });
+    }
+    try {
+      this.emit('economyLive:captureFrame', frame);
+    } catch (error) {
+      this._log('capture frame emit failed', error?.message || error);
+    }
+    this._emitUpdate('capture.frame', null, { frame });
+    return frame;
   }
 
   _clearRestartTimer() {
@@ -619,6 +686,14 @@ class GegenschlagService {
       this._emitUpdate('gsi');
       return;
     }
+    if (event === 'capture.status') {
+      this._setCaptureStatus(params, { emitDedicated: true });
+      return;
+    }
+    if (event === 'capture.frame') {
+      this._emitCaptureFrame(params);
+      return;
+    }
     if (event === 'warning') {
       const warning = this._pushWarning(params);
       this._emitUpdate('warning', warning);
@@ -631,6 +706,8 @@ class GegenschlagService {
     if (client !== this.client) return;
     if (this.stopRequested || this.stopping) {
       this.client = null;
+      this.capture = null;
+      this.captureSupported = false;
       this.phase = 'stopped';
       this._emitUpdate('state');
       return;
@@ -643,6 +720,8 @@ class GegenschlagService {
     this.client = null;
     this.hello = null;
     this.engineInfo = null;
+    this.capture = null;
+    this.captureSupported = false;
     const reason = info?.error
       ? info.error.message
       : `exited${info?.code !== null && info?.code !== undefined ? ` with code ${info.code}` : info?.signal ? ` (${info.signal})` : ''}`;
@@ -765,6 +844,9 @@ class GegenschlagService {
     this.hello = null;
     this.engineInfo = null;
     this.gsi = null;
+    this.capture = null;
+    this.captureSupported = false;
+    this._lastCaptureFrameKey = '';
     this.snapshot = null;
     this._emitUpdate('state');
     let client;
@@ -811,6 +893,7 @@ class GegenschlagService {
         throw error;
       }
       this.hello = sanitizeValue(hello);
+      this.captureSupported = captureSupportedFromHello(this.hello);
       this.phase = 'running';
       this.error = null;
       this.errorCode = null;
@@ -880,6 +963,15 @@ class GegenschlagService {
     if (engineResult.ok && engineResult.value && typeof engineResult.value === 'object') {
       this.engineInfo = sanitizeValue(engineResult.value);
       this._collectWarnings(this.engineInfo.warnings);
+      if (engineResult.value.capture && typeof engineResult.value.capture === 'object') {
+        this.capture = sanitizeValue(engineResult.value.capture);
+      }
+    }
+    if (!this.capture && this.captureSupported && typeof client.captureStatus === 'function') {
+      const captureResult = await call(() => client.captureStatus({}));
+      if (captureResult.ok && captureResult.value && typeof captureResult.value === 'object') {
+        this.capture = sanitizeValue(captureResult.value);
+      }
     }
     const gsiResult = await call(() => client.gsiStatus());
     if (gsiResult.ok && gsiResult.value && typeof gsiResult.value === 'object') {
@@ -1051,6 +1143,134 @@ class GegenschlagService {
     return sanitizeValue(result && typeof result === 'object' ? result : { available: false });
   }
 
+  async _requireCaptureClient() {
+    const client = await this._ensureRunning();
+    if (!this.captureSupported) {
+      throw captureError(
+        'CAPTURE_UNSUPPORTED',
+        'OBS capture is not supported by this Gegenschlag engine build (missing obs-capture feature).'
+      );
+    }
+    if (!client || typeof client.captureStatus !== 'function') {
+      throw captureError('CAPTURE_UNSUPPORTED', 'OBS capture methods are not available in this Gegenschlag engine.');
+    }
+    return client;
+  }
+
+  _captureFailure(error, { warn = true } = {}) {
+    const safe = safeCaptureError(error);
+    if (warn) {
+      const warning = this._pushWarning({ code: safe.code || null, message: safe.message });
+      this._emitUpdate('warning', warning);
+    }
+    return safe;
+  }
+
+  _assertCaptureStartAllowed() {
+    const guard = this._captureGuard();
+    if (guard.startBlocked) {
+      throw captureError(guard.reasonCode || 'CAPTURE_BLOCKED_OWNERSHIP', guard.reason || 'Capture start is blocked.');
+    }
+  }
+
+  async captureStatus() {
+    let client;
+    try {
+      client = await this._requireCaptureClient();
+      const result = await client.captureStatus({});
+      return this._setCaptureStatus(result, { emitDedicated: true });
+    } catch (error) {
+      throw this._captureFailure(error, { warn: false });
+    }
+  }
+
+  async capturePreflight() {
+    try {
+      const client = await this._requireCaptureClient();
+      const result = await client.capturePreflight({});
+      return sanitizeCapturePreflight(result);
+    } catch (error) {
+      throw this._captureFailure(error);
+    }
+  }
+
+  async captureConfigure(raw) {
+    try {
+      const input = normalizeCaptureConfigureInput(raw);
+      const client = await this._requireCaptureClient();
+      const result = await client.captureConfigure(input);
+      const safeResult = sanitizeValue(result && typeof result === 'object' ? result : {});
+      const changed = safeResult.changed === true;
+      const status = { ...safeResult };
+      delete status.changed;
+      this.capture = sanitizeValue(status);
+      this._emitCaptureStatus(this.capture);
+      this._emitUpdate('capture.status', null, { capture: this.capture });
+      return sanitizeValue({ ...this.capture, changed });
+    } catch (error) {
+      throw this._captureFailure(error);
+    }
+  }
+
+  async captureStart() {
+    try {
+      this._assertCaptureStartAllowed();
+      const client = await this._requireCaptureClient();
+      const result = await client.captureStart({});
+      return this._setCaptureStatus(result, { emitDedicated: true });
+    } catch (error) {
+      throw this._captureFailure(error);
+    }
+  }
+
+  async captureStop() {
+    try {
+      const client = await this._requireCaptureClient();
+      const result = await client.captureStop({});
+      return this._setCaptureStatus(result, { emitDedicated: true });
+    } catch (error) {
+      throw this._captureFailure(error);
+    }
+  }
+
+  async captureScreenshot() {
+    try {
+      const client = await this._requireCaptureClient();
+      const result = await client.captureScreenshot({});
+      const frame = sanitizeValue(result && typeof result === 'object' ? result : {});
+      this._emitCaptureFrame(frame);
+      return frame;
+    } catch (error) {
+      throw this._captureFailure(error);
+    }
+  }
+
+  async captureFrames(raw) {
+    try {
+      const options = normalizeCaptureFramesInput(raw);
+      const client = await this._requireCaptureClient();
+      const result = await client.captureFrames(options.sessionId ? { sessionId: options.sessionId } : {});
+      const safe = sanitizeValue(result && typeof result === 'object' ? result : {});
+      const frames = Array.isArray(safe.frames) ? safe.frames : [];
+      return { ...safe, frames, count: Number.isFinite(safe.count) ? safe.count : frames.length };
+    } catch (error) {
+      throw this._captureFailure(error, { warn: false });
+    }
+  }
+
+  async captureFrameGet(raw) {
+    try {
+      const options = normalizeCaptureFrameGetInput(raw);
+      const client = await this._requireCaptureClient();
+      const params = { frameId: options.frameId, includeImage: options.includeImage };
+      if (options.sessionId) params.sessionId = options.sessionId;
+      const result = await client.captureFrameGet(params);
+      return sanitizeValue(result && typeof result === 'object' ? result : {});
+    } catch (error) {
+      throw this._captureFailure(error, { warn: false });
+    }
+  }
+
   async restart() {
     await this.stop({ timeoutMs: 1000 });
     this.restartAttempts = 0;
@@ -1073,6 +1293,9 @@ class GegenschlagService {
     this.hello = null;
     this.engineInfo = null;
     this.gsi = null;
+    this.capture = null;
+    this.captureSupported = false;
+    this._lastCaptureFrameKey = '';
     this.error = null;
     this.errorCode = null;
     this.stopping = false;

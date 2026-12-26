@@ -171,6 +171,360 @@ if (process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE) {
   } catch {}
 }
 
+// --- OBS display-capture (additive slice 3) fake state ---
+const CAPTURE_ALLOWED_KINDS = [
+  'monitor_capture',
+  'xshm_input_v2',
+  'xshm_input',
+  'display_capture',
+  'screen_capture',
+  'pipewire-screen-capture-source'
+];
+const CAPTURE_IMAGE_FORMATS = ['jpg', 'png', 'jpeg', 'bmp'];
+let captureSampleImage = null;
+try {
+  captureSampleImage = fs.readFileSync(path.join(__dirname, 'gegenschlag-capture', 'frame-sample.jpg'));
+} catch {}
+const captureDefaultConfig = {
+  launchMode: 'managed',
+  obsExecutable: null,
+  obsWebSocketPort: 4460,
+  webSocketPasswordConfigured: true,
+  profileName: 'GegenschlagCapture',
+  collectionName: 'GegenschlagCapture',
+  sceneName: 'GegenschlagCapture',
+  sourceName: 'GegenschlagDisplay',
+  sourceKind: null,
+  displayIndex: 0,
+  intervalMs: 1000,
+  captureOnTransitions: true,
+  imageFormat: 'jpg',
+  imageWidth: 1280,
+  imageCompressionQuality: 80,
+  maxFrames: 300,
+  skewToleranceMs: 250,
+  requireCleanGame: true,
+  requestTimeoutMs: 5000,
+  startTimeoutMs: 45000
+};
+const captureConfig = clone(captureDefaultConfig);
+const captureFramesBySession = {
+  [SESSION_ID]: [],
+  [HISTORICAL_SESSION_ID]: []
+};
+let captureFrameSeq = 0;
+let captureTicking = null;
+
+function captureGuardReport() {
+  const hlaeDetected =
+    scenario === 'capture-hlae' || envFlag('FAKE_GEGENSCHLAG_CAPTURE_HLAE') ? true : false;
+  const detected = hlaeDetected
+    ? [{ kind: 'process', pid: 4242, processName: 'HLAE.exe', detail: 'HLAE.exe' }]
+    : [];
+  return {
+    cleanGame: !hlaeDetected,
+    hlaeDetected,
+    requireCleanGame: captureConfig.requireCleanGame,
+    checkedAtMs: Date.now(),
+    method: 'linux-proc',
+    bestEffort: true,
+    detected,
+    warnings: [],
+    limitations: [
+      'best-effort process/module/cmdline name match only; renamed or custom HLAE hooks may be missed',
+      'no game memory, anti-cheat or VAC integrity verification is performed'
+    ]
+  };
+}
+
+function captureStatusView() {
+  return clone(captureStatus);
+}
+
+function ensureInitialCaptureStatus() {
+  const guard = captureGuardReport();
+  return {
+    provider: 'obs-websocket-v5',
+    state: scenario === 'capture-error' ? 'error' : 'idle',
+    running: false,
+    connected: false,
+    launchMode: captureConfig.launchMode,
+    captureMethod: 'obs-display-capture',
+    safety: {
+      displayCaptureOnly: true,
+      gameInjection: false,
+      hlaeIntegration: false,
+      hlaeGuardBestEffort: true
+    },
+    obsExecutable: captureConfig.obsExecutable,
+    obsRunning: false,
+    obsVersion: null,
+    obsWebSocketVersion: null,
+    obsWebSocketEndpoint: `ws://127.0.0.1:${captureConfig.obsWebSocketPort}`,
+    profileName: captureConfig.profileName,
+    collectionName: captureConfig.collectionName,
+    sceneName: captureConfig.sceneName,
+    sourceName: captureConfig.sourceName,
+    sourceKind: captureConfig.sourceKind || 'xshm_input_v2',
+    displayIndex: captureConfig.displayIndex,
+    displaySelected: null,
+    intervalMs: captureConfig.intervalMs,
+    imageFormat: captureConfig.imageFormat,
+    imageWidth: captureConfig.imageWidth,
+    imageCompressionQuality: captureConfig.imageCompressionQuality,
+    maxFrames: captureConfig.maxFrames,
+    skewToleranceMs: captureConfig.skewToleranceMs,
+    captureOnTransitions: captureConfig.captureOnTransitions,
+    requireCleanGame: captureConfig.requireCleanGame,
+    guard,
+    sessionId: hasSession ? SESSION_ID : null,
+    framesCaptured: 0,
+    framesEvicted: 0,
+    framesSkipped: 0,
+    lastFrame: null,
+    lastError: scenario === 'capture-error' ? 'simulated capture error' : null,
+    warnings: scenario === 'capture-error' ? [{ code: 'CAPTURE_OBS_CONNECT_FAILED', message: 'could not connect to OBS' }] : []
+  };
+}
+let captureStatus = ensureInitialCaptureStatus();
+
+function emitCaptureStatusEvent() {
+  emitEvent('capture.status', captureStatusView(), ++eventSeq);
+}
+
+function emitCaptureWarning(code, message) {
+  emitEvent('warning', { code, message }, ++eventSeq);
+}
+
+function captureStatusWithConfig() {
+  const guard = captureGuardReport();
+  Object.assign(captureStatus, {
+    launchMode: captureConfig.launchMode,
+    obsExecutable: captureConfig.obsExecutable,
+    obsWebSocketEndpoint: `ws://127.0.0.1:${captureConfig.obsWebSocketPort}`,
+    profileName: captureConfig.profileName,
+    collectionName: captureConfig.collectionName,
+    sceneName: captureConfig.sceneName,
+    sourceName: captureConfig.sourceName,
+    sourceKind: captureConfig.sourceKind || 'xshm_input_v2',
+    displayIndex: captureConfig.displayIndex,
+    intervalMs: captureConfig.intervalMs,
+    imageFormat: captureConfig.imageFormat,
+    imageWidth: captureConfig.imageWidth,
+    imageCompressionQuality: captureConfig.imageCompressionQuality,
+    maxFrames: captureConfig.maxFrames,
+    skewToleranceMs: captureConfig.skewToleranceMs,
+    captureOnTransitions: captureConfig.captureOnTransitions,
+    requireCleanGame: captureConfig.requireCleanGame,
+    guard
+  });
+}
+
+function captureConfigInvalid(message) {
+  return { code: 'CAPTURE_CONFIG_INVALID', message, details: { reason: message } };
+}
+
+function applyCaptureConfigure(params) {
+  const next = clone(captureConfig);
+  if (params.launchMode !== undefined) {
+    if (!['managed', 'existing'].includes(params.launchMode)) return { error: captureConfigInvalid('launchMode must be managed or existing') };
+    next.launchMode = params.launchMode;
+  }
+  if (params.obsExecutable !== undefined) {
+    if (typeof params.obsExecutable !== 'string') return { error: captureConfigInvalid('obsExecutable must be a string') };
+    next.obsExecutable = params.obsExecutable.trim() || null;
+  }
+  if (params.obsWebSocketPort !== undefined) {
+    if (!Number.isInteger(params.obsWebSocketPort) || params.obsWebSocketPort < 1 || params.obsWebSocketPort > 65535) {
+      return { error: captureConfigInvalid('obsWebSocketPort must be 1..65535') };
+    }
+    next.obsWebSocketPort = params.obsWebSocketPort;
+  }
+  if (params.webSocketPassword !== undefined) {
+    if (typeof params.webSocketPassword !== 'string' || !params.webSocketPassword.length || params.webSocketPassword.length > 256) {
+      return { error: captureConfigInvalid('webSocketPassword must be 1..=256 characters') };
+    }
+    next.webSocketPasswordConfigured = true;
+  }
+  if (params.sourceKind !== undefined) {
+    if (typeof params.sourceKind !== 'string') return { error: captureConfigInvalid('sourceKind must be a string') };
+    const kind = params.sourceKind.trim();
+    if (!kind) next.sourceKind = null;
+    else if (!CAPTURE_ALLOWED_KINDS.includes(kind)) {
+      return { error: captureConfigInvalid(`sourceKind '${kind}' is not an allowed display capture kind; allowed: ${CAPTURE_ALLOWED_KINDS.join(', ')}`) };
+    } else next.sourceKind = kind;
+  }
+  if (params.displayIndex !== undefined) {
+    if (!Number.isInteger(params.displayIndex) || params.displayIndex < 0 || params.displayIndex > 15) {
+      return { error: captureConfigInvalid('displayIndex must be 0..=15') };
+    }
+    next.displayIndex = params.displayIndex;
+  }
+  if (params.intervalMs !== undefined) {
+    if (!Number.isInteger(params.intervalMs) || params.intervalMs < 250 || params.intervalMs > 60000) {
+      return { error: captureConfigInvalid('intervalMs must be 250..=60000') };
+    }
+    next.intervalMs = params.intervalMs;
+  }
+  if (params.captureOnTransitions !== undefined) {
+    if (typeof params.captureOnTransitions !== 'boolean') return { error: captureConfigInvalid('captureOnTransitions must be a boolean') };
+    next.captureOnTransitions = params.captureOnTransitions;
+  }
+  if (params.imageFormat !== undefined) {
+    const format = String(params.imageFormat).trim().toLowerCase();
+    if (!CAPTURE_IMAGE_FORMATS.includes(format)) return { error: captureConfigInvalid(`imageFormat must be one of ${CAPTURE_IMAGE_FORMATS.join(', ')}`) };
+    next.imageFormat = format;
+  }
+  if (params.imageWidth !== undefined) {
+    if (!Number.isInteger(params.imageWidth) || params.imageWidth < 0 || params.imageWidth > 4096) {
+      return { error: captureConfigInvalid('imageWidth must be 8..=4096 or null for full resolution') };
+    }
+    if (params.imageWidth > 0 && params.imageWidth < 8) return { error: captureConfigInvalid('imageWidth must be 8..=4096 or null for full resolution') };
+    next.imageWidth = params.imageWidth === 0 ? null : params.imageWidth;
+  }
+  if (params.imageCompressionQuality !== undefined) {
+    if (!Number.isInteger(params.imageCompressionQuality) || params.imageCompressionQuality < -1 || params.imageCompressionQuality > 100) {
+      return { error: captureConfigInvalid('imageCompressionQuality must be -1..=100') };
+    }
+    next.imageCompressionQuality = params.imageCompressionQuality;
+  }
+  if (params.maxFrames !== undefined) {
+    if (!Number.isInteger(params.maxFrames) || params.maxFrames < 1 || params.maxFrames > 10000) {
+      return { error: captureConfigInvalid('maxFrames must be 1..=10000') };
+    }
+    next.maxFrames = params.maxFrames;
+  }
+  if (params.skewToleranceMs !== undefined) {
+    if (!Number.isInteger(params.skewToleranceMs) || params.skewToleranceMs < 0 || params.skewToleranceMs > 60000) {
+      return { error: captureConfigInvalid('skewToleranceMs must be 0..=60000') };
+    }
+    next.skewToleranceMs = params.skewToleranceMs;
+  }
+  if (params.requireCleanGame !== undefined) {
+    if (typeof params.requireCleanGame !== 'boolean') return { error: captureConfigInvalid('requireCleanGame must be a boolean') };
+    next.requireCleanGame = params.requireCleanGame;
+  }
+  if (params.requestTimeoutMs !== undefined) {
+    if (!Number.isInteger(params.requestTimeoutMs) || params.requestTimeoutMs < 500 || params.requestTimeoutMs > 60000) {
+      return { error: captureConfigInvalid('requestTimeoutMs must be 500..=60000') };
+    }
+    next.requestTimeoutMs = params.requestTimeoutMs;
+  }
+  if (params.startTimeoutMs !== undefined) {
+    if (!Number.isInteger(params.startTimeoutMs) || params.startTimeoutMs < 1000 || params.startTimeoutMs > 120000) {
+      return { error: captureConfigInvalid('startTimeoutMs must be 1000..=120000') };
+    }
+    next.startTimeoutMs = params.startTimeoutMs;
+  }
+  for (const field of ['profileName', 'collectionName', 'sceneName', 'sourceName']) {
+    if (params[field] !== undefined) {
+      if (typeof params[field] !== 'string' || !/^[A-Za-z0-9 _-]{1,64}$/.test(params[field]) || params[field].includes('..')) {
+        return { error: captureConfigInvalid(`${field} must be 1..=64 chars of [A-Za-z0-9 _-] and must not contain '..'`) };
+      }
+      next[field] = params[field];
+    }
+  }
+  return { next };
+}
+
+function captureSessionIdFromParams(params) {
+  const sessionId = params?.sessionId;
+  if (sessionId === undefined || sessionId === null) return { sessionId: hasSession ? SESSION_ID : null };
+  if (typeof sessionId !== 'string') return { error: { code: 'INVALID_REQUEST', message: 'sessionId must be a string' } };
+  if (!SAFE_SESSION_ID.test(sessionId)) return { error: { code: 'SESSION_ID_INVALID', message: `invalid session id: ${sessionId}` } };
+  if (!hasSession || (sessionId !== SESSION_ID && sessionId !== HISTORICAL_SESSION_ID)) {
+    return { error: { code: 'SESSION_NOT_FOUND', message: `session not found: ${sessionId}` } };
+  }
+  return { sessionId };
+}
+
+function captureFrameRecord(trigger = 'manual') {
+  const now = Date.now();
+  const requestLatencyMs = 20;
+  const requestedAtMs = now;
+  const responseAtMs = requestedAtMs + requestLatencyMs;
+  const capturedAtMs = requestedAtMs + Math.floor(requestLatencyMs / 2);
+  const frameId = ++captureFrameSeq;
+  const format = captureConfig.imageFormat || 'jpg';
+  const ext = format === 'jpeg' ? 'jpg' : format;
+  const width = captureConfig.imageWidth || 1920;
+  const height = Math.round((width * 9) / 16);
+  const tolerance = captureConfig.skewToleranceMs;
+  const deltaMs = 10;
+  const withinTolerance = Math.abs(deltaMs) <= tolerance;
+  return {
+    frameId,
+    sessionId: SESSION_ID,
+    capturedAtMs,
+    requestedAtMs,
+    responseAtMs,
+    requestLatencyMs,
+    trigger,
+    sourceName: captureConfig.sourceName,
+    sourceKind: captureStatus.sourceKind || captureConfig.sourceKind || 'xshm_input_v2',
+    displayIndex: captureConfig.displayIndex,
+    roi: { x: 0, y: 0, width, height },
+    width,
+    height,
+    format,
+    quality: captureConfig.imageCompressionQuality,
+    filePath: `capture/frames/frame-${String(frameId).padStart(8, '0')}.${ext}`,
+    bytes: captureSampleImage ? captureSampleImage.length : 2048,
+    correlation: {
+      sessionId: SESSION_ID,
+      payloadSeq: 1,
+      payloadReceivedAtMs: capturedAtMs - deltaMs,
+      deltaMs,
+      absDeltaMs: Math.abs(deltaMs),
+      skewToleranceMs: tolerance,
+      withinTolerance,
+      matchQuality: withinTolerance ? 'within_tolerance' : 'outside_tolerance',
+      round: 5,
+      roundPhase: 'live',
+      map: 'de_dust2',
+      mapPhase: 'live',
+      assumptions: [
+        'frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps',
+        'deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)',
+        'GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state',
+        'nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state'
+      ]
+    }
+  };
+}
+
+function storeCapturedFrame(frame) {
+  const list = captureFramesBySession[frame.sessionId] || (captureFramesBySession[frame.sessionId] = []);
+  list.push(frame);
+  let evicted = 0;
+  while (list.length > captureConfig.maxFrames) {
+    list.shift();
+    evicted += 1;
+  }
+  captureStatus.sessionId = frame.sessionId;
+  captureStatus.framesCaptured = (captureStatus.framesCaptured || 0) + 1;
+  captureStatus.framesEvicted = (captureStatus.framesEvicted || 0) + evicted;
+  captureStatus.lastFrame = frame;
+  captureStatus.lastError = null;
+  return frame;
+}
+
+function startCaptureTimerIfRequested() {
+  if (!envFlag('FAKE_GEGENSCHLAG_CAPTURE_AUTO_FRAME')) return;
+  if (captureTicking) clearInterval(captureTicking);
+  captureTicking = setInterval(() => {
+    if (!captureStatus.running || !captureStatus.connected || !hasSession) return;
+    const frame = storeCapturedFrame(captureFrameRecord('timed'));
+    emitEvent('capture.frame', clone(frame), ++eventSeq);
+  }, Math.max(50, Number(process.env.FAKE_GEGENSCHLAG_CAPTURE_AUTO_FRAME_MS) || 120));
+  captureTicking.unref?.();
+}
+
+function stopCaptureTimer() {
+  if (captureTicking) clearInterval(captureTicking);
+  captureTicking = null;
+}
+
 function teammateOverrideDocs() {
   return overrides?.teammates && typeof overrides.teammates === 'object' && !Array.isArray(overrides.teammates)
     ? Object.entries(overrides.teammates)
@@ -911,6 +1265,7 @@ function engineStatusView() {
     },
     retention: { maxSessions: null },
     gsi: gsiStatusView(),
+    capture: captureStatusView(),
     session: {
       currentSessionId: hasSession ? SESSION_ID : null,
       sessionCount: hasSession ? 2 : 0
@@ -1051,7 +1406,8 @@ function replayResult(id) {
       summary,
       frames: [frame],
       events,
-      rounds: snapshot.projection.ledger
+      rounds: snapshot.projection.ledger,
+      captureFrames: clone(captureFramesBySession[id] || [])
     }
   };
 }
@@ -1139,7 +1495,8 @@ function handleLine(line) {
     )
       .split(',')
       .map(s => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .filter(feature => !(feature === 'obs-capture' && (scenario === 'capture-unsupported' || envFlag('FAKE_GEGENSCHLAG_CAPTURE_UNSUPPORTED'))));
     const result = {
       engine: 'gegenschlag-engine',
       engineVersion: '0.1.0',
@@ -1343,6 +1700,222 @@ function handleLine(line) {
         killAwardOverrides: RULE_CONSTANTS.killAwardOverrides
       }
     });
+    return;
+  }
+  if (method === 'capture.status') {
+    ok(id, captureStatusView());
+    return;
+  }
+  if (method === 'capture.preflight') {
+    const guard = captureGuardReport();
+    const resolvedExe = captureConfig.obsExecutable || null;
+    const launchPlanError =
+      captureConfig.launchMode === 'managed' && !resolvedExe
+        ? 'OBS executable not found; configure obsExecutable or GEGENSCHLAG_OBS_EXE (expected OBS Studio 33.0.3)'
+        : null;
+    ok(id, {
+      cleanGame: guard.cleanGame,
+      hlaeDetected: guard.hlaeDetected,
+      requireCleanGame: guard.requireCleanGame,
+      checkedAtMs: guard.checkedAtMs,
+      method: guard.method,
+      bestEffort: true,
+      detected: guard.detected,
+      warnings: guard.warnings,
+      limitations: guard.limitations,
+      launchMode: captureConfig.launchMode,
+      obsExecutable: resolvedExe,
+      obsConfigRoot: captureConfig.launchMode === 'managed' && resolvedExe ? path.join(dataDir, 'obs', 'config') : null,
+      launchPlanError,
+      webSocketEndpoint: `ws://127.0.0.1:${captureConfig.obsWebSocketPort}`,
+      config: {
+        launchMode: captureConfig.launchMode,
+        obsWebSocketPort: captureConfig.obsWebSocketPort,
+        webSocketPasswordConfigured: captureConfig.webSocketPasswordConfigured,
+        intervalMs: captureConfig.intervalMs,
+        imageFormat: captureConfig.imageFormat,
+        maxFrames: captureConfig.maxFrames,
+        skewToleranceMs: captureConfig.skewToleranceMs,
+        requireCleanGame: captureConfig.requireCleanGame
+      }
+    });
+    return;
+  }
+  if (method === 'capture.configure') {
+    if (captureStatus.running || captureStatus.connected) {
+      fail(id, 'CAPTURE_ALREADY_RUNNING', 'stop capture before changing configuration');
+      return;
+    }
+    const before = JSON.stringify(captureConfig);
+    const applied = applyCaptureConfigure(params || {});
+    if (applied.error) {
+      fail(id, applied.error.code, applied.error.message, applied.error.details);
+      return;
+    }
+    Object.assign(captureConfig, applied.next);
+    const changed = JSON.stringify(captureConfig) !== before;
+    captureStatusWithConfig();
+    captureStatus.state = 'idle';
+    captureStatus.lastError = null;
+    captureStatus.warnings = [];
+    ok(id, { ...captureStatusView(), changed });
+    emitCaptureStatusEvent();
+    return;
+  }
+  if (method === 'capture.start') {
+    if (captureStatus.running || captureStatus.connected) {
+      fail(id, 'CAPTURE_ALREADY_RUNNING', 'capture is already running; stop capture before starting again');
+      return;
+    }
+    const guard = captureGuardReport();
+    captureStatusWithConfig();
+    captureStatus.guard = guard;
+    if (guard.hlaeDetected && captureConfig.requireCleanGame) {
+      const message = `HLAE appears to be running/injecting (${guard.detected.length} marker(s)); close HLAE/clean game and retry`;
+      captureStatus.state = 'blocked';
+      captureStatus.running = false;
+      captureStatus.connected = false;
+      captureStatus.obsRunning = false;
+      captureStatus.lastError = message;
+      captureStatus.warnings = [{ code: 'CAPTURE_HLAE_DETECTED', message }];
+      fail(id, 'CAPTURE_HLAE_DETECTED', message, { guard });
+      emitCaptureStatusEvent();
+      emitCaptureWarning('CAPTURE_HLAE_DETECTED', message);
+      return;
+    }
+    const forcedError = process.env.FAKE_GEGENSCHLAG_CAPTURE_START_ERROR;
+    if (forcedError) {
+      const message = `simulated capture start failure: ${forcedError}`;
+      captureStatus.state = 'error';
+      captureStatus.running = false;
+      captureStatus.connected = false;
+      captureStatus.obsRunning = false;
+      captureStatus.lastError = message;
+      captureStatus.warnings = [{ code: forcedError, message }];
+      fail(id, forcedError, message);
+      emitCaptureStatusEvent();
+      emitCaptureWarning(forcedError, message);
+      return;
+    }
+    const obsVersion = process.env.FAKE_GEGENSCHLAG_OBS_VERSION || '33.0.3';
+    const wsVersion = process.env.FAKE_GEGENSCHLAG_OBSWS_VERSION || '5.7.6';
+    const versionWarnings = [];
+    if (obsVersion !== '33.0.3') {
+      versionWarnings.push({
+        code: 'OBS_VERSION_UNEXPECTED',
+        message: `OBS Studio version ${obsVersion} observed; tested/pinned target is 33.0.3 (obs-websocket 5.7.6)`
+      });
+    } else if (wsVersion !== '5.7.6') {
+      versionWarnings.push({
+        code: 'OBS_WEBSOCKET_VERSION_UNEXPECTED',
+        message: `obs-websocket version ${wsVersion} observed; OBS 33.0.3 bundles 5.7.6`
+      });
+    }
+    captureStatus.state = 'running';
+    captureStatus.running = true;
+    captureStatus.connected = true;
+    captureStatus.obsRunning = true;
+    captureStatus.obsVersion = obsVersion;
+    captureStatus.obsWebSocketVersion = wsVersion;
+    captureStatus.sourceKind = captureConfig.sourceKind || 'xshm_input_v2';
+    captureStatus.displaySelected = `Display ${captureConfig.displayIndex + 1}`;
+    captureStatus.guard = guard;
+    captureStatus.sessionId = hasSession ? SESSION_ID : null;
+    captureStatus.lastError = null;
+    captureStatus.warnings = versionWarnings;
+    ok(id, captureStatusView());
+    emitCaptureStatusEvent();
+    for (const warning of versionWarnings) emitCaptureWarning(warning.code, warning.message);
+    startCaptureTimerIfRequested();
+    return;
+  }
+  if (method === 'capture.stop') {
+    stopCaptureTimer();
+    if (captureStatus.running || captureStatus.connected || captureStatus.state === 'running' || captureStatus.state === 'starting') {
+      captureStatus.state = 'stopping';
+      captureStatus.running = false;
+    }
+    captureStatus.connected = false;
+    captureStatus.obsRunning = false;
+    captureStatus.state = 'stopped';
+    ok(id, captureStatusView());
+    emitCaptureStatusEvent();
+    return;
+  }
+  if (method === 'capture.screenshot') {
+    if (!captureStatus.running || !captureStatus.connected) {
+      fail(id, 'CAPTURE_NOT_RUNNING', 'OBS capture is not running');
+      return;
+    }
+    if (!hasSession) {
+      fail(id, 'NO_ACTIVE_SESSION', 'no active GSI session; wait for a GSI payload first');
+      return;
+    }
+    const forcedError = process.env.FAKE_GEGENSCHLAG_CAPTURE_SCREENSHOT_ERROR;
+    if (forcedError) {
+      const message = `simulated screenshot failure: ${forcedError}`;
+      captureStatus.lastError = message;
+      captureStatus.warnings = [{ code: forcedError, message }];
+      fail(id, forcedError, message);
+      emitCaptureStatusEvent();
+      emitCaptureWarning(forcedError, message);
+      return;
+    }
+    const frame = storeCapturedFrame(captureFrameRecord('manual'));
+    ok(id, clone(frame));
+    emitEvent('capture.frame', clone(frame), ++eventSeq);
+    return;
+  }
+  if (method === 'capture.frames') {
+    const resolved = captureSessionIdFromParams(params || {});
+    if (resolved.error) {
+      fail(id, resolved.error.code, resolved.error.message);
+      return;
+    }
+    if (!resolved.sessionId) {
+      fail(id, 'NO_ACTIVE_SESSION', 'no active GSI session; wait for a GSI payload first');
+      return;
+    }
+    const frames = clone(captureFramesBySession[resolved.sessionId] || []);
+    ok(id, { sessionId: resolved.sessionId, count: frames.length, frames });
+    return;
+  }
+  if (method === 'capture.frame.get') {
+    if (params?.frameId === undefined || params?.frameId === null || params?.frameId === '') {
+      fail(id, 'INVALID_REQUEST', 'frameId is required');
+      return;
+    }
+    const frameId = typeof params.frameId === 'number' ? params.frameId : Number(String(params.frameId).trim());
+    if (!Number.isInteger(frameId) || frameId < 0) {
+      fail(id, 'INVALID_REQUEST', 'frameId must be a non-negative integer');
+      return;
+    }
+    if (params.includeImage !== undefined && params.includeImage !== null && typeof params.includeImage !== 'boolean') {
+      fail(id, 'INVALID_REQUEST', 'includeImage must be a boolean');
+      return;
+    }
+    const resolved = captureSessionIdFromParams(params);
+    if (resolved.error) {
+      fail(id, resolved.error.code, resolved.error.message);
+      return;
+    }
+    if (!resolved.sessionId) {
+      fail(id, 'NO_ACTIVE_SESSION', 'no active GSI session; wait for a GSI payload first');
+      return;
+    }
+    const frame = (captureFramesBySession[resolved.sessionId] || []).find(item => item.frameId === frameId);
+    if (!frame) {
+      fail(id, 'FRAME_NOT_FOUND', `capture frame ${frameId} not found in session ${resolved.sessionId}`);
+      return;
+    }
+    const result = clone(frame);
+    if (params.includeImage === true) {
+      const b64 = captureSampleImage
+        ? captureSampleImage.toString('base64')
+        : 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      result.imageData = `data:image/jpeg;base64,${b64}`;
+    }
+    ok(id, result);
     return;
   }
   if (method === 'vision.status') {

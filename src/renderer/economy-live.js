@@ -1,4 +1,4 @@
-/* global api, state, h, icon, ICONS, toast, spinner, guard, renderContent, $, EconomyShape, EconomyLiveSections, mapName */
+/* global api, state, h, icon, ICONS, toast, spinner, guard, renderContent, $, EconomyShape, EconomyLiveSections, EconomyCapture, mapName */
 'use strict';
 // Top-level Economy live companion page. Renders live GSI/local state, explicit unknown/team/enemy
 // cards, minimal manual overrides, projections/ledger/suggestions and the compact pop-out toggle.
@@ -6,6 +6,7 @@
 const EconomyLive = (() => {
   const Shape = typeof EconomyShape !== 'undefined' ? EconomyShape : null;
   const Sections = typeof EconomyLiveSections !== 'undefined' ? EconomyLiveSections : null;
+  const Capture = typeof EconomyCapture !== 'undefined' ? EconomyCapture : null;
   const POLL_NOTE =
     'Windows exclusive fullscreen CS2 may cover the always-on-top companion; use borderless/windowed fullscreen or a second monitor.';
 
@@ -16,6 +17,7 @@ const EconomyLive = (() => {
   function defaultState() {
     return {
       active: false,
+      capture: Capture ? Capture.defaultState() : null,
       started: false,
       loading: false,
       busy: '',
@@ -48,7 +50,21 @@ const EconomyLive = (() => {
     const st = state.economyLive;
     if (!st.form) st.form = Shape ? Shape.emptyManualDraft('local') : {};
     if (!st.config) st.config = { port: '', observerMode: false };
+    if (Capture) Capture.ensure(st);
     return st;
+  }
+
+  let captureController = null;
+  function captureApi() {
+    return typeof api !== 'undefined' ? api : null;
+  }
+  function captureCtx() {
+    return captureController || (captureController = Capture ? Capture.createController({
+      getState: () => store(),
+      api: captureApi(),
+      paint,
+      toast: showToast
+    }) : null);
   }
 
   function showToast(message, kind = '') {
@@ -105,6 +121,7 @@ const EconomyLive = (() => {
     const gsi = status.gsi || {};
     if (gsi.port !== undefined && !st.configTouched) st.config.port = String(gsi.port);
     if (st.snapshot) shapeInto(st, st.snapshot);
+    captureCtx()?.syncFromStatus(status);
   }
 
   function handleUpdate(payload) {
@@ -114,6 +131,8 @@ const EconomyLive = (() => {
     if (payload.status) applyStatus(st, payload.status);
     if (Object.prototype.hasOwnProperty.call(payload, 'snapshot')) shapeInto(st, payload.snapshot);
     if (payload.warning) st.lastWarning = payload.warning;
+    if (payload.type === 'capture.status' && payload.capture) captureCtx()?.applyStatus(payload.capture);
+    if (payload.type === 'capture.frame' && payload.frame) captureCtx()?.handleFrame(payload.frame);
     if (payload.type === 'warning' && payload.warning?.message) showToast(payload.warning.message, 'error');
     rerenderIfCurrent();
   }
@@ -127,6 +146,16 @@ const EconomyLive = (() => {
         api.onEconomyLivePopoutState(popoutState => {
           const st = store();
           st.popoutState = popoutState;
+          rerenderIfCurrent();
+        });
+      if (typeof api?.onEconomyLiveCaptureStatus === 'function')
+        api.onEconomyLiveCaptureStatus(status => {
+          captureCtx()?.applyStatus(status);
+          rerenderIfCurrent();
+        });
+      if (typeof api?.onEconomyLiveCaptureFrame === 'function')
+        api.onEconomyLiveCaptureFrame(frame => {
+          captureCtx()?.handleFrame(frame);
           rerenderIfCurrent();
         });
     } catch {}
@@ -192,6 +221,9 @@ const EconomyLive = (() => {
           .catch(() => {})
       );
     }
+    if (typeof api?.economyLiveCaptureStatus === 'function') {
+      tasks.push(captureCtx()?.refresh({ quiet: true }));
+    }
     return Promise.all(tasks).finally(() => {
       if (!quiet) {
         st.busy = '';
@@ -254,6 +286,7 @@ const EconomyLive = (() => {
             }
           }
           if (typeof api?.economyLiveSessionList === 'function') await loadSessionsInto(st);
+          if (typeof api?.economyLiveCaptureStatus === 'function') await captureCtx()?.refresh({ quiet: true });
         }
         if (typeof api?.economyLivePopoutState === 'function') {
           const popoutState = await api.economyLivePopoutState().catch(() => null);
@@ -540,7 +573,8 @@ const EconomyLive = (() => {
         uninstallGsi,
         openReplay,
         closeReplay,
-        openMemberEditor
+        openMemberEditor,
+        capture: captureCtx()
       })
     : null;
 
@@ -567,6 +601,14 @@ const EconomyLive = (() => {
     openReplay,
     closeReplay,
     openMemberEditor,
+    captureRefresh: (opts = {}) => captureCtx()?.refresh(opts),
+    captureRefreshFrames: (quiet = false) => captureCtx()?.refreshFrames(quiet),
+    capturePreflight: () => captureCtx()?.runPreflight(),
+    captureApplyConfig: () => captureCtx()?.applyConfig(),
+    captureSelectFrame: frameId => captureCtx()?.selectFrame(frameId),
+    captureRequestAction: action => captureCtx()?.requestAction(action),
+    captureConfirmAction: () => captureCtx()?.confirmAction(),
+    captureCancelAction: () => captureCtx()?.cancelAction(),
     view,
     render,
     shapeSnapshot: Shape ? Shape.shapeSnapshot : null,

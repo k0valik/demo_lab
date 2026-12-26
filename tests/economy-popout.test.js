@@ -249,6 +249,8 @@ test('popout HTML/CSP/preload wiring is restricted to the live economy surface',
   const html = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.html'), 'utf8');
   assert.match(html, /default-src 'self'/);
   assert.match(html, /script-src 'self'/);
+  assert.match(html, /<script src="i18n\.js"><\/script>/);
+  assert.match(html, /<script src="economy-shape-capture\.js"><\/script>/);
   assert.match(html, /<script src="economy-shape\.js"><\/script>/);
   assert.match(html, /<script src="economy-popout\.js"><\/script>/);
   assert.match(html, /economy-popout\.css/);
@@ -293,7 +295,18 @@ test('popout HTML/CSP/preload wiring is restricted to the live economy surface',
   vm.runInContext(preloadSource, context);
   assert.ok(exposed);
   assert.deepEqual(Object.keys(exposed).sort(), [
+    'captureConfigure',
+    'captureFrameGet',
+    'captureFrames',
+    'capturePreflight',
+    'captureScreenshot',
+    'captureStart',
+    'captureStatus',
+    'captureStop',
+    'getI18n',
     'getState',
+    'onCaptureFrame',
+    'onCaptureStatus',
     'onPopoutState',
     'onUpdate',
     'popout',

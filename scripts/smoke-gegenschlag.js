@@ -378,6 +378,103 @@ async function main() {
     assert.equal(JSON.parse(payloadLog.trim().split('\n')[0]).raw.auth, undefined);
     console.log('PASS synthetic GSI POST -> snapshot event, provenance, session files');
 
+    // 4b) OBS display-capture protocol/service surface without launching OBS.
+    assert.equal(started.captureSupported, true, 'pinned engine advertises obs-capture');
+    const captureIdle = await svc.captureStatus();
+    assert.equal(captureIdle.provider, 'obs-websocket-v5');
+    const preflight = await svc.capturePreflight();
+    assert.equal(typeof preflight.cleanGame, 'boolean');
+    assert.equal(typeof preflight.launchMode, 'string');
+    assert.equal(JSON.stringify(preflight).includes('webSocketPassword'), false);
+    await assert.rejects(() => svc.captureConfigure({ sourceKind: 'game_capture' }), error => error.code === 'CAPTURE_CONFIG_INVALID');
+    const configuredCapture = await svc.captureConfigure({
+      launchMode: 'existing',
+      obsWebSocketPort: await freePort(),
+      displayIndex: 0,
+      intervalMs: 500,
+      imageFormat: 'jpg',
+      imageWidth: 1280,
+      imageCompressionQuality: 80,
+      maxFrames: 5,
+      skewToleranceMs: 500,
+      captureOnTransitions: false,
+      requireCleanGame: true
+    });
+    assert.equal(configuredCapture.launchMode, 'existing');
+    assert.equal(configuredCapture.intervalMs, 500);
+    assert.equal(configuredCapture.maxFrames, 5);
+    assert.equal(configuredCapture.captureOnTransitions, false);
+    assert.equal(svc.getStatus().capture.maxFrames, 5);
+    const captureJsonPath = path.join(dataDir, 'gegenschlag', 'capture.json');
+    assert.equal(fs.existsSync(captureJsonPath), true, 'capture config persisted');
+    const captureJsonText = fs.readFileSync(captureJsonPath, 'utf8');
+    assert.equal(captureJsonText.includes(token), false, 'capture.json never contains the GSI token');
+    await assert.rejects(() => svc.captureScreenshot(), error => error.code === 'CAPTURE_NOT_RUNNING');
+    const stoppedCapture = await svc.captureStop();
+    assert.equal(stoppedCapture.state, 'stopped');
+    const framesEmpty = await svc.captureFrames({});
+    assert.equal(framesEmpty.sessionId, sessionId);
+    assert.equal(framesEmpty.count, 0);
+    await assert.rejects(() => svc.captureFrameGet({ frameId: 1 }), error => error.code === 'FRAME_NOT_FOUND');
+    const replayWithCapture = await svc.sessionReplay({ sessionId });
+    assert.deepEqual(replayWithCapture.captureFrames, []);
+    assertNoTokenIn(events, token, 'capture events');
+    assertNoTokenIn(logs, token, 'capture logs');
+    assertNoTokenIn(svc.getStatus(), token, 'capture status');
+    console.log('PASS capture status/preflight/configure/stop + session frame errors (no OBS launch)');
+
+    if (process.env.DEMOLAB_OBS_SMOKE === '1') {
+      const obsExe = process.env.DEMOLAB_OBS_EXE || '/usr/bin/obs';
+      if (!process.env.DISPLAY) throw new Error('DEMOLAB_OBS_SMOKE=1 needs DISPLAY (use xvfb-run or an X11 session)');
+      if (!fs.existsSync(obsExe)) throw new Error(`OBS executable not found: ${obsExe}`);
+      const capturePort = await freePort();
+      const realConfigured = await svc.captureConfigure({
+        launchMode: 'managed',
+        obsExecutable: obsExe,
+        obsWebSocketPort: capturePort,
+        displayIndex: 0,
+        intervalMs: 1000,
+        imageFormat: 'jpg',
+        imageWidth: 0,
+        imageCompressionQuality: 80,
+        maxFrames: 5,
+        skewToleranceMs: 500,
+        captureOnTransitions: false,
+        requireCleanGame: true
+      });
+      assert.equal(realConfigured.launchMode, 'managed');
+      const realPreflight = await svc.capturePreflight();
+      assert.equal(realPreflight.launchMode, 'managed');
+      assert.equal(realPreflight.launchPlanError, null);
+      assert.equal(typeof realPreflight.obsConfigRoot, 'string');
+      const realRunning = await svc.captureStart();
+      assert.equal(realRunning.state, 'running');
+      assert.equal(realRunning.running, true);
+      assert.equal(realRunning.connected, true);
+      // Let OBS finish its first render/timed capture before requesting a manual screenshot.
+      await waitForAsync(
+        () => Promise.resolve(events.some(e => e.channel === 'economyLive:captureFrame' && e.payload?.sessionId === sessionId)),
+        { timeoutMs: 8000 }
+      ).catch(() => {});
+      const realFrame = await svc.captureScreenshot();
+      assert.ok(realFrame.frameId >= 1);
+      assert.ok(realFrame.width > 0 && realFrame.height > 0);
+      const realFrames = await svc.captureFrames({});
+      assert.ok(realFrames.count >= 1);
+      const realFrameGet = await svc.captureFrameGet({ frameId: realFrame.frameId, includeImage: true });
+      assert.match(realFrameGet.imageData, /^data:image\/jpeg;base64,/);
+      const realReplay = await svc.sessionReplay({ sessionId });
+      assert.ok(realReplay.captureFrames.length >= 1);
+      const realStopped = await svc.captureStop();
+      assert.equal(realStopped.state, 'stopped');
+      assertNoTokenIn(await svc.captureStatus(), token, 'real capture status');
+      console.log(
+        `PASS real OBS display capture (OBS ${realRunning.obsVersion} / obs-websocket ${realRunning.obsWebSocketVersion}, source ${realRunning.sourceKind}, ${realFrame.width}x${realFrame.height}, frame #${realFrame.frameId})`
+      );
+      // Restore existing-mode config for any later steps.
+      await svc.captureConfigure({ launchMode: 'existing', obsExecutable: '' }).catch(() => {});
+    }
+
     // 5) Manual override round-trip with additive fields, custom buy tag, notes/assumptions split.
     const overrideDoc = {
       localPlayer: {

@@ -65,8 +65,18 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
     'economyLiveSessionReplay',
     'economyLivePopout',
     'economyLivePopoutState',
+    'economyLiveCaptureStatus',
+    'economyLiveCapturePreflight',
+    'economyLiveCaptureConfigure',
+    'economyLiveCaptureStart',
+    'economyLiveCaptureStop',
+    'economyLiveCaptureScreenshot',
+    'economyLiveCaptureFrames',
+    'economyLiveCaptureFrameGet',
     'onEconomyLiveUpdate',
-    'onEconomyLivePopoutState'
+    'onEconomyLivePopoutState',
+    'onEconomyLiveCaptureStatus',
+    'onEconomyLiveCaptureFrame'
   ]) {
     assert.equal(typeof api[name], 'function', `${name} is exposed`);
   }
@@ -76,6 +86,10 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   assert.match(preloadSource, /economyLiveSessionReplay: options => call\('economyLive:sessionReplay', options \|\| \{\}\)/);
   assert.match(preloadSource, /onEconomyLiveUpdate: on\('economyLive:update'\)/);
   assert.match(preloadSource, /onEconomyLivePopoutState: on\('economyLive:popoutState'\)/);
+  assert.match(preloadSource, /economyLiveCaptureStatus: \(\) => call\('economyLive:captureStatus'\)/);
+  assert.match(preloadSource, /economyLiveCaptureConfigure: input => call\('economyLive:captureConfigure', input \|\| \{\}\)/);
+  assert.match(preloadSource, /onEconomyLiveCaptureStatus: on\('economyLive:captureStatus'\)/);
+  assert.match(preloadSource, /onEconomyLiveCaptureFrame: on\('economyLive:captureFrame'\)/);
 
   await api.economyLiveStatus();
   await api.economyLiveStart();
@@ -89,6 +103,14 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   await api.economyLiveSessionReplay({ sessionId: 'sess-1' });
   await assert.rejects(() => api.economyLivePopout('toggle'), /popout failed/);
   await api.economyLivePopoutState();
+  await api.economyLiveCaptureStatus();
+  await api.economyLiveCapturePreflight();
+  await api.economyLiveCaptureConfigure({ intervalMs: 500 });
+  await api.economyLiveCaptureStart();
+  await api.economyLiveCaptureStop();
+  await api.economyLiveCaptureScreenshot();
+  await api.economyLiveCaptureFrames({ sessionId: 's1' });
+  await api.economyLiveCaptureFrameGet({ frameId: 2, includeImage: true });
   assert.deepEqual(
     calls.map(call => call[0]),
     [
@@ -103,12 +125,23 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
       'economyLive:sessionList',
       'economyLive:sessionReplay',
       'economyLive:popout',
-      'economyLive:popoutState'
+      'economyLive:popoutState',
+      'economyLive:captureStatus',
+      'economyLive:capturePreflight',
+      'economyLive:captureConfigure',
+      'economyLive:captureStart',
+      'economyLive:captureStop',
+      'economyLive:captureScreenshot',
+      'economyLive:captureFrames',
+      'economyLive:captureFrameGet'
     ]
   );
   assert.deepEqual(calls[4][1], { sessionId: 's1' });
   assert.deepEqual(calls[6][1], { overrides: { enemy: { money: 3000 } } });
   assert.deepEqual(calls[9][1], { sessionId: 'sess-1' });
+  assert.deepEqual(calls[14][1], { intervalMs: 500 });
+  assert.deepEqual(calls[18][1], { sessionId: 's1' });
+  assert.deepEqual(calls[19][1], { frameId: 2, includeImage: true });
 
   const seen = [];
   const off = api.onEconomyLiveUpdate(payload => seen.push(payload));
@@ -121,6 +154,10 @@ test('preload exposes the live economy IPC methods and event subscriptions', asy
   assert.equal(listeners.get('economyLive:update').size, 0);
   api.onEconomyLivePopoutState(() => {});
   assert.equal(listeners.get('economyLive:popoutState').size, 1);
+  api.onEconomyLiveCaptureStatus(() => {});
+  api.onEconomyLiveCaptureFrame(() => {});
+  assert.equal(listeners.get('economyLive:captureStatus').size, 1);
+  assert.equal(listeners.get('economyLive:captureFrame').size, 1);
 });
 
 test('IPC bridge whitelists each request, persists configured GSI port/observer mode and forwards popout actions', async () => {
@@ -185,11 +222,13 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
     service,
     popout,
     updateSettings: patch => settingsPatches.push(patch),
+    getI18n: () => ({ catalog: { example: { en: 'x', hu: 'y' } }, language: 'en' }),
     log: () => {}
   });
   assert.deepEqual([...channels.keys()].sort(), [
     'economyLive:configureGsi',
     'economyLive:getState',
+    'economyLive:i18n',
     'economyLive:manualClear',
     'economyLive:manualGet',
     'economyLive:manualSet',
@@ -203,6 +242,7 @@ test('IPC bridge whitelists each request, persists configured GSI port/observer 
   ]);
   assert.deepEqual(await channels.get('economyLive:status')(), { phase: 'running' });
   assert.deepEqual(await channels.get('economyLive:start')(), { phase: 'running' });
+  assert.deepEqual(await channels.get('economyLive:i18n')(), { catalog: { example: { en: 'x', hu: 'y' } }, language: 'en' });
 
   assert.deepEqual(
     await channels.get('economyLive:configureGsi')({

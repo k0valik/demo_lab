@@ -660,3 +660,211 @@
     grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   }
 }
+
+/* OBS display-capture card (Economy live page). */
+.econ-capture-card {
+  grid-column: 1 / -1;
+}
+.econ-capture-caveat {
+  margin: 4px 0 10px;
+  line-height: 1.45;
+}
+.econ-capture-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 8px 0 10px;
+}
+.econ-capture-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.econ-capture-guard-summary {
+  flex: 1;
+  min-width: 240px;
+  max-width: 620px;
+}
+.econ-confirm-box {
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg-2));
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 8px 0 10px;
+}
+.econ-confirm-box b {
+  display: block;
+  margin-bottom: 4px;
+}
+.econ-capture-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.econ-capture-col {
+  min-width: 0;
+}
+.econ-capture-col h4 {
+  margin-top: 8px;
+}
+.econ-capture-status .econ-kv-grid,
+.econ-capture-preflight .econ-kv-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.econ-capture-preflight,
+.econ-capture-status,
+.econ-capture-frames,
+.econ-capture-config {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 6px;
+  margin-top: 8px;
+}
+.econ-capture-warnings {
+  margin-top: 8px;
+}
+.econ-capture-warning {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--warn);
+  padding: 4px 0;
+}
+.econ-capture-warning b {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.econ-capture-detected,
+.econ-capture-limitations {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.econ-capture-config-grid {
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  align-items: start;
+}
+.econ-capture-config .econ-field-wide {
+  grid-column: 1 / -1;
+}
+.econ-capture-config input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  align-self: flex-start;
+}
+.econ-capture-frames-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.econ-capture-frames-head h4 {
+  margin: 0;
+}
+.econ-capture-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.econ-capture-figure {
+  margin: 0;
+  background: #070a0f;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.econ-capture-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  background: #05070a;
+}
+.econ-capture-preview-empty {
+  padding: 34px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.econ-capture-figure figcaption {
+  padding: 5px 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.econ-capture-frame-meta {
+  border-left: 3px solid var(--win);
+  padding-left: 8px;
+}
+.econ-capture-frame-meta.is-uncorrelated {
+  border-left-color: var(--warn);
+}
+.econ-capture-assumptions {
+  margin-top: 4px;
+}
+.econ-capture-timeline {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 4px 0 8px;
+  scrollbar-gutter: stable;
+}
+.econ-capture-frame-chip {
+  flex: 0 0 118px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 10.5px;
+}
+.econ-capture-frame-chip:hover {
+  border-color: var(--accent);
+}
+.econ-capture-frame-chip.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.econ-capture-frame-chip.is-uncorrelated {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.econ-capture-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #05070a;
+}
+.econ-capture-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 5px;
+  background: #05070a;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+.econ-capture-chip-meta,
+.econ-capture-chip-corr {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.econ-capture-chip-corr {
+  color: var(--muted);
+}
+.econ-capture-frame-chip.is-correlated .econ-capture-chip-corr {
+  color: var(--win);
+}
+.econ-capture-frame-chip.is-uncorrelated .econ-capture-chip-corr {
+  color: var(--warn);
+}

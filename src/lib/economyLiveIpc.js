@@ -38,7 +38,7 @@ function normalizePopoutInput(raw) {
   return { action };
 }
 
-function registerEconomyLiveIpc({ handle, service, popout = null, updateSettings = null, log = () => {} } = {}) {
+function registerEconomyLiveIpc({ handle, service, popout = null, updateSettings = null, getI18n = null, log = () => {} } = {}) {
   if (typeof handle !== 'function') throw new Error('registerEconomyLiveIpc needs an IPC handle function.');
   if (!service) throw new Error('registerEconomyLiveIpc needs the Gegenschlag service.');
 
@@ -78,6 +78,7 @@ function registerEconomyLiveIpc({ handle, service, popout = null, updateSettings
       ? popout.getState()
       : { open: false, alwaysOnTop: true, bounds: null, displayId: null }
   );
+  if (typeof getI18n === 'function') handle('economyLive:i18n', () => getI18n());
 }
 
 module.exports = { registerEconomyLiveIpc, normalizePopoutInput };

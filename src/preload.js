@@ -19,7 +19,11 @@ function fileUrl(p) {
 
 const call = async (channel, ...args) => {
   const r = await ipcRenderer.invoke(channel, ...args);
-  if (!r.ok) throw new Error(r.error);
+  if (!r.ok) {
+    const error = new Error(r.error);
+    if (r.code) error.code = r.code;
+    throw error;
+  }
   return r.value;
 };
 const on = channel => cb => {
@@ -94,8 +98,18 @@ contextBridge.exposeInMainWorld('api', {
   economyLiveSessionReplay: options => call('economyLive:sessionReplay', options || {}),
   economyLivePopout: input => call('economyLive:popout', input),
   economyLivePopoutState: () => call('economyLive:popoutState'),
+  economyLiveCaptureStatus: () => call('economyLive:captureStatus'),
+  economyLiveCapturePreflight: () => call('economyLive:capturePreflight'),
+  economyLiveCaptureConfigure: input => call('economyLive:captureConfigure', input || {}),
+  economyLiveCaptureStart: () => call('economyLive:captureStart'),
+  economyLiveCaptureStop: () => call('economyLive:captureStop'),
+  economyLiveCaptureScreenshot: () => call('economyLive:captureScreenshot'),
+  economyLiveCaptureFrames: options => call('economyLive:captureFrames', options || {}),
+  economyLiveCaptureFrameGet: options => call('economyLive:captureFrameGet', options || {}),
   onEconomyLiveUpdate: on('economyLive:update'),
   onEconomyLivePopoutState: on('economyLive:popoutState'),
+  onEconomyLiveCaptureStatus: on('economyLive:captureStatus'),
+  onEconomyLiveCaptureFrame: on('economyLive:captureFrame'),
   training: () => call('training:info'),
   trainingPreview: q => call('training:preview', q),
   trainingStart: plan => call('training:start', plan),

@@ -1,4 +1,4 @@
-/* global module, globalThis, EconomyShapeCore, EconomyShapeLedger, EconomyShapeSuggestions, EconomyShapeOverrides, EconomyShapeSnapshot */
+/* global module, globalThis, EconomyShapeCore, EconomyShapeLedger, EconomyShapeSuggestions, EconomyShapeOverrides, EconomyShapeSnapshot, EconomyShapeCapture */
 'use strict';
 // Aggregated EconomyShape API shared by the live Economy page, the compact pop-out and tests.
 // Focused implementation modules: economy-shape-core.js (provenance/formatters),
@@ -11,7 +11,8 @@ const EconomyShape = (() => {
       ...EconomyShapeLedger,
       ...EconomyShapeSuggestions,
       ...EconomyShapeOverrides,
-      ...EconomyShapeSnapshot
+      ...EconomyShapeSnapshot,
+      ...EconomyShapeCapture
     };
   }
   if (typeof module !== 'undefined' && module.exports && typeof require === 'function') {
@@ -20,7 +21,8 @@ const EconomyShape = (() => {
       ...require('./economy-shape-ledger'),
       ...require('./economy-shape-suggestions'),
       ...require('./economy-shape-overrides'),
-      ...require('./economy-shape-snapshot')
+      ...require('./economy-shape-snapshot'),
+      ...require('./economy-shape-capture')
     };
   }
   return {};
