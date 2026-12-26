@@ -1194,4 +1194,7 @@ Harness: `scripts/perf-bench.js` (opt-in `DEMOLAB_PERF=1`; silent otherwise). Ne
   - Remaining: optional further composition-root cleanup (registrar wiring/service factory split)
     only if safe; page render-skip only with explicit invalidation tests; Windows/GPU paint +
     real-machine startup/RSS validation deferred. Local `oxlint`/`oxfmt` still crash (`SIGILL`);
-    CI `pnpm check` remains the lint/format gate.
+    CI `pnpm check` remains the lint/format gate. CI on `d079700`: Ubuntu check, cross-repo
+    contracts/dependency manifest and dependency audit pass; Windows check fails only the 3
+    pre-existing `runtime-dependency-store`/`runtime-paths` tests (present before this handoff),
+    while the new M3/M5 tests pass on Windows.
