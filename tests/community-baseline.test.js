@@ -568,11 +568,11 @@ test('community baseline UI module renders comparison cards and flag evidence wi
   const highlights = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'highlights.js'), 'utf8');
   assert.match(highlights, /CommunityBaselineUI\.flagBadge\(hl\)/);
   assert.match(highlights, /openFlagReplay/);
-  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+  const demoIpcSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'demoIpc.js'), 'utf8');
   const demoServiceSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'demoService.js'), 'utf8');
-  assert.match(mainSource, /handle\('baseline:get'/);
-  assert.match(mainSource, /handle\('baseline:compare'/);
-  assert.match(mainSource, /handle\('baseline:match'/);
+  assert.match(demoIpcSource, /handle\('baseline:get'/);
+  assert.match(demoIpcSource, /handle\('baseline:compare'/);
+  assert.match(demoIpcSource, /handle\('baseline:match'/);
   assert.match(demoServiceSource, /store\.derived\('community-baseline'/);
   assert.match(demoServiceSource, /deriveReviewEvents\(/);
   assert.match(demoServiceSource, /mergeReviewFlags\(/);

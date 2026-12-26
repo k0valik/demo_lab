@@ -776,6 +776,9 @@ function fillRounds(files) {
 // "Analyze aim" on the overview: the tick pass for every match of the shown player (me by default) that
 // doesn't have it yet, one by one.
 let aimBatch = null;
+function getAimBatch() {
+  return aimBatch;
+}
 function aimBatchStatus() {
   return aimBatch
     ? {
@@ -1072,9 +1075,13 @@ async function candidateViewOf(file, data, candidateId) {
     weaponTotalsOf,
     fillRounds,
     aimBatchStatus,
+    getAimBatch,
     runAimBatch,
     aimFactsOf,
     coreNameOf,
+    roundsFailed,
+    needsMoves,
+    needsMeta,
     baselineSync,
     snapshotMetaOf,
     readSnapshots,

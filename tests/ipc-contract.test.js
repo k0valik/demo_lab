@@ -59,14 +59,16 @@ test('every pushed event channel is subscribed and has a literal main/lib sender
   assert.ok(preloadEvents.length >= 20, `preload subscribes the event surface (${preloadEvents.length} channels)`);
   const senderSources = [
     ['src/main.js', main],
-    ...libFiles.filter(name => !name.endsWith('Ipc.js')).map(name => [`src/lib/${name}`, read(`src/lib/${name}`)])
+    ...libFiles.map(name => [`src/lib/${name}`, read(`src/lib/${name}`)])
   ];
-  // Main sends literal channels via send(); lib services/emitters use their own emit callbacks.
+  // Senders use send('channel', ...) in main/registrars or emit('channel', ...) in lib services.
+  const sendsChannel = (source, fn, channel) =>
+    new RegExp(`${fn}\\(\\s*['"]${channel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(source);
   const mainSends = unique(literalChannels(main, 'send'));
   for (const channel of preloadEvents) {
     const fromMain = mainSends.includes(channel);
     const fromLib = senderSources.some(
-      ([file, source]) => file !== 'src/main.js' && (source.includes(`'${channel}'`) || source.includes(`"${channel}"`))
+      ([file, source]) => file !== 'src/main.js' && (sendsChannel(source, 'send', channel) || sendsChannel(source, 'emit', channel))
     );
     assert.ok(fromMain || fromLib, `event channel ${channel} has no sender`);
   }
