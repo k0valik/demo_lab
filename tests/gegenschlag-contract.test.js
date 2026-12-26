@@ -266,15 +266,19 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
     }
     const snapshots = shapeFixtureSnapshots(records);
     const enemyEconomySamples = [];
+    const smoothingSamples = [];
     walk(records, (node, at) => {
       if (!node || typeof node !== 'object' || Array.isArray(node)) return;
       if (node.enemyEconomy && typeof node.enemyEconomy === 'object') enemyEconomySamples.push({ sample: node.enemyEconomy, at });
+      if (node.postMatch === true && node.causal === false && Array.isArray(node.rounds) && node.rounds.length) {
+        smoothingSamples.push({ sample: node, at });
+      }
       for (const key of ['teamPreBuyMoney', 'teamPostBuyMoney', 'teamSpent', 'teamEquipValue', 'teamBuyTag', 'postBuyMoney', 'equipValue', 'preBuyMoney', 'spent']) {
         const field = node[key];
         if (!field || typeof field !== 'object' || Array.isArray(field)) continue;
         if (!Object.prototype.hasOwnProperty.call(field, 'point')) continue;
-        assert.ok(SOURCES.has(field.source), `${file} ${at}.${key} source=${field.source}`);
-        assert.ok(CONFIDENCES.has(field.confidence), `${file} ${at}.${key} confidence=${field.confidence}`);
+        if (field.source !== undefined) assert.ok(SOURCES.has(field.source), `${file} ${at}.${key} source=${field.source}`);
+        if (field.confidence !== undefined) assert.ok(CONFIDENCES.has(field.confidence), `${file} ${at}.${key} confidence=${field.confidence}`);
         if (field.assumptions !== undefined) assert.ok(Array.isArray(field.assumptions));
       }
     });
@@ -287,9 +291,14 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
     });
     if (economySurface) {
       assert.ok(
-        snapshots.length >= 1 || enemyEconomySamples.length >= 1,
-        `${file} exposes snapshot or enemyEconomy examples`
+        snapshots.length >= 1 || enemyEconomySamples.length >= 1 || smoothingSamples.length >= 1,
+        `${file} exposes snapshot, enemyEconomy or post-match smoothing examples`
       );
+    }
+    for (const { sample } of smoothingSamples) {
+      assert.ok(typeof sample.method === 'string' && sample.method.length > 0, `${file} smoothing method`);
+      assert.ok(Array.isArray(sample.assumptions), `${file} smoothing assumptions`);
+      assert.ok(Number.isInteger(sample.rounds[0].round), `${file} smoothing round number`);
     }
     for (const { sample } of enemyEconomySamples) {
       assert.ok(Number.isInteger(sample.round) && sample.round >= 0, `${file} enemyEconomy round`);

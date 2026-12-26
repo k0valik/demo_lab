@@ -1,6 +1,6 @@
 {
   "note": "Mirrored from Gegenschlag by scripts/sync-gegenschlag-protocol.js; do not edit by hand.",
-  "engineCommit": "02a9b5136f2c6a3f0dec79ae5854fe5079bb183d",
+  "engineCommit": "eadd479b8adfcdcf9e436838e8b5765ed7b7c257",
   "files": [
     "README.md",
     "SYNC.json",
@@ -42,6 +42,7 @@
     "slice2.jsonl",
     "slice3.jsonl",
     "slice4.jsonl",
-    "slice5.jsonl"
+    "slice5.jsonl",
+    "slice6.jsonl"
   ]
 }

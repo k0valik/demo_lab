@@ -174,7 +174,7 @@ if (process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE) {
 function featureList() {
   return (
     process.env.FAKE_GEGENSCHLAG_FEATURES ||
-    'gsi,sessions,economy-ledger,suggestions,manual-overrides,vision-stub,rules-parity,replay-frames,enemy-priors,calibration,enemy-economy,obs-capture,economy-foundation,economy-forecast,economy-observations,economy-adaptive'
+    'gsi,sessions,economy-ledger,suggestions,manual-overrides,vision-stub,rules-parity,replay-frames,enemy-priors,calibration,enemy-economy,obs-capture,economy-foundation,economy-forecast,economy-observations,economy-adaptive,economy-smoothing'
   )
     .split(',')
     .map(item => item.trim())
