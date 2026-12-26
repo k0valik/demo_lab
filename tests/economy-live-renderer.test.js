@@ -1440,8 +1440,9 @@ test('index.html and app.js register the top-level Economy view without touching
   assert.match(appSource, /Pages\.repaint\(state\.view\);/);
   const economyPage = appSource.slice(appSource.indexOf("Pages.define('economy'"), appSource.indexOf('// ---------- Boot ----------'));
   assert.match(economyPage, /render: \(\) => renderEconomyLive\(\), repaint: \(\) => renderEconomyLive\(\)/);
-  assert.match(appSource, /\['economy', 'Economy'\]/, 'match-tab Economy stays untouched');
-  assert.match(appSource, /state\.tab = 'scoreboard'/);
+  const matchDetailSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'match-detail.js'), 'utf8');
+  assert.match(matchDetailSource, /\['economy', 'Economy'\]/, 'match-tab Economy stays untouched');
+  assert.match(matchDetailSource, /state\.tab = 'scoreboard'/);
 });
 
 test('EconomyShape shapes Slice 2 loadout, round ledger/players, priors, suggestions inputs and replay frames', () => {
