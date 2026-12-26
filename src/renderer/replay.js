@@ -629,11 +629,11 @@ const ICON_2D =
 const ICON_3D =
   '<path d="M12 2.8 20 7.3v9.4L12 21.2l-8-4.5V7.3z M12 12l8-4.7 M12 12v9.2 M12 12 4 7.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>';
 
-// 2D or 3D: the radar drawn here, or the match on the real map in the native viewer (Dust II for now).
+// 2D or 3D: the radar drawn here, or the match on the real map in the native viewer.
 function replayModeSwitch(map) {
   const R = state.radar;
   const opts = [['2d', '2D', 'Radar', ICON_2D]];
-  if (state.env?.capabilities?.replay3d !== false) opts.push(['3d', '3D', map === 'de_dust2' ? 'Real map' : 'Dust II only', ICON_3D]);
+  if (state.env?.capabilities?.replay3d !== false) opts.push(['3d', '3D', 'Real map', ICON_3D]);
   return h(
     'div',
     { class: 'replay-mode', role: 'group', 'aria-label': 'Replay view' },
@@ -733,7 +733,7 @@ function replay3dPanel(data, a) {
       icon(ICON_2D),
       'Watch in 2D'
     );
-    note = `The 3D replay builds the map from CS2's own files and covers Dust II for now. ${mapName(map)} plays in 2D.`;
+    note = `The 3D replay builds supported maps from CS2's own files; ${mapName(map)} is not covered yet and plays in 2D.`;
   } else if (!st.ready) {
     if (st.buildable) {
       const line = h('span', { class: 'r3d-progress' }, st.building ? 'Building…' : 'About 2–5 minutes the first time, at low priority.');

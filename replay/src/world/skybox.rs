@@ -1,12 +1,13 @@
-//! Dust II stores the distant skyline in a separate, miniature world.
-//! It has its own baked lighting and must never affect footsteps or shadows.
-use super::{Archive, Lightmap, Vertex, World, array};
+//! Maps can store the distant skyline in a separate, miniature world prefab
+//! referenced by `skybox_reference.targetMapName`. It has its own baked lighting
+//! and must never affect footsteps or shadows. Missing prefabs degrade to the sky
+//! cube/procedural sky with a diagnostic instead of failing the map load.
+use super::{Archive, Lightmap, Vertex, World, array, load_world_nodes};
+use crate::map::PrefabRef;
 use anyhow::{Context, Result, ensure};
 use glam::Vec3;
-use heatel::{DirSource, Vpk, kv3::Value, texture::PixelFormat};
+use heatel::kv3::Value;
 use std::{collections::HashSet, path::Path};
-
-const ROOT: &str = "maps/prefabs/de_dust2/de_dust2_skybox";
 
 pub struct Skybox {
     pub start: i32,
@@ -43,23 +44,27 @@ fn camera(root: &Value) -> Result<(Vec3, f32)> {
 impl Skybox {
     pub(super) fn load(
         dir: &Path,
+        prefab: &PrefabRef,
         vertices: &mut Vec<Vertex>,
         indices: &mut Vec<u32>,
         textures: &mut Vec<String>,
         details: &mut HashSet<usize>,
     ) -> Result<Self> {
-        let src = DirSource::new(dir);
-        let a = Archive {
-            map: Vpk::open(&src, &format!("{ROOT}.vpk"))?,
-            pak: Vpk::open(&src, "pak01_dir.vpk")?,
-            src,
-        };
-        let (origin, scale) = camera(&a.kv(&format!("{ROOT}/entities/default_ents.vents"))?)?;
-        let indirect = a.light(ROOT, "irradiance", PixelFormat::Bc6h)?;
-        let sun = a.light(ROOT, "direct_light_shadows", PixelFormat::Bc4)?;
-        let world = a.kv(&format!("{ROOT}/world.vwrld"))?;
-        let node = a.kv(&format!("{ROOT}/worldnodes/node000.vwnod"))?;
-        let mesh = World::decode_mesh(&a, &world, &node, textures.clone())?;
+        let a = Archive::open_prefab(dir, prefab)?;
+        let root = &prefab.root;
+        let entities = a.kv(&prefab.entities_resource())?;
+        let (origin, scale) = camera(&entities)?;
+        let indirect = a.light(root, "irradiance")?;
+        let sun = a.light(root, "direct_light_shadows")?;
+        let world = a.kv(&prefab.world_resource())?;
+        let nodes = load_world_nodes(&a, &world, &prefab.default_node_prefix())?;
+        let (mesh, stats) = World::decode_mesh(&a, &world, &nodes, textures.clone())?;
+        if stats.skipped_models > 0 || stats.fallback_materials > 0 {
+            eprintln!(
+                "Skybox {root}: {} skipped models, {} fallback materials",
+                stats.skipped_models, stats.fallback_materials
+            );
+        }
         let start = indices.len() as i32;
         let count = mesh.indices.len() as i32;
         let base = vertices.len() as u32;

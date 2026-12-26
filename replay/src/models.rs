@@ -519,7 +519,9 @@ impl Assets {
         // The GL map and its immutable buffers are shared across demo opens.
         let mut custom = HashMap::new();
         let mut gloves = HashMap::new();
-        if let Ok(bytes) = a.pak.read_file(&a.src, "scripts/items/items_game.txt") {
+        if let Ok(pak) = a.pak()
+            && let Ok(bytes) = pak.read_file(&a.src, "scripts/items/items_game.txt")
+        {
             let catalog = String::from_utf8_lossy(&bytes);
             let mut unique = HashMap::new();
             for (id, path) in agent_paths(&catalog) {
@@ -564,8 +566,9 @@ impl Assets {
         );
         let main = a.kv("animation/graphs/worldmodel/worldmodel.vnmgraph")?;
         let base = strings(&main, "m_resources");
+        let pak = a.pak()?;
         let mut items = HashMap::new();
-        for entry in a.pak.entries().filter(|e| e.ext() == "vmdl_c") {
+        for entry in pak.entries().filter(|e| e.ext() == "vmdl_c") {
             let path = entry.path();
             let Some(rest) = path.strip_prefix("weapons/models/") else {
                 continue;
@@ -633,7 +636,7 @@ impl Assets {
                     .as_ref()
                     .and_then(|a| a.secondary.as_ref())
                     .map(|(r, _)| r);
-                let b = a.pak.read(&a.src, entry)?;
+                let b = pak.read(&a.src, entry)?;
                 let model = Model::read(&Resource::parse(&b)?)?;
                 let hd = model.meshes.iter().any(|m| m.name == "body_hd");
                 let mesh = buffers.append(a, &model, secondary, textures, |s| {
@@ -1200,11 +1203,14 @@ fn apply(
 mod tests {
     use super::*;
     #[test]
-    #[ignore = "Set DUST_TEST_DEMO and CS2_GAME_DIR for a local Dust II match"]
+    #[ignore = "Set DUST_TEST_DEMO and CS2_GAME_DIR for a local match"]
     fn animation_markers_follow_demo_actions() -> Result<()> {
         use std::path::Path;
-        let d = Demo::load(Path::new(&std::env::var_os("DUST_TEST_DEMO").unwrap()))?;
-        let w = crate::world::World::load(Path::new(&std::env::var_os("CS2_GAME_DIR").unwrap()))?;
+        let demo_path = std::env::var_os("DUST_TEST_DEMO").unwrap();
+        let d = Demo::load(Path::new(&demo_path))?;
+        let map = crate::map::descriptor(&d.map)?;
+        let w =
+            crate::world::World::load(Path::new(&std::env::var_os("CS2_GAME_DIR").unwrap()), map)?;
         let recorded: std::collections::BTreeSet<_> = d
             .rounds
             .iter()

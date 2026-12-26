@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless 3D replay screenshots: runs the Rust Dust II viewer with DUST_SHOTS on a hidden
+// Headless 3D replay screenshots: runs the Rust viewer with DUST_SHOTS on a hidden
 // display (Xvfb via tools/cmp/hidden.sh on Linux, hidden desktop via hidden.ps1 on Windows) and
 // saves whole-window PNGs + a manifest under the project-local gitignored screenshots/ folder.
 //
@@ -8,13 +8,13 @@
 //   pnpm run replay:shots -- --cams "mid=96342:100,200,64,0,90:PlayerName"
 //   pnpm run replay:shots -- --no-build --visible
 //
-// The viewer renders the real Dust II map, HUD, models and effects from the demo; it needs the
+// The viewer renders the demo's map (from maps/<map>.vpk), HUD, models and effects; it needs the
 // installed CS2 game files (auto-detected, including Snap/Flatpak) and OpenGL 4.2 + BPTC.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { binaryName } = require('../src/lib/replay3d');
+const { binaryName, MAPS } = require('../src/lib/replay3d');
 
 const root = path.join(__dirname, '..');
 const replayDir = path.join(root, 'replay');
@@ -27,7 +27,7 @@ const hasFlag = name => args.includes(name);
 
 function usage() {
   console.log(`Usage: pnpm run replay:shots -- [options]
-  --demo <path>        Dust II .dem (default: DUST_TEST_DEMO or first Dust II demo in demos/)
+  --demo <path>        CS2 .dem (default: DUST_TEST_DEMO or first supported-map demo in demos/)
   --ticks a,b,c        paused True-view ticks to capture (default: from eval/review.json if present)
   --player <id|name>   player to watch at --ticks (default: viewer picks the first living player)
   --cam x,y,z,pitch,yaw  fixed free camera for --ticks
@@ -57,7 +57,7 @@ function uniqueDir(base) {
   return dir;
 }
 
-function firstDust2Demo() {
+function firstSupportedDemo() {
   const dir = path.join(root, 'demos');
   if (!fs.existsSync(dir)) return null;
   let parser;
@@ -71,7 +71,8 @@ function firstDust2Demo() {
     .filter(f => /\.dem$/i.test(f))
     .sort()) {
     try {
-      if (parser.parseHeader(path.join(dir, name)).map_name === 'de_dust2') return path.join(dir, name);
+      const map = String(parser.parseHeader(path.join(dir, name)).map_name || '').toLowerCase();
+      if (MAPS.includes(map)) return path.join(dir, name);
     } catch {}
   }
   return null;
@@ -107,9 +108,9 @@ if (!fs.existsSync(exe)) {
 }
 
 const demoArg = argValue('--demo') || process.env.DUST_TEST_DEMO;
-const demo = demoArg ? path.resolve(demoArg) : firstDust2Demo();
+const demo = demoArg ? path.resolve(demoArg) : firstSupportedDemo();
 if (!demo || !fs.existsSync(demo)) {
-  console.error('No Dust II demo found. Pass --demo <path> or set DUST_TEST_DEMO.');
+  console.error('No supported-map demo found. Pass --demo <path> or set DUST_TEST_DEMO.');
   process.exit(1);
 }
 const size = argValue('--size') || '1600x900';

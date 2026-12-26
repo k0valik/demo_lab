@@ -8,6 +8,11 @@
 // Dates and numbers follow the selected interface language (en-GB / hu-HU), not the OS region.
 let UI_LOCALE = 'en-GB';
 const MAPS = {
+  ar_baggage: ['Baggage', '#9aa6b5'],
+  ar_shoots: ['Shoots', '#c9a36b'],
+  ar_shoots_night: ['Shoots Night', '#7c8cff'],
+  de_ancient_night: ['Ancient Night', '#5b7f9a'],
+  de_ancient_v1: ['Ancient v1', '#5fa08a'],
   de_dust2: ['Dust II', '#c9a36b'],
   de_mirage: ['Mirage', '#d9a35f'],
   de_inferno: ['Inferno', '#c8693f'],
