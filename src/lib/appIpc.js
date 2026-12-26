@@ -41,19 +41,13 @@ function registerAppIpc(ctx) {
     investments,
     community,
     localCurrency,
-    signIn,
-    signOut,
-    downloader,
-    checkMatches,
     updater,
     assetsBridge,
     captureSite,
     avatars,
-    autoStatus,
     getEncoderReady,
     setEncoderReady,
     getFfmpegFound,
-    getCommunityState,
     setCommunityState,
     getMarketImportRunning,
     setMarketImportRunning,
@@ -225,7 +219,6 @@ function registerAppIpc(ctx) {
     return result;
   });
   handle('avatars:get', ids => avatars.get(Array.isArray(ids) ? ids : []));
-  handle('auto:status', () => autoStatus());
 
   handle('update:state', () => updater.state());
   handle('update:check', async () => {
@@ -253,27 +246,6 @@ function registerAppIpc(ctx) {
     setTimeout(() => app.quit(), 300);
     return true;
   });
-
-  handle('downloads:list', () => ({ ...downloader.list(), community: getCommunityState() }));
-  handle('downloads:check', () => checkMatches(true));
-  handle('downloads:get', id => {
-    downloader.enqueue(id);
-    return downloader.list();
-  });
-  handle('community:signIn', async () => {
-    const ok = await signIn(log);
-    if (ok) setCommunityState('ok');
-    return ok;
-  });
-  handle('community:signInStore', () => signIn(log, { store: true }));
-  handle('community:signOut', async () => {
-    await signOut();
-    setCommunityState('signedOut');
-    log('signed out of Steam Community (button)');
-    return true;
-  });
-
-
 }
 
 module.exports = { registerAppIpc };

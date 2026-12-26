@@ -61,6 +61,9 @@ const { registerSessionIpc } = require('./lib/sessionIpc');
 const { createFinishKey } = require('./lib/finishKey');
 const { createTrainingService, TRAINING_DEMO } = require('./lib/trainingService');
 const { registerTrainingIpc } = require('./lib/trainingIpc');
+const { createAutoProcess } = require('./lib/autoProcess');
+const { createDownloadsService } = require('./lib/downloadsService');
+const { registerDownloadsIpc } = require('./lib/downloadsIpc');
 const { createMainWindow } = require('./lib/appWindow');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
@@ -155,6 +158,8 @@ function trMain(text, vars) {
 }
 let recorder = null;
 let trainingService = null;
+let autoProcess = null;
+let downloadsService = null;
 let economyLive = null; // lazy Gegenschlag live-economy sidecar service (starts on first Economy open)
 let economyPopout = null; // compact always-on-top Economy companion window (singleton)
 let watching = null; // the "Watch in CS2" / "Practice in CS2" request being opened
@@ -368,209 +373,6 @@ function parserThreads(lowEnd) {
   else delete process.env.RAYON_NUM_THREADS;
 }
 
-// ---------- New matches: read, measure and announce ----------
-// A demo that shows up while DemoLab runs (downloaded by the Downloads tab or by CS2, or copied into a demo
-// folder), or that arrived since the last time DemoLab ran, is read, measured (the tick pass behind Aim
-// and Integrity) and checked for highlights and deaths in the background, then summed up in a Windows
-// notification. While CS2 is running this runs at below-normal priority on fewer threads, so a game
-// keeps its frames. Demos that were already there when the feature first ran are left to the normal
-// background reading, without notifications.
-const auto = { known: new Set(), watchers: [], timers: new Map(), queue: Promise.resolve(), running: null, icon: null, waiting: 0 };
-const autoKey = file => file.toLowerCase();
-const prettyMap = m =>
-  ({ de_dust2: 'Dust II', cs_office: 'Office', cs_italy: 'Italy' })[m] ||
-  (m || '?')
-    .replace(/^(de|cs|ar)_/, '')
-    .replace(/_/g, ' ')
-    .replace(/^\w/, c => c.toUpperCase());
-
-function startAutoProcessing() {
-  const cfg = s().autoProcess;
-  const firstRun = !cfg.lastScan;
-  const since = cfg.lastScan || Date.now();
-  const backlog = [];
-  for (const d of scanDemos()) {
-    auto.known.add(autoKey(d.path));
-    // Arrived while DemoLab was closed: the newest few get the same treatment as live arrivals.
-    if (!firstRun && d.mtime > since && !store.readCore(d.id) && !store.failure(d.id)) backlog.push(d.path);
-  }
-  settings.update({ autoProcess: { lastScan: Date.now() } });
-  setInterval(() => settings.update({ autoProcess: { lastScan: Date.now() } }), 10 * 60000);
-  for (const f of backlog.slice(0, 5)) autoEnqueue(f);
-  watchDemoFolders();
-}
-
-// fs.watch on every demo folder; a new .dem is looked at once its size has stopped changing.
-function watchDemoFolders() {
-  for (const w of auto.watchers) w.close();
-  auto.watchers = [];
-  for (const dir of demoFolders()) {
-    try {
-      auto.watchers.push(
-        fs.watch(dir, (_ev, name) => {
-          if (name && /\.dem$/i.test(name) && !TRAINING_DEMO.test(name)) autoCandidate(path.join(dir, name));
-        })
-      );
-    } catch (e) {
-      log('auto: cannot watch', dir, e.message);
-    }
-  }
-}
-
-function autoCandidate(file) {
-  const key = autoKey(file);
-  if (auto.known.has(key) || auto.timers.has(key)) return;
-  let last = -1,
-    same = 0;
-  const poll = () => {
-    let size = -1;
-    try {
-      size = fs.statSync(file).size;
-    } catch {
-      auto.timers.delete(key);
-      return;
-    }
-    same = size === last && size > 1048576 ? same + 1 : 0;
-    last = size;
-    if (same >= 2) {
-      auto.timers.delete(key);
-      auto.known.add(key);
-      autoEnqueue(file);
-      return;
-    }
-    auto.timers.set(key, setTimeout(poll, 2000));
-  };
-  auto.timers.set(key, setTimeout(poll, 1500));
-}
-
-function autoEnqueue(file) {
-  auto.known.add(autoKey(file));
-  if (!s().autoProcess.enabled) return;
-  auto.waiting++;
-  send('auto:update', autoStatus());
-  auto.queue = auto.queue
-    .then(() => autoProcess(file))
-    .catch(e => log('auto:', path.basename(file), e.message))
-    .finally(() => {
-      auto.waiting--;
-      auto.running = null;
-      send('auto:update', autoStatus());
-    });
-}
-const autoStatus = () => ({ running: auto.running, waiting: auto.waiting });
-
-async function autoProcess(file) {
-  if (!fs.existsSync(file)) return;
-  const cfg = s().autoProcess;
-  const id = store.idOf(file);
-  auto.running = { file, name: path.basename(file), step: 'reading' };
-  send('auto:update', autoStatus());
-  const gentle = isCs2Running();
-  const os = require('os');
-  let before = null;
-  try {
-    before = os.getPriority(0);
-  } catch {}
-  // Priorities are niceness-like: a bigger number is lower. Never raise one the app was started with.
-  if (gentle && before != null && before < os.constants.priority.PRIORITY_BELOW_NORMAL)
-    try {
-      os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
-    } catch {}
-  try {
-    const core = await parseDemo(file);
-    try {
-      await demoRounds(file);
-    } catch {}
-    try {
-      await demoMoves(file);
-    } catch {}
-    try {
-      await demoSnapshots(file);
-    } catch {}
-    const me = mySteamId();
-    let measured = false;
-    if (cfg.measure && me && core.players.some(p => p.steamid === me)) {
-      auto.running.step = 'measuring';
-      send('auto:update', autoStatus());
-      try {
-        await demoIntegrity(file, { gentle });
-        measured = true;
-      } catch (e) {
-        log('auto: measuring failed', path.basename(file), e.message);
-      }
-    }
-    const sum = me ? summaryOf(id, me) : null;
-    const a = await analysis(file, core, me);
-    const dth = me ? deathsOf(id, me) : null;
-    const result = {
-      id,
-      path: file,
-      map: core.map,
-      summary: sum,
-      highlights: a.highlights?.length || 0,
-      measured,
-      deaths: deathCounts(dth)
-    };
-    log('auto: processed', path.basename(file), core.map, sum ? `${sum.kills}-${sum.deaths} ${sum.rating?.toFixed(2)}` : 'not in it');
-    send('auto:done', result);
-    if (cfg.notify) notifyMatch(result);
-  } finally {
-    if (before != null)
-      try {
-        if (os.getPriority(0) !== before) os.setPriority(0, before);
-      } catch {}
-  }
-}
-
-const DEATH_HINT = {
-  alone: 'died alone',
-  untraded: 'not traded',
-  nades: 'died with grenades',
-  caught: 'caught off guard',
-  dry: 'entries without utility',
-  lowhp: 'fought on low HP'
-};
-function notifyMatch(r) {
-  if (!currentCapabilities().windows) return;
-  const sm = r.summary;
-  const title = sm
-    ? `${prettyMap(r.map)} ${sm.score[0]}:${sm.score[1]} · ${trMain(sm.result === 'W' ? 'Win' : sm.result === 'L' ? 'Loss' : 'Draw')}`
-    : `${prettyMap(r.map)} · ${trMain('new demo read')}`;
-  const lines = [];
-  if (sm)
-    lines.push(
-      `${sm.kills}–${sm.deaths}${sm.rating != null ? ` · ${trMain('rating {rating}', { rating: sm.rating.toFixed(2) })}` : ''} · ADR ${Math.round(sm.damage / Math.max(1, sm.rounds))}`
-    );
-  const top =
-    r.deaths &&
-    Object.entries(r.deaths.tags)
-      .filter(([t]) => DEATH_HINT[t])
-      .sort((a, b) => b[1] - a[1])[0];
-  lines.push(
-    [
-      r.highlights ? trMain(r.highlights > 1 ? '{n} highlights to clip' : '{n} highlight to clip', { n: r.highlights }) : null,
-      top && top[1] >= 2
-        ? trMain('{n} of {total} deaths: {hint}', { n: top[1], total: r.deaths.n, hint: trMain(DEATH_HINT[top[0]]) })
-        : null
-    ]
-      .filter(Boolean)
-      .join(' · ') || trMain('Open it in DemoLab')
-  );
-  // In the app already: a toast there (sent with auto:done) is enough; just get attention otherwise.
-  if (win && !win.isDestroyed() && win.isFocused()) return;
-  if (win && !win.isDestroyed()) win.flashFrame(true);
-  if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body: lines.join('\n'), icon: auto.icon || undefined, silent: false });
-  n.on('click', () => {
-    if (!win || win.isDestroyed()) return;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-    send('auto:open', { path: r.path, id: r.id });
-  });
-  n.show();
-}
-
 // Local-corpus baseline/candidate analysis lives in lib/demoService.js.
 
 // ---------- IPC ----------
@@ -601,22 +403,25 @@ function registerIpc() {
     getWindow: () => win,
     trMain,
     setAppIcon: img => {
-      auto.icon = img;
+      autoProcess.setIcon(img);
     }
   });
   registerAppIpc({
     handle, fs, path, app, shell, s, settings, env, log, send, localeCatalog, systemLocale, syncMainLanguage,
     resolveRecordingHelperInfo, ffmpeg, hlae, hlaeDir, hlaeOverrideWarning, pinsSummary, loadManifest,
     repoRoot: path.join(__dirname, '..'), outputDir, mySteamId, isCs2Running, currentCapabilities,
-    requireCapability, parserThreads, refreshEnv, watchDemoFolders, inventory, steamClient, investments,
-    community, localCurrency, signIn, signOut, downloader, checkMatches, updater, assetsBridge,
-    captureSite, avatars, autoStatus,
+    requireCapability, parserThreads, refreshEnv, watchDemoFolders: () => autoProcess.watchDemoFolders(), inventory,
+    steamClient, investments, community, localCurrency, updater, assetsBridge, captureSite, avatars,
     getEncoderReady: () => encoderReady, setEncoderReady: v => { encoderReady = v; },
-    getFfmpegFound: () => ffmpegFound, getCommunityState: () => communityState,
-    setCommunityState: v => { communityState = v; }, getMarketImportRunning: () => marketImportRunning,
-    setMarketImportRunning: v => { marketImportRunning = v; }, getRecorder: () => recorder,
-    getAutoRunning: () => auto.running, setUpdating: v => { updating = v; },
+    getFfmpegFound: () => ffmpegFound, setCommunityState: v => { communityState = v; },
+    getMarketImportRunning: () => marketImportRunning, setMarketImportRunning: v => { marketImportRunning = v; },
+    getRecorder: () => recorder, getAutoRunning: () => autoProcess.getRunning(), setUpdating: v => { updating = v; },
     getDependenciesSummary: () => dependenciesManager?.getSummary() || null
+  });
+  registerDownloadsIpc({
+    handle, log, getDownloader: () => downloader, checkMatches: downloadsService.checkMatches,
+    getCommunityState: () => communityState, setCommunityState: v => { communityState = v; }, signIn, signOut,
+    autoStatus: () => autoProcess.autoStatus()
   });
   registerRuntimeDependencyIpc({
     handle,
@@ -688,99 +493,6 @@ function registerIpc() {
   });
   registerEconomyCaptureIpc({ handle, service: economyLive });
   registerEconomyFoundationIpc({ handle, service: economyLive });
-}
-
-// ---------- Match downloads ----------
-
-// Two sources:
-//  - Steam Community match history pages (Scrimmage, Rush, Premier, Wingman…): needs a one-time sign-in.
-//  - Valve's recent-match list through the Steam client (gcWorker). Only while CS2 is closed: the
-//    helper identifies itself to Steam as CS2, and two CS2 sessions would fight over the GC.
-async function checkMatches(manual) {
-  if (!env.cs2Dir) throw new Error('CS2 installation not found. Set it in Settings.');
-  const cs2Open = isCs2Running();
-  const r = await downloader.check({
-    autoDownload: s().downloads.auto,
-    sources: {
-      community: async () => {
-        try {
-          const entries = await community.fetchAll();
-          communityState = 'ok';
-          return entries;
-        } catch (e) {
-          if (e.signedOut) communityState = 'signedOut';
-          throw e;
-        }
-      },
-      gc: currentCapabilities().steamGc && !cs2Open && !recorder ? () => fetchGcMatches(env) : null
-    }
-  });
-  if (cs2Open) r.notes.push('Valve match list skipped while CS2 is open.');
-  log(
-    `check: ${r.matches.length} matches, ${r.newCount} new, community=${communityState}${r.notes.length ? ', notes: ' + r.notes.join(' | ') : ''}`
-  );
-  existingCache.clear();
-  if (!manual && r.newCount) send('downloads:update', { found: r.newCount });
-  return { ...r, community: communityState };
-}
-// Recording assets (HLAE/FFmpeg) are checked/updated only on explicit user action through the
-// FragLight sidecar asset manager; DemoLab keeps the bundled pinned baseline for offline/repair.
-function scheduleAutoCheck() {
-  // DemoLab itself: found releases are downloaded right away, installed on "Restart to update" or on quit.
-  if (currentCapabilities().updater) {
-    const updateTick = async () => {
-      if (!s().updates.auto) return;
-      const r = await updater.check();
-      if (r.status === 'error') log('update check failed:', r.error);
-      if (r.status === 'available' && r.installed) await updater.download().catch(() => {});
-    };
-    setTimeout(updateTick, 15000);
-    setInterval(updateTick, 6 * 3600 * 1000);
-  }
-  let last = 0;
-  setInterval(() => {
-    const d = s().downloads;
-    if (!d.auto || downloader.checking || recorder) return;
-    if (Date.now() - last < d.intervalMin * 60000) return;
-    last = Date.now();
-    checkMatches(false).catch(e => send('downloads:update', { autoError: e.message }));
-  }, 20000);
-}
-
-// Matches you already have under another name (e.g. renamed to "Jonas1.dem") are recognised by
-// map + number of rounds + players, using demos the app has already analysed.
-const normMap = m =>
-  (m || '')
-    .toLowerCase()
-    .replace(/^(de|cs|ar)_/, '')
-    .replace(/[^a-z0-9]/g, '')
-    .replace(/ii$/, '2');
-const existingCache = new Map();
-function findExisting(m) {
-  if (!m.players?.length || !m.rounds) return null;
-  const hit = existingCache.get(m.id);
-  if (hit && Date.now() - hit.t < 15000) return hit.file;
-  const names = new Set(m.players.map(n => n.toLowerCase()));
-  const map = normMap(m.mapLabel);
-  let found = null;
-  outer: for (const dir of demoFolders()) {
-    for (const name of fs.readdirSync(dir)) {
-      if (!/\.dem$/i.test(name) || TRAINING_DEMO.test(name)) continue;
-      const file = path.join(dir, name);
-      let data = null;
-      try {
-        data = readCache(file);
-      } catch {}
-      if (!data || data.rounds.length !== m.rounds || (map && normMap(data.map) !== map)) continue;
-      const overlap = data.players.filter(p => names.has((p.name || '').toLowerCase())).length;
-      if (overlap >= Math.min(6, names.size)) {
-        found = file;
-        break outer;
-      }
-    }
-  }
-  existingCache.set(m.id, { t: Date.now(), file: found });
-  return found;
 }
 
 // First-launch derived aggregates (profile/lobby/weapons) are computed from the stored demo facts
@@ -856,7 +568,7 @@ app.whenReady().then(() => {
     currentCapabilities, parserSource, parserBuild, mySteamId, isCs2Running,
     trainingDemo: TRAINING_DEMO, parseWorkerPath: path.join(__dirname, 'lib', 'parseWorker.js'), store,
     getSettings: s, getEnv: () => env, getWin: () => win, getDownloader: () => downloader,
-    getNotificationIcon: () => auto.icon
+    getNotificationIcon: () => autoProcess?.getIcon() || null
   });
   perf.mark('main:core-ready');
   trainingService = createTrainingService({
@@ -878,6 +590,55 @@ app.whenReady().then(() => {
     scanDemos,
     parseWorkerPath: path.join(__dirname, 'lib', 'parseWorker.js'),
     loadMap
+  });
+  autoProcess = createAutoProcess({
+    fs,
+    path,
+    Notification,
+    getSettings: s,
+    updateSettings: patch => settings.update(patch),
+    store,
+    scanDemos,
+    demoFolders,
+    parseDemo,
+    demoRounds,
+    demoMoves,
+    demoSnapshots,
+    demoIntegrity,
+    summaryOf,
+    analysis,
+    deathsOf,
+    deathCounts,
+    mySteamId,
+    isCs2Running,
+    send,
+    log,
+    trMain,
+    currentCapabilities,
+    getWin: () => win,
+    trainingDemo: TRAINING_DEMO
+  });
+  downloadsService = createDownloadsService({
+    fs,
+    path,
+    getSettings: s,
+    log,
+    send,
+    getEnv: () => env,
+    isCs2Running,
+    currentCapabilities,
+    getDownloader: () => downloader,
+    community,
+    fetchGcMatches,
+    getUpdater: () => updater,
+    demoFolders,
+    readCache,
+    trainingDemo: TRAINING_DEMO,
+    getCommunityState: () => communityState,
+    setCommunityState: v => {
+      communityState = v;
+    },
+    getRecorder: () => recorder
   });
   matchStacks = new MatchStacks(app.getPath('userData'));
   utility = new UtilityStore(app.getPath('userData'));
@@ -975,13 +736,13 @@ app.whenReady().then(() => {
     emit: e => {
       if (e.done) {
         log('downloaded', path.basename(e.file));
-        autoCandidate(e.file);
+        autoProcess.autoCandidate(e.file);
       }
       if (e.failed) log('download failed', e.failed, e.error);
       if (e.saveError) log('could not save matches.json:', e.saveError);
       send('downloads:update', e);
     },
-    findExisting
+    findExisting: downloadsService.findExisting
   });
   perf.mark('main:services-all');
   // Create the window before the optional service wiring and IPC registration so renderer script
@@ -1041,8 +802,8 @@ app.whenReady().then(() => {
   registerIpc();
   perf.mark('main:ipc-ready');
   dependenciesManager.getState().catch(e => log('dependencies: initial state failed:', e.message));
-  scheduleAutoCheck();
-  startAutoProcessing();
+  downloadsService.scheduleAutoCheck();
+  autoProcess.startAutoProcessing();
   perf.mark('main:background-started');
   warmColdAggregates();
   // Local-only status refresh so Settings has data without an automatic network check.
