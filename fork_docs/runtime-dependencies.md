@@ -27,7 +27,7 @@ Dependencies view); this document is the architecture/reference for everything r
 **Cross-repo CI hardening update (merged 2026-12-25, re-pinned 2026-12-26):** the unified manifest
 exists at `vendor/runtime-dependencies/PIN.json` with offline drift validation
 (`scripts/runtime-dependencies.js`, included in `pnpm check`), Gegenschlag is pinned for CI/contracts
-via `vendor/gegenschlag/PIN.json` (`cb6eb3e`, slice5), FragLight via `vendor/fraglight/PIN.json`
+via `vendor/gegenschlag/PIN.json` (`02a9b51`, iteration 3/4; originally `cb6eb3e`, slice5), FragLight via `vendor/fraglight/PIN.json`
 (`8de9990`), and DemoLab has real pinned-checkout cross-repo CI checks plus upstream-watch
 reporting. Both component mains export validated `contracts/demolab-contract.json` files and carry
 the release-workflow scaffolds from `feature/ci-hardening`. See [`cross-repo-ci.md`](cross-repo-ci.md) and
@@ -120,8 +120,9 @@ asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), 
   error/progress/log state, blocked/updating states, explicit per-row Install/Update for the sidecar
   path, disabled future-download note, bundled/external guidance, consent footer, combined
   confirmation modal); Settings → Dependencies card replaces the duplicated Recording/Output HLAE/
-  FFmpeg rows; recording preflight errors now point there. `recording-assets.js` controls are no
-  longer loaded in the app shell (module/tests kept for reference; unload/delete follow-up).
+  FFmpeg rows; recording preflight errors now point there. The legacy `renderer/recording-assets.js`
+  module/controls and `assets:*`/`hlae:*` renderer IPC were removed in phase 3 (sidecar bridge stays
+  main-side only).
   `src/locales/en-hu.json` new `dependencies` group (133 keys, EN/HU parity).
 - **Validation:** `node scripts/test.js` 684 tests / 680 pass / 4 skipped (new
   `runtime-dependency-store/probe/manager/ipc.test.js`, `dependencies-model/ui.test.js` plus
@@ -282,13 +283,15 @@ artifacts in the DemoLab release — with a clear, visible, user-consented updat
   (FragLight `assets.*` for HLAE/FFmpeg), while other pinned downloads are handled by one generic
   DemoLab downloader/installer; sidecars never self-update or query upstream latest.
 
-## 2. Current landscape (why it is fragmented)
+## 2. Current landscape (2026-12-25 inventory; why the manager was built)
 
-There are currently **five** partially overlapping dependency paths and several hardcoded pins:
+> Historical inventory snapshot from before phases 1–5 landed; see §0 for the implemented state (unified manifest, probes/manager, Dependency Center, builtin-download/consent, runtimePaths). The fragmentation and hidden-download gaps below were the motivation for the staged plan.
+
+At inventory time there were **five** partially overlapping dependency paths and several hardcoded pins:
 
 | Path | What it handles | Where | Maturity |
 | --- | --- | --- | --- |
-| FragLight sidecar asset manager | HLAE + FFmpeg runtime download/verify/install into `<userData>/hlae` and `<userData>/ffmpeg` | `vendor/recording-assets/PIN.json`, `src/lib/recordingAssetPins.js`, `recordingAssetBridge.js`, `recordingAssets.js`, `src/renderer/recording-assets.js`, FragLight `sidecar/src/assets.rs` + `core/src/rec/asset_net.rs` | Implemented end-to-end (Windows runtime validation deferred) |
+| FragLight sidecar asset manager | HLAE + FFmpeg runtime download/verify/install into `<userData>/hlae` and `<userData>/ffmpeg` | `vendor/recording-assets/PIN.json`, `src/lib/recordingAssetPins.js`, `recordingAssetBridge.js`, `recordingAssets.js`, FragLight `sidecar/src/assets.rs` + `core/src/rec/asset_net.rs`; unified Dependency Center UI (`renderer/dependencies*.js`; legacy `renderer/recording-assets.js` retired) | Implemented end-to-end (Windows runtime validation deferred) |
 | Build-time staging | FragLight sidecar + POV hook, Node.js `22.12.0` + `hud.cjs` + parser shim, parser `.node` builds, replay viewer | `scripts/recording-engine.js`, `recording-helper.js`, `node-vendor.js`, `.github/workflows/{release,recording-engine,parser,replay}.yml` | Implemented; no runtime update path for bundled artifacts (by design) |
 | DemoLab app updater | The Electron app release itself | `src/lib/updater.js`, `src/renderer/update-ui.js`, `.github/workflows/release.yml` | Implemented; Windows-only; auto check/download unless opted out |
 | Auto geometry download | awpy-data collision meshes (`geometry.zip`) | hardcoded `GEOMETRY_RELEASE` in `src/lib/geometry.js`, called from `main.js` analysis path (`geometryDir`) | Implemented but **hidden/automatic** during analysis, no UI/consent |
@@ -306,7 +309,7 @@ Concrete problems found in the inventory (details per component in §3):
   `DEMOLAB_GEGENSCHLAG_ENGINE`, `settings.gegenschlagEnginePath`, packaged
   `resources/gegenschlag-engine/`, dev `build/`/`tools/`, and sibling `../Gegenschlag/target/{release,debug}`.
   `package.json` has no `extraResources` entry for it and no runtime delivery entry. (Cross-repo CI
-  hardening now pins the merged-main source/contract commit `cb6eb3e…` (slice5) in `vendor/gegenschlag/PIN.json` + mirror
+  hardening now pins the merged-main source/contract commit `02a9b51…` (iteration 3/4; originally `cb6eb3e…` slice5) in `vendor/gegenschlag/PIN.json` + mirror
   `SYNC.json` + contract snapshot for CI/contract checks; staging/bundling remains runtime phase 6.)
   The Economy page still only shows `Engine missing` with developer instructions.
 - **Component release workflows are scaffolds only.** Originally `k0vaclanker/FragLight` and
@@ -456,7 +459,7 @@ self-update or runtime-download; a new DemoLab release carries any bump.
 - **Replay3D:** `Replay3d` in `replay3d.js` resolves `resources/replay/dust-replay(.exe)` then `replay/target/release`; IPC `replay3d:status/open/build`; capabilities `replay3d: win32||linux`; renderer gates on capabilities; `replay3d.build()` optional dev cargo build.
 - **Geometry:** analysis reads only the local `<userData>/geometry/<map>.mesh` cache via `runtimePaths.geometryDirFor` (integrity/aim/community-baseline/recording preview paths; never network); downloading/updating is the explicit optional manifest `builtin-download` action with first-use consent in `DependencyUI.showGeometryConsent`/`DependencyActions.geometryGate`, accepted legacy `manifest.json` or managed `.demolab-install.json` markers; `clipPreviewMap.js` unrelated local `maps3d` cache.
 - **Top bar/status/top-level UI:** `index.html` has `.topbar` with `#status` div; `app.js renderStatus()` builds rows `CS2` (`cs2Dir` / `cs2Running`), `ffmpeg` (`ffmpegFound`, encoder), `Recorder` (`hlae.installed`/version) on Windows or `Parser` (`capabilities.parser`) on non-recording platforms; `refreshEnv()` calls `env:get` every 30 s (visible) plus focus/visibility triggers; `renderStatus` signature-gated. Separate `parserHealth` top-bar pill inserted before `.me-wrap`. `#updatePill` button before GitHub button. Responsive CSS: labels hidden ≤1650 px; status hidden ≤1410 px when update pill visible; topnav labels hidden ≤1220 px/hide `.brand-name` ≤1400; update pill collapses to icon ≤1535 px.
-- **Preload/IPC:** `window.api` exposes `env`, `getSettings`/`setSettings`, `assetsStatus/Check/Update`, `onAssetsUpdate`, `hlaeCheck/Update`, `updateState/Check/Download/Install/Page/onUpdate`, `replay3d*`, parser health, economyLive*, etc. `main.js registerIpc()` handles all `handle(...)` channels with capability checks and input whitelisting.
+- **Preload/IPC:** `window.api` exposes `env`, `getSettings`/`setSettings`, `dependenciesState/Check/Update/SetPreference` + `onDependenciesUpdate`, `updateState/Check/Download/Install/Page/onUpdate`, `replay3d*`, parser health, economyLive*/capture/foundation APIs, etc. Legacy `assetsStatus/Check/Update`/`hlaeCheck/Update` renderer APIs were retired in phase 3. `main.js registerIpc()` handles all `handle(...)` channels with capability checks and input whitelisting.
 
 ## 5. Target architecture
 

@@ -95,10 +95,10 @@ Inspected `replay/src` primitives and the existing launcher contract; no viewer 
 
 ## Visibility and geometry caveats
 
-- `geometry.js` downloads an awpy-data `geometry.zip` (about 57 MB) on demand into `<userData>/geometry/`, verifies the SHA-256 when the manifest provides it, and loads per-map `.mesh` files.
+- `geometry.js` reads per-map `.mesh` files only from the local `<userData>/geometry/` cache. The optional awpy-data `geometry.zip` (pinned release `2000955`, ~45 MiB) is installed only on explicit first-use consent or from Settings → Dependencies through the verified `builtin-download` executor (size/SHA-256 checked; legacy local cache accepted); skipping keeps the radar fallback and analysis never downloads.
 - `sight.js`/`integrity.js` cast rays against static collision geometry to estimate line of sight between players. It does **not** model smokes, moving doors, bullet penetration or visibility through effects; when a map mesh is missing, radar spotting (`approximate_spotted_by`) is the fallback and lags quick peeks.
 - Therefore reaction time, time-to-damage, crosshair placement and "enemy came into view" signals are estimates. Show confidence/caveats in the UI and never present them as proof of intent or cheating.
-- The geometry download currently resolves the latest awpy-data release and checks the manifest SHA-256 when present; future hardening should pin/record the exact release/hash and support an offline cache cleanly (ADR-0009/0012).
+- The geometry pack is pinned/recorded exactly in the unified runtime manifest (`vendor/runtime-dependencies/PIN.json`, release `2000955` + SHA-256) and served from the local offline cache; no latest-release lookup or hidden download exists (ADR-0009/0012).
 
 ## Open questions
 

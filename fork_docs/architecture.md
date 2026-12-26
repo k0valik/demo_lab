@@ -112,4 +112,4 @@ Current upstream endpoints include Steam/Steam Community/store, CSFloat/Skinport
 
 Runtime dependency probes/status/UI add no network calls: local probes read files/records/cached sidecar status and use bounded local hello/version checks only; explicit verified downloads remain limited to the FragLight sidecar `assets.update` flow (HLAE/FFmpeg).
 
-Intended fork direction: keep retained inherited features/endpoints; remove CS.Money and FACEIT endpoints; disable/repoint upstream updater; add explicit/cached awpy-data geometry download hardening (pin/hash TODO); no hidden calls or uploads.
+Intended fork direction: keep retained inherited features/endpoints; remove CS.Money and FACEIT endpoints; disable/repoint upstream updater; explicit-consent pinned geometry cache/install (implemented); no hidden calls or uploads.

@@ -66,7 +66,7 @@
   },
   "realEngineObsLinux": {
     "command": "xvfb-run -a -s \"-screen 0 1366x768x24\" env DEMOLAB_OBS_SMOKE=1 node scripts/smoke-gegenschlag.js",
-    "engine": "vendor/gegenschlag/PIN.json (Gegenschlag f174ce9 release binary)",
+    "engine": "vendor/gegenschlag/PIN.json (capture slice validated against f174ce9 release binary; current pin 02a9b51)",
     "obs": "apt OBS Studio 32.1.0 / obs-websocket 5.7.2 (pinned target 33.0.3 not available on this host)",
     "output": [
       "PASS hello/status + no-payload edges",

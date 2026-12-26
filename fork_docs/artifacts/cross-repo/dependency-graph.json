@@ -388,10 +388,10 @@
     ]
   },
   "openDecisions": [
-    "Done 2026-12-26: re-pinned vendor/fraglight/PIN.json (8de9990) + vendor/gegenschlag/PIN.json (cb6eb3e, slice5), refreshed mirror/contract snapshot/manifest/release-pin fixtures.",
+    "Done 2026-12-26: re-pinned vendor/fraglight/PIN.json (8de9990) + vendor/gegenschlag/PIN.json (cb6eb3e, slice5), refreshed mirror/contract snapshot/manifest/release-pin fixtures; re-pinned 2026-12-27 to Gegenschlag 02a9b51 (economy iteration 3/4).",
     "Whether DemoLab release consumes FragLight/Gegenschlag release assets or keeps building FragLight from pinned source (current release path preserved).",
     "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md §10).",
-    "Gegenschlag slice5 landed and was re-pinned (cb6eb3e); new slice5 methods/features are contract-pinned only until additive runtime/UI work.",
+    "Gegenschlag slice5 landed and was re-pinned (cb6eb3e), then iteration 3/4 at 02a9b51; slice5 foundation UI/IPC and iteration 3/4 calibrated forecast/player smoothing are now implemented additively and contract-checked.",
     "Whether to retire duplicated sub-pins into vendor/runtime-dependencies/PIN.json as single source (phase 1+)."
   ],
   "constraints": []

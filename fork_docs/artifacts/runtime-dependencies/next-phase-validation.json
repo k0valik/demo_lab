@@ -59,8 +59,8 @@
         "tests/runtime-dependencies.test.js"
       ]
     },
-    "manifestValidation": "node scripts/runtime-dependencies.js --validate => OK (14 dependencies, 3 download, 5 bundled; supplemental Gegenschlag pin cb6eb3ec)",
-    "crossRepo": "scripts/check-cross-repo-contracts.js on this local checkout reports only the sibling /home/k0valik/projects/Gegenschlag checkout drift (HEAD 65c27b1 vs pinned cb6eb3e, being edited by another agent); DemoLab contract/pin fixtures/tests are unchanged and green. CI checks out the pinned commits.",
+    "manifestValidation": "node scripts/runtime-dependencies.js --validate => OK (14 dependencies, 3 download, 5 bundled; supplemental Gegenschlag pin at pass time cb6eb3ec; current pin 02a9b513)",
+    "crossRepo": "at pass time the local sibling checkout was ahead of the then-pin; no pins were changed. Current pin 02a9b513 matches the sibling checkout and cross-repo checks pass (DemoLab contract/pin fixtures/tests green; CI checks out pinned commits).",
     "electronSmoke": {
       "script": "scripts/smoke-dependencies-electron.js",
       "outDir": "screenshots/dependencies-electron-smoke (gitignored local artifacts)",
@@ -83,8 +83,8 @@
   "remaining": [
     "real component release artifact pins/consumption (Gegenschlag, OBS portable ZIP, FFmpeg Linux tar.xz/native decision, OCR model packs) - not published/pinned yet; no URLs invented",
     "real awpy-data geometry.zip end-to-end download validation and Windows runtime validation",
-    "centralized effective path resolution and generic feature preflight modal",
-    "popover-internal keyboard focus trap",
-    "retire legacy recording-assets.js module/tests and duplicate sub-pin files"
+    "explicit external OBS path chooser (local re-check exists)",
+    "retire duplicate authoring sub-pin files (coordinated workflow change)",
+    "centralized runtimePaths resolution, generic feature preflight modal, popover focus trap and legacy renderer recording-assets retirement landed in phase 3 (see phase3-validation.json)"
   ]
 }

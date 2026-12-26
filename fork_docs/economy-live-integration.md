@@ -51,7 +51,7 @@ The UI sends the engine contract shape `{ localPlayer?, enemyTeam?, team?, teamm
 
 ## Generic economy foundation (slice 5) + iteration-2 smoothing integration
 
-Status: **implemented additively** on `feature/recording-engine-handoff` (2026-12-26), aligned with the pinned Gegenschlag protocol slice 5 / contract snapshot (`vendor/gegenschlag/PIN.json` `cb6eb3e`; `slice5.jsonl`, `economy-estimate/forecast/observe/strategy`, `economy.smooth` in the contract method list). Existing `enemyEconomy`, live local/team/enemy cards, projections/ledger, suggestions, sessions/replay, manual overrides and OBS capture UI are unchanged and still work.
+Status: **implemented additively** on `feature/recording-engine-handoff` (2026-12-26), aligned with the pinned Gegenschlag protocol slice 5 / contract snapshot (`vendor/gegenschlag/PIN.json`; slice 5 landed at `cb6eb3e` and the current pin `02a9b51` adds iteration 3/4; `slice5.jsonl`, `economy.estimate/forecast/observe/strategy`, `economy.smooth` in the contract method list). Existing `enemyEconomy`, live local/team/enemy cards, projections/ledger, suggestions, sessions/replay, manual overrides and OBS capture UI are unchanged and still work.
 
 ### Client / service / IPC / preload
 
@@ -81,7 +81,7 @@ Status: **implemented additively** on `feature/recording-engine-handoff` (2026-1
 - Extended `tests/economy-live-renderer.test.js` with slice-5 shape/UI action tests (estimate/forecast/observe/custom JSON/event/smoothing/feature-missing gating) and compact popout foundation rendering.
 - Full suite: `node scripts/test.js` — **705 tests / 701 pass / 4 skipped / 0 fail** locally (final status below).
 - Headless Electron/Xvfb smoke: `node scripts/smoke-economy-electron.js --out <dir>` now captures 6 pages at `1100×680` and `1920×1080` including `economy-foundation` and `economy-adaptive`; `scripts/economy-popout-smoke.js` asserts the compact foundation card text and saves `popout-foundation.png`. Committed compact artifacts in [`artifacts/live-economy-foundation/`](artifacts/live-economy-foundation/): foundation/adaptive screenshots at 1100×680 (EN+HU) and 1920×1080, popout screenshots/evidence, `smoke-summary.json`, and `real-engine-pre-iteration2-smoke.log`.
-- Real-engine Linux smoke: `scripts/smoke-gegenschlag.js` now exercises slice-5 strategy/estimate/forecast/observe/strategy-overlay/smooth and features/status/observation file checks. Against the local sibling debug binary (built before iteration 2; slice-5 methods available, `horizon>1` reserved and `economy.smooth` unknown) it passes with `DEMOLAB_SMOKE_ALLOW_PRE_ITER2=1` (explicit skips for horizonSteps/smooth). The default strict run targets the pinned `cb6eb3e` binary (includes iteration-2 horizon 1–4/horizonSteps and `economy.smooth`) in CI/release validation; no sibling repo was modified or rebuilt here.
+- Real-engine Linux smoke: `scripts/smoke-gegenschlag.js` now exercises slice-5 strategy/estimate/forecast/observe/strategy-overlay/smooth and features/status/observation file checks. Against the local sibling debug binary (built before iteration 2; slice-5 methods available, `horizon>1` reserved and `economy.smooth` unknown) it passes with `DEMOLAB_SMOKE_ALLOW_PRE_ITER2=1` (explicit skips for horizonSteps/smooth). The default strict run targets the pinned `02a9b51` binary (includes horizon 1–4/horizonSteps, `economy.smooth` and iteration 3/4 checks) in CI/release validation; no sibling repo was modified or rebuilt here.
 
 ### Known gaps / deferred
 
