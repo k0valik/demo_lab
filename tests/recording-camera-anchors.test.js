@@ -804,7 +804,7 @@ test('buildRecordingJob extracts anchors only for camera presets and main record
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+  const main = fs.readFileSync(path.join(__dirname, '../src/lib/recordingIpc.js'), 'utf8');
   const start = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
   assert.match(start, /readCustomPresets\(\{ dir: app\.getPath\('userData'\) \}\)/);
   assert.match(start, /geometryDir: cachedGeometryDir/);

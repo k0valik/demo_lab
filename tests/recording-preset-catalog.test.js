@@ -9,6 +9,7 @@ const presets = require('../src/lib/recordingPresets');
 
 const root = path.join(__dirname, '..');
 const mainSource = fs.readFileSync(path.join(root, 'src', 'main.js'), 'utf8');
+const recordingIpcSource = fs.readFileSync(path.join(root, 'src', 'lib', 'recordingIpc.js'), 'utf8');
 const preloadSource = fs.readFileSync(path.join(root, 'src', 'preload.js'), 'utf8');
 
 const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -210,11 +211,11 @@ async function loadMainPresetHandlers(dir) {
   assert.ok(handleStart >= 0 && handleEnd > handleStart, 'main handle wrapper is present');
   vm.runInContext(mainSource.slice(handleStart, handleEnd), context);
 
-  const start = mainSource.indexOf("  handle('presets:list'");
-  const deleteStart = mainSource.indexOf("  handle('presets:delete'");
-  const end = mainSource.indexOf('\n', deleteStart);
-  assert.ok(start >= 0 && deleteStart > start && end > deleteStart, 'preset IPC handlers are registered in main');
-  vm.runInContext(mainSource.slice(start, end), context);
+  const start = recordingIpcSource.indexOf("  handle('presets:list'");
+  const deleteStart = recordingIpcSource.indexOf("  handle('presets:delete'");
+  const end = recordingIpcSource.indexOf('\n', deleteStart);
+  assert.ok(start >= 0 && deleteStart > start && end > deleteStart, 'preset IPC handlers are registered in recordingIpc');
+  vm.runInContext(recordingIpcSource.slice(start, end), context);
   return ipc;
 }
 
@@ -222,9 +223,9 @@ test('main registers presets IPC against app.getPath(userData) and returns ok en
   const dir = tempDir('demolab-catalog-ipc-');
   try {
     assert.match(mainSource, /const presetCatalog = require\('\.\/lib\/presetCatalog'\)/);
-    const handlers = mainSource.slice(
-      mainSource.indexOf("  handle('presets:list'"),
-      mainSource.indexOf('\n', mainSource.indexOf("  handle('presets:delete'"))
+    const handlers = recordingIpcSource.slice(
+      recordingIpcSource.indexOf("  handle('presets:list'"),
+      recordingIpcSource.indexOf('\n', recordingIpcSource.indexOf("  handle('presets:delete'"))
     );
     assert.match(handlers, /presetCatalog\.listCatalog\(\{ dir: app\.getPath\('userData'\) \}\)/);
     assert.match(handlers, /presetCatalog\.savePreset\(preset, \{ dir: app\.getPath\('userData'\) \}\)/);

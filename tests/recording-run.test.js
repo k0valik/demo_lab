@@ -828,7 +828,8 @@ test('main record:start uses the sidecar orchestrator and demoRef helper', () =>
   assert.match(main, /require\('\.\/lib\/demoRef'\)/);
   assert.doesNotMatch(main, /require\('\.\/lib\/recorder'\)/);
   assert.match(main, /require\('\.\/lib\/recordingHelper'\)/);
-  const start = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
+  const recIpc = fs.readFileSync(path.join(__dirname, '../src/lib/recordingIpc.js'), 'utf8');
+  const start = recIpc.slice(recIpc.indexOf("handle('record:start'"), recIpc.indexOf("handle('record:cancel'"));
   assert.match(start, /runRecording\(/);
   assert.doesNotMatch(start, /new Recorder/);
   assert.doesNotMatch(start, /r\.s\./);
@@ -843,8 +844,8 @@ test('main record:start uses the sidecar orchestrator and demoRef helper', () =>
     /node: recordingHelper \? \{ path: recordingHelper\.nodePath, parserDir: recordingHelper\.parserDir \} : undefined/
   );
   assert.doesNotMatch(start, /fixDemo/);
-  const cancel = main.slice(main.indexOf("handle('record:cancel'"), main.indexOf("handle('demo:watch'"));
-  assert.match(cancel, /recorder\?\.cancel\(\)/);
+  const cancel = recIpc.slice(recIpc.indexOf("handle('record:cancel'"), recIpc.indexOf('// Declarative camera/effect preset catalog'));
+  assert.match(cancel, /getRecorder\(\)\?\.cancel\(\)/);
   assert.equal(fs.existsSync(path.join(__dirname, '../src/lib/recorder.js')), false);
 });
 

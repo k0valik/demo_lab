@@ -402,8 +402,8 @@ test('renderer module exposes localized warning keys and stays read-only on the 
   const highlightsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'highlights.js'), 'utf8');
   assert.match(directorSource, /ClipPreviewUI\.open\(/);
   assert.match(highlightsSource, /ClipPreviewUI\.open\(/);
-  const mainSource = fs.readFileSync(path.join(root, 'src', 'main.js'), 'utf8');
-  const handler = mainSource.slice(mainSource.indexOf("handle('preview:plan'"), mainSource.indexOf("// \"View demo\""));
+  const mainSource = fs.readFileSync(path.join(root, 'src', 'lib', 'previewIpc.js'), 'utf8');
+  const handler = mainSource.slice(mainSource.indexOf("handle('preview:plan'"));
   assert.match(handler, /buildRecordingJob\(/);
   assert.match(handler, /replayPayload\(/);
   assert.doesNotMatch(handler, /runRecording|requireCapability|record:start|hlae/);

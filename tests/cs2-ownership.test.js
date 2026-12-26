@@ -154,7 +154,9 @@ test('asset update claim/release uses the same ownership state and keeps CS2 pid
 test('main wires the single-owner guard, awaited viewer stop and consistent CS2-running checks', () => {
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
   const appIpc = fs.readFileSync(path.join(__dirname, '../src/lib/appIpc.js'), 'utf8');
-  const record = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
+  const recIpc = fs.readFileSync(path.join(__dirname, '../src/lib/recordingIpc.js'), 'utf8');
+  const sessionIpc = fs.readFileSync(path.join(__dirname, '../src/lib/sessionIpc.js'), 'utf8');
+  const record = recIpc.slice(recIpc.indexOf("handle('record:start'"), recIpc.indexOf("handle('record:cancel'"));
   assert.match(record, /cs2Ownership\.is\('training'\)/);
   assert.match(record, /cs2Ownership\.is\('scenarioRecord'\)/);
   assert.match(record, /cs2Ownership\.claim\('recording'\)/);
@@ -164,13 +166,13 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   assert.doesNotMatch(record, /viewer\?\.session\.sock\?\.destroy\(\)/);
   assert.doesNotMatch(record, /viewer = null/);
 
-  const watch = main.slice(main.indexOf("handle('demo:watch'"), main.indexOf("handle('practice:goto'"));
+  const watch = sessionIpc.slice(sessionIpc.indexOf("handle('demo:watch'"), sessionIpc.indexOf("handle('practice:goto'"));
   assert.match(watch, /cs2Ownership\.is\('practice'\)/);
   assert.match(watch, /cs2Ownership\.claim\('watch'\)/);
   assert.match(watch, /prepareWatchCommands\(/);
   assert.match(watch, /sessions\.session\(\)/);
 
-  const practice = main.slice(main.indexOf("handle('practice:goto'"), main.indexOf('// ---- Training'));
+  const practice = sessionIpc.slice(sessionIpc.indexOf("handle('practice:goto'"), sessionIpc.indexOf('\n}\n\nmodule.exports'));
   assert.match(practice, /cs2Ownership\.canClaim\('practice'\)/);
   assert.match(practice, /cs2Ownership\.claim\('practice'\)/);
   assert.match(practice, /preparePracticeLoadCommands\(\)/);

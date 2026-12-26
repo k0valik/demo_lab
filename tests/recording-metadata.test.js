@@ -499,8 +499,9 @@ test('buildRecordingJob attaches sidecar metadata and preserves preset/video fro
 
 test('main record:start uses the metadata-enriched recording job path and preset directory', () => {
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+  const recIpc = fs.readFileSync(path.join(__dirname, '../src/lib/recordingIpc.js'), 'utf8');
   assert.match(main, /require\('\.\/lib\/recordingJob'\)/);
-  const start = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
+  const start = recIpc.slice(recIpc.indexOf("handle('record:start'"), recIpc.indexOf("handle('record:cancel'"));
   assert.match(start, /buildRecordingJob\(/);
   assert.match(start, /store\.readEvents\(/);
   assert.match(start, /buildRecordingJob|recordingMetadata/);
