@@ -18,7 +18,7 @@ version/commit/artifact, contract/interface, CI coverage and gaps. Machine-reada
 | --- | --- | --- | --- | --- |
 | **DemoLab → FragLight** | FragLight repo, pinned commit `2eea2c4…` (`vendor/fraglight/PIN.json`, version `0.28.0`, protocol `1`, features `record, autoStart, pov-target, assets, effects.v2, camera.v2, hud.none`, Rust `1.100.1`); hardening branch `8de9990` adds contract/checks/release workflow | `sidecar/README.md` + `sidecar/src/{protocol,preset,camera,main}.rs`; exported `contracts/demolab-contract.json`; DemoLab `recordingPresets.js` whitelists/camera; `assets/PINS.json` POV hash/layout; hello `/shutdown`/record/assets methods | **DemoLab** `scripts/check-fraglight-contract.js` (source compare) + new `scripts/check-cross-repo-contracts.js` (pinned checkout, contract snapshot if present, source constants, POV/hud hashes, HLAE-version lockstep) in `ci.yml` contracts job (pinned `_fraglight` checkout), `recording-engine.yml` and `release.yml`; **FragLight** new `scripts/check-contracts.cjs` + `scripts/contracts.test.cjs` + `ci.yml` contracts job; existing FragLight `ci.yml` Windows build/stdout smoke | Pinned main commit predates exported contract file (branch adds it → re-pin after merge); DemoLab release still builds sidecar from source (existing safe path) rather than consuming a pinned release asset; no runtime binary hash/version probe in app; Windows/CS2/HLAE runtime validation deferred; FragLight workspace Windows-only |
 | **FragLight → HLAE** | FragLight `assets/PINS.json` `pov.version=hlae-v2.193.2-mirv_pov+clipforge-parts`, DLL SHA-256 `3f4bbbef…`; DemoLab HLAE pin `v2.193.2` (`vendor/recording-assets/PIN.json`) | Patched `res/pov/AfxHookSource2.dll` built from HLAE `v2.193.2` + #1174 + `clipforge-parts.patch`; sidecar hash-checks at runtime and falls back `hud:"game"` → `full` | DemoLab cross-repo check verifies POV file SHA-256 == `assets/PINS.json` == exported contract and that its version contains DemoLab HLAE pin; FragLight contracts job verifies same asset | **Hidden coupling:** bumping HLAE without rebuilding/revalidating POV (or vice versa) breaks `hud:"game"`; current checks catch version/hash drift, not functional compatibility; Windows runtime validation pending |
-| **DemoLab → Gegenschlag** | Gegenschlag repo, pinned commit `779003b…` (`vendor/gegenschlag/PIN.json`, version `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, 12 features incl. `enemy-economy`, `obs-capture`); hardening branch `e9b3d87` adds contract/checks/release workflow | `contracts/demolab-contract.json` (engine/version/protocol/ruleset/features/modes/methods/events/fixtures/docs/obs/ocr/release asset metadata); 22 methods/5 events; protocol fixtures `slice1..4.jsonl`, GSI/parity mirrors; docs `protocol.md`/`rules.md` | **DemoLab** new `scripts/check-cross-repo-contracts.js --gegenschlag` (pinned `_gegenschlag` checkout, source-vs-pin-vs-contract-snapshot, fixture/docs/OCR checks) + `scripts/sync-gegenschlag-protocol.js --check --engine _gegenschlag --require` in `ci.yml` contracts job; offline `scripts/runtime-dependencies.js --validate` verifies `vendor/gegenschlag/PIN.json` + `SYNC.json` + `tests/fixtures/gegenschlag-contract/demolab-contract.json`; **Gegenschlag** new `scripts/check_contracts.py` (+ `--self-test`), Rust `contract_tests` in `cargo test`, `--selftest` CI step | Still **not staged/bundled/packaged in DemoLab installer or runtime manifest delivery entries** (runtime phase 6); pinned main commit predates exported contract file (branch adds → re-pin after merge); DemoLab runtime client does not enforce protocol/features at hello; protocol `0` unstable; `.github/workflows/ci.yml` owns fixtures but DemoLab mirror must be synced on every pin bump; Windows/CS2 GSI runtime validation pending |
+| **DemoLab → Gegenschlag** | Gegenschlag repo, pinned commit `779003b…` (`vendor/gegenschlag/PIN.json`, version `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, 12 features incl. `enemy-economy`, `obs-capture`); hardening branch `1749064` adds contract/checks/release workflow | `contracts/demolab-contract.json` (engine/version/protocol/ruleset/features/modes/methods/events/fixtures/docs/obs/ocr/release asset metadata); 22 methods/5 events; protocol fixtures `slice1..4.jsonl`, GSI/parity mirrors; docs `protocol.md`/`rules.md` | **DemoLab** new `scripts/check-cross-repo-contracts.js --gegenschlag` (pinned `_gegenschlag` checkout, source-vs-pin-vs-contract-snapshot, fixture/docs/OCR checks) + `scripts/sync-gegenschlag-protocol.js --check --engine _gegenschlag --require` in `ci.yml` contracts job; offline `scripts/runtime-dependencies.js --validate` verifies `vendor/gegenschlag/PIN.json` + `SYNC.json` + `tests/fixtures/gegenschlag-contract/demolab-contract.json`; **Gegenschlag** new `scripts/check_contracts.py` (+ `--self-test`), Rust `contract_tests` in `cargo test`, `--selftest` CI step | Still **not staged/bundled/packaged in DemoLab installer or runtime manifest delivery entries** (runtime phase 6); pinned main commit predates exported contract file (branch adds → re-pin after merge); DemoLab runtime client does not enforce protocol/features at hello; protocol `0` unstable; `.github/workflows/ci.yml` owns fixtures but DemoLab mirror must be synced on every pin bump; Windows/CS2 GSI runtime validation pending |
 | **Gegenschlag → OBS** | Gegenschlag constants `EXPECTED_OBS_VERSION=33.0.3`, `EXPECTED_OBS_WEBSOCKET_VERSION=5.7.6` (`gegenschlag-capture/src/config.rs`); snapshot in `vendor/gegenschlag/PIN.json` obs + `tests/fixtures/gegenschlag-contract/` | Managed OBS portable/X11 launch plan, isolated config, display-capture-only allowlist, authenticated loopback obs-websocket v5, HLAE preflight, no `SaveSourceScreenshot` | Gegenschlag `check_contracts.py` compares source constants ↔ contract ↔ `docs/obs-capture.md`; DemoLab cross-repo check compares checkout constants ↔ pin/contract snapshot; upstream watch reports newer OBS releases | OBS remains user-installed/external; no DemoLab pin/download/install/capture UI; official 33.0.3 Linux artifact `.deb` Ubuntu 26.04 only (validation used apt OBS 32.1.0); `capture.*` not exposed in DemoLab IPC/UI |
 | **Gegenschlag → OCR/MNN** | `scripts/ocr/MODEL_PINS.json` (ocr-rs commit `664a945…`; MNN 3.6.1 prebuilt `mnn-3.6.1-d407447e-r1` 4552825/f1cf3e50…; small/medium model+charset hashes); snapshot in `vendor/gegenschlag/PIN.json` ocr | `contracts/demolab-contract.json` `ocr`/`mnn` pins; `vision.status` stays stub; `gegenschlag-vision` CLI model-free | Gegenschlag `check_contracts.py` validates MODEL_PINS vs contract, committed baseline fixture/reference screenshot/captured manifests hashes; DemoLab cross-repo check compares checkout MODEL_PINS vs snapshot/pin | No runtime model packaging/fetch/consent/UI; model binaries live in ocr-rs fork/HF (not yet GitHub release assets); Windows MNN prebuilt not pinned/validated; OCR pipeline interfaces/stubs only |
 | **DemoLab → demoparser2** | LaihoE/demoparser `857808f…`, npm `@laihoe/demoparser2 0.42.0`; `vendor/demoparser2/{BASE_COMMIT,SHA256SUMS,*.node}`, unified manifest entry | NAPI binary for demo header/events/ticks/player info; app-coupled; helper stages same binary | `tests/parser-pin.test.js`; `runtime-dependencies.js --validate` checks actual vendored binary size/SHA, sums, `BASE_COMMIT`, package version; new `runtime-dependencies.test.js`; **parser.yml now reads `BASE_COMMIT` dynamically instead of duplicating the SHA; parser build verifies commit; upload-artifact action SHA unified** | App does not verify vendored binary hash at startup; helper contains a staged duplicate checked at staging; parser break requires DemoLab release (intentional) |
@@ -105,6 +105,10 @@ New files:
   (source-constants contract, exported contract snapshot if present, POV/hud hashes, HLAE version
   lockstep, Gegenschlag source/methods/events/fixtures/docs/OCR vs pin/contract snapshot, mirror
   sync); `--require`, `--allow-pin-mismatch`, `--json`.
+- `scripts/check-release-pins.js` — validates FragLight/Gegenschlag `*-release-pin.json` candidates
+  from component release workflows against DemoLab pins/contract snapshot/manifest (asset size/SHA-256,
+  contract/pov/hud/OBS/OCR pins; `--allow-pin-mismatch` for review candidates) with fixtures under
+  `tests/fixtures/release-pins/` and `tests/check-release-pins.test.js`.
 - `scripts/check-upstream-dependencies.js` — read-only upstream candidate tracker for
   FragLight/Gegenschlag/OBS/awpy-data/Node (GitHub releases/nodejs index; deterministic
   `--*-json` fixtures; explicit CLI/CI network only; report-only, never edits pins).
@@ -159,7 +163,7 @@ Workflow hardening / changes:
   publish only on tag push in `k0vaclanker/FragLight`.
 - `sidecar/README.md` contract/release section; existing CI unchanged otherwise.
 
-### 2.3 Gegenschlag (`feature/ci-hardening`, commit `e9b3d87`)
+### 2.3 Gegenschlag (`feature/ci-hardening`, commit `1749064`)
 
 - `contracts/demolab-contract.json` — exported contract schema 1: engine `gegenschlag-engine`
   `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, license/repository, modes `live`, 12 pinned features,
@@ -237,10 +241,13 @@ Workflow hardening / changes:
    - Gegenschlag assets: `gegenschlag-engine-windows-x64.zip`,
      `gegenschlag-engine-linux-x64.tar.gz`; release pin `releaseAssets` map per platform, contract/obs/
      ocr pins.
-2. **DemoLab pin bump (future/finalization):** copy release pin values into
-   `vendor/fraglight/PIN.json` / `vendor/gegenschlag/PIN.json` (and future `delivery: "download"`
-   entries in `vendor/runtime-dependencies/PIN.json` if release-artifact delivery is chosen) + mirror
-   contract snapshot/mirror; run `node scripts/runtime-dependencies.js --validate`,
+2. **DemoLab pin bump (future/finalization):** run
+   `node scripts/check-release-pins.js --file <component-release-pin.json> --allow-pin-mismatch` to
+   validate the candidate's asset size/SHA/contract/pov/hud/OBS/OCR pins before editing; then copy
+   release pin values into `vendor/fraglight/PIN.json` / `vendor/gegenschlag/PIN.json` (and future
+   `delivery: "download"` entries in `vendor/runtime-dependencies/PIN.json` if release-artifact
+   delivery is chosen) + mirror contract snapshot/mirror; re-run `check-release-pins.js` without
+   `--allow-pin-mismatch`; run `node scripts/runtime-dependencies.js --validate`,
    `node scripts/sync-gegenschlag-protocol.js --check`, `node scripts/check-cross-repo-contracts.js`,
    `pnpm check`; dry-run DemoLab `release.yml` on branch if needed.
 3. **DemoLab release:** bump `package.json` version, commit/push main, `pnpm run release`; release
@@ -265,7 +272,7 @@ rather than climbing during this branch.
   release manifest script temp-dir test, YAML parse of both workflows. Branch `origin/feature/ci-hardening`
   pushed (`8de9990`); CI runs on push.
 - **Gegenschlag:** `python3 scripts/check_contracts.py` + `--self-test` (8 mutations), release manifest
-  script temp-dir test, YAML parse. Branch `origin/feature/ci-hardening` pushed (`e9b3d87`); CI runs on
+  script temp-dir test, YAML parse. Branch `origin/feature/ci-hardening` pushed (`1749064`); CI runs on
   push (including new Rust contract test/selftest; heavy Rust build left to CI per environment policy).
 - **DemoLab:** full `node scripts/test.js` earlier (all existing/new tests pass; 624 tests total, 5
   skipped including the sibling-checkout skip when the sibling HEAD is not the pin); targeted new tests
@@ -273,7 +280,7 @@ rather than climbing during this branch.
   `parser-pin`, `gegenschlag-contract`) passed; `node scripts/runtime-dependencies.js --validate` OK;
   cross-repo check against pinned local checkouts (`FragLight` main `2eea2c4` + isolated `/tmp/geg-pin`
   `779003b`) OK; branch checkouts with exported contracts (`FragLight-ci` `8de9990`, `Gegenschlag-ci`
-  `e9b3d87`) OK with `--allow-pin-mismatch`. Branch pushed to `origin/feature/runtime-dependency-manager`.
+  `1749064`) OK with `--allow-pin-mismatch`. Branch pushed to `origin/feature/runtime-dependency-manager`.
 - **Local tooling limitation:** `oxlint`/`oxfmt` native binaries crash with `Illegal instruction` on this
   host CPU (no AVX2); format/lint checks rely on CI (format is non-blocking in DemoLab CI, lint blocking).
   No network was used in tests; upstream checks ran in fixture mode only.

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "fraglight-engine",
+  "repository": "k0vaclanker/FragLight",
+  "tag": "v0.28.0",
+  "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+  "version": "0.28.0",
+  "engine": "fraglight-sidecar",
+  "protocol": 1,
+  "features": [
+    "record",
+    "autoStart",
+    "pov-target",
+    "assets",
+    "effects.v2",
+    "camera.v2",
+    "hud.none"
+  ],
+  "releaseAsset": {
+    "name": "fraglight-engine-windows-x64.zip",
+    "archiveRoot": "fraglight-engine-windows-x64",
+    "size": 12345678,
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "pov": {
+    "version": "hlae-v2.193.2-mirv_pov+clipforge-parts",
+    "file": "res/pov/AfxHookSource2.dll",
+    "sha256": "3f4bbbefcfb429608bf4fcaebd1e890a0ceb3833c202faf425078567db0f9a10"
+  },
+  "hud": {
+    "source": "scripts/hud.cjs",
+    "sha256": "6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff"
+  },
+  "manifest": {
+    "size": 2048,
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "contract": {
+    "file": "contracts/demolab-contract.json",
+    "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  }
+}

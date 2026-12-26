@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "id": "gegenschlag-engine",
+  "repository": "https://github.com/k0vaclanker/Gegenschlag",
+  "tag": "v0.1.0",
+  "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
+  "version": "0.1.0",
+  "engine": "gegenschlag-engine",
+  "protocol": 0,
+  "rulesetVersion": "cs2-2025.12",
+  "features": [
+    "gsi",
+    "sessions",
+    "economy-ledger",
+    "suggestions",
+    "manual-overrides",
+    "vision-stub",
+    "rules-parity",
+    "replay-frames",
+    "enemy-priors",
+    "calibration",
+    "enemy-economy",
+    "obs-capture"
+  ],
+  "license": "MIT",
+  "releaseAssets": {
+    "win32-x64": {
+      "name": "gegenschlag-engine-windows-x64.zip",
+      "archiveRoot": "gegenschlag-engine-windows-x64",
+      "binary": "gegenschlag-engine.exe",
+      "size": 2222222,
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "linux-x64": {
+      "name": "gegenschlag-engine-linux-x64.tar.gz",
+      "archiveRoot": "gegenschlag-engine-linux-x64",
+      "binary": "gegenschlag-engine",
+      "size": 2048000,
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    }
+  },
+  "contract": {
+    "file": "contracts/demolab-contract.json",
+    "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+  },
+  "obs": {
+    "expectedVersion": "33.0.3",
+    "expectedWebSocketVersion": "5.7.6"
+  },
+  "ocr": {
+    "modelPinsFile": "scripts/ocr/MODEL_PINS.json",
+    "validatedAt": "2026-12-25",
+    "ocrRsCommit": "664a945953e46186b37203fa4902a20d60a32809",
+    "mnn": {
+      "version": "3.6.1",
+      "releaseTag": "mnn-3.6.1-d407447e-r1",
+      "archive": "mnn-3.6.1-d407447e-r1-linux-x86_64.tar.gz",
+      "size": 4552825,
+      "sha256": "f1cf3e509deb82769db038f55af7eb63aeab1c5ffd8d4ba80efbf9af38b17474"
+    }
+  }
+}

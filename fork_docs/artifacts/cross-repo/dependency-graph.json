@@ -22,7 +22,7 @@
       "pinnedCommit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
       "pinnedVersion": "0.1.0",
       "hardeningBranch": "feature/ci-hardening",
-      "hardeningCommit": "e9b3d87081d7bc18d15736dd715d5d00c04c6f04",
+      "hardeningCommit": "1749064081d7bc18d15736dd715d5d00c04c6f04",
       "role": "Live economy sidecar engine (gegenschlag-engine), OBS display-capture controller, OCR/MNN validation/pins, exported DemoLab contract, release workflow scaffold"
     },
     "upstream": {
