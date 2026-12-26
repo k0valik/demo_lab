@@ -7,6 +7,26 @@ const { EventEmitter } = require('node:events');
 const { Replay3d, MAPS, SUPPORTED_PLATFORMS, binaryName, supportedPlatform } = require('../src/lib/replay3d');
 
 const root = path.join(__dirname, '..');
+const EXPECTED_MAPS = [
+  'ar_baggage',
+  'ar_shoots',
+  'ar_shoots_night',
+  'cs_italy',
+  'cs_office',
+  'de_ancient',
+  'de_ancient_night',
+  'de_ancient_v1',
+  'de_anubis',
+  'de_cache',
+  'de_dust2',
+  'de_inferno',
+  'de_mirage',
+  'de_nuke',
+  'de_overpass',
+  'de_train',
+  'de_vertigo',
+  'rush_001'
+];
 
 function tempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-replay3d-'));
@@ -45,7 +65,7 @@ function fixture(t, { platform = 'linux', packaged = false, source = true, cargo
 
 test('launcher binary names, platforms and maps cover Windows and Linux', () => {
   assert.deepEqual(SUPPORTED_PLATFORMS, ['win32', 'linux']);
-  assert.deepEqual(MAPS, ['de_dust2']);
+  assert.deepEqual(MAPS, EXPECTED_MAPS);
   assert.equal(binaryName('win32'), 'dust-replay.exe');
   assert.equal(binaryName('linux'), 'dust-replay');
   assert.equal(supportedPlatform('win32'), true);
@@ -59,7 +79,7 @@ test('status resolves packaged and source viewer paths per platform', t => {
     const viewer = new Replay3d({ root: f.project, resources: f.resources, platform });
     assert.equal(viewer.exe(), path.join(f.resources, 'replay', f.name));
     assert.deepEqual(viewer.status('de_dust2'), {
-      maps: ['de_dust2'],
+      maps: EXPECTED_MAPS,
       platformSupported: true,
       supported: true,
       ready: true,
@@ -67,9 +87,12 @@ test('status resolves packaged and source viewer paths per platform', t => {
       building: false,
       running: false
     });
-    assert.equal(viewer.status('de_mirage').supported, false);
+    assert.equal(viewer.status('de_inferno').supported, true);
+    assert.equal(viewer.status('DE_MIRAGE').supported, true);
+    assert.equal(viewer.status('de_unknown').supported, false);
     assert.equal(viewer.status('de_mirage').platformSupported, true);
     assert.equal(viewer.status('de_dust2').maps.includes('de_dust2'), true);
+    assert.equal(viewer.status('de_dust2').maps.includes('de_inferno'), true);
   }
 });
 
@@ -108,7 +131,7 @@ test('open validates input and starts the viewer with tick, player and optional 
       return child;
     }
   });
-  assert.throws(() => viewer.open({ demo: f.demo, map: 'de_mirage' }), /Dust II only/);
+  assert.throws(() => viewer.open({ demo: f.demo, map: 'de_unknown' }), /does not cover de_unknown yet/);
   assert.throws(() => viewer.open({ demo: path.join(f.base, 'missing.dem'), map: 'de_dust2' }), /\.dem file/);
   assert.deepEqual(
     viewer.open({

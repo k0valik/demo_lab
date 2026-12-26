@@ -1,6 +1,6 @@
 use crate::models::{Draw, Library, SkinVertex};
 use crate::world::{Batch, SIDE, Vertex, World};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use eframe::{
     egui, egui_glow,
     glow::{self as gl, HasContext},
@@ -613,8 +613,6 @@ struct Skin {
     vao: gl::VertexArray,
 }
 
-/// Sun direction (towards the sun) from Dust II's light_environment, angles 50 43 0.
-pub const SUN: Vec3 = Vec3::new(-0.46999, -0.43828, 0.76604);
 const STATIC_SIZE: i32 = 4096;
 const PLAYER_SIZE: i32 = 2048;
 struct Shadow {
@@ -646,6 +644,8 @@ pub struct Renderer {
     effect_uniforms: [[gl::UniformLocation; 2]; 2],
     sky: Option<gl::Texture>,
     correction: Option<gl::Texture>,
+    /// Per-map sun direction, derived from the map's light_environment entity.
+    sun: Vec3,
     pub models: Library,
     pub surfaces: crate::surfaces::Surfaces,
     program: gl::Program,
@@ -700,7 +700,7 @@ unsafe fn set_grade(
         g.uniform_4_f32_slice(at("curve").as_ref(), &l.curve[..4]);
         g.uniform_3_f32(at("toe").as_ref(), l.curve[4], l.curve[5], l.white);
         g.uniform_4_f32_slice(at("fog").as_ref(), &l.fog);
-        g.uniform_3_f32_slice(at("sun").as_ref(), &SUN.to_array());
+        g.uniform_3_f32_slice(at("sun").as_ref(), &l.sun_dir.to_array());
         g.uniform_3_f32_slice(at("sunlight").as_ref(), &l.sunlight.to_array());
         g.uniform_1_i32(at("sky").as_ref(), 5);
         g.uniform_1_i32(at("has_sky").as_ref(), has_sky as i32);
@@ -712,6 +712,17 @@ unsafe fn set_grade(
         );
     }
 }
+fn lightmap_gl_format(format: heatel::texture::PixelFormat) -> Result<i32> {
+    use heatel::texture::PixelFormat as P;
+    Ok(match format {
+        P::Bc6h => gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT as i32,
+        P::Bc7 => gl::COMPRESSED_RGBA_BPTC_UNORM as i32,
+        P::Bc5 => gl::COMPRESSED_RG_RGTC2 as i32,
+        P::Bc4 => gl::COMPRESSED_RED_RGTC1 as i32,
+        other => bail!("Unsupported map lightmap encoding {other:?}"),
+    })
+}
+
 impl Renderer {
     pub fn upload(g: &gl::Context, world: World) -> Result<Arc<Self>> {
         // All GL handles belong to the window's current context and live until
@@ -728,6 +739,7 @@ impl Renderer {
                 set_grade(g, program, &world.lighting, world.sky.is_some());
                 Ok(program)
             };
+            let sun = world.lighting.sun_dir;
             let program = lit_program(VERT, FRAG)?;
             g.uniform_4_f32_slice(
                 g.get_uniform_location(program, "lamps[0]").as_ref(),
@@ -834,7 +846,7 @@ impl Renderer {
             }
             let t = gl::TEXTURE_2D;
             let mut textures = [tiles; 3];
-            let lightmap = |unit, name, data: crate::world::Lightmap, format| -> Result<_> {
+            let lightmap = |unit, name, data: crate::world::Lightmap| -> Result<_> {
                 let tex = create(t, name, unit)?;
                 g.tex_parameter_i32(t, gl::TEXTURE_MIN_FILTER, gl::LINEAR as i32);
                 for axis in [gl::TEXTURE_WRAP_S, gl::TEXTURE_WRAP_T] {
@@ -843,7 +855,7 @@ impl Renderer {
                 g.compressed_tex_image_2d(
                     t,
                     0,
-                    format as i32,
+                    lightmap_gl_format(data.format)?,
                     data.w,
                     data.h,
                     0,
@@ -852,27 +864,18 @@ impl Renderer {
                 );
                 Ok(tex)
             };
-            let lighting = |irradiance, sun, format| -> Result<_> {
+            let lighting = |irradiance, sun| -> Result<_> {
                 Ok([
-                    lightmap(
-                        1,
-                        "irradiance",
-                        irradiance,
-                        gl::COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT,
-                    )?,
-                    lightmap(2, "shadows", sun, format)?,
+                    lightmap(1, "irradiance", irradiance)?,
+                    lightmap(2, "shadows", sun)?,
                 ])
             };
-            textures[1..].copy_from_slice(&lighting(
-                world.indirect,
-                world.sun,
-                gl::COMPRESSED_RGBA_BPTC_UNORM,
-            )?);
+            textures[1..].copy_from_slice(&lighting(world.indirect, world.sun)?);
             let skyline = if let Some(s) = world.skybox {
                 Some(Skyline {
                     start: s.start,
                     count: s.count,
-                    lighting: lighting(s.indirect, s.sun, gl::COMPRESSED_RED_RGTC1)?,
+                    lighting: lighting(s.indirect, s.sun)?,
                 })
             } else {
                 None
@@ -1096,7 +1099,8 @@ impl Renderer {
                 (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
                 |(lo, hi), b| (lo.min(b.center - b.radius), hi.max(b.center + b.radius)),
             );
-            let static_light = light_matrix((lo + hi) * 0.5, (hi - lo).truncate().length() * 0.5);
+            let static_light =
+                light_matrix((lo + hi) * 0.5, (hi - lo).truncate().length() * 0.5, sun);
             g.use_program(Some(program));
             g.uniform_1_i32(g.get_uniform_location(program, "players").as_ref(), 4);
             g.uniform_1_i32(g.get_uniform_location(program, "statics").as_ref(), 3);
@@ -1186,6 +1190,7 @@ impl Renderer {
                 map_inv_vp,
                 sky,
                 correction,
+                sun,
                 models: world.models.library,
                 surfaces: world.surfaces,
                 program,
@@ -1411,7 +1416,7 @@ impl Renderer {
     fn draw(&self, g: &gl::Context, fbo: Option<gl::Framebuffer>, v: &View) {
         let forward = v.vp.row(3).truncate();
         let ahead = (forward.truncate().normalize_or_zero() * 500.).extend(0.);
-        let player_light = light_matrix(v.eye + ahead, 1300.);
+        let player_light = light_matrix(v.eye + ahead, 1300., self.sun);
         let mut viewport = [0i32; 4];
         let mut lights = [[0f32; 8]; 8];
         let count = v.lights.len().min(lights.len());
@@ -1667,8 +1672,13 @@ pub fn spectator_fade(painter: &egui::Painter, rect: egui::Rect) {
 }
 
 /// Orthographic sun view covering a square of half-size `r` around `center`.
-fn light_matrix(center: Vec3, r: f32) -> Mat4 {
-    let view = Mat4::look_to_rh(center + SUN * 6000., -SUN, Vec3::Z);
+fn light_matrix(center: Vec3, r: f32, sun: Vec3) -> Mat4 {
+    let up = if sun.truncate().length_squared() < 1e-6 {
+        Vec3::Y
+    } else {
+        Vec3::Z
+    };
+    let view = Mat4::look_to_rh(center + sun * 6000., -sun, up);
     // Snap to whole texels so shadows don't shimmer as the camera moves.
     let texel = 2. * r / PLAYER_SIZE as f32;
     // The light follows the camera. Snap a fixed world point, since the
@@ -1687,7 +1697,11 @@ mod tests {
     use super::*;
     #[test]
     fn shadow_origin_moves_in_whole_texels() {
-        let m = light_matrix(Vec3::new(327.57, -1132.93, 82.4), 1300.);
+        let m = light_matrix(
+            Vec3::new(327.57, -1132.93, 82.4),
+            1300.,
+            Vec3::new(-0.47, -0.44, 0.77),
+        );
         let origin = m.transform_point3(Vec3::ZERO).truncate() * (PLAYER_SIZE as f32 * 0.5);
         assert!(origin.abs_diff_eq(origin.round(), 0.001));
     }

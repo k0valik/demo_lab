@@ -1,14 +1,34 @@
 // The 3D replay: a native viewer (replay/, Rust + OpenGL) that draws the match on the real map, with
 // its textures and lighting read from the installed CS2. DemoLab only finds it, starts it at the moment
 // and in the eyes of the player shown in the 2D replay (--tick, --player), and can build it from source
-// when it is missing. It covers Dust II for now (it loads maps/de_dust2.vpk) and runs on
-// Windows and Linux (native X11/Wayland through eframe/glutin).
+// when it is missing. Supported maps are loaded generically from maps/<map>.vpk per demo header; it runs
+// on Windows and Linux (native X11/Wayland through eframe/glutin).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const MAPS = ['de_dust2'];
+const MAPS = [
+  'ar_baggage',
+  'ar_shoots',
+  'ar_shoots_night',
+  'cs_italy',
+  'cs_office',
+  'de_ancient',
+  'de_ancient_night',
+  'de_ancient_v1',
+  'de_anubis',
+  'de_cache',
+  'de_dust2',
+  'de_inferno',
+  'de_mirage',
+  'de_nuke',
+  'de_overpass',
+  'de_train',
+  'de_vertigo',
+  'rush_001'
+];
+const normalizeMap = map => String(map || '').trim().toLowerCase();
 const SUPPORTED_PLATFORMS = ['win32', 'linux'];
 const BINARY_NAMES = { win32: 'dust-replay.exe', linux: 'dust-replay' };
 const binaryName = (platform = process.platform) => BINARY_NAMES[platform] || 'dust-replay';
@@ -35,7 +55,7 @@ class Replay3d {
   }
 
   status(map) {
-    const supported = supportedPlatform(this.platform) && MAPS.includes(map);
+    const supported = supportedPlatform(this.platform) && MAPS.includes(normalizeMap(map));
     return {
       maps: MAPS,
       platformSupported: supportedPlatform(this.platform),
@@ -51,7 +71,8 @@ class Replay3d {
   // csgo optionally points the viewer at the installed CS2 game/csgo folder (--csgo).
   open({ demo, map, tick, steamid, csgo }) {
     if (!supportedPlatform(this.platform)) throw new Error(UNSUPPORTED);
-    if (!MAPS.includes(map)) throw new Error('The 3D replay covers Dust II only for now');
+    const mapId = normalizeMap(map);
+    if (!MAPS.includes(mapId)) throw new Error(`The 3D replay does not cover ${mapId || 'this map'} yet`);
     const exe = this.exe();
     if (!exe) throw new Error('The 3D viewer is not built yet');
     if (!/\.dem$/i.test(demo || '') || !fs.existsSync(demo)) throw new Error("The 3D replay needs the match's .dem file");

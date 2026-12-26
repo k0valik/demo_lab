@@ -1,6 +1,7 @@
 use crate::{
     actors,
     demo::{Demo, Pose},
+    map::MapDescriptor,
     render::{Renderer, View},
 };
 use eframe::egui::{
@@ -14,7 +15,7 @@ mod hud;
 mod overlay;
 #[path = "stats.rs"]
 mod stats;
-pub use hud::init as init_hud;
+pub use hud::{RadarImages, init as init_hud, load_radar};
 use std::{sync::Arc, time::Instant};
 
 /// CS2 keeps the death cam this long after the kill tick, then cuts to the killer's eyes
@@ -37,6 +38,8 @@ fn clock(s: f32) -> String {
 
 pub struct Viewer {
     d: Demo,
+    map: &'static MapDescriptor,
+    radar: hud::RadarImages,
     t: f32,
     residual: f32,
     ambience_tick: Option<f32>,
@@ -184,7 +187,7 @@ fn save_png(path: &std::path::Path, image: &egui::ColorImage) -> anyhow::Result<
     Ok(())
 }
 impl Viewer {
-    pub fn new(d: Demo, bench: bool) -> Self {
+    pub fn new(d: Demo, bench: bool, map: &'static MapDescriptor, radar: hud::RadarImages) -> Self {
         let t = d.rounds[0].live as f32;
         let player = d
             .tracks
@@ -214,6 +217,8 @@ impl Viewer {
             scores: stats::History::new(&d),
             cues,
             d,
+            map,
+            radar,
             t,
             residual: 0.,
             ambience_tick: None,
@@ -557,7 +562,12 @@ impl Viewer {
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.set_height(42.);
-                ui.label(RichText::new("  DUST II").strong().size(17.).color(ACCENT));
+                ui.label(
+                    RichText::new(format!("  {}", self.map.title.to_uppercase()))
+                        .strong()
+                        .size(17.)
+                        .color(ACCENT),
+                );
                 ui.separator();
                 if ui
                     .selectable_label(self.free.is_none(), "True view")
@@ -795,7 +805,7 @@ Shift+F2   Playback panel   ·   H   Cinema   ·   F11   Fullscreen";
                 self.slept = before.elapsed().as_secs_f32();
             }
         }
-        hud::setup(ctx, &mut self.hud_ready, &mut self.textures);
+        hud::setup(ctx, &mut self.hud_ready, &mut self.textures, &self.radar);
         // Debug: DUST_CAPTURE_UI=<dir> saves whole-window screenshots (HUD included) in benchmark mode.
         if let (Some(dir), Some(n)) = (
             std::env::var_os("DUST_CAPTURE_UI"),
@@ -1390,6 +1400,7 @@ mod tests {
             .collect();
         Viewer::new(
             Demo {
+                map: "de_dust2".into(),
                 tracks,
                 rounds,
                 hz: 64.,
@@ -1409,6 +1420,8 @@ mod tests {
                 hurts: vec![],
             },
             false,
+            crate::map::descriptor("de_dust2").unwrap(),
+            hud::RadarImages::default(),
         )
     }
     fn press(v: &mut Viewer, key: Key, shift: bool) {

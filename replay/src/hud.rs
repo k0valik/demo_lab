@@ -14,7 +14,13 @@ use eframe::egui::{
 use std::collections::HashMap;
 #[path = "hudassets.rs"]
 mod assets;
+pub use assets::RadarImages;
 use assets::{ASSETS, Face, Typer};
+
+/// Load per-map radar overview images (missing pak01/assets degrade to markers only).
+pub fn load_radar(dir: &std::path::Path, map: &crate::map::MapDescriptor) -> RadarImages {
+    assets::load_radar(dir, map)
+}
 
 pub const CT: Color = Color::from_rgb(93, 121, 174);
 pub const CT_TEXT: Color = Color::from_rgb(150, 200, 255);
@@ -54,6 +60,7 @@ fn player_color(info: Option<&hudinfo::Info>, id: u64) -> Option<Color> {
 #[derive(Default)]
 pub(super) struct Textures {
     radar: Option<egui::TextureHandle>,
+    radar_lower: Option<egui::TextureHandle>,
     portraits: Vec<egui::TextureHandle>,
     images: HashMap<String, egui::TextureHandle>,
     avatars: HashMap<u64, egui::TextureHandle>,
@@ -98,8 +105,6 @@ impl Textures {
         }
     }
 }
-/// Dust II overview transform (resource/overviews/de_dust2.txt): upper-left corner and units per pixel.
-const RADAR_POS: (f32, f32, f32) = (-2476., 3239., 4.4);
 /// 0: no HUD font, 1: requested this frame, 2: usable (egui applies fonts a frame later).
 static FONT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static AVATARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -110,7 +115,12 @@ pub fn init(dir: std::path::PathBuf) {
 }
 
 /// Installs the SVG loader, HUD textures and fonts once the assets have arrived.
-pub(super) fn setup(ctx: &egui::Context, done: &mut bool, textures: &mut Textures) {
+pub(super) fn setup(
+    ctx: &egui::Context,
+    done: &mut bool,
+    textures: &mut Textures,
+    radar: &RadarImages,
+) {
     use std::sync::atomic::Ordering::Relaxed;
     if let Some(avatars) = assets::take_avatars() {
         for (id, image) in avatars {
@@ -128,9 +138,14 @@ pub(super) fn setup(ctx: &egui::Context, done: &mut bool, textures: &mut Texture
     }
     let Some(a) = ASSETS.get() else { return };
     *done = true;
-    if let Some((w, h, px)) = &a.radar {
+    if let Some((w, h, px)) = &radar.upper {
         let img = egui::ColorImage::from_rgba_unmultiplied([*w, *h], px);
         textures.radar = Some(ctx.load_texture("radar", img, egui::TextureOptions::LINEAR));
+    }
+    if let Some((w, h, px)) = &radar.lower {
+        let img = egui::ColorImage::from_rgba_unmultiplied([*w, *h], px);
+        textures.radar_lower =
+            Some(ctx.load_texture("radar-lower", img, egui::TextureOptions::LINEAR));
     }
     for (name, (w, h, px)) in &a.images {
         let img = egui::ColorImage::from_rgba_unmultiplied([*w, *h], px);
@@ -1242,7 +1257,23 @@ impl Viewer {
         // showing through stands in for the blur (he_molly 1960: backdrop (76, 66, 58) over sand).
         // The overview is added on top at 80% (CS2's map is greyer than the raw texture).
         paint.rect_filled(radar, 0., Color::from_rgba_premultiplied(28, 25, 23, 191));
-        if let Some(tex) = &self.textures.radar {
+        let overview = self.map.radar;
+        let lower = overview
+            .lower_below
+            .is_some_and(|altitude| me.pos().z < altitude)
+            && self.textures.radar_lower.is_some();
+        let overview_tex = if lower {
+            self.textures
+                .radar_lower
+                .as_ref()
+                .or(self.textures.radar.as_ref())
+        } else {
+            self.textures
+                .radar
+                .as_ref()
+                .or(self.textures.radar_lower.as_ref())
+        };
+        if let Some(tex) = overview_tex {
             paint.image(
                 tex.id(),
                 radar,
@@ -1251,20 +1282,20 @@ impl Viewer {
             );
         }
         paint.rect_stroke(radar, 0., Stroke::new(1. * l.k, alpha(CT_HUD, 0.9)));
-        // Bombsite letters over the overview's site markers.
-        for (letter, x, y) in [("B", 55., 31.5), ("A", 196.8, 42.5)] {
+        // Per-map bombsite markers (descriptor entries; currently calibrated for Dust II only).
+        for site in self.map.bombsites {
             l.text_shadow(
                 Face::Bold,
                 9.5,
-                letter,
-                x,
-                y,
+                site.label,
+                site.x,
+                site.y,
                 Align2::CENTER_CENTER,
                 Color::from_rgb(200, 166, 80),
                 0.6,
             );
         }
-        let (ox, oy, scale) = RADAR_POS;
+        let (ox, oy, scale) = (overview.x, overview.y, overview.scale);
         let to = |p: [f32; 3]| {
             pos2(
                 radar.left() + (p[0] - ox) / scale / 1024. * side,

@@ -1,4 +1,5 @@
-use anyhow::{Result, ensure};
+use crate::map::{self, MapDescriptor};
+use anyhow::{Context, Result, bail, ensure};
 use awpy::{Parser, PlayerState};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -246,6 +247,8 @@ impl Decoy {
 }
 #[derive(Serialize, Deserialize)]
 pub struct Demo {
+    /// Normalized map identifier from the demo header (or explicit `--map`).
+    pub map: String,
     pub detonations: Vec<(i32, [f32; 3], u8)>,
     pub decoys: Vec<Decoy>,
     pub hz: f32,
@@ -447,15 +450,47 @@ fn event_position(event: &awpy::GameEvent) -> Option<[f32; 3]> {
     pos.iter().all(|n| n.is_finite()).then_some(pos)
 }
 impl Demo {
+    /// Read the demo header map name and resolve it against `--map` (if given) and the
+    /// centralized map descriptor table. Missing header map name requires `--map`.
+    pub fn resolve_map(path: &Path, requested: Option<&str>) -> Result<&'static MapDescriptor> {
+        let parser = Parser::from_file(path)
+            .with_context(|| format!("Reading demo header {}", path.display()))?;
+        let header = parser.file_header()?.map_name.unwrap_or_default();
+        let header_name = if header.trim().is_empty() {
+            None
+        } else {
+            Some(map::normalize_name(&header)?)
+        };
+        let requested_name = requested.map(map::normalize_name).transpose()?;
+        let name = match (header_name, requested_name) {
+            (Some(header), Some(requested)) if header != requested => {
+                bail!("Demo map is {header}, but --map requested {requested}.")
+            }
+            (Some(header), _) => header,
+            (None, Some(requested)) => requested,
+            (None, None) => {
+                bail!(
+                    "Demo header has no map name; pass --map <name> (for example --map de_dust2)."
+                )
+            }
+        };
+        map::descriptor(&name).with_context(|| format!("Opening demo {}", path.display()))
+    }
+
+    #[allow(dead_code)]
     pub fn load(path: &Path) -> Result<Self> {
+        let map = Self::resolve_map(path, None)?;
+        Self::load_for(path, map)
+    }
+
+    pub fn load_for(path: &Path, map_descriptor: &MapDescriptor) -> Result<Self> {
         let now = Instant::now();
         let meta = path.metadata()?;
-        let cache = directories::ProjectDirs::from("", "", "DustReplay").map(|d| {
+        let cache = map::cache_dir().map(|dir| {
             use std::hash::{DefaultHasher, Hash, Hasher};
             let mut h = DefaultHasher::new();
             (path.canonicalize().ok(), meta.len(), meta.modified().ok()).hash(&mut h);
-            d.cache_dir()
-                .join(format!("v16-inferno2-smoke1-{:016x}.bin", h.finish()))
+            dir.join(format!("v17-map1-inferno2-smoke1-{:016x}.bin", h.finish()))
         });
         if let Some(file) = &cache
             && let Ok(raw) = fs::read(file)
@@ -463,15 +498,28 @@ impl Demo {
             && !demo.tracks.is_empty()
             && !demo.rounds.is_empty()
         {
-            eprintln!("Replay cache loaded in {:.2?}", now.elapsed());
-            return Ok(demo);
+            if demo.map != map_descriptor.name {
+                // Cache path collision/key mismatch should never reuse another map's data.
+                eprintln!(
+                    "Ignoring replay cache for {} while opening {}",
+                    demo.map, map_descriptor.name
+                );
+            } else {
+                eprintln!("Replay cache loaded in {:.2?}", now.elapsed());
+                return Ok(demo);
+            }
         }
         let parser = Parser::from_file(path)?;
-        let map = parser.file_header()?.map_name.unwrap_or_default();
-        ensure!(
-            map == "de_dust2",
-            "This viewer supports Dust II. This demo is {map}."
-        );
+        let header_map = parser.file_header()?.map_name.unwrap_or_default();
+        if !header_map.trim().is_empty() {
+            let normalized = map::normalize_name(&header_map)?;
+            ensure!(
+                normalized == map_descriptor.name,
+                "Demo map is {normalized}, but {} was requested.",
+                map_descriptor.name
+            );
+        }
+        let map_name = map_descriptor.name.to_owned();
         let hz = parser.tickrate().round().clamp(1., 256.);
         let input = parser.player_stats_inputs_selected(None, awpy::EventDatasetSelection::ALL)?;
         use rayon::prelude::*;
@@ -975,6 +1023,7 @@ impl Demo {
             })
             .collect();
         let demo = Demo {
+            map: map_name,
             smoke_data: crate::smoke::network::read(&parser, &effects, last).unwrap_or_else(|e| {
                 eprintln!("Using map-derived smoke fields: {e}");
                 vec![]

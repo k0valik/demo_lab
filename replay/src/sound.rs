@@ -295,7 +295,12 @@ fn run(dir: PathBuf, rx: Receiver<Cmd>, benchmark: bool) -> anyhow::Result<usize
     let (input, mut mix) = rodio::dynamic_mixer::mixer::<f32>(2, MIX_RATE);
     let mut mixed = 0usize;
     let src = DirSource::new(dir);
-    let pak = Vpk::open(&src, "pak01_dir.vpk")?;
+    let pak = Vpk::open(&src, crate::map::PAK01).map_err(|e| {
+        anyhow::anyhow!(
+            "{} is unavailable in the CS2 game folder: audio events cannot be loaded ({e})",
+            crate::map::PAK01
+        )
+    })?;
     let mut events: HashMap<String, Event> = HashMap::new();
     for e in pak.entries().filter(|e| e.ext() == "vsndevts_c") {
         let Ok(b) = pak.read(&src, e) else { continue };

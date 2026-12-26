@@ -110,11 +110,7 @@ fn cache_file(path: &Path) -> Option<PathBuf> {
     let meta = path.metadata().ok()?;
     let mut h = DefaultHasher::new();
     (path.canonicalize().ok(), meta.len(), meta.modified().ok()).hash(&mut h);
-    let dirs = directories::ProjectDirs::from("", "", "DustReplay")?;
-    Some(
-        dirs.cache_dir()
-            .join(format!("hud2-{:016x}.bin", h.finish())),
-    )
+    Some(crate::map::cache_dir()?.join(format!("hud2-{:016x}.bin", h.finish())))
 }
 
 struct WeaponKeys {

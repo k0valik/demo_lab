@@ -1,6 +1,7 @@
 //! Game data behind the HUD: Panorama SVG icons and textures, the game's localization in
 //! the player's Steam language, weapon and paint kit names from items_game.txt, HUD text
 //! rasterized from a DIN-like font, and Steam avatars that DemoLab already saved.
+use crate::map::{self, MapDescriptor};
 use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont, point};
 use eframe::egui::{self, Color32 as Color};
 use heatel::{DirSource, Vpk};
@@ -16,7 +17,6 @@ pub struct Assets {
     /// ("hud/teamcounter/armor"), plus equipment icons by bare name ("ak47").
     pub icons: HashMap<String, Arc<[u8]>>,
     pub font: Option<Vec<u8>>,
-    pub radar: Option<(usize, usize, Vec<u8>)>,
     /// Raster HUD images keyed like icons ("hud/radar/icon-on-map").
     pub images: HashMap<String, (usize, usize, Vec<u8>)>,
     pub portraits: Vec<egui::ColorImage>,
@@ -32,12 +32,10 @@ pub fn load(dir: PathBuf) {
         let src = DirSource::new(&dir);
         let mut icons = HashMap::new();
         let mut portraits = Vec::new();
-        let mut radar = None;
         let mut images = HashMap::new();
         let mut files: HashMap<&str, Vec<u8>> = HashMap::new();
-        if let Ok(pak) = Vpk::open(&src, "pak01_dir.vpk") {
+        if let Ok(pak) = Vpk::open(&src, map::PAK01) {
             let image = |path: &str| crate::world::rgba(&pak.read_file(&src, path).ok()?).ok();
-            radar = image("panorama/images/overheadmaps/de_dust2_radar_psd.vtex_c");
             for name in [
                 "hud/radar/icon-on-map",
                 "hud/radar/icon-selected",
@@ -88,6 +86,12 @@ pub fn load(dir: PathBuf) {
                     files.insert(key, raw);
                 }
             }
+        } else {
+            eprintln!(
+                "HUD: {} is unavailable in {}; using fallback fonts/placeholder portraits and no game icons",
+                map::PAK01,
+                dir.display()
+            );
         }
         let text = |k: &str| {
             files
@@ -121,7 +125,6 @@ pub fn load(dir: PathBuf) {
         let _ = ASSETS.set(Assets {
             icons,
             font,
-            radar,
             images,
             portraits,
             lang,
@@ -129,6 +132,62 @@ pub fn load(dir: PathBuf) {
         });
     });
 }
+/// Raw radar overview images for one map, created as egui textures by the HUD.
+#[derive(Clone, Default)]
+pub struct RadarImages {
+    pub upper: Option<(usize, usize, Vec<u8>)>,
+    pub lower: Option<(usize, usize, Vec<u8>)>,
+}
+
+/// Load the per-map radar overview image from `pak01_dir.vpk`; missing packages/images
+/// degrade to HUD markers without an overview texture with a clear diagnostic.
+pub fn load_radar(dir: &Path, map: &MapDescriptor) -> RadarImages {
+    let src = DirSource::new(dir);
+    let pak = match Vpk::open(&src, map::PAK01) {
+        Ok(pak) => pak,
+        Err(e) => {
+            eprintln!(
+                "Radar: {} unavailable in {} ({e:#}); drawing radar markers without overview image",
+                map::PAK01,
+                dir.display()
+            );
+            return RadarImages::default();
+        }
+    };
+    let image = |path: &str| {
+        let bytes = pak.read_file(&src, path).ok()?;
+        crate::world::rgba(&bytes).ok()
+    };
+    let upper = map
+        .radar_texture_paths()
+        .into_iter()
+        .find_map(|path| image(&path));
+    if upper.is_none() {
+        eprintln!(
+            "Radar: overview image missing for {} (looked for {:?}; overview metadata {})",
+            map.name,
+            map.radar_texture_paths(),
+            map.overview_resource()
+        );
+    }
+    let lower = if map.radar.lower_below.is_some() {
+        let found = map
+            .lower_radar_texture_paths()
+            .into_iter()
+            .find_map(|path| image(&path));
+        if found.is_none() {
+            eprintln!(
+                "Radar: lower-level overview image missing for {}; using upper overview",
+                map.name
+            );
+        }
+        found
+    } else {
+        None
+    };
+    RadarImages { upper, lower }
+}
+
 fn find(h: &[u8], n: &[u8]) -> Option<usize> {
     h.windows(n.len()).position(|w| w == n)
 }
@@ -686,4 +745,28 @@ pub fn request_avatars(ids: Vec<u64>) {
 /// Avatars once decoded (taken once by the UI thread).
 pub fn take_avatars() -> Option<HashMap<u64, egui::ColorImage>> {
     AVATARS.lock().ok()?.take()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn missing_pak_and_radar_images_fall_back_without_panicking() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("dust-replay-radar-{}-{nonce}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["de_dust2", "de_nuke"] {
+            let map = map::descriptor(name).unwrap();
+            let images = load_radar(&dir, map);
+            assert!(images.upper.is_none());
+            assert!(images.lower.is_none());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
