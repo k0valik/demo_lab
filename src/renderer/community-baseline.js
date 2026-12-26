@@ -510,34 +510,41 @@ const CommunityBaselineUI = (() => {
       'span',
       {
         class: 'cb-flag-badge',
-        title: trKey('communityBaseline.flag_badge_title', { summary: first?.summary || '' })
+        title: loc('communityBaseline.flag_badge_title', { summary: first?.summary || '' })
       },
       icon(PICK_ICONS.flag, 'aria-hidden="true"'),
-      h('span', {}, count > 1 ? trKey('communityBaseline.flag_badge_count', { n: count }) : trKey('communityBaseline.flag_badge'))
+      h('span', {}, count > 1 ? loc('communityBaseline.flag_badge_count', { n: count }) : loc('communityBaseline.flag_badge'))
     );
+  }
+
+  function signalSpec(s) {
+    if (!s) return null;
+    if (s.key === 'fast_reaction')
+      return [
+        s.tier === 'very' ? 'communityBaseline.signal_very_fast_reaction' : 'communityBaseline.signal_fast_reaction',
+        { ms: Math.round(s.value) }
+      ];
+    if (s.key === 'snap') return ['communityBaseline.signal_snap', { value: Math.round(s.value), unit: s.unit || '' }];
+    if (s.key === 'mouse_mismatch') return ['communityBaseline.signal_mouse_mismatch', { value: Number(s.value).toFixed(1) }];
+    if (s.key === 'low_head_error') return ['communityBaseline.signal_low_head_error', { value: Number(s.value).toFixed(1) }];
+    if (s.key === 'aim_lock') return ['communityBaseline.signal_aim_lock', { pct: Math.round((s.value || 0) * 100) }];
+    if (s.key === 'hit')
+      return [s.headshot ? 'communityBaseline.signal_headshot_hit' : 'communityBaseline.signal_hit'];
+    if (s.key === 'repeated_pattern') return ['communityBaseline.signal_repeated', { n: s.value }];
+    return null;
   }
 
   function signalText(s) {
     if (!s) return '';
-    if (s.key === 'fast_reaction')
-      return trKey(s.tier === 'very' ? 'communityBaseline.signal_very_fast_reaction' : 'communityBaseline.signal_fast_reaction', {
-        ms: Math.round(s.value)
-      });
-    if (s.key === 'snap')
-      return trKey('communityBaseline.signal_snap', {
-        value: Math.round(s.value),
-        unit: s.unit || ''
-      });
-    if (s.key === 'mouse_mismatch')
-      return trKey('communityBaseline.signal_mouse_mismatch', { value: Number(s.value).toFixed(1) });
-    if (s.key === 'low_head_error')
-      return trKey('communityBaseline.signal_low_head_error', { value: Number(s.value).toFixed(1) });
-    if (s.key === 'aim_lock')
-      return trKey('communityBaseline.signal_aim_lock', { pct: Math.round((s.value || 0) * 100) });
-    if (s.key === 'hit')
-      return s.headshot ? trKey('communityBaseline.signal_headshot_hit') : trKey('communityBaseline.signal_hit');
-    if (s.key === 'repeated_pattern')
-      return trKey('communityBaseline.signal_repeated', { n: s.value });
+    const spec = signalSpec(s);
+    if (spec) return trKey(spec[0], spec[1]);
+    return s.label || s.key;
+  }
+
+  function signalNode(s) {
+    if (!s) return '';
+    const spec = signalSpec(s);
+    if (spec) return loc(spec[0], spec[1]);
     return s.label || s.key;
   }
 
@@ -555,18 +562,18 @@ const CommunityBaselineUI = (() => {
           h(
             'div',
             { class: 'cb-flag-item-head' },
-            h('b', {}, trKey('communityBaseline.flag_review')),
-            h('span', { class: `cb-conf cb-conf-${flag.confidence || 'low'}` }, trKey(CONF_KEYS[flag.confidence] || CONF_KEYS.low))
+            h('b', {}, loc('communityBaseline.flag_review')),
+            h('span', { class: `cb-conf cb-conf-${flag.confidence || 'low'}` }, loc(CONF_KEYS[flag.confidence] || CONF_KEYS.low))
           ),
           h(
             'div',
             { class: 'cb-flag-signals' },
-            ...(flag.signals || []).map(s => h('span', { class: 'cb-flag-signal' }, signalText(s)))
+            ...(flag.signals || []).map(s => h('span', { class: 'cb-flag-signal' }, signalNode(s)))
           ),
           h(
             'div',
             { class: 'cb-flag-note' },
-            trKey('communityBaseline.flag_note', {
+            loc('communityBaseline.flag_note', {
               baseline: flag.provenance?.baselineVersion ?? '—',
               aim: flag.provenance?.aimVersion ?? '—'
             })
@@ -586,7 +593,7 @@ const CommunityBaselineUI = (() => {
       {
         class: 'btn cb-flag-replay',
         type: 'button',
-        title: trKey('communityBaseline.flag_replay_title'),
+        title: loc('communityBaseline.flag_replay_title'),
         onclick: e => {
           e.stopPropagation();
           if (studioItem && typeof openFlagReplay === 'function') openFlagReplay(studioItem, flag);
@@ -594,7 +601,7 @@ const CommunityBaselineUI = (() => {
         }
       },
       icon(ICONS.play, 'aria-hidden="true"'),
-      trKey('communityBaseline.flag_replay')
+      loc('communityBaseline.flag_replay')
     );
   }
 

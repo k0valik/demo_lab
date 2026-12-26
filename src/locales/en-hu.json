@@ -2538,6 +2538,234 @@
     "suggested_from_teammates_on_your_side_in_3_of_your_matches": {
       "en": "Suggested from teammates on your side in 3+ of your matches. Click players to edit the stack.",
       "hu": "Javaslat azokból a csapattársakból, akik a meccseid 3+ alkalmával az oldaladon voltak. Kattints a játékosokra a stack szerkesztéséhez."
+    },
+    "tag_bomb_pressure": {
+      "en": "Bomb pressure",
+      "hu": "Bomba nyomás"
+    },
+    "clutch_label_won": {
+      "en": "{me}v{enemies} clutch",
+      "hu": "{me}v{enemies} clutch"
+    },
+    "clutch_label_lost": {
+      "en": "{me}v{enemies} clutch lost",
+      "hu": "{me}v{enemies} clutch elveszítve"
+    },
+    "var_rounds": {
+      "en": "{n} rounds",
+      "hu": "{n} round"
+    },
+    "var_match_var_players": {
+      "en": "{m} match · {p} players",
+      "hu": "{m} meccs · {p} játékos"
+    },
+    "var_matches_var_player": {
+      "en": "{m} matches · {p} player",
+      "hu": "{m} meccs · {p} játékos"
+    },
+    "var_matches_together_with_var": {
+      "en": "{name}: {count} matches together with {anchor}",
+      "hu": "{name}: {count} közös meccs ({anchor})"
+    },
+    "noun_matches": {
+      "en": "matches",
+      "hu": "meccs"
+    },
+    "noun_queued": {
+      "en": "queued",
+      "hu": "queue-ban"
+    },
+    "reason_lane_sequence": {
+      "en": "sequence",
+      "hu": "szekvencia"
+    },
+    "reason_lane_pressure": {
+      "en": "pressure",
+      "hu": "nyomás"
+    },
+    "reason_lane_execution": {
+      "en": "execution",
+      "hu": "kivitel"
+    },
+    "reason_lane_impact": {
+      "en": "impact",
+      "hu": "hatás"
+    },
+    "reason_sequence": {
+      "en": "{n}K sequence",
+      "hu": "{n}K szekvencia"
+    },
+    "reason_fast_multikill": {
+      "en": "fast multikill",
+      "hu": "gyors multikill"
+    },
+    "reason_very_fast_followup": {
+      "en": "very fast follow-up",
+      "hu": "nagyon gyors follow-up"
+    },
+    "reason_clutch_enemies": {
+      "en": "1v{enemies} clutch",
+      "hu": "1v{enemies} clutch"
+    },
+    "reason_kills_in_clutch": {
+      "en": "{n}K in clutch",
+      "hu": "{n}K clutchban"
+    },
+    "reason_clutch_won": {
+      "en": "clutch won",
+      "hu": "clutch megnyerve"
+    },
+    "reason_clutch_lost_kills": {
+      "en": "clutch lost with kills",
+      "hu": "clutch elveszítve killekkel"
+    },
+    "reason_critical_hp": {
+      "en": "critical HP ({hp})",
+      "hu": "kritikus HP ({hp})"
+    },
+    "reason_low_hp": {
+      "en": "low HP ({hp})",
+      "hu": "alacsony HP ({hp})"
+    },
+    "reason_bomb_pressure": {
+      "en": "bomb pressure ({sec}s)",
+      "hu": "bomba nyomás ({sec}s)"
+    },
+    "reason_retake": {
+      "en": "retake",
+      "hu": "retake"
+    },
+    "reason_no_defuse_kit": {
+      "en": "no defuse kit",
+      "hu": "nincs defuse kit"
+    },
+    "reason_post_plant": {
+      "en": "post-plant",
+      "hu": "post-plant"
+    },
+    "reason_equipment_disadvantage": {
+      "en": "equipment disadvantage",
+      "hu": "felszerelés-hátrány"
+    },
+    "reason_outnumbered": {
+      "en": "outnumbered",
+      "hu": "emberhátrány"
+    },
+    "reason_last_alive": {
+      "en": "last alive",
+      "hu": "utolsó élő"
+    },
+    "reason_jumpshot": {
+      "en": "jumpshot",
+      "hu": "jumpshot"
+    },
+    "reason_headshot_one": {
+      "en": "{n} headshot",
+      "hu": "{n} headshot"
+    },
+    "reason_headshots": {
+      "en": "{n} headshots",
+      "hu": "{n} headshot"
+    },
+    "reason_flick": {
+      "en": "flick {deg}",
+      "hu": "flick {deg}"
+    },
+    "reason_fast_reaction": {
+      "en": "fast reaction ({ms}ms)",
+      "hu": "gyors reakció ({ms}ms)"
+    },
+    "reason_first_shot_headshot": {
+      "en": "first-shot headshot",
+      "hu": "első lövéses headshot"
+    },
+    "reason_first_shot_headshots": {
+      "en": "{n} first-shot headshots",
+      "hu": "{n} első lövéses headshot"
+    },
+    "reason_first_shot_body_kill": {
+      "en": "first-shot body kill",
+      "hu": "első lövéses test kill"
+    },
+    "reason_first_shot_body_kills": {
+      "en": "{n} first-shot body kills",
+      "hu": "{n} első lövéses test kill"
+    },
+    "reason_first_shot_hit": {
+      "en": "first-shot hit",
+      "hu": "első lövés találat"
+    },
+    "reason_first_bullet_kill": {
+      "en": "first-bullet kill",
+      "hu": "első lövedékes kill"
+    },
+    "reason_first_bullet_kills": {
+      "en": "{n} first-bullet kills",
+      "hu": "{n} első lövedékes kill"
+    },
+    "reason_first_bullet_headshot": {
+      "en": "first-bullet headshot",
+      "hu": "első lövedékes headshot"
+    },
+    "reason_first_bullet_headshots": {
+      "en": "{n} first-bullet headshots",
+      "hu": "{n} első lövedékes headshot"
+    },
+    "reason_surfaces_penetrated": {
+      "en": "{n} surfaces penetrated",
+      "hu": "{n} felület átütve"
+    },
+    "reason_lucky_spread": {
+      "en": "lucky/spread kill",
+      "hu": "lucky/spread kill"
+    },
+    "reason_extreme_range": {
+      "en": "extreme-range {weapon} ({distance}m)",
+      "hu": "extrém távolság: {weapon} ({distance}m)"
+    },
+    "reason_long_range": {
+      "en": "long-range {weapon} ({distance}m)",
+      "hu": "hosszú távolság: {weapon} ({distance}m)"
+    },
+    "reason_spray_transfer": {
+      "en": "spray transfer",
+      "hu": "spray átvitel"
+    },
+    "reason_opening_kill": {
+      "en": "opening kill",
+      "hu": "nyitó kill"
+    },
+    "reason_opening_traded": {
+      "en": "opening traded",
+      "hu": "nyitó kill trade-elve"
+    },
+    "reason_immediate_trade": {
+      "en": "immediate trade",
+      "hu": "azonnali trade"
+    },
+    "reason_fast_trade": {
+      "en": "fast trade",
+      "hu": "fast trade"
+    },
+    "reason_standard_trade": {
+      "en": "standard trade",
+      "hu": "standard trade"
+    },
+    "reason_round_winning_kill": {
+      "en": "round-winning kill",
+      "hu": "roundot nyerő kill"
+    },
+    "reason_closing_kill": {
+      "en": "closing kill",
+      "hu": "záró kill"
+    },
+    "reason_flash_assisted_kill": {
+      "en": "flash-assisted kill",
+      "hu": "flash-asszisztos kill"
+    },
+    "reason_blinded_kill": {
+      "en": "blinded kill",
+      "hu": "vak kill"
     }
   },
   "overview": {
@@ -4476,6 +4704,18 @@
     "opens_the_match_in_cs2_through_hlae_in_the_thrower_s": {
       "en": "Opens the match in CS2 (through HLAE) in the thrower's eyes, 5 s before the throw, and pauses when the grenade leaves the hand",
       "hu": "Megnyitja a meccset a CS2-ben (HLAE-n keresztül) a dobó szemével, 5 s-mal a dobás előtt, és megállítja, amikor a gránát elhagyja a kezet"
+    },
+    "hs_pct": {
+      "en": "HS %",
+      "hu": "HS %"
+    },
+    "stars3_or_better": {
+      "en": "★★★ or better",
+      "hu": "★★★ vagy jobb"
+    },
+    "this_player": {
+      "en": "this player",
+      "hu": "ez a játékos"
     }
   },
   "clips": {
@@ -4970,6 +5210,42 @@
     "maps": {
       "en": "maps",
       "hu": "térkép"
+    },
+    "best_quality_chip": {
+      "en": "Best quality",
+      "hu": "Legjobb minőség"
+    },
+    "failed": {
+      "en": "Failed",
+      "hu": "Sikertelen"
+    },
+    "done_var_clip": {
+      "en": "Done – {n} clip saved",
+      "hu": "Kész – {n} klip elmentve"
+    },
+    "done_var_clips": {
+      "en": "Done – {n} clips saved",
+      "hu": "Kész – {n} klip elmentve"
+    },
+    "processing_clip_var_var": {
+      "en": "Processing clip {index}/{total}…",
+      "hu": "Klip feldolgozása: {index}/{total}…"
+    },
+    "encoding_var": {
+      "en": "Encoding \"{title}\"…",
+      "hu": "Kódolás: „{title}”…"
+    },
+    "fitting_var_var": {
+      "en": "Fitting \"{title}\" into {mb} MB…",
+      "hu": "„{title}” belesűrítése {mb} MB-ba…"
+    },
+    "cs2_will_play_demo_minute": {
+      "en": "CS2 will play the demo in the background and HLAE will record each highlight frame by frame. This takes about {min} minute.",
+      "hu": "A CS2 háttérben lejátssza a demót, a HLAE pedig képkockánként rögzíti az egyes highlightokat. Ez kb. {min} percet vesz igénybe."
+    },
+    "montage_badge": {
+      "en": "MONTAGE",
+      "hu": "MONTÁZS"
     }
   },
   "gallery": {
@@ -10578,6 +10854,38 @@
     "unexpected_answer_from_the_steam_helper": {
       "en": "Unexpected answer from the Steam helper.",
       "hu": "Váratlan válasz a Steam segédtől."
+    },
+    "ffmpeg_missing_recording_template": {
+      "en": "FFMPEG_MISSING: FFmpeg is not installed or incomplete in {path}. Click \"Install recording components\" in Settings → Recording or the recording prompt to install the pinned FFmpeg build.",
+      "hu": "FFMPEG_MISSING: Az FFmpeg nincs telepítve vagy hiányos itt: {path}. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Felvétel alatt vagy a felvételi ablakban a rögzített FFmpeg build telepítéséhez."
+    },
+    "hlae_missing_recording_template": {
+      "en": "HLAE_MISSING: HLAE is not installed or incomplete in {path} (missing or unreadable: {missing}). If it was installed before, an antivirus may have removed or locked it. Click \"Install recording components\" in Settings → Recording or the recording prompt to install the pinned HLAE build.",
+      "hu": "HLAE_MISSING: A HLAE nincs telepítve vagy hiányos itt: {path} (hiányzik vagy olvashatatlan: {missing}). Ha korábban telepítve volt, egy vírusirtó eltávolíthatta vagy zárolhatta. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Felvétel alatt vagy a felvételi ablakban a rögzített HLAE build telepítéséhez."
+    },
+    "recording_output_folder_not_set": {
+      "en": "Output folder is not set.",
+      "hu": "A kimeneti mappa nincs beállítva."
+    },
+    "no_rendered_clip_parts": {
+      "en": "No rendered clip parts were provided.",
+      "hu": "Nem érkezett renderelt kliprész."
+    },
+    "unsupported_recording_engine_protocol": {
+      "en": "Unsupported recording engine protocol: {protocol}",
+      "hu": "Nem támogatott felvételi motor protokoll: {protocol}"
+    },
+    "recording_engine_exited_before_finishing": {
+      "en": "Recording engine exited before finishing ({detail}).",
+      "hu": "A felvételi motor kilépett, mielőtt befejeződött volna ({detail})."
+    },
+    "recording_engine_failed": {
+      "en": "Recording engine failed.",
+      "hu": "A felvételi motor hibázott."
+    },
+    "recording_engine_was_not_found": {
+      "en": "Recording engine was not found.",
+      "hu": "A felvételi motor nem található."
     }
   },
   "fixes": {
@@ -13154,6 +13462,10 @@
     "warn_geometry_cached": {
       "en": "Cached map geometry is present; the local preview still uses the synthetic blockout map.",
       "hu": "Van gyorsítótárazott térkép geometria; a helyi előnézet mégis a szintetikus blockout térképet használja."
+    },
+    "no_frames_generated": {
+      "en": "No preview frames were generated.",
+      "hu": "Nem készültek előnézeti képkockák."
     }
   },
   "recordingAssets": {
@@ -13445,6 +13757,10 @@
     "close": {
       "en": "Close",
       "hu": "Bezárás"
+    },
+    "update_failed_short": {
+      "en": "update failed",
+      "hu": "frissítés sikertelen"
     }
   },
   "editorHandoff": {

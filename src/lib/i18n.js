@@ -92,8 +92,8 @@ function buildLookup(entries) {
       const last = entry.en.lastIndexOf('}');
       tpl.prefix = entry.en.slice(0, first);
       tpl.suffix = entry.en.slice(last + 1);
-      let literals = 0;
-      for (const m of entry.en.matchAll(PLACEHOLDER)) literals += entry.en.length - m[0].length;
+      let literals = entry.en.length;
+      for (const m of entry.en.matchAll(PLACEHOLDER)) literals -= m[0].length;
       tpl.minLen = literals + tpl.names.length;
       templates.push(tpl);
     }

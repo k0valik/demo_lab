@@ -1,4 +1,4 @@
-/* global h, state, Scene, THEMES, mapColor, mapName */
+/* global h, hL, state, Scene, THEMES, mapColor, mapName */
 'use strict';
 
 // Map pictures from the player's CS2 install + map thumbnails (extracted from app.js; loaded after
@@ -6,11 +6,11 @@
 
 // Official emblem, with initials until the art is ready.
 function mapThumb(map, fallback) {
-  return h(
+  return hL(
     'div',
     { class: 'map-thumb', style: { '--c': mapColor(map) } },
     map ? mapEmblem(map, 'map-thumb-emblem') : null,
-    h('span', {}, map ? mapName(map).slice(0, 3).toUpperCase() : fallback)
+    hL('span', {}, map ? mapName(map).slice(0, 3).toUpperCase() : fallback)
   );
 }
 
@@ -29,7 +29,7 @@ const mapIconUrl = map => Scene.list().then(l => (l?.icons?.includes(map) ? Scen
 // An <img> that fades in once loaded; one the browser already has shows at once, so pages that render
 // again while demos are read don't blink. missing(img) runs when there is no picture.
 function artImg(cls, url, missing = img => img.remove()) {
-  const img = h('img', { class: cls, alt: '', draggable: 'false', onload: () => img.classList.add('ready') });
+  const img = hL('img', { class: cls, alt: '', draggable: 'false', onload: () => img.classList.add('ready') });
   url.then(u => {
     if (!u) return missing(img);
     img.src = u;

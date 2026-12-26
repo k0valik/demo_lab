@@ -34,8 +34,32 @@ function renderContent(el, key, ...nodes) {
   }
   scrollMemory.set(el, prevKey === key ? { top, left } : { top: 0, left: 0 });
   renderKeys.set(el, key);
+  el.__i18nKeyed = false;
 }
-function h(tag, attrs = {}, ...children) {
+// Renders a page whose tree was built entirely with hL()/loc(). A language switch then refreshes the
+// bound key nodes in place instead of rebuilding the page DOM.
+function renderKeyedContent(el, key, ...nodes) {
+  renderContent(el, key, ...nodes);
+  if (el) el.__i18nKeyed = true;
+  return el;
+}
+const isBoundValue = v =>
+  !!v && typeof v === 'object' && (typeof v.__i18nKey === 'string' || typeof v.__i18nDyn === 'function');
+function bindTextChild(el, value, translatePlain) {
+  if (value && typeof value === 'object') {
+    if (typeof value.__i18nKey === 'string' || typeof value.__i18nDyn === 'function') {
+      el.append(I18n.textNode(value));
+      return;
+    }
+    if (value.nodeType) {
+      el.append(value);
+      return;
+    }
+  }
+  const text = typeof value === 'string' && translatePlain && value ? trText(value) : String(value);
+  el.append(document.createTextNode(text));
+}
+function buildElement(tag, attrs, children, translatePlain) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === undefined || v === null || v === false) continue;
@@ -44,14 +68,22 @@ function h(tag, attrs = {}, ...children) {
       for (const [p, val] of Object.entries(v)) p.startsWith('--') ? el.style.setProperty(p, val) : (el.style[p] = val);
     else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'html') el.innerHTML = v;
+    else if (isBoundValue(v)) I18n.bindAttrValue(el, k, v);
     else if (k === 'title' || k === 'placeholder' || k === 'aria-label' || k === 'alt')
-      el.setAttribute(k, typeof v === 'string' ? trText(v) : v === true ? '' : v);
+      el.setAttribute(k, typeof v === 'string' && translatePlain && v ? trText(v) : v === true ? '' : v);
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const c of children.flat(Infinity))
-    if (c !== null && c !== undefined && c !== false)
-      el.append(c.nodeType ? c : document.createTextNode(typeof c === 'string' ? trText(c) : String(c)));
+    if (c !== null && c !== undefined && c !== false) bindTextChild(el, c, translatePlain);
   return el;
+}
+function h(tag, attrs = {}, ...children) {
+  return buildElement(tag, attrs, children, true);
+}
+// Keyed/raw builder for migrated modules: descriptors (loc()/locFn()) are resolved and bound,
+// while plain strings are user/data text and are never reverse-translated through the catalog.
+function hL(tag, attrs = {}, ...children) {
+  return buildElement(tag, attrs, children, false);
 }
 // Icons are built hundreds of times per page; parse each SVG once and clone the node instead.
 const iconTemplates = new Map();
@@ -83,7 +115,7 @@ const ICONS = {
 };
 
 function toast(msg, kind = '') {
-  const t = h('div', { class: `toast ${kind}` }, trText(msg));
+  const t = h('div', { class: `toast ${kind}` }, msg);
   $('#toasts').append(t);
   setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
 }
@@ -180,14 +212,15 @@ function pickSvg(svg) {
   return h('span', { class: 'pick-ic', 'aria-hidden': 'true' }, icon(svg));
 }
 function sideIcon(side) {
-  if (side === 'both' || side === 'all') return h('span', { class: 'pick-sides', 'aria-hidden': 'true' }, sideIcon('T'), sideIcon('CT'));
-  return h('img', { class: 'pick-side', src: `img/team-${String(side).toLowerCase()}.png`, alt: '', 'aria-hidden': 'true' });
+  if (side === 'both' || side === 'all')
+    return hL('span', { class: 'pick-sides', 'aria-hidden': 'true' }, sideIcon('T'), sideIcon('CT'));
+  return hL('img', { class: 'pick-side', src: `img/team-${String(side).toLowerCase()}.png`, alt: '', 'aria-hidden': 'true' });
 }
 // A team side shown as its icon (never as "T"/"CT" text); the name is in the tooltip.
 function sideTag(side, ...text) {
-  return h(
+  return hL(
     'span',
-    { class: `side-tag side-${side}`, title: side === 'T' ? 'Terrorist side' : 'Counter-Terrorist side' },
+    { class: `side-tag side-${side}`, title: loc(side === 'T' ? 'common.terrorist_side' : 'common.counter_terrorist_side') },
     ...text,
     sideIcon(side)
   );
@@ -200,7 +233,8 @@ function pickWeapon(code) {
 }
 function select(value, options, onchange, opts = {}) {
   const same = (a, b) => String(a) === String(b);
-  const seg = opts.seg === true || (opts.seg !== false && options.length <= 4 && options.every(([, l]) => String(l).length <= 18));
+  const labelText = l => (isBoundValue(l) ? String(I18n.resolve(l)) : String(l));
+  const seg = opts.seg === true || (opts.seg !== false && options.length <= 4 && options.every(([, l]) => labelText(l).length <= 18));
   // Segments show an icon only when each option has its own; the same glyph on every option says nothing
   const image = ([v, , factory]) =>
     factory ? factory() : opts.icon === false ? null : opts.icon ? opts.icon(v) : seg ? null : pickSvg(PICK_ICONS.grid);
@@ -236,7 +270,7 @@ function select(value, options, onchange, opts = {}) {
     root.append(...[prefix(), ...buttons].filter(Boolean));
     return root;
   }
-  const items = options.map(o => ({ value: String(o[0]), label: String(o[1]), icon: () => image(o) }));
+  const items = options.map(o => ({ value: String(o[0]), label: o[1], icon: () => image(o) }));
   const build = current => {
     const btn = cmpMenu({
       value: String(current),
@@ -254,7 +288,10 @@ function select(value, options, onchange, opts = {}) {
       }
     });
     if (opts.label) btn.prepend(prefix());
-    if (opts.title) btn.title = trText(opts.title);
+    if (opts.title) {
+      if (isBoundValue(opts.title)) I18n.bindAttrValue(btn, 'title', opts.title);
+      else btn.title = trText(opts.title);
+    }
     return btn;
   };
   return build(value);

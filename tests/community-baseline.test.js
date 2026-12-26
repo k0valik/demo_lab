@@ -593,6 +593,7 @@ test('community baseline UI module renders comparison cards and flag evidence wi
     pickSvg: () => h('span'),
     trKey: (key, vars) => `${key}${vars ? ':' + JSON.stringify(vars) : ''}`,
     trText: text => text,
+    loc: (key, vars) => ({ __i18nKey: key, ...(vars ? { vars } : {}) }),
     spinner: () => h('span'),
     avatar: (name, id) => h('span', {}, name || id),
     fmtNum: n => String(n),

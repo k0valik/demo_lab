@@ -94,6 +94,7 @@ test('map-art exposes thumb/emblem/shot helpers lazily', () => {
       mapIconUrl: () => Promise.resolve(null)
     },
     h: (tag, attrs = {}, ...children) => ({ tag, attrs, children, classList: { add() {} }, remove() {} }),
+    hL: (tag, attrs = {}, ...children) => ({ tag, attrs, children, classList: { add() {} }, remove() {} }),
     mapColor: () => '#123456',
     mapName: m => m,
     Image: class {}

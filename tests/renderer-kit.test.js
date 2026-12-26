@@ -149,6 +149,7 @@ function loadFormat() {
   const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat(Infinity).filter(x => x != null) });
   const context = vm.createContext({
     h,
+    hL: h,
     HighlightRating: { starsForScore: score => Math.round((score || 0) / 20) },
     trText: text => text
   });

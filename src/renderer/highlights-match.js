@@ -1,4 +1,4 @@
-/* global state, h, icon, ICONS, toast, highlightCard, hlQueueMatchHighlights, confirmRecord, renderDetail, ClipTiming, HighlightRating, stars, tagLabel, tagTitle, sideTag, fmtDur, weaponIcon, killFeedParts, CommunityBaselineUI, clipsMatchInfo */
+/* global state, h, hL, loc, locFn, icon, ICONS, toast, highlightCard, hlQueueMatchHighlights, confirmRecord, renderDetail, ClipTiming, HighlightRating, stars, tagLabelLoc, tagTitleLoc, sideTag, fmtDur, weaponIcon, killFeedParts, highlightReasonListNode, CommunityBaselineUI, clipsMatchInfo */
 'use strict';
 
 // Match Highlights & clips tab helpers (extracted from app.js; loaded after it): clip matching for
@@ -15,7 +15,7 @@ function clipsOf(hl) {
 }
 
 const hlScoreTitle = hl =>
-  trText('{score}/100 ranking score · stars are a quick visual cue; see the reasons below.', {
+  loc('uiPolish.p_score_100_ranking_score_stars_are_a_quick_visual_cue_see_the', {
     score: Math.round(hl.score || 0)
   });
 
@@ -24,17 +24,19 @@ function highlightCard(hl) {
   const done = clipsOf(hl);
   const flagged = typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagClass(hl) : '';
   const clipped = done.length
-    ? h(
+    ? hL(
         'span',
         {
           class: 'tag clipped',
-          title: `Already in your clips: ${done.map(c => c.file.split(/[\\/]/).pop()).join(', ')}. Recording it again makes a duplicate.`
+          title: loc('clips.already_in_your_clips_var_recording_it_again_makes_a', {
+            files: done.map(c => c.file.split(/[\\/]/).pop()).join(', ')
+          })
         },
         icon(ICONS.check),
-        done.length > 1 ? `Clipped ×${done.length}` : 'Already clipped'
+        done.length > 1 ? loc('clips.clipped_var', { n: done.length }) : loc('clips.already_clipped')
       )
     : null;
-  return h(
+  return hL(
     'div',
     {
       class: `hl ${sel ? 'selected' : ''} ${done.length ? 'is-clipped' : ''} ${flagged}`,
@@ -43,52 +45,60 @@ function highlightCard(hl) {
         renderDetail();
       }
     },
-    h('div', { class: 'check' }, icon(ICONS.check)),
-    h(
+    hL('div', { class: 'check' }, icon(ICONS.check)),
+    hL(
       'div',
       { class: 'round-box' },
-      h('div', { class: 'l' }, 'Round'),
-      h('div', { class: 'n' }, hl.round),
-      h('div', { class: 'l' }, sideTag(hl.side))
+      hL('div', { class: 'l' }, loc('common.round')),
+      hL('div', { class: 'n' }, hl.round),
+      hL('div', { class: 'l' }, sideTag(hl.side))
     ),
-    h(
+    hL(
       'div',
       {},
-      h(
+      hL(
         'div',
         { class: 'hl-title' },
         ...hl.tags
           .filter(t => t.type !== 'special' || !hl.kills.some(k => k.flags.includes(t.label)))
-          .map(t => h('span', { class: `tag ${t.type}`, title: tagTitle(t, hl.kills.length) }, tagLabel(t, hl.kills.length))),
+          .map(t =>
+            hL('span', { class: `tag ${t.type}`, title: tagTitleLoc(t, hl.kills.length) }, tagLabelLoc(t, hl.kills.length))
+          ),
         typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagBadge(hl) : null,
         clipped
       ), // a special already on its kill line is not repeated
       // Each kill as CS2's kill feed draws it (highlights.js killFeedParts): marks around the gun, then the victim.
-      h(
+      hL(
         'div',
         { class: 'kills' },
         ...hl.kills.map(k => {
           const f = killFeedParts(k);
-          return h(
+          return hL(
             'div',
             { class: 'kill' },
             ...f.before,
-            h('span', { class: 'w', title: k.weapon }, k.code ? weaponIcon(k.code) : k.weapon),
+            hL('span', { class: 'w', title: k.weapon }, k.code ? weaponIcon(k.code) : k.weapon),
             ...f.after,
-            h('span', { class: 'v' }, k.victim)
+            hL('span', { class: 'v' }, k.victim)
           );
         })
       ),
-      hl.reasons?.length ? h('div', { class: 'hl-reasons', title: hl.reasons.join(' · ') }, hl.reasons.slice(0, 3).join(' · ')) : null,
+      hl.reasons?.length
+        ? hL(
+            'div',
+            { class: 'hl-reasons', title: highlightReasonListNode(hl.reasons) },
+            highlightReasonListNode(hl.reasons.slice(0, 3))
+          )
+        : null,
       typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagEvidence(hl) : null
     ),
-    h(
+    hL(
       'div',
       { class: 'hl-right' },
-      h('div', { class: 'stars', title: hlScoreTitle(hl) }, stars(hl.score)),
-      h('div', {}, `${Math.round(hl.duration)}s long`),
-      hl.segments.length > 1 ? h('div', {}, `${hl.segments.length} cuts`) : null,
-      h('div', {}, `starts ${fmtDur(hl.time)}`),
+      hL('div', { class: 'stars', title: hlScoreTitle(hl) }, stars(hl.score)),
+      hL('div', {}, loc('clips.vars_long', { n: Math.round(hl.duration) })),
+      hl.segments.length > 1 ? hL('div', {}, loc('clips.var_cuts', { n: hl.segments.length })) : null,
+      hL('div', {}, loc('clips.starts_var', { time: fmtDur(hl.time) })),
       typeof CommunityBaselineUI !== 'undefined' ? CommunityBaselineUI.flagReplayButton(hl) : null
     )
   );
@@ -109,44 +119,56 @@ function actionBar() {
   const hls = (state.analysis?.highlights || []).filter(x => state.selected.has(x.id));
   const n = hls.length;
   const dup = hls.filter(x => clipsOf(x).length).length;
-  return h(
+  const minutes = Math.ceil(estimateSeconds(hls) / 60);
+  return hL(
     'div',
     { class: 'action-bar' },
-    h(
+    hL(
       'div',
       { class: 'info' },
       n
-        ? h(
+        ? hL(
             'span',
             {},
-            h('b', {}, `${n} highlight${n > 1 ? 's' : ''}`),
-            ` selected · about ${Math.ceil(estimateSeconds(hls) / 60)} min to record`,
-            dup ? h('span', { class: 'dup-warn' }, ` · ${dup} already clipped`) : null
+            hL(
+              'span',
+              {},
+              loc(n > 1 ? 'clips.var_highlights_selected_about_var_min_to_record' : 'clips.var_highlight_selected_about_var_min_to_record', {
+                n,
+                min: minutes
+              })
+            ),
+            dup ? hL('span', { class: 'dup-warn' }, ' · ', loc('clips.var_already_clipped', { n: dup })) : null
           )
-        : 'Select highlights to record'
+        : loc('clips.select_highlights_to_record')
     ),
-    h('span', { class: 'spacer' }),
-    h(
+    hL('span', { class: 'spacer' }),
+    hL(
       'button',
       {
         class: 'btn queue-btn',
         type: 'button',
         disabled: !n || !!state.recording,
-        title: 'Send the selected highlights to the Highlight studio’s Clip queue',
+        title: loc('highlights.send_selected_to_clip_queue'),
         onclick: () => {
           const added = hlQueueMatchHighlights(hls);
-          if (!added) return toast('Already in the Clip queue');
-          toast(added === 1 ? '1 highlight added to the Clip queue' : `${added} highlights added to the Clip queue`, 'ok');
+          if (!added) return toast(loc('highlights.already_in_clip_queue'));
+          toast(
+            loc(added === 1 ? 'highlights.highlight_added_to_clip_queue' : 'highlights.var_highlights_added_to_clip_queue', {
+              n: added
+            }),
+            'ok'
+          );
         }
       },
       icon('<path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
-      n ? `Add ${n} to clip queue` : 'Add to clip queue'
+      n ? loc('highlights.var_clip_queue_add_var', { n }) : loc('highlights.add_to_clip_queue')
     ),
-    h(
+    hL(
       'button',
       { class: 'btn primary', disabled: !n || !!state.recording, onclick: () => confirmRecord(hls) },
       icon(ICONS.rec),
-      n ? `Record ${n} clip${n === 1 ? '' : 's'}` : 'Record clips'
+      n ? loc(n === 1 ? 'clips.record_var_clip' : 'clips.record_var_clips', { n }) : loc('polish2.record_clips')
     )
   );
 }
@@ -158,4 +180,3 @@ function actionBar() {
 // Settings page + save() live in settings-ui.js (loaded after this file).
 
 // Match downloads page lives in downloads-ui.js (loaded after this file).
-

@@ -25,6 +25,10 @@ function applyLanguage() {
   globalThis.renderUpdatePill?.();
   globalThis.paintUpdateDialog?.(true);
 }
+function currentPageIsKeyed() {
+  const view = $(`#view-${state.view}`);
+  return !!view && view.__i18nKeyed === true;
+}
 async function saveLanguage(setting) {
   const next = (await guard(() => api.setSettings({ language: setting }))) || state.settings;
   state.settings = next;
@@ -34,7 +38,7 @@ async function saveLanguage(setting) {
   renderStatus();
   renderMeCard();
   if (state.view === 'settings') renderSettings();
-  else rerender();
+  else if (!currentPageIsKeyed()) rerender();
 }
 $('#langBtn').addEventListener('click', async () => {
   await saveLanguage(I18n.language === 'hu' ? 'en' : 'hu');
