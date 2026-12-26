@@ -10,6 +10,7 @@ const { createPerfLog } = require('../src/lib/perfLog');
 
 const root = path.join(__dirname, '..');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
+const uiKitSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'ui-kit.js'), 'utf8');
 const catalog = loadCatalog();
 
 test('i18n template index and cached lookups stay correct across languages', () => {
@@ -159,8 +160,8 @@ test('renderer perf instrumentation is a no-op without the opt-in query paramete
 });
 
 test('renderContent uses remembered scroll offsets and avoids zero-value scroll writes/reads', () => {
-  const start = appSource.indexOf('const renderKeys = new WeakMap();');
-  const end = appSource.indexOf('function h(tag', start);
+  const start = uiKitSource.indexOf('const renderKeys = new WeakMap();');
+  const end = uiKitSource.indexOf('function h(tag', start);
   assert.ok(start >= 0 && end > start, 'renderContent helper block is present');
   let scrollHandler = null;
   const context = vm.createContext({
@@ -168,7 +169,7 @@ test('renderContent uses remembered scroll offsets and avoids zero-value scroll 
     document: { addEventListener: (type, fn) => type === 'scroll' && (scrollHandler = fn) }
   });
   vm.runInContext(
-    `${appSource.slice(start, end)}\nthis.__rc = { renderContent, rememberScroll, scrollMemory };`,
+    `${uiKitSource.slice(start, end)}\nthis.__rc = { renderContent, rememberScroll, scrollMemory };`,
     context
   );
   const { renderContent, scrollMemory } = context.__rc;

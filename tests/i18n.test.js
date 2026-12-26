@@ -177,7 +177,7 @@ test('static HTML labels and literal trKey calls exist in the catalog', () => {
   ]) {
     assert(entries[key], `keyed string ${key} exists`);
   }
-  for (const file of ['app.js', 'i18n.js', 'parserHealth.js', 'recording-assets.js', 'editor-handoff.js']) {
+  for (const file of ['app.js', 'ui-kit.js', 'format.js', 'i18n.js', 'parserHealth.js', 'recording-assets.js', 'editor-handoff.js']) {
     const source = fs.readFileSync(path.join(root, 'src', 'renderer', file), 'utf8');
     for (const match of source.matchAll(/trKey\(\s*['"]([^'"]+)['"]/g)) {
       assert(entries[match[1]], `${file} key ${match[1]} exists`);
