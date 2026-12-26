@@ -156,7 +156,9 @@ test('training:info, preview, session and delete preserve payload shapes', async
 
   assert.equal(await env.handlers.get('training:delete')('abc'), true);
   assert.deepEqual(env.getHistory(), [{ id: 'def' }]);
-  await new Promise(resolve => setTimeout(resolve, 20));
+  const until = Date.now() + 1000;
+  while (fs.existsSync(path.join(env.trainingRoot, 'sessions', 'abc.json')) && Date.now() < until)
+    await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(fs.existsSync(path.join(env.trainingRoot, 'sessions', 'abc.json')), false);
 });
 

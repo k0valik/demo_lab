@@ -66,7 +66,8 @@ function createDemoService(ctx) {
     getEnv,
     getWin,
     getDownloader,
-    getNotificationIcon
+    getNotificationIcon,
+    setImmediate: scheduleImmediate = setImmediate
   } = ctx;
 
 // ---------- Demo discovery & parsing ----------
@@ -1035,6 +1036,60 @@ async function candidateViewOf(file, data, candidateId) {
 }
 
 
+// First-launch derived aggregates (profile/lobby/weapons) are computed from the stored demo facts
+// and cached in derived.json. Warm them one demo per tick while the renderer loads its scripts so
+// the first renderer requests hit the caches instead of blocking main on a cold multi-demo scan.
+// Yields between demos so startup IPC stays responsive; fully idempotent with the handlers' caches.
+function warmColdAggregates({ perf } = {}) {
+  let list = [];
+  const seen = new Set();
+  try {
+    for (const d of scanDemos()) {
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
+      list.push(d);
+    }
+  } catch (e) {
+    log('warmup: scan failed', e.message);
+    return;
+  }
+  if (!list.length) return;
+  const me = mySteamId();
+  let phase = 0;
+  let i = 0;
+  const step = () => {
+    try {
+      if (phase === 0) {
+        if (i >= list.length) {
+          phase = 1;
+          i = 0;
+        } else {
+          const d = list[i++];
+          if (me) summaryOf(d.id, me);
+        }
+      } else if (phase === 1) {
+        if (i >= list.length) {
+          phase = 2;
+          i = 0;
+        } else {
+          lobbyOf(list[i++].id);
+        }
+      } else if (phase === 2) {
+        if (i >= list.length) {
+          perf?.mark?.('main:warmup-done');
+          return;
+        }
+        const d = list[i++];
+        if (me) weaponTotalsOf(d.id, me);
+      }
+    } catch (e) {
+      log('warmup:', e.message);
+    }
+    scheduleImmediate(step);
+  };
+  scheduleImmediate(step);
+}
+
   return {
     demoFolders,
     matchDate,
@@ -1083,7 +1138,8 @@ async function candidateViewOf(file, data, candidateId) {
     candidatePoolOf,
     analysisFromPool,
     analysis,
-    candidateViewOf
+    candidateViewOf,
+    warmColdAggregates
   };
 }
 

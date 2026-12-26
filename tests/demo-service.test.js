@@ -387,3 +387,32 @@ test('geometryDir uses only the local cached mesh and never downloads during ana
   const source = fs.readFileSync(require.resolve('../src/lib/demoService'), 'utf8');
   assert.doesNotMatch(source, /ensureGeometry|net\.fetch/);
 });
+
+test('warmColdAggregates warms summary, lobby and weapon caches one demo per tick', t => {
+  const dir = tempDir(t, 'demolab-warm-');
+  fs.writeFileSync(path.join(dir, 'a.dem'), 'a');
+  fs.writeFileSync(path.join(dir, 'b.dem'), 'b');
+  const queue = [];
+  const marks = [];
+  const weaponCalls = [];
+  const { service, store, calls } = makeService({
+    getSettings: () => ({ demoFolders: [dir], clipTiming: {} }),
+    setImmediate: fn => queue.push(fn),
+    buildWeapons: () => {
+      weaponCalls.push(true);
+      return { kills: [], hits: [], shots: [] };
+    },
+    buildMatchStats: () => ({ teams: [], map: 'de_dust2' }),
+    gameMode: () => 'Competitive'
+  });
+  for (const id of ['a', 'b']) {
+    store.cores.set(id, { map: 'de_dust2', players: [{ steamid: 'me', name: 'Me' }], rounds: [], version: 1, kills: [] });
+    store.events.set(id, {});
+  }
+  service.warmColdAggregates({ perf: { mark: name => marks.push(name) } });
+  while (queue.length) queue.shift()();
+  assert.equal(calls.filter(c => c[0] === 'matchSummary').length, 2);
+  assert.equal(weaponCalls.length, 2);
+  assert.deepEqual(marks, ['main:warmup-done']);
+  assert.equal(store.derivedMap.size >= 6, true, 'summary, lobby and weapon derived values are cached');
+});
