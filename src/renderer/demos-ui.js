@@ -341,32 +341,34 @@ function renderDemoList() {
   const pending = state.demos.filter(d => !d.summary && !d.failed).length;
   $('#matchCount').textContent = state.demos.length || '';
   $('#demoListSub').replaceChildren(
-    playerMenu(),
-    h(
-      'span',
-      {},
-      locFn(() =>
-        list.length !== demos.length
-          ? trKey('matches.var_of_var_matches', { shown: list.length, total: demos.length })
-          : trKey(demos.length === 1 ? 'matches.var_match' : 'matches.var_matches', { n: demos.length })
+    ...[
+      playerMenu(),
+      h(
+        'span',
+        {},
+        locFn(() =>
+          list.length !== demos.length
+            ? trKey('matches.var_of_var_matches', { shown: list.length, total: demos.length })
+            : trKey(demos.length === 1 ? 'matches.var_match' : 'matches.var_matches', { n: demos.length })
+        ),
+        filtered
+          ? h('button', { class: 'link-btn mf-clear-inline', type: 'button', onclick: clearDemoFilters }, loc('highlights.clear'))
+          : null
       ),
-      filtered
-        ? h('button', { class: 'link-btn mf-clear-inline', type: 'button', onclick: clearDemoFilters }, loc('highlights.clear'))
+      state.who
+        ? h('span', {}, ' ', locFn(() => trKey('matches.matches_with_var', { name: state.other?.name || trKey('matches.this_player') })))
+        : null,
+      pending
+        ? h(
+            'span',
+            {},
+            ' · ',
+            h('span', { class: 'spinner', style: { width: '11px', height: '11px', borderWidth: '2px' } }),
+            ' ',
+            locFn(() => trKey('matches.analyzing_var', { n: pending }))
+          )
         : null
-    ),
-    state.who
-      ? h('span', {}, ' ', locFn(() => trKey('matches.matches_with_var', { name: state.other?.name || trKey('matches.this_player') })))
-      : null,
-    pending
-      ? h(
-          'span',
-          {},
-          ' · ',
-          h('span', { class: 'spinner', style: { width: '11px', height: '11px', borderWidth: '2px' } }),
-          ' ',
-          locFn(() => trKey('matches.analyzing_var', { n: pending }))
-        )
-      : null
+    ].filter(Boolean)
   );
   const empty =
     !list.length && demos.length

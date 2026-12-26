@@ -309,6 +309,29 @@ test('probes use the centralized resolver and surface developer override warning
     assert.equal(result.ok, true);
     assert.equal(result.path, path.resolve(envEngine));
     assert(result.warnings.some(line => /Developer FragLight engine override in use/.test(line)));
+
+    // HLAE override warnings survive the sidecar asset-status path too (not only the local fallback).
+    const envHlaeDir = path.join(fixture.temp, 'env-hlae');
+    fs.mkdirSync(envHlaeDir, { recursive: true });
+    const hlaeProbe = createRuntimeDependencyProbe({
+      root: fixture.appRoot,
+      resourcesPath: fixture.resourcesPath,
+      userData: fixture.userData,
+      platform: 'win32',
+      arch: 'x64',
+      env: { DEMOLAB_HLAE_DIR: envHlaeDir },
+      getSettings: () => ({}),
+      getEnv: () => ({ cs2Dir: fixture.cs2Dir }),
+      getAssetsStatus: () => ({
+        hlae: { installed: true, version: 'v2.193.2', path: path.join(envHlaeDir, 'HLAE.exe'), source: 'custom' },
+        ffmpeg: { installed: true, version: 'N-130505-g065ec55e1d', path: path.join(fixture.userData, 'ffmpeg', 'bin', 'ffmpeg.exe'), source: 'managed' }
+      }),
+      fraglightHello: async () => ({ protocol: 1, version: '0.28.0', features: ['record', 'autoStart', 'pov-target', 'assets', 'effects.v2', 'camera.v2', 'hud.none'] }),
+      gegenschlagHello: async () => ({ engineVersion: '0.1.0', protocol: 0, features: ['gsi', 'sessions', 'economy-ledger'] })
+    });
+    const hlaeResult = await hlaeProbe.probeDependency(fixture.manifest, 'hlae', 'win32-x64');
+    assert.equal(hlaeResult.ok, true);
+    assert(hlaeResult.warnings.some(line => /Developer HLAE override in use/.test(line)));
   } finally {
     fs.rmSync(fixture.temp, { recursive: true, force: true });
   }

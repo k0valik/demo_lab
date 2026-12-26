@@ -439,10 +439,9 @@ const EconomyFoundation = (() => {
         options.defaultObjectiveProbability = objectiveProbability;
       }
       const input = {
-        subjects: selectedSubjects(f).filter(subject => subject !== 'localPlayer'),
+        subjects: selectedSubjects(f),
         options
       };
-      if (!input.subjects.length) input.subjects = ['ownTeam', 'enemyTeam'];
       if (f.strategyId) input.strategy = f.strategyId;
       f.forecastLoading = true;
       f.forecastError = '';
@@ -810,7 +809,9 @@ const EconomyFoundation = (() => {
           ? el(
               'div',
               { class: 'hint' },
-              ...metric.assumptions.map(assumption => el('div', { class: 'econ-assumption' }, `Assumption: ${assumption}`))
+              ...metric.assumptions.map(assumption =>
+                el('div', { class: 'econ-assumption' }, keyStr('economyFoundation.assumption_line', { text: assumption }))
+              )
             )
           : null
       );
@@ -894,10 +895,12 @@ const EconomyFoundation = (() => {
       const metaParts = [];
       if (method) metaParts.push(method);
       if (versions?.estimatorVersion) metaParts.push(versions.estimatorVersion);
-      if (versions?.strategyId) metaParts.push(`strategy ${versions.strategyId}`);
+      if (versions?.strategyId) metaParts.push(keyStr('economyFoundation.strategy_tag', { id: versions.strategyId }));
       if (versions?.calibrationVersion) metaParts.push(versions.calibrationVersion);
       if (versions?.rulesetVersion) metaParts.push(versions.rulesetVersion);
-      if (intervalCoverage !== null && intervalCoverage !== undefined) metaParts.push(`nominal coverage ${fmtPercent(intervalCoverage, 0)}`);
+      if (intervalCoverage !== null && intervalCoverage !== undefined) {
+        metaParts.push(keyStr('economyFoundation.nominal_coverage', { coverage: fmtPercent(intervalCoverage, 0) }));
+      }
       return el(
         'div',
         { class: 'econ-foundation-evidence' },
@@ -1065,7 +1068,7 @@ const EconomyFoundation = (() => {
         el(
           'div',
           { class: 'econ-suggestion-head' },
-          el('b', {}, scenario.label || 'scenario'),
+          el('b', {}, scenario.label || keyStr('economyFoundation.scenario_fallback')),
           scenario.winner ? el('span', { class: 'econ-round-tag' }, scenario.winner) : null,
           scenario.probability !== null && scenario.probability !== undefined
             ? el('span', { class: 'econ-round-tag' }, fmtPercent(scenario.probability, 1))
@@ -1187,7 +1190,11 @@ const EconomyFoundation = (() => {
         )
       ];
       const horizonOptions = [1, 2, 3, 4].map(value =>
-        el('option', { value: String(value), selected: Number(f.horizon) === value ? true : undefined }, `+${value} ${value === 1 ? 'round' : 'rounds'}`)
+        el(
+          'option',
+          { value: String(value), selected: Number(f.horizon) === value ? true : undefined },
+          keyStr(value === 1 ? 'economyFoundation.horizon_option_one' : 'economyFoundation.horizon_option_many', { n: value })
+        )
       );
       return el(
         'section',
@@ -1669,7 +1676,7 @@ const EconomyFoundation = (() => {
                   el(
                     'div',
                     { class: 'econ-suggestion-head' },
-                    el('b', {}, `Round ${round.round ?? '?'}`),
+                    el('b', {}, keyStr('economyFoundation.smooth_round_label', { round: round.round ?? '?' })),
                     round.evidenceClass && EVIDENCE_CLASS_KEYS[round.evidenceClass]
                       ? el('span', { class: 'econ-round-tag' }, L(EVIDENCE_CLASS_KEYS[round.evidenceClass]))
                       : null,
@@ -1787,7 +1794,7 @@ const EconomyFoundation = (() => {
           'div',
           { class: 'econ-suggestion-head' },
           el('b', {}, L('economyFoundation.overlay_title')),
-          el('span', { class: 'econ-round-tag' }, `${overlay.version || 'unknown'}`),
+          el('span', { class: 'econ-round-tag' }, overlay.version || keyStr('economyFoundation.unknown')),
           el('span', { class: 'hint' }, keyStr('economyFoundation.overlay_observations', { count: overlay.observations ?? 0 }))
         ),
         ...(overlay.buckets || []).map(bucket =>

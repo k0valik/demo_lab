@@ -402,19 +402,30 @@ function createRuntimeDependencyProbe(options = {}) {
     const assets = getAssetsStatus();
     const info = assets && isObject(assets.hlae) ? assets.hlae : null;
     if (info) {
+      const pathInfo = resolveRuntimePath('hlae', {
+        userData,
+        settings: getSettings(),
+        env,
+        resourcesPath,
+        repoRoot: root,
+        isValid: dir => (platform === 'win32' ? hlae.isInstalled(dir, platform) : false)
+      });
+      const probeWarnings = pathInfo.warnings || [];
       if (info.installed && info.usable !== false) {
         return {
           ok: true,
           version: info.version || '',
           path: info.path || info.dir || '',
-          source: info.source || 'managed'
+          source: info.source || 'managed',
+          ...(probeWarnings.length ? { warnings: probeWarnings } : {})
         };
       }
       return {
         ok: false,
         error: info.error || (info.installed ? 'HLAE is not usable' : 'HLAE is not installed'),
         missingFiles: info.installed ? [] : ['HLAE.exe'],
-        path: info.path || info.dir || ''
+        path: info.path || info.dir || '',
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
     return localHlaeProbe();

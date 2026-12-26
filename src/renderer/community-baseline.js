@@ -486,7 +486,7 @@ const CommunityBaselineUI = (() => {
       baselineSummaryLine(baseline),
       h('div', { class: 'cb-grid cb-grid-compare' }, ...cards),
       caveatsBlock()
-    ];
+    ].filter(Boolean);
   }
 
   function compareSection(params = {}) {

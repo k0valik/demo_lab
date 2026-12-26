@@ -24,7 +24,7 @@ function renderContent(el, key, ...nodes) {
   const pos = scrollMemory.get(el),
     top = pos?.top || 0,
     left = pos?.left || 0;
-  el.replaceChildren(...nodes);
+  el.replaceChildren(...nodes.filter(node => node !== null && node !== undefined && node !== false));
   if (prevKey === key) {
     if (top) el.scrollTop = top;
     if (left) el.scrollLeft = left;

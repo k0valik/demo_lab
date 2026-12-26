@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Reproducible offscreen visual review of the DemoLab recording workflow:
 // Highlight studio queue, Recording director (queue / presets / custom editor),
-// record confirmation + progress modal, and Settings Recording/Output asset UI.
+// record confirmation + progress modal, and Settings -> Dependencies recording-asset states.
 //
 // The script drives the real Electron/current source app headless, seeds the queue from
-// real local demos, and injects Windows-style recording asset/status/progress state into
-// the renderer for the Settings screenshots. It never starts recording, never opens CS2,
-// never calls asset update/check IPC and never triggers network activity.
+// real local demos, and injects Windows-style dependency state (HLAE/FFmpeg/POV + update
+// progress) into the renderer's Dependencies card for the Settings screenshots. It never
+// starts recording, never opens CS2, never calls dependency update/check IPC and never
+// triggers network activity.
 //
 // Screenshots are stored in a new timestamped folder under gitignored screenshots/
 // (never overwrites/deletes earlier runs), with plan.json, seed.json, run.log and
@@ -189,7 +190,7 @@ const PRELUDE = `
     }
     renderHighlights(false);
   }
-  function seedSettings(seed, withUpdate) {
+  async function seedSettings(seed, withUpdate) {
     resetOverlays();
     if (state.hl && state.hl.director && typeof RecordingDirector !== 'undefined') {
       try { RecordingDirector.close(); } catch {}
@@ -199,40 +200,84 @@ const PRELUDE = `
     state.env.hlae = { dir: seed.hlae.dir, installed: true, version: seed.hlae.version };
     state.env.ffmpeg = seed.ffmpeg.path;
     if (state.settings) state.settings.outputDir = seed.outputDir;
-    state.assetStatusTried = true;
-    state.assetBusy = {};
-    state.assetProgress = null;
-    state.assetLog = [];
-    state.assetStatusError = '';
-    state.assetCheckError = '';
-    state.assetUpdateError = '';
-    state.assetUpdateErrorAsset = '';
-    state.assets = {
-      assetsDir: seed.assetsDir,
-      hlae: {
-        dir: seed.hlae.dir,
-        path: seed.hlae.exePath,
-        installed: true,
-        version: seed.hlae.version,
-        source: seed.hlae.source || 'managed',
-        usable: true
-      },
-      ffmpeg: {
-        path: seed.ffmpeg.path,
-        installed: true,
-        version: seed.ffmpeg.version,
-        source: seed.ffmpeg.source || 'managed',
-        usable: true
-      },
-      pov: { available: !!seed.pov.available, path: seed.pov.path }
-    };
-    const check = Object.assign({}, seed.check || {});
-    if (withUpdate && seed.update && seed.update.asset && seed.update.check) {
-      check[seed.update.asset] = seed.update.check;
-      state.assetProgress = seed.update.progress || null;
-      state.assetLog = Array.isArray(seed.update.log) ? seed.update.log.slice() : [];
+    if (typeof DependencyActions !== 'undefined' && typeof api?.dependenciesState === 'function') {
+      try {
+        const data = await api.dependenciesState();
+        const patchState = (id, fields) => {
+          if (!Array.isArray(data.states)) return null;
+          let entry = data.states.find(item => item.id === id);
+          if (!entry) return null;
+          Object.assign(entry, fields);
+          if (data.summary?.byId) data.summary.byId[id] = entry;
+          return entry;
+        };
+        const hlae = seed.hlae || {};
+        const ffmpeg = seed.ffmpeg || {};
+        patchState('hlae', {
+          state: 'ready',
+          provenance: 'managed',
+          version: hlae.version || '',
+          needsAction: false,
+          action: null,
+          reason: '',
+          installed: { version: hlae.version || '', path: hlae.exePath || hlae.dir || '', source: hlae.source || 'managed' },
+          probe: { ok: true, version: hlae.version || '', path: hlae.exePath || hlae.dir || '', source: hlae.source || 'managed' },
+          warnings: []
+        });
+        patchState('ffmpeg', {
+          state: 'ready',
+          provenance: 'managed',
+          version: ffmpeg.version || '',
+          needsAction: false,
+          action: null,
+          reason: '',
+          installed: { version: ffmpeg.version || '', path: ffmpeg.path || '', source: ffmpeg.source || 'managed' },
+          probe: { ok: true, version: ffmpeg.version || '', path: ffmpeg.path || '', source: ffmpeg.source || 'managed' },
+          warnings: []
+        });
+        if (seed.pov?.available) {
+          patchState('pov-hook', {
+            state: 'ready',
+            provenance: 'bundled',
+            needsAction: false,
+            action: null,
+            reason: '',
+            installed: { version: '', path: seed.pov.path || '', source: 'bundled' },
+            probe: { ok: true, path: seed.pov.path || '' },
+            warnings: []
+          });
+        }
+        if (data.onboarding) data.onboarding.pending = false;
+        if (data.releaseUpdate) { data.releaseUpdate.changed = false; data.releaseUpdate.pending = false; }
+        if (!state.dependencies || typeof state.dependencies !== 'object') state.dependencies = {};
+        state.dependencies.onboardingShown = true;
+        state.dependencies.releaseShown = true;
+        state.dependencies.open = false;
+        if (typeof DependencyActions.applyState === 'function') DependencyActions.applyState(data);
+        if (withUpdate && seed.update?.asset) {
+          const asset = seed.update.asset;
+          const progress = seed.update.progress || {};
+          const percent = Number(progress.progress);
+          patchState(asset, {
+            state: 'updating',
+            operation: {
+              phase: progress.step || 'downloading',
+              progress: Number.isFinite(percent) ? Math.max(0, Math.min(1, percent)) : null,
+              step: progress.step || 'download'
+            },
+            action: { type: 'wait', reason: 'downloading' },
+            needsAction: false
+          });
+          if (data.summary) data.summary.overall = 'updating';
+          if (typeof DependencyActions.applyState === 'function') DependencyActions.applyState(data);
+          for (const line of Array.isArray(seed.update.log) ? seed.update.log : []) {
+            if (typeof DependencyActions.handleEvent === 'function') {
+              DependencyActions.handleEvent({ type: 'log', ids: [asset], asset, message: line });
+            }
+          }
+        }
+      } catch {}
     }
-    state.assetCheck = check;
     showView('settings');
     renderSettings();
   }
@@ -338,27 +383,27 @@ const PAGE_DEFS = [
     alias: 'settings-recording',
     timeout: 30000,
     wait: 1200,
-    eval: seed => asyncEval(`seedSettings(${JSON.stringify(seed)}, false); scrollSettingsCard(${JSON.stringify(seed.hlae.dir)});`),
+    eval: seed => asyncEval(`await seedSettings(${JSON.stringify(seed)}, false); scrollSettingsCard(${JSON.stringify(seed.hlae.dir)});`),
     waitFor: seed =>
-      `state.view === 'settings' && [...document.querySelectorAll('#view-settings .card')].some(el => el.textContent.includes(${JSON.stringify(seed.hlae.dir)}))`
+      `state.view === 'settings' && !!document.querySelector('#settingsDependenciesCard') && document.querySelector('#settingsDependenciesCard').textContent.includes(${JSON.stringify(seed.hlae.dir)})`
   },
   {
     name: '09-settings-output',
     alias: 'settings-output',
     timeout: 30000,
     wait: 1000,
-    eval: seed => asyncEval(`seedSettings(${JSON.stringify(seed)}, false); scrollSettingsCard(${JSON.stringify(seed.ffmpeg.path)});`),
+    eval: seed => asyncEval(`await seedSettings(${JSON.stringify(seed)}, false); scrollSettingsCard(${JSON.stringify(seed.ffmpeg.path)});`),
     waitFor: seed =>
-      `state.view === 'settings' && [...document.querySelectorAll('#view-settings .card')].some(el => el.textContent.includes(${JSON.stringify(seed.ffmpeg.path)}))`
+      `state.view === 'settings' && !!document.querySelector('#settingsDependenciesCard') && document.querySelector('#settingsDependenciesCard').textContent.includes(${JSON.stringify(seed.ffmpeg.path)})`
   },
   {
     name: '10-settings-update-progress',
     alias: 'settings-update-progress',
     timeout: 30000,
     wait: 1000,
-    eval: seed => asyncEval(`seedSettings(${JSON.stringify(seed)}, true); scrollSettingsCard(${JSON.stringify(seed.hlae.dir)});`),
+    eval: seed => asyncEval(`await seedSettings(${JSON.stringify(seed)}, true); scrollSettingsCard(${JSON.stringify(seed.hlae.dir)});`),
     waitFor: seed =>
-      `state.view === 'settings' && [...document.querySelectorAll('#view-settings .card')].some(el => el.textContent.includes(${JSON.stringify(seed.hlae.dir)}))`
+      `state.view === 'settings' && !!document.querySelector('#settingsDependenciesCard .dep-progress') && document.querySelector('#settingsDependenciesCard').textContent.includes(${JSON.stringify(seed.hlae.dir)})`
   }
 ];
 
@@ -366,7 +411,7 @@ function usage() {
   console.log(`Usage: node scripts/screenshots-recording.js [options]
 
 Captures a reproducible offscreen visual review of the recording workflow (Highlights queue,
-Recording director, record confirm/progress, Settings Recording/Output asset states).
+Recording director, record confirm/progress, Settings Dependencies recording-asset states).
 Never starts recording, CS2/HLAE or network calls; asset/status/progress states are seeded.
 
 Options:

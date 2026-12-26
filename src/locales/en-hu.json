@@ -16027,6 +16027,30 @@
       "en": "Assumption: {text}",
       "hu": "Feltételezés: {text}"
     },
+    "strategy_tag": {
+      "en": "strategy {id}",
+      "hu": "stratégia: {id}"
+    },
+    "nominal_coverage": {
+      "en": "nominal coverage {coverage}",
+      "hu": "névleges lefedettség {coverage}"
+    },
+    "horizon_option_one": {
+      "en": "+{n} round",
+      "hu": "+{n} round"
+    },
+    "horizon_option_many": {
+      "en": "+{n} rounds",
+      "hu": "+{n} round"
+    },
+    "smooth_round_label": {
+      "en": "Round {round}",
+      "hu": "{round}. round"
+    },
+    "scenario_fallback": {
+      "en": "scenario",
+      "hu": "forgatókönyv"
+    },
     "players_breakdown": {
       "en": "Per-player breakdown",
       "hu": "Játékosonkénti bontás"

@@ -1783,6 +1783,12 @@ test('EconomyShape shapes OBS capture status/preflight/frames, config forms and 
   assert.equal(form.intervalMs, '1000');
   assert.equal(form.sourceKind, 'xshm_input_v2');
   assert.equal(form.imageWidth, '1280');
+  // Preflight top-level obsExecutable fills the form when the status has none (e.g. managed OBS launch plan).
+  const preflightForm = EconomyShape.captureFormFromStatus(
+    { ...status, obsExecutable: null },
+    { ...preflight, obsExecutable: '/opt/obs/bin/obs' }
+  );
+  assert.equal(preflightForm.obsExecutable, '/opt/obs/bin/obs');
   const parsed = EconomyShape.captureFormToInput({ ...form, intervalMs: '750', imageWidth: '0', maxFrames: '40' });
   assert.equal(parsed.ok, true);
   assert.equal(parsed.input.intervalMs, 750);
@@ -2504,6 +2510,12 @@ test('EconomyLive renders slice 5 foundation cards and drives estimate/forecast/
   ]) {
     assert.ok(text.includes(expected), `calibrated forecast UI contains "${expected}"`);
   }
+
+  // A selected local-player subject is forwarded to forecast instead of being silently replaced.
+  state.economyLive.foundation.subject = 'localPlayer';
+  await live.foundationForecast();
+  assert.deepEqual(plain(calls.filter(call => call[0] === 'forecast').at(-1)[1].subjects), ['localPlayer']);
+  state.economyLive.foundation.subject = 'both';
 
   // Speculative mode sends explicit default probabilities and keeps speculative branches.
   state.economyLive.foundation.outcomeModel = 'speculative';

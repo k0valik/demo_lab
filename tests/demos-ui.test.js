@@ -10,32 +10,71 @@ const html = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), '
 
 function fakeEl() {
   return {
+    children: [],
     addEventListener() {},
     classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
     setAttribute() {},
-    replaceChildren() {},
+    replaceChildren(...nodes) {
+      this.children = nodes;
+    },
     textContent: ''
   };
 }
 
 function loadDemosUi() {
   const state = {};
+  const els = new Map();
+  const el = sel => {
+    if (!els.has(sel)) els.set(sel, fakeEl());
+    return els.get(sel);
+  };
+  const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat(Infinity).filter(c => c != null) });
   const ctx = vm.createContext({
     state,
-    $: () => fakeEl(),
+    $: el,
+    h,
     api: { openGithub() {} },
     trText: t => t,
+    trKey: (key, vars) => `${key}${vars ? JSON.stringify(vars) : ''}`,
+    loc: key => key,
+    locFn: fn => fn,
     guard: async fn => fn(),
     mapName: m => ({ de_mirage: 'Mirage', de_dust2: 'Dust II', de_inferno: 'Inferno' })[m] || m,
+    mapThumb: () => h('span'),
+    fmtShort: () => 'today',
+    fmtDate: () => 'today',
     resultOf: (a, b) => (a > b ? 'w' : a < b ? 'l' : 'd'),
     HighlightRating: { starsForScore: score => (score >= 80 ? 5 : score >= 60 ? 4 : score >= 40 ? 3 : score >= 20 ? 2 : 1) },
-    PERIODS: [['all', 'All'], ['30d', '30 days'], ['100', 'Last 100']]
+    PERIODS: [['all', 'All'], ['30d', '30 days'], ['100', 'Last 100']],
+    playerMenu: () => h('button', { class: 'cmp-pick' }, 'Player'),
+    shownProfile: () => state.profile || { matches: [] },
+    renderContent: (target, key, ...nodes) => {
+      target.children = nodes;
+      target.key = key;
+    },
+    renderMeCard: () => {},
+    renderMaps: () => {},
+    renderOverview: () => {},
+    renderDetail: () => {},
+    renderStatus: () => {},
+    applyPageView: () => {},
+    rerender: () => {},
+    loadOther: () => {},
+    resetZoom: () => {},
+    select: () => h('div'),
+    pickSvg: () => h('span'),
+    pickMap: () => {},
+    mapColor: () => '',
+    mapEmblem: () => h('span'),
+    ratingClass: () => '',
+    icon: () => h('svg'),
+    ICONS: { x: 'x' }
   });
   vm.runInContext(
     `${source}\nthis.__demos = { loadDemos, loadProfile, loadOther, selectPlayer, openPlayer, backgroundAnalyze, demoTitle, editName, isRush, playerDemos, demoFilterOptions, demoFilterCount, filterDemos, renderDemoFilters, clearDemoFilters, renderDemoList, openDemo };`,
     ctx
   );
-  return { ctx, state, demos: ctx.__demos };
+  return { ctx, state, demos: ctx.__demos, el };
 }
 
 test('demos-ui.js loads after app.js and initializes demo/player/filter state', () => {
@@ -149,4 +188,20 @@ test('demoFilterOptions hides single-choice filters and resets stale selections'
   assert.equal(other.highlights, false);
   assert.equal(ctx.state.mf.highlights, 'all');
   assert.equal(demos.demoFilterCount(), 0);
+});
+
+test('renderDemoList never passes null children to replaceChildren (no literal "null" text)', () => {
+  const { state, demos, el } = loadDemosUi();
+  state.demos = [{ id: 'a', name: 'match730_1.dem', date: Date.now(), path: '/a.dem', summary: null, failed: false }];
+  state.profile = { matches: [] };
+  state.demo = null;
+  state.search = '';
+  state.who = null;
+  state.mf = { open: false, result: 'all', map: 'all', mode: 'all', period: 'all', rating: 'all', highlights: 'all', source: 'all' };
+  demos.renderDemoList();
+  const sub = el('#demoListSub');
+  assert.ok(sub.children.length >= 2);
+  assert.ok(sub.children.every(node => node !== null && node !== undefined && node !== false));
+  assert.ok(!sub.children.includes('null'));
+  assert.ok(sub.children.some(node => node.tag === 'button'));
 });

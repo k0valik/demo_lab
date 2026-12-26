@@ -60,7 +60,7 @@ const PAGE_DEFS = [
   },
   {
     name: 'highlights-stack',
-    eval: "showView('highlights'); if (state.hl) { state.hl.queue.clear(); state.hl.queueOpen = false; Object.assign(state.hl, { demo: null, maps: new Set(), bannedMaps: new Set(), q: '', weapons: new Set(), stars: 0, tags: new Set(), side: 'all', hsOnly: false, notClipped: false, sort: 'score' }); } const hlStackPoll = setInterval(() => { const cards = [...document.querySelectorAll('.hl-match-card:not(.hl-match-all)')]; if (!state.hl?.matches || !cards.length) return; if (!state.hl.demo) { (cards[1] || cards[0]).click(); return; } const btn = document.querySelector('.hl-stack-suggest'); if (btn) { clearInterval(hlStackPoll); btn.click(); } }, 250)",
+    eval: "showView('highlights'); if (state.hl) { state.hl.queue.clear(); state.hl.queueOpen = false; Object.assign(state.hl, { demo: null, maps: new Set(), bannedMaps: new Set(), q: '', weapons: new Set(), stars: 0, tags: new Set(), side: 'all', hsOnly: false, notClipped: false, sort: 'score' }); } const hlStackPoll = setInterval(() => { const st = state.hl; const cards = [...document.querySelectorAll('.hl-match-card:not(.hl-match-all)')]; if (!st?.matches || !cards.length) return; if (!st.demo) { const anchor = state.who || state.env?.mySteamId || null; const idx = st.matches.findIndex(m => m.participants?.some(p => p.steamid === anchor)); (cards[idx >= 0 ? idx : 0] || cards[0]).click(); return; } const btn = document.querySelector('.hl-stack-suggest'); if (btn) { clearInterval(hlStackPoll); btn.click(); } }, 300)",
     waitFor:
       'state.hl && !state.hl.loading && state.hl.demo && (state.hl.matches?.find(m => m.id === state.hl.demo)?.effectiveStack?.length || 0) > 1',
     timeout: 30000,
@@ -237,9 +237,11 @@ const PAGE_DEFS = [
   },
   {
     name: 'match-aim',
-    eval: "openDemo(state.demos[0], undefined, 'aim')",
+    // First geometry-dependent analysis shows the explicit consent dialog; choose "Not now" so
+    // the radar fallback runs and the page settles (no automatic download).
+    eval: "openDemo(state.demos[0], undefined, 'aim'); const aimConsentPoll = setInterval(() => { const later = document.querySelector('[data-dep-dialog=\"geometry-consent\"] [data-dep-action=\"geometry-later\"]'); if (later) { clearInterval(aimConsentPoll); later.click(); } }, 150); setTimeout(() => clearInterval(aimConsentPoll), 10000)",
     waitFor: "!state.analyzing && state.analysis && state.tab === 'aim' && state.aimRes?.id === state.demo?.id",
-    timeout: 60000,
+    timeout: 120000,
     wait: 1200
   },
   {

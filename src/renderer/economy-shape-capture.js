@@ -339,6 +339,7 @@ const EconomyShapeCapture = (() => {
     if (st.launchMode) form.launchMode = st.launchMode === 'existing' ? 'existing' : 'managed';
     else if (pfConfig?.launchMode) form.launchMode = pfConfig.launchMode === 'existing' ? 'existing' : 'managed';
     if (typeof st.obsExecutable === 'string') form.obsExecutable = st.obsExecutable;
+    else if (typeof preflight?.obsExecutable === 'string') form.obsExecutable = preflight.obsExecutable;
     else if (typeof pfConfig?.obsExecutable === 'string') form.obsExecutable = pfConfig.obsExecutable;
     if (pfConfig?.obsWebSocketPort !== null && pfConfig?.obsWebSocketPort !== undefined) {
       form.obsWebSocketPort = String(pfConfig.obsWebSocketPort);

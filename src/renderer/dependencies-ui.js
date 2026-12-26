@@ -10,8 +10,9 @@ const DependencyUI = (() => {
   const modelFor = () => DependencyModel.model(d().data, state.env);
   const setChildren = (el, nodes) => {
     if (!el) return;
-    if (typeof el.replaceChildren === 'function') el.replaceChildren(...nodes);
-    else if (Array.isArray(nodes)) el.children = nodes;
+    const clean = (Array.isArray(nodes) ? nodes : []).filter(node => node !== null && node !== undefined && node !== false);
+    if (typeof el.replaceChildren === 'function') el.replaceChildren(...clean);
+    else el.children = clean;
   };
   const classToggle = (el, name, on) => {
     if (el?.classList) el.classList.toggle(name, !!on);
@@ -20,6 +21,18 @@ const DependencyUI = (() => {
     if (typeof el?.setAttribute === 'function') el.setAttribute(name, value);
   };
   const stringOf = value => (value === undefined || value === null ? '' : String(value).trim());
+  const uiLocale = () => {
+    if (typeof UI_LOCALE !== 'undefined') return UI_LOCALE;
+    if (typeof I18n !== 'undefined' && I18n.language === 'hu') return 'hu-HU';
+    return 'en-GB';
+  };
+  const timeText = date => {
+    try {
+      return date.toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch {
+      return date.toLocaleTimeString();
+    }
+  };
 
   function mergedErrors(model) {
     return { ...(model.errors || {}), ...(d().lastErrors || {}) };
@@ -244,7 +257,7 @@ const DependencyUI = (() => {
     const checkedAt = model.checkedAt ? new Date(model.checkedAt) : null;
     const checkedText =
       checkedAt && !Number.isNaN(checkedAt.getTime())
-        ? tr('dependencies.center_checked_at', { time: checkedAt.toLocaleTimeString() })
+        ? tr('dependencies.center_checked_at', { time: timeText(checkedAt) })
         : '';
     const busy = !!(ui.loading || ui.checking || ui.busy);
     const summaryById = model.summary?.byId || {};

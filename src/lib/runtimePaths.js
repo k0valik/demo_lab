@@ -9,12 +9,12 @@
 //      DEMOLAB_RECORDING_ENGINE, DEMOLAB_RECORDING_HELPER_DIR, DEMOLAB_GEGENSCHLAG_ENGINE,
 //      GEGENSCHLAG_OBS_EXE, DEMOLAB_PARSER=npm). Always accompanied by a visible warning so a
 //      developer override never silently shadows a managed/bundled install.
-//   2. Legacy developer setting override (settings.recordingEnginePath /
-//      settings.recordingHelperPath / settings.gegenschlagEnginePath). Also warned; ignored for
-//      managed download components (settings.hlae.path / settings.ffmpegPath) which are reported
-//      as ignored warnings only.
-//   3. Managed app-data install (<userData>/hlae, <userData>/ffmpeg, <userData>/dependencies/<id>,
+//   2. Managed app-data install (<userData>/hlae, <userData>/ffmpeg, <userData>/dependencies/<id>,
 //      <userData>/geometry).
+//   3. Legacy developer setting override for dev-only paths (settings.recordingEnginePath /
+//      settings.recordingHelperPath / settings.gegenschlagEnginePath). Warned; kept below managed
+//      installs so it never silently shadows a managed update. Ignored for managed download
+//      components (settings.hlae.path / settings.ffmpegPath) which are reported as ignored warnings.
 //   4. Bundled/packaged app resource (<resources>/..., vendor/... in the app folder).
 //   5. Dev-only repository fallbacks (build/, tools/, sibling repo, replay/target/release).
 //   6. System/external fallback (PATH/known locations for FFmpeg/OBS; never for managed components).

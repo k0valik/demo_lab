@@ -122,28 +122,30 @@ const ME_MENU = [
 function openMeMenu() {
   const e = state.env;
   $('#meMenu').replaceChildren(
-    e?.mySteamId
-      ? h('div', { class: 'me-menu-id' }, state.profile?.name ? h('b', {}, state.profile.name) : null, `SteamID ${e.mySteamId}`)
-      : null,
-    ...ME_MENU.filter(([v]) => v !== 'customize' || e?.mySteamId).map(([v, label, d]) =>
-      h(
-        'button',
-        {
-          class: `me-item ${(v === 'customize' ? state.view === 'overview' && state.ovEdit : state.view === v) ? 'on' : ''}`,
-          role: 'menuitem',
-          onclick: () => {
-            if (v === 'customize') {
-              if (state.view !== 'overview') showView('overview');
-              closeMeMenu();
-              return customizeOverview();
+    ...[
+      e?.mySteamId
+        ? h('div', { class: 'me-menu-id' }, state.profile?.name ? h('b', {}, state.profile.name) : null, `SteamID ${e.mySteamId}`)
+        : null,
+      ...ME_MENU.filter(([v]) => v !== 'customize' || e?.mySteamId).map(([v, label, d]) =>
+        h(
+          'button',
+          {
+            class: `me-item ${(v === 'customize' ? state.view === 'overview' && state.ovEdit : state.view === v) ? 'on' : ''}`,
+            role: 'menuitem',
+            onclick: () => {
+              if (v === 'customize') {
+                if (state.view !== 'overview') showView('overview');
+                closeMeMenu();
+                return customizeOverview();
+              }
+              showView(v);
             }
-            showView(v);
-          }
-        },
-        icon(d),
-        label
+          },
+          icon(d),
+          label
+        )
       )
-    )
+    ].filter(Boolean)
   );
   $('#meMenu').classList.remove('hidden');
   $('#gearBtn').classList.add('open');
@@ -187,7 +189,6 @@ let lastEnvRefresh = 0;
 async function refreshEnv(preloaded) {
   lastEnvRefresh = Date.now();
   state.env = preloaded ?? (await api.env());
-  if (state.env?.assets) state.assets = state.env.assets;
   if (state.env?.dependencies && globalThis.DependencyActions && !state.dependencies?.loaded) {
     globalThis.DependencyActions.load();
   }

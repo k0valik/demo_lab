@@ -150,9 +150,18 @@ test('refreshEnv accepts a prefetched env snapshot without a second IPC call', a
     calls++;
     return { cs2Dir: null };
   };
-  const preloaded = { cs2Dir: '/cs2', capabilities: { recording: true }, assets: { at: 1 } };
+  const preloaded = { cs2Dir: '/cs2', capabilities: { recording: true } };
   await topbar.refreshEnv(preloaded);
   assert.equal(calls, 0);
   assert.equal(state.env.cs2Dir, '/cs2');
-  assert.deepEqual(state.assets, { at: 1 });
+  assert.deepEqual(state.env.capabilities, { recording: true });
+});
+
+test('gear menu omits the SteamID row without injecting a null text node', () => {
+  const state = { env: {}, profile: { name: 'Me', matches: [] }, who: null };
+  const { el, topbar } = loadTopbar(state);
+  topbar.openMeMenu();
+  const nodes = el('#meMenu').children;
+  assert.ok(nodes.length >= 2);
+  assert.ok(nodes.every(node => node && node.tag === 'button'));
 });

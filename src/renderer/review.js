@@ -1590,9 +1590,11 @@ function showAuto(st) {
   const r = st?.running;
   autoChip.classList.toggle('hidden', !r && !st?.waiting);
   autoChip.replaceChildren(
-    spinner(11),
-    h('span', {}, r ? (r.step === 'measuring' ? 'Measuring new match…' : 'Reading new match…') : 'New match queued…'),
-    st?.waiting > 1 ? h('span', { class: 'tab-count' }, st.waiting) : null
+    ...[
+      spinner(11),
+      h('span', {}, r ? (r.step === 'measuring' ? 'Measuring new match…' : 'Reading new match…') : 'New match queued…'),
+      st?.waiting > 1 ? h('span', { class: 'tab-count' }, st.waiting) : null
+    ].filter(Boolean)
   );
 }
 api.onAuto(showAuto);

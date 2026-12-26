@@ -582,7 +582,15 @@ test('community baseline UI module renders comparison cards and flag evidence wi
   assert.match(preloadSource, /baselineMatch:.*baseline:match/);
 
   // VM smoke: render a comparison card and flag evidence with a minimal DOM helper.
-  const h = (tag, attrs = {}, ...children) => ({ tag, attrs: attrs || {}, children: children.flat(Infinity).filter(c => c != null) });
+  const h = (tag, attrs = {}, ...children) => ({
+    tag,
+    attrs: attrs || {},
+    children: children.flat(Infinity).filter(c => c != null),
+    replaceChildren(...nodes) {
+      // Mimic DOM: non-node arguments (including null) become text nodes.
+      this.children = nodes.flat(Infinity).map(node => (node === null || node === undefined || node === false ? String(node) : node));
+    }
+  });
   const ctx = vm.createContext({
     state: { cb: { match: null, compare: new Map() }, view: 'matches', demo: null, analysis: null },
     api: {},
@@ -645,4 +653,52 @@ test('community baseline UI module renders comparison cards and flag evidence wi
   assert(JSON.stringify(evidence).includes('communityBaseline.signal_very_fast_reaction'));
   assert.equal(ui.flagClass(hl), 'flagged');
   assert.equal(ui.flagClass({}), '');
+});
+
+test('community baseline compare section filters missing summary so no literal null text is rendered', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'community-baseline.js'), 'utf8');
+  const h = (tag, attrs = {}, ...children) => ({
+    tag,
+    attrs: attrs || {},
+    children: children.flat(Infinity).filter(c => c != null),
+    replaceChildren(...nodes) {
+      this.children = nodes.flat(Infinity).map(node => (node === null || node === undefined || node === false ? String(node) : node));
+    }
+  });
+  const comparison = {
+    available: true,
+    metrics: {},
+    sampleCounts: {},
+    weaponContexts: {},
+    outlierKeys: [],
+    watchKeys: [],
+    excludedRadar: 0,
+    caveatKeys: [],
+    provenance: { baselineVersion: 1, aimVersion: 3, demos: { geometry: 0 } }
+  };
+  const ctx = vm.createContext({
+    state: { cb: { match: null, compare: new Map([['76561198000000001|d1', { loading: false, data: { comparison, baseline: null, name: 'Player One' }, error: null }]]) }, view: 'compare', demo: null, analysis: null },
+    api: {},
+    h,
+    icon: () => h('svg'),
+    ICONS: { play: 'play' },
+    PICK_ICONS: { flag: 'flag' },
+    pickSvg: () => h('span'),
+    trKey: key => key,
+    trText: text => text,
+    loc: key => ({ __i18nKey: key }),
+    spinner: () => h('span'),
+    avatar: (name, id) => h('span', {}, name || id),
+    fmtNum: n => String(n),
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    renderDetail: () => {},
+    renderCompare: () => {},
+    showInReplay: () => {},
+    openFlagReplay: () => {}
+  });
+  vm.runInContext(source + '\nthis.__cb = CommunityBaselineUI;', ctx);
+  const host = ctx.__cb.compareSection({ aId: '76561198000000001', aName: 'Player One', aDemoIds: ['d1'] })[0];
+  assert.ok(host.children.length >= 2);
+  assert.ok(!JSON.stringify(host.children).includes('"null"'));
+  assert.ok(host.children.every(node => node && typeof node === 'object'));
 });
