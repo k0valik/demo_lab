@@ -14,7 +14,7 @@
       "pinnedCommit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
       "pinnedVersion": "0.28.0",
       "hardeningBranch": "feature/ci-hardening",
-      "hardeningCommit": "8de9990bfd3c14c33771028feb99509a2f8e7e96",
+      "hardeningCommit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
       "role": "Recording sidecar engine (fraglight-engine), patched POV hook, hud.cjs helper source, exported DemoLab contract, release workflow scaffold"
     },
     "Gegenschlag": {
@@ -22,7 +22,7 @@
       "pinnedCommit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
       "pinnedVersion": "0.1.0",
       "hardeningBranch": "feature/ci-hardening",
-      "hardeningCommit": "1749064081d7bc18d15736dd715d5d00c04c6f04",
+      "hardeningCommit": "174906417dc81dc8c39470ab48a414597d1c88d6",
       "role": "Live economy sidecar engine (gegenschlag-engine), OBS display-capture controller, OCR/MNN validation/pins, exported DemoLab contract, release workflow scaffold"
     },
     "upstream": {
@@ -41,13 +41,26 @@
       "id": "demo_lab->FragLight",
       "from": "demo_lab",
       "to": "FragLight",
-      "kind": ["source-pin", "sidecar-protocol", "bundled-binary", "contract-export"],
+      "kind": [
+        "source-pin",
+        "sidecar-protocol",
+        "bundled-binary",
+        "contract-export"
+      ],
       "pin": {
         "file": "vendor/fraglight/PIN.json",
         "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
         "version": "0.28.0",
         "protocol": 1,
-        "features": ["record", "autoStart", "pov-target", "assets", "effects.v2", "camera.v2", "hud.none"],
+        "features": [
+          "record",
+          "autoStart",
+          "pov-target",
+          "assets",
+          "effects.v2",
+          "camera.v2",
+          "hud.none"
+        ],
         "rustToolchain": "1.100.1"
       },
       "artifacts": [
@@ -61,8 +74,15 @@
         "checks": "DemoLab scripts/check-fraglight-contract.js + scripts/check-cross-repo-contracts.js; FragLight scripts/check-contracts.cjs + scripts/contracts.test.cjs"
       },
       "ci": {
-        "demo_lab": ["ci.yml contracts job (pinned checkout _fraglight)", "recording-engine.yml contract step", "release.yml contract step"],
-        "FragLight": ["ci.yml contracts job", "release.yml workflow_dispatch/tag build + attestation"]
+        "demo_lab": [
+          "ci.yml contracts job (pinned checkout _fraglight)",
+          "recording-engine.yml contract step",
+          "release.yml contract step"
+        ],
+        "FragLight": [
+          "ci.yml contracts job",
+          "release.yml workflow_dispatch/tag build + attestation"
+        ]
       },
       "gaps": [
         "FragLight pinned main commit predates contracts/demolab-contract.json (hardening branch adds it); re-pin after merge",
@@ -75,27 +95,51 @@
       "id": "FragLight->HLAE",
       "from": "FragLight",
       "to": "upstream:HLAE",
-      "kind": ["patched-hook-compatibility"],
+      "kind": [
+        "patched-hook-compatibility"
+      ],
       "pin": {
         "fraglightFile": "assets/PINS.json pov.version=hlae-v2.193.2-mirv_pov+clipforge-parts",
         "demoLabPin": "vendor/recording-assets/PIN.json hlae.version=v2.193.2"
       },
       "contract": "POV hook DLL hash 3f4bbbef... staged next to sidecar; sidecar hash-checks at runtime and falls back hud:game -> full",
-      "ci": ["DemoLab cross-repo check verifies POV hash + version contains DemoLab HLAE pin", "FragLight contracts job verifies POV hash vs assets/PINS.json"],
-      "gaps": ["Hidden lockstep: bumping HLAE without revalidating/rebuilding patched POV hook or vice versa is a compatibility risk; check now catches version/hash drift only"]
+      "ci": [
+        "DemoLab cross-repo check verifies POV hash + version contains DemoLab HLAE pin",
+        "FragLight contracts job verifies POV hash vs assets/PINS.json"
+      ],
+      "gaps": [
+        "Hidden lockstep: bumping HLAE without revalidating/rebuilding patched POV hook or vice versa is a compatibility risk; check now catches version/hash drift only"
+      ]
     },
     {
       "id": "demo_lab->Gegenschlag",
       "from": "demo_lab",
       "to": "Gegenschlag",
-      "kind": ["protocol-pin", "fixture-mirror", "contract-export"],
+      "kind": [
+        "protocol-pin",
+        "fixture-mirror",
+        "contract-export"
+      ],
       "pin": {
         "file": "vendor/gegenschlag/PIN.json",
         "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
         "version": "0.1.0",
         "protocol": 0,
         "rulesetVersion": "cs2-2025.12",
-        "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture"]
+        "features": [
+          "gsi",
+          "sessions",
+          "economy-ledger",
+          "suggestions",
+          "manual-overrides",
+          "vision-stub",
+          "rules-parity",
+          "replay-frames",
+          "enemy-priors",
+          "calibration",
+          "enemy-economy",
+          "obs-capture"
+        ]
       },
       "artifacts": [
         "tests/fixtures/gegenschlag-protocol/{SYNC.json,protocol.md,rules.md,slice1..4.jsonl}",
@@ -109,8 +153,14 @@
         "checks": "DemoLab scripts/check-cross-repo-contracts.js + scripts/sync-gegenschlag-protocol.js --check; Gegenschlag scripts/check_contracts.py + Rust contract_tests"
       },
       "ci": {
-        "demo_lab": ["ci.yml contracts job (pinned checkout _gegenschlag + mirror sync)", "runtime-dependencies --validate offline snapshot/pin check"],
-        "Gegenschlag": ["ci.yml Python contract check + selftest + Rust contract test", "release.yml workflow_dispatch/tag build + attestation"]
+        "demo_lab": [
+          "ci.yml contracts job (pinned checkout _gegenschlag + mirror sync)",
+          "runtime-dependencies --validate offline snapshot/pin check"
+        ],
+        "Gegenschlag": [
+          "ci.yml Python contract check + selftest + Rust contract test",
+          "release.yml workflow_dispatch/tag build + attestation"
+        ]
       },
       "gaps": [
         "Gegenschlag is still not staged/bundled/packaged in the DemoLab installer or release manifest delivery entries (runtime manager phase 6)",
@@ -124,20 +174,34 @@
       "id": "Gegenschlag->OBS",
       "from": "Gegenschlag",
       "to": "upstream:OBS",
-      "kind": ["runtime-external", "version-expectation"],
+      "kind": [
+        "runtime-external",
+        "version-expectation"
+      ],
       "pin": {
         "source": "crates/gegenschlag-capture/src/config.rs EXPECTED_OBS_VERSION=33.0.3/EXPECTED_OBS_WEBSOCKET_VERSION=5.7.6",
         "demoLabSnapshot": "vendor/gegenschlag/PIN.json obs + tests/fixtures/gegenschlag-contract/demolab-contract.json"
       },
       "contract": "managed OBS portable/X11 launch plan, isolated config, display-capture-only allowlist, authenticated loopback obs-websocket v5, no SaveSourceScreenshot",
-      "ci": ["Gegenschlag contracts check compares constants vs contract vs docs", "DemoLab cross-repo check compares checkout constants/pin/contract snapshot", "upstream-watch tracks OBS releases"],
-      "gaps": ["OBS remains user-installed/external; DemoLab has no OBS pin/download/install/capture UI yet", "Official 33.0.3 Linux artifact is Ubuntu 26.04 .deb only; Linux validation used OBS 32.1.0", "demoLab capture.* IPC/UI not implemented"]
+      "ci": [
+        "Gegenschlag contracts check compares constants vs contract vs docs",
+        "DemoLab cross-repo check compares checkout constants/pin/contract snapshot",
+        "upstream-watch tracks OBS releases"
+      ],
+      "gaps": [
+        "OBS remains user-installed/external; DemoLab has no OBS pin/download/install/capture UI yet",
+        "Official 33.0.3 Linux artifact is Ubuntu 26.04 .deb only; Linux validation used OBS 32.1.0",
+        "demoLab capture.* IPC/UI not implemented"
+      ]
     },
     {
       "id": "Gegenschlag->OCR",
       "from": "Gegenschlag",
       "to": "upstream:ocr-rs+MNN",
-      "kind": ["model-pin", "build-time-runtime"],
+      "kind": [
+        "model-pin",
+        "build-time-runtime"
+      ],
       "pin": {
         "file": "scripts/ocr/MODEL_PINS.json",
         "ocrRsCommit": "664a945953e46186b37203fa4902a20d60a32809",
@@ -146,14 +210,24 @@
         "medium": "det 31078716/a174009e..., rec 38382108/11bbedb5..., charset 74947/b5f2bfe2..."
       },
       "contract": "Gegenschlag contract snapshot exports obs/ocr/mnn pins; vision.status remains stub; gegenschlag-vision CLI is model-free",
-      "ci": ["Gegenschlag check_contracts.py verifies MODEL_PINS vs contract + committed fixture hashes", "DemoLab cross-repo check compares checkout MODEL_PINS vs snapshot/pin"],
-      "gaps": ["No runtime model packaging/fetch/consent/UI; model binaries live in ocr-rs fork/HF, not published release assets", "Windows MNN prebuilt not pinned/validated", "OCR pipeline not integrated"]
+      "ci": [
+        "Gegenschlag check_contracts.py verifies MODEL_PINS vs contract + committed fixture hashes",
+        "DemoLab cross-repo check compares checkout MODEL_PINS vs snapshot/pin"
+      ],
+      "gaps": [
+        "No runtime model packaging/fetch/consent/UI; model binaries live in ocr-rs fork/HF, not published release assets",
+        "Windows MNN prebuilt not pinned/validated",
+        "OCR pipeline not integrated"
+      ]
     },
     {
       "id": "demo_lab->demoparser",
       "from": "demo_lab",
       "to": "upstream:demoparser",
-      "kind": ["vendored-native-library", "source-build"],
+      "kind": [
+        "vendored-native-library",
+        "source-build"
+      ],
       "pin": {
         "commitFile": "vendor/demoparser2/BASE_COMMIT=857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17",
         "npmVersion": "0.42.0",
@@ -161,64 +235,115 @@
         "unifiedManifest": "vendor/runtime-dependencies/PIN.json demoparser2",
         "workflow": ".github/workflows/parser.yml reads BASE_COMMIT dynamically and builds win32-x64/linux-x64"
       },
-      "ci": ["tests/parser-pin.test.js", "runtime-dependencies --validate checks actual binary size/SHA + sums + workflow dynamic pin", "parser.yml builds artifacts"],
-      "gaps": ["Runtime app does not verify vendored binary hash on startup; duplicate copy staged into recording-helper", "Parser break requires DemoLab release (app-coupled by design)"]
+      "ci": [
+        "tests/parser-pin.test.js",
+        "runtime-dependencies --validate checks actual binary size/SHA + sums + workflow dynamic pin",
+        "parser.yml builds artifacts"
+      ],
+      "gaps": [
+        "Runtime app does not verify vendored binary hash on startup; duplicate copy staged into recording-helper",
+        "Parser break requires DemoLab release (app-coupled by design)"
+      ]
     },
     {
       "id": "FragLight->demoparser+Node",
       "from": "FragLight",
       "to": "demo_lab+upstream:Node+demoparser",
-      "kind": ["helper-script-contract"],
+      "kind": [
+        "helper-script-contract"
+      ],
       "pin": {
         "hud": "scripts/hud.cjs @ 2eea2c4, SHA-256 6061cf46...",
         "node": "vendor/node/PIN.json 22.12.0 win-x64 82818704/b3b117a0...",
         "parserShim": "vendor/demoparser2 + @laihoe/demoparser2 0.42.0 package"
       },
       "contract": "DemoLab stages FragLight hud.cjs + pinned Node + parser shim under resources/recording-helper; sidecar invokes via node.path/parserDir; missing degrades hud:match/keys",
-      "ci": ["FragLight contracts job checks hud hash", "DemoLab cross-repo check compares hud hash vs helper pin", "DemoLab stages/verifies helper manifest + parser load/smoke in Windows workflows", "TEST hud.cjs stub contract tests in FragLight CI"],
-      "gaps": ["hud.cjs hardcodes 64-tick/1:55 timing; Windows/CS2 runtime validation deferred", "FragLight package.json declares @laihoe/demoparser2 ^0.42.0 range (helper source repo), while DemoLab stages exact 0.42.0", "82 MB Node helper bundled; no Linux Node pin", "No runtime helper file hash verification in app"]
+      "ci": [
+        "FragLight contracts job checks hud hash",
+        "DemoLab cross-repo check compares hud hash vs helper pin",
+        "DemoLab stages/verifies helper manifest + parser load/smoke in Windows workflows",
+        "TEST hud.cjs stub contract tests in FragLight CI"
+      ],
+      "gaps": [
+        "hud.cjs hardcodes 64-tick/1:55 timing; Windows/CS2 runtime validation deferred",
+        "FragLight package.json declares @laihoe/demoparser2 ^0.42.0 range (helper source repo), while DemoLab stages exact 0.42.0",
+        "82 MB Node helper bundled; no Linux Node pin",
+        "No runtime helper file hash verification in app"
+      ]
     },
     {
       "id": "demo_lab->HLAE+FFmpeg",
       "from": "demo_lab",
       "to": "upstream:HLAE+FFmpeg",
-      "kind": ["runtime-asset-download", "sidecar-asset-manager"],
+      "kind": [
+        "runtime-asset-download",
+        "sidecar-asset-manager"
+      ],
       "pin": {
         "file": "vendor/recording-assets/PIN.json + vendor/runtime-dependencies/PIN.json",
         "hlae": "v2.193.2 9137061/44eec643...",
         "ffmpeg": "N-130505-g065ec55e1d autobuild-2026-12-21-12-44 win 92959975/81085b0f..., linux 65144148/097ae9eb..."
       },
       "contract": "DemoLab passes exact target to FragLight sidecar assets.check/update; sidecar validates official origin allowlist/size/SHA/layout and atomically installs into userData/hlae|ffmpeg",
-      "ci": ["tests recording-asset-pins/check-recording-assets/ffmpeg-pin/hlae-pin", "runtime-dependencies --validate compares recording-assets pin vs unified manifest", "upstream-watch runs read-only check-recording-assets.js"],
-      "gaps": ["Real Windows download/install validation deferred; Linux has manifest target but no Linux sidecar to install it (system FFmpeg fallback unpinned)", "No top-bar update badge/provenance panel yet; no runtime hash check after install"]
+      "ci": [
+        "tests recording-asset-pins/check-recording-assets/ffmpeg-pin/hlae-pin",
+        "runtime-dependencies --validate compares recording-assets pin vs unified manifest",
+        "upstream-watch runs read-only check-recording-assets.js"
+      ],
+      "gaps": [
+        "Real Windows download/install validation deferred; Linux has manifest target but no Linux sidecar to install it (system FFmpeg fallback unpinned)",
+        "No top-bar update badge/provenance panel yet; no runtime hash check after install"
+      ]
     },
     {
       "id": "demo_lab->awpy-data",
       "from": "demo_lab",
       "to": "upstream:awpy-data",
-      "kind": ["runtime-asset-download"],
+      "kind": [
+        "runtime-asset-download"
+      ],
       "pin": {
         "source": "src/lib/geometry.js GEOMETRY_RELEASE 2000955 47446596/d24bb0ec...",
         "unifiedManifest": "vendor/runtime-dependencies/PIN.json geometry",
         "offlineCheck": "runtime-dependencies --validate compares geometry pin vs manifest"
       },
-      "ci": ["tests/geometry.test.js", "runtime-dependencies --validate", "upstream-watch checks awpy-data latest release"],
-      "gaps": ["Geometry still auto-downloads during analysis without consent/UI (runtime phase 5; manifest entry planned but not wired)", "Representative required-file list in unified manifest; actual archive contents not verified offline"]
+      "ci": [
+        "tests/geometry.test.js",
+        "runtime-dependencies --validate",
+        "upstream-watch checks awpy-data latest release"
+      ],
+      "gaps": [
+        "Geometry still auto-downloads during analysis without consent/UI (runtime phase 5; manifest entry planned but not wired)",
+        "Representative required-file list in unified manifest; actual archive contents not verified offline"
+      ]
     },
     {
       "id": "demo_lab->Node",
       "from": "demo_lab",
       "to": "upstream:Node",
-      "kind": ["build-time-download", "bundled-runtime"],
+      "kind": [
+        "build-time-download",
+        "bundled-runtime"
+      ],
       "pin": "vendor/node/PIN.json 22.12.0 (win-x64 node.exe 82818704/b3b117a0...) + unified manifest recording-helper",
-      "ci": ["scripts/node-vendor.js verify/download build cache", "runtime-dependencies --validate compares node pin vs helper pin/manifest/workflows node-version", "upstream-watch checks node index same-major candidates"],
-      "gaps": ["win32-only pin; helper 82 MB bundled; no Linux target; no runtime hash verification"]
+      "ci": [
+        "scripts/node-vendor.js verify/download build cache",
+        "runtime-dependencies --validate compares node pin vs helper pin/manifest/workflows node-version",
+        "upstream-watch checks node index same-major candidates"
+      ],
+      "gaps": [
+        "win32-only pin; helper 82 MB bundled; no Linux target; no runtime hash verification"
+      ]
     },
     {
       "id": "demo_lab->upstream-repo-toolchains",
       "from": "demo_lab",
       "to": "repos:FragLight+Gegenschlag+upstream",
-      "kind": ["pinned-ci-actions", "toolchain", "fixture-mirror"],
+      "kind": [
+        "pinned-ci-actions",
+        "toolchain",
+        "fixture-mirror"
+      ],
       "contract": "All workflow actions pinned by 40-char SHA; Node 22.12.0 and Rust 1.100.1 aligned across repos; Gegenschlag fixtures/docs/rules/parity mirrored from pinned commit; unified manifest is composed from existing authoritative pins with offline drift checks",
       "ci": [
         "DemoLab tests/runtime-dependencies.test.js workflow static checks",
@@ -227,7 +352,11 @@
         "FragLight/Gegenschlag exported contract CI jobs",
         "upstream-watch scheduled report artifact"
       ],
-      "gaps": ["Existing sub-pins still duplicated (vendor/recording-assets, vendor/fraglight, vendor/node, vendor/recording-helper, vendor/gegenschlag, geometry.js) with drift checks rather than single-source retirement", "Component release workflows are scaffolds not yet exercised by tags/dry-runs", "DemoLab cross-repo CI depends on public repos fetch by pinned SHA; if component branches are squash-merged/re-pinned, pins must be updated"]
+      "gaps": [
+        "Existing sub-pins still duplicated (vendor/recording-assets, vendor/fraglight, vendor/node, vendor/recording-helper, vendor/gegenschlag, geometry.js) with drift checks rather than single-source retirement",
+        "Component release workflows are scaffolds not yet exercised by tags/dry-runs",
+        "DemoLab cross-repo CI depends on public repos fetch by pinned SHA; if component branches are squash-merged/re-pinned, pins must be updated"
+      ]
     }
   ],
   "releaseOrder": [
@@ -257,7 +386,7 @@
   "openDecisions": [
     "Re-pin DemoLab vendor/fraglight/PIN.json + vendor/gegenschlag/PIN.json to merged main commits after feature/ci-hardening branches merge (and refresh Gegenschlag mirror/contract snapshot).",
     "Whether DemoLab release consumes FragLight/Gegenschlag release assets or keeps building FragLight from pinned source (current release path preserved).",
-    "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md §10).",
+    "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md \u00a710).",
     "Gegenschlag main checkout is concurrently advancing (slice 5 economy features observed in dirty worktree); pin must be bumped deliberately after those changes land on main and mirror/contracts regenerate.",
     "Whether to retire duplicated sub-pins into vendor/runtime-dependencies/PIN.json as single source (phase 1+)."
   ]

@@ -270,17 +270,23 @@ rather than climbing during this branch.
 
 - **FragLight:** `node scripts/check-contracts.cjs`, `node --test scripts/contracts.test.cjs` (5 tests),
   release manifest script temp-dir test, YAML parse of both workflows. Branch `origin/feature/ci-hardening`
-  pushed (`8de9990`); CI runs on push.
+  pushed (`8de9990`); GitHub Actions CI run 51902684620 **success** (Ubuntu sidecar/contracts/helper
+  jobs + Windows clippy/tests/build/stdio smoke). Release workflow not triggered (no tags/dispatch).
 - **Gegenschlag:** `python3 scripts/check_contracts.py` + `--self-test` (8 mutations), release manifest
-  script temp-dir test, YAML parse. Branch `origin/feature/ci-hardening` pushed (`1749064`); CI runs on
-  push (including new Rust contract test/selftest; heavy Rust build left to CI per environment policy).
-- **DemoLab:** full `node scripts/test.js` earlier (all existing/new tests pass; 624 tests total, 5
-  skipped including the sibling-checkout skip when the sibling HEAD is not the pin); targeted new tests
+  script temp-dir test, YAML parse. Branch `origin/feature/ci-hardening` pushed (`1749064`); GitHub
+  Actions CI run 51905209246 **success** (Ubuntu contract/self-test/selftest/format/clippy/tests/build
+  + Windows contract test/cargo test/clippy/build). Release workflow not triggered (no tags/dispatch).
+- **DemoLab:** full `node scripts/test.js` passed (630 tests: 625 pass, 5 skipped including the
+  sibling-checkout skip when the sibling HEAD is not the pin); targeted new tests
   (`runtime-dependencies`, `cross-repo-contracts`, `cross-repo-ci`, `check-upstream-dependencies`,
-  `parser-pin`, `gegenschlag-contract`) passed; `node scripts/runtime-dependencies.js --validate` OK;
-  cross-repo check against pinned local checkouts (`FragLight` main `2eea2c4` + isolated `/tmp/geg-pin`
+  `check-release-pins`, `parser-pin`, `gegenschlag-contract`) passed; `node scripts/runtime-dependencies.js --validate`
+  OK; cross-repo check against pinned local checkouts (`FragLight` main `2eea2c4` + isolated `/tmp/geg-pin`
   `779003b`) OK; branch checkouts with exported contracts (`FragLight-ci` `8de9990`, `Gegenschlag-ci`
-  `1749064`) OK with `--allow-pin-mismatch`. Branch pushed to `origin/feature/runtime-dependency-manager`.
+  `1749064`) OK with `--allow-pin-mismatch`. GitHub Actions on
+  `origin/feature/runtime-dependency-manager`: CI run 51904997732 and 51905485150 **success** (including
+  the real `Cross-repo contracts and dependency manifest` job), Recording engine sidecar run 51904997786
+  **success**; 3D replay run 51904997780 was still in progress at report time (paths triggered by
+  `package.json`, no replay code changed). Branch pushed to `origin/feature/runtime-dependency-manager`.
 - **Local tooling limitation:** `oxlint`/`oxfmt` native binaries crash with `Illegal instruction` on this
   host CPU (no AVX2); format/lint checks rely on CI (format is non-blocking in DemoLab CI, lint blocking).
   No network was used in tests; upstream checks ran in fixture mode only.
