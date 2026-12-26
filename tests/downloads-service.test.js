@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('path');
 const { createDownloadsService } = require('../src/lib/downloadsService');
 
 function makeDownloads(overrides = {}) {
@@ -49,7 +50,7 @@ function makeDownloads(overrides = {}) {
   };
   const ctx = {
     fs,
-    path: require('path'),
+    path,
     getSettings: () => settings,
     log: (...parts) => logs.push(parts.join(' ')),
     send: (channel, payload) => events.push([channel, payload]),
@@ -116,18 +117,19 @@ test('normMap normalizes map labels and findExisting matches map, rounds and pla
   assert.equal(env.service.normMap('ar_shoots'), 'shoots');
   assert.equal(env.service.normMap(''), '');
 
-  env.cache.set('/demos/a.dem', {
+  const demoFile = path.join('/demos', 'a.dem');
+  env.cache.set(demoFile, {
     map: 'de_dust2',
     rounds: Array.from({ length: 22 }),
     players: [{ name: 'Alice' }, { name: 'Bob' }]
   });
   const match = { id: 'm1', mapLabel: 'Dust II', rounds: 22, players: ['alice', 'bob'] };
-  assert.equal(env.service.findExisting(match), '/demos/a.dem');
-  env.cache.set('/demos/a.dem', { map: 'de_mirage', rounds: Array.from({ length: 22 }), players: [{ name: 'Alice' }, { name: 'Bob' }] });
-  assert.equal(env.service.findExisting(match), '/demos/a.dem', 'result is cached for 15 seconds');
+  assert.equal(env.service.findExisting(match), demoFile);
+  env.cache.set(demoFile, { map: 'de_mirage', rounds: Array.from({ length: 22 }), players: [{ name: 'Alice' }, { name: 'Bob' }] });
+  assert.equal(env.service.findExisting(match), demoFile, 'result is cached for 15 seconds');
   assert.equal(env.service.findExisting({ ...match, id: 'm2' }), null, 'map mismatch is rejected');
   assert.equal(env.service.findExisting({ ...match, id: 'm3', rounds: 16 }), null, 'round mismatch is rejected');
-  env.cache.set('/demos/a.dem', { map: 'de_dust2', rounds: Array.from({ length: 22 }), players: [{ name: 'Alice' }] });
+  env.cache.set(demoFile, { map: 'de_dust2', rounds: Array.from({ length: 22 }), players: [{ name: 'Alice' }] });
   assert.equal(env.service.findExisting({ ...match, id: 'm4', players: ['alice', 'bob'] }), null, 'too few players overlap');
   assert.equal(env.service.findExisting({ id: 'm5', players: [], rounds: 22 }), null);
   assert.equal(env.service.findExisting({ id: 'm6', players: ['alice'], rounds: 0 }), null);
