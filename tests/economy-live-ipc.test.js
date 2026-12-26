@@ -275,8 +275,10 @@ test('main.js wires the service/popout lazily, adds thin IPC and stops/cleans up
   assert.match(mainSource, /getUserData: \(\) => app\.getPath\('userData'\)/);
   assert.match(mainSource, /registerEconomyLiveIpc\(\{/);
   assert.match(mainSource, /updateSettings: patch => \{\s*settings\.update\(\{ economyLive:/);
-  const closedHandler = mainSource.slice(mainSource.indexOf("win.on('closed'"), mainSource.indexOf('win.webContents.once'));
-  assert.match(closedHandler, /economyPopout\?\.destroy\(\)/);
+  const appWindowSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'appWindow.js'), 'utf8');
+  const closedHandler = appWindowSource.slice(appWindowSource.indexOf("win.on('closed'"), appWindowSource.indexOf('win.webContents.once'));
+  assert.match(closedHandler, /onClosed\?\.\(\)/);
+  assert.match(mainSource, /onClosed: \(\) => economyPopout\?\.destroy\(\)/);
   const allClosed = mainSource.slice(mainSource.indexOf("app.on('window-all-closed'"), mainSource.indexOf("app.on('will-quit'"));
   assert.match(allClosed, /await sessions\.stop\(\{ timeoutMs: 1500 \}\)/);
   assert.match(allClosed, /await economyLive\?\.stop\(\{ timeoutMs: 1500 \}\)/);
