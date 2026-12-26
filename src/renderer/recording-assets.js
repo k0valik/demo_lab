@@ -430,7 +430,7 @@ const RecordingAssets = (() => {
       if (failed.length) {
         state.assetUpdateErrorAsset = failed[0].asset || asset;
         state.assetUpdateError = failed
-          .map(item => `${item.asset || asset}: ${item.error || 'update failed'}`)
+          .map(item => `${item.asset || asset}: ${item.error || trKey('recordingAssets.update_failed_short')}`)
           .join('; ');
         toast(tr('recordingAssets.update_failed_var', { error: state.assetUpdateError }), 'error');
       } else if (asset === 'all') {

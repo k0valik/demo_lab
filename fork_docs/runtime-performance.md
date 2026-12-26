@@ -181,3 +181,72 @@ dominates; 1080p startup table above is the reference).
 - First-use radar track/integrity/aim worker passes are data-heavy (not UI loop); their one-time cost is unchanged and worth profiling separately on larger demos.
 - The 12-demo corpus is available in gitignored `demos/`; run `node scripts/perf-bench.js --demos <folder> --userdata <parsedCache>` to check scaling of `highlights:queue`, list filtering, and Match/Highlight pages.
 - Windows real-machine validation (Xvfb/Electron startup and software paint differ from the friend's desktop) remains deferred like other Windows runtime validation.
+
+## Follow-up: keyed localization migration (2026-12-26)
+
+Scope: replace per-node English-source reverse lookup with explicit catalog-key descriptors in the
+priority renderer areas (Highlight studio/cards, recording dialogs/director, clip preview, demo
+list/filters, match detail frame, clips library, shared player/side pickers and community-baseline
+flag UI), and refresh a keyed page in place on a language switch instead of rebuilding it. Legacy
+`trText`/`h()` source lookup remains for untouched modules.
+
+### What changed
+
+- **Renderer i18n (`src/renderer/i18n.js`, `src/renderer/ui-kit.js`):**
+  - Added keyed descriptors: `loc(key, vars)`, computed `locFn(fn)`, `locText(key, vars)`; `h()`
+    accepts descriptors and `hL()` is the keyed/raw builder (plain strings in `hL` are user/data text
+    and never enter the catalog lookup). A cached descriptor is reused for no-var keys; the active
+    per-language map is looked up directly instead of through `translationFor(current)` on every node.
+  - Bound text/attributes store their key/vars directly on the DOM node; `I18n.setLanguage()` runs
+    `refreshLocalized()`, which walks the live document once and updates only changed text/attributes.
+    No per-node registry, WeakRef/FinalizationRegistry or DOM rebuild is involved.
+  - `renderKeyedContent()` marks a fully keyed container (`__i18nKeyed`); `app.js saveLanguage()`
+    skips `rerender()` for keyed views (Settings and legacy pages keep the rerender fallback).
+  - Fixed a template-index `minLen` bug in both `src/lib/i18n.js` and `src/renderer/i18n.js`:
+    multi-placeholder templates multiplied the whole string per placeholder, so reverse lookups with
+    two or more captures (e.g. `FFMPEG_MISSING:`/`HLAE_MISSING:` main-process errors and
+    `{shown} of {total} shown`) could not match. Single/multi-placeholder literal bounds are now
+    computed once; existing specificity ordering is unchanged.
+- **Priority renderer modules:** `highlights.js`/`highlights-match.js` use `hL`/`loc`/`locFn` and
+  `renderKeyedContent` (Highlight studio cards, queue bar, filters, stack picker, empty/error states,
+  tag chips/reason lines); `format.js` adds key maps for tag labels/tooltips and localizes derived
+  score-reason tokens; `recording-ui.js`, `recording-director.js`, `clip-preview.js`, `demos-ui.js`,
+  `match-detail.js`, `clips-ui.js`, `community-baseline.js` flag UI, `map-art.js` thumbnails and the
+  shared `select`/`cmpMenu`/`playerMenu`/`sideTag` helpers use descriptors or `hL` raw text.
+  `recording-ui.js` also localizes recording-engine progress steps (`Starting…`, `Done – n clips
+  saved`, processing/encoding/fitting) and the missing recording error templates.
+- **Copy coherence:** added/updated EN/HU catalog entries for microcopy that previously fell through
+  or stayed mixed-language: localized highlight reason tokens (lanes, sequence/clutch/pressure/
+  execution/impact, trades, range, penetration, etc.), `Bomb pressure`/clutch tags, `HS %`, `MONTAGE`,
+  `★★★ or better`, "this player" fallback, recording progress/step strings, `FFMPEG_MISSING`/
+  `HLAE_MISSING`/clip-finalization error templates, `update failed` fallback and clip-preview's
+  no-frames error. Existing Hunglish CS2 terms (Clutch, ACE, Flick, etc.) are preserved.
+- **Benchmark (`scripts/perf-bench.js`):** interactive scenario now also measures four Highlight-studio
+  language switches (`highlightsLanguageSwitch`) and records whether the view is keyed.
+
+### Measured results (12-demo corpus, Xvfb 1920x1080)
+
+Same-session comparison of baseline `14b3768` (temp checkout) and this branch, same seed userData and
+demos, `node scripts/perf-bench.js --demos ... --userdata ... --scenarios interactive --xvfb --screen
+1920x1080` (`eval/perf/loc-after3.json` local gitignored artifact). Headless software-rendered runs vary;
+the DOM/rebuild deltas are structural and consistent.
+
+| Area | Before (14b3768) | After (keyed branch) |
+| --- | --- | --- |
+| Highlight search debounced `renderHighlights` (1 render) | 29.6 ms | **19.3 ms** |
+| Highlight studio language switch (4 switches): total action | 1440 ms | **813 ms** |
+| … `renderHighlights` calls / rerender calls | 4 / 409.7 ms | **0 / 0 ms** |
+| … CDP Layout duration | 258.5 ms | **151.3 ms** |
+| … long tasks total | 868 ms | **552 ms** |
+| … document DOM node delta during switches | +4377 | **+232** (page kept: 2008 → 2008 nodes) |
+| Cold Highlights page `renderHighlights` (4 calls total) | 169.9 ms | **136 ms** |
+| Warm Highlights page `renderHighlights` (2 calls total) | 33.9 ms | 39.5 ms (within run variance) |
+| Rapid nav 40 switches: action / frames | 3.91 s / 24 frames | 4.03 s / 21 frames (same range) |
+| Settings language switch (legacy rerender path) | 136 ms | 130 ms (unchanged) |
+
+Caveat: style/paint recalc under software Xvfb still dominates the language-switch tail (updating
+hundreds of text nodes in place still recalculates text/layout; ~201 ms recalc vs ~229 ms before) and
+the synthetic Node microbenchmark shows a small per-node descriptor/binding cost relative to the
+already-cached legacy lookup; the real harness renders fewer JS ms on Highlight search/cold page and
+avoids rebuilding the studio DOM and its script cost on language switches. Windows/GPU paint behavior
+and real-machine startup remain deferred like the rest of the Windows runtime validation.

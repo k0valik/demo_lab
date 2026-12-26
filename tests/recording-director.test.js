@@ -392,6 +392,9 @@ function renderWithContext(mutate) {
   const context = vm.createContext({
     state,
     h: fakeH,
+    hL: fakeH,
+    loc: (key, vars) => translator.t(key, vars),
+    locFn: fn => fn(),
     icon: svg => fakeH('svg', { svg }),
     ICONS: { x: 'x', trash: 'trash', film: 'film', check: 'check', rec: 'rec' },
     toast: () => {},

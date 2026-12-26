@@ -1,4 +1,4 @@
-/* global api, state, h, icon, ICONS, toast, spinner, modal, closeModal, trKey, renderHighlights, RecordingDirector, ClipPreview, ClipPreviewRender */
+/* global api, state, h, hL, loc, locFn, icon, ICONS, toast, spinner, modal, closeModal, trKey, renderHighlights, RecordingDirector, ClipPreview, ClipPreviewRender */
 'use strict';
 
 // Animated 3D blockout look-ahead for queued clips (Recording director / Highlight studio queue).
@@ -134,78 +134,79 @@ const ClipPreviewUI = (() => {
 
   function renderLoading(root, message) {
     root.replaceChildren(
-      h(
+      hL(
         'div',
         { class: 'clip-preview clip-preview-loading' },
-        h(
+        hL(
           'header',
           { class: 'clip-preview-head' },
-          h(
+          hL(
             'div',
             {},
-            h('span', { class: 'hl-kicker' }, trKey('clipPreview.kicker')),
-            h('h2', {}, trKey('clipPreview.title'))
+            hL('span', { class: 'hl-kicker' }, loc('clipPreview.kicker')),
+            hL('h2', {}, loc('clipPreview.title'))
           ),
-          h(
+          hL(
             'button',
             {
               class: 'icon-btn',
               type: 'button',
-              title: trKey('clipPreview.close'),
-              'aria-label': trKey('clipPreview.close'),
+              title: loc('clipPreview.close'),
+              'aria-label': loc('clipPreview.close'),
               onclick: () => closeModal(clearActive)
             },
             icon(ICONS.x)
           )
         ),
-        h('div', { class: 'clip-preview-loading-body', role: 'status' }, spinner(24), h('span', {}, message))
+        hL('div', { class: 'clip-preview-loading-body', role: 'status' }, spinner(24), hL('span', {}, message))
       )
     );
   }
 
   function renderError(root, message, retry) {
     root.replaceChildren(
-      h(
+      hL(
         'div',
         { class: 'clip-preview' },
-        h(
+        hL(
           'header',
           { class: 'clip-preview-head' },
-          h(
+          hL(
             'div',
             {},
-            h('span', { class: 'hl-kicker' }, trKey('clipPreview.kicker')),
-            h('h2', {}, trKey('clipPreview.title'))
+            hL('span', { class: 'hl-kicker' }, loc('clipPreview.kicker')),
+            hL('h2', {}, loc('clipPreview.title'))
           ),
-          h(
+          hL(
             'button',
             {
               class: 'icon-btn',
               type: 'button',
-              title: trKey('clipPreview.close'),
-              'aria-label': trKey('clipPreview.close'),
+              title: loc('clipPreview.close'),
+              'aria-label': loc('clipPreview.close'),
               onclick: () => closeModal(clearActive)
             },
             icon(ICONS.x)
           )
         ),
-        h(
+        hL(
           'div',
           { class: 'err-box clip-preview-error', role: 'alert' },
-          h('span', {}, trKey('clipPreview.load_error', { message })),
-          h('button', { class: 'btn', type: 'button', onclick: retry }, trKey('common.try_again'))
+          hL('span', {}, loc('clipPreview.load_error', { message })),
+          hL('button', { class: 'btn', type: 'button', onclick: retry }, loc('common.try_again'))
         ),
-        h(
+        hL(
           'div',
           { class: 'clip-preview-foot' },
-          h('button', { class: 'btn', type: 'button', onclick: () => closeModal(clearActive) }, trKey('clipPreview.close'))
+          hL('button', { class: 'btn', type: 'button', onclick: () => closeModal(clearActive) }, loc('clipPreview.close'))
         )
       )
     );
   }
 
   function phaseLabel(plan, frame) {
-    if (frame?.camera?.phase === 'preset') return trKey('clipPreview.camera_preset', { mode: plan.cameraPlan?.mode || '' });
+    if (frame?.camera?.phase === 'preset')
+      return trKey('clipPreview.camera_preset', { mode: plan.cameraPlan?.mode || '' });
     if (frame?.camera?.phase === 'pov-fallback') return trKey('clipPreview.camera_fallback');
     return trKey('clipPreview.camera_pov');
   }
@@ -216,21 +217,21 @@ const ClipPreviewUI = (() => {
     const frameUrls = frames.map(frame => toDataUrl(frame.svg));
     const firstTime = frames[0] ? frames[0].timeSec : 0;
     const totalDuration = plan.clip.durationSec;
-    const img = h('img', {
+    const img = hL('img', {
       class: 'clip-preview-frame',
-      alt: trKey('clipPreview.approx_badge'),
+      alt: loc('clipPreview.approx_badge'),
       draggable: 'false',
       src: frameUrls[0]
     });
-    const status = h('span', { class: 'clip-preview-status', 'aria-live': 'polite' });
-    const slider = h('input', {
+    const status = hL('span', { class: 'clip-preview-status', 'aria-live': 'polite' });
+    const slider = hL('input', {
       class: 'clip-preview-slider',
       type: 'range',
       min: 0,
       max: Math.max(0, frames.length - 1),
       step: 1,
       value: 0,
-      'aria-label': trKey('clipPreview.timeline_label'),
+      'aria-label': loc('clipPreview.timeline_label'),
       oninput: e => {
         stopPlayback();
         session.playing = false;
@@ -239,7 +240,7 @@ const ClipPreviewUI = (() => {
         updatePlayButton();
       }
     });
-    const playBtn = h(
+    const playBtn = hL(
       'button',
       {
         class: 'btn clip-preview-play',
@@ -247,11 +248,14 @@ const ClipPreviewUI = (() => {
         onclick: () => togglePlayback(session)
       },
       icon(ICONS.play),
-      h('span', { class: 'clip-preview-play-label' }, trKey('clipPreview.play'))
+      hL('span', { class: 'clip-preview-play-label' }, loc('clipPreview.play'))
     );
     function updatePlayButton() {
       playBtn.setAttribute('aria-pressed', String(!!session.playing));
-      playBtn.querySelector('.clip-preview-play-label').textContent = trKey(session.playing ? 'clipPreview.pause' : 'clipPreview.play');
+      const labelEl = playBtn.querySelector('.clip-preview-play-label');
+      const key = session.playing ? 'clipPreview.pause' : 'clipPreview.play';
+      if (typeof I18n !== 'undefined' && I18n.setText) I18n.setText(labelEl, key);
+      else labelEl.textContent = trKey(key);
     }
     function showFrame(index) {
       const frame = frames[index];
@@ -266,15 +270,15 @@ const ClipPreviewUI = (() => {
     session.status = status;
     session.playBtn = playBtn;
     session.updatePlayButton = updatePlayButton;
-    session.frameLabel = h('span', { class: 'clip-preview-phase' });
+    session.frameLabel = hL('span', { class: 'clip-preview-phase' });
 
-    const restartBtn = h(
+    const restartBtn = hL(
       'button',
       {
         class: 'btn clip-preview-restart',
         type: 'button',
-        title: trKey('clipPreview.restart'),
-        'aria-label': trKey('clipPreview.restart'),
+        title: loc('clipPreview.restart'),
+        'aria-label': loc('clipPreview.restart'),
         onclick: () => {
           stopPlayback();
           session.playing = false;
@@ -287,17 +291,17 @@ const ClipPreviewUI = (() => {
       icon(
         '<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
       ),
-      h('span', {}, trKey('clipPreview.restart'))
+      hL('span', {}, loc('clipPreview.restart'))
     );
 
     const presetOptions = (catalog.presets || []).map(presetOption =>
-      h('option', { value: presetOption.id }, presetName(presetOption))
+      hL('option', { value: presetOption.id }, presetName(presetOption))
     );
-    const presetSelect = h(
+    const presetSelect = hL(
       'select',
       {
         class: 'director-select clip-preview-preset-select',
-        'aria-label': trKey('clipPreview.preset_label'),
+        'aria-label': loc('clipPreview.preset_label'),
         onchange: e => {
           const nextId = e.target.value;
           if (nextId && nextId !== session.selectedId) {
@@ -314,31 +318,31 @@ const ClipPreviewUI = (() => {
     const notices = Array.isArray(plan.notices) ? plan.notices : [];
     const cameraPlan = plan.cameraPlan || {};
     const cameraLines = [
-      trKey('clipPreview.camera_mode', { mode: String(cameraPlan.mode || 'pov') }),
+      loc('clipPreview.camera_mode', { mode: String(cameraPlan.mode || 'pov') }),
       cameraPlan.used && cameraPlan.window
-        ? trKey('clipPreview.camera_window', {
+        ? loc('clipPreview.camera_window', {
             start: cameraPlan.window.startTick,
             end: cameraPlan.window.endTick,
             startSec: formatSeconds(cameraPlan.window.startTick / plan.tickrate),
             endSec: formatSeconds(cameraPlan.window.endTick / plan.tickrate)
           })
-        : trKey(cameraPlan.fallback ? 'clipPreview.camera_fallback' : 'clipPreview.camera_pov'),
-      cameraPlan.fov ? trKey('clipPreview.camera_fov', { start: cameraPlan.fov.start, end: cameraPlan.fov.end }) : null
+        : loc(cameraPlan.fallback ? 'clipPreview.camera_fallback' : 'clipPreview.camera_pov'),
+      cameraPlan.fov ? loc('clipPreview.camera_fov', { start: cameraPlan.fov.start, end: cameraPlan.fov.end }) : null
     ].filter(Boolean);
 
-    const viewer = h(
+    const viewer = hL(
       'div',
       { class: 'clip-preview-viewer' },
-      h(
+      hL(
         'div',
         { class: 'clip-preview-stage' },
         img,
-        h('span', { class: 'pill clip-preview-badge' }, trKey('clipPreview.approx_badge')),
+        hL('span', { class: 'pill clip-preview-badge' }, loc('clipPreview.approx_badge')),
         warnings.length
-          ? h('span', { class: 'pill clip-preview-warn-pill' }, trKey('clipPreview.warnings_count', { n: warnings.length }))
+          ? hL('span', { class: 'pill clip-preview-warn-pill' }, loc('clipPreview.warnings_count', { n: warnings.length }))
           : null
       ),
-      h(
+      hL(
         'div',
         { class: 'clip-preview-controls' },
         playBtn,
@@ -346,71 +350,71 @@ const ClipPreviewUI = (() => {
         slider,
         status
       ),
-      h(
+      hL(
         'div',
         { class: 'clip-preview-meta-row' },
-        h('span', { class: 'clip-preview-stats' }, trKey('clipPreview.stats', {
+        hL('span', { class: 'clip-preview-stats' }, loc('clipPreview.stats', {
           frames: plan.frameCount,
           players: plan.summary.playerCount,
           kills: plan.summary.kills,
           shots: plan.summary.shots,
           nades: plan.summary.nades
         })),
-        h('span', { class: 'clip-preview-phase-wrap' }, session.frameLabel)
+        hL('span', { class: 'clip-preview-phase-wrap' }, session.frameLabel)
       )
     );
 
-    const side = h(
+    const side = hL(
       'aside',
       { class: 'clip-preview-side' },
-      h(
+      hL(
         'section',
         { class: 'clip-preview-panel' },
-        h('h3', {}, trKey('clipPreview.summary_title')),
-        h(
+        hL('h3', {}, loc('clipPreview.summary_title')),
+        hL(
           'p',
           { class: 'clip-preview-preset-desc' },
-          RecordingDirector.presetDescription(preset, translate) || trKey('recordingDirector.no_description')
+          RecordingDirector.presetDescription(preset, translate) || loc('recordingDirector.no_description')
         ),
         chips.length
-          ? h(
+          ? hL(
               'div',
               { class: 'director-effect-chips' },
-              ...chips.map(chip => h('span', { class: `director-effect-chip${chip.camera ? ' director-camera-chip' : ''}` }, chip.text))
+              ...chips.map(chip => hL('span', { class: `director-effect-chip${chip.camera ? ' director-camera-chip' : ''}` }, chip.text))
             )
-          : h('div', { class: 'director-effect-none' }, trKey('recordingDirector.no_extra_effects')),
-        h(
+          : hL('div', { class: 'director-effect-none' }, loc('recordingDirector.no_extra_effects')),
+        hL(
           'div',
           { class: 'clip-preview-camera-lines' },
-          ...cameraLines.map(line => h('span', {}, line))
+          ...cameraLines.map(line => hL('span', {}, line))
         )
       ),
-      h(
+      hL(
         'section',
         { class: 'clip-preview-panel' },
-        h('h3', {}, trKey('clipPreview.warnings_title')),
+        hL('h3', {}, loc('clipPreview.warnings_title')),
         warnings.length
-          ? h(
+          ? hL(
               'ul',
               { class: 'clip-preview-warning-list' },
-              ...warnings.map(w => h('li', {}, warningText(w)))
+              ...warnings.map(w => hL('li', {}, locFn(() => warningText(w))))
             )
-          : h('p', { class: 'hint' }, trKey('clipPreview.no_warnings')),
+          : hL('p', { class: 'hint' }, loc('clipPreview.no_warnings')),
         notices.length
           ? [
-              h('h3', { class: 'clip-preview-notice-head' }, trKey('clipPreview.notices_title')),
-              h(
+              hL('h3', { class: 'clip-preview-notice-head' }, loc('clipPreview.notices_title')),
+              hL(
                 'ul',
                 { class: 'clip-preview-notice-list' },
-                ...notices.map(w => h('li', {}, warningText(w)))
+                ...notices.map(w => hL('li', {}, locFn(() => warningText(w))))
               )
             ]
           : null
       )
     );
 
-    const applyLabel = selectedId ? trKey('clipPreview.apply') : trKey('clipPreview.close');
-    const body = h(
+    const applyLabel = selectedId ? loc('clipPreview.apply') : loc('clipPreview.close');
+    const body = hL(
       'div',
       { class: 'clip-preview-body' },
       viewer,
@@ -418,50 +422,50 @@ const ClipPreviewUI = (() => {
     );
 
     root.replaceChildren(
-      h(
+      hL(
         'div',
         { class: 'clip-preview' },
-        h(
+        hL(
           'header',
           { class: 'clip-preview-head' },
-          h(
+          hL(
             'div',
             {},
-            h('span', { class: 'hl-kicker' }, trKey('clipPreview.kicker')),
-            h('h2', {}, trKey('clipPreview.title')),
-            h('p', { class: 'clip-preview-sub' }, trKey('clipPreview.subtitle'))
+            hL('span', { class: 'hl-kicker' }, loc('clipPreview.kicker')),
+            hL('h2', {}, loc('clipPreview.title')),
+            hL('p', { class: 'clip-preview-sub' }, loc('clipPreview.subtitle'))
           ),
-          h(
+          hL(
             'button',
             {
               class: 'icon-btn',
               type: 'button',
-              title: trKey('clipPreview.close'),
-              'aria-label': trKey('clipPreview.close'),
+              title: loc('clipPreview.close'),
+              'aria-label': loc('clipPreview.close'),
               onclick: () => closeModal(clearActive)
             },
             icon(ICONS.x)
           )
         ),
-        h(
+        hL(
           'div',
           { class: 'clip-preview-preset-row' },
-          h(
+          hL(
             'label',
             { class: 'clip-preview-preset-field' },
-            h('span', { class: 'director-field-label' }, trKey('clipPreview.preset_label')),
+            hL('span', { class: 'director-field-label' }, loc('clipPreview.preset_label')),
             presetSelect
           ),
-          h('span', { class: 'hint' }, trKey('clipPreview.preset_hint'))
+          hL('span', { class: 'hint' }, loc('clipPreview.preset_hint'))
         ),
         body,
-        h(
+        hL(
           'footer',
           { class: 'clip-preview-foot' },
-          h('span', { class: 'hint clip-preview-readonly' }, trKey('clipPreview.read_only_note')),
-          h('span', { class: 'spacer' }),
-          h('button', { class: 'btn', type: 'button', onclick: () => closeModal(clearActive) }, trKey('clipPreview.close')),
-          h(
+          hL('span', { class: 'hint clip-preview-readonly' }, loc('clipPreview.read_only_note')),
+          hL('span', { class: 'spacer' }),
+          hL('button', { class: 'btn', type: 'button', onclick: () => closeModal(clearActive) }, loc('clipPreview.close')),
+          hL(
             'button',
             {
               class: 'btn primary',
@@ -473,7 +477,7 @@ const ClipPreviewUI = (() => {
                   RecordingDirector.assignQueuedPreset(item, session.selectedId);
                   if (typeof renderHighlights === 'function' && state?.view === 'highlights') renderHighlights(false);
                 }
-                toast(trKey('clipPreview.applied', { name: presetName(preset) }), 'ok');
+                toast(loc('clipPreview.applied', { name: presetName(preset) }), 'ok');
                 closeModal(clearActive);
               }
             },
@@ -519,7 +523,7 @@ const ClipPreviewUI = (() => {
   async function loadPreset(presetId, root, item, catalog, onApply) {
     const token = ++loadToken;
     stopPlayback();
-    renderLoading(root, trKey('clipPreview.loading'));
+    renderLoading(root, loc('clipPreview.loading'));
     try {
       const source = await api.previewPlan({ item, preset: presetId });
       if (token !== loadToken) return;
@@ -538,7 +542,7 @@ const ClipPreviewUI = (() => {
         height: 405,
         ...(mapProvider ? { mapProvider } : {})
       });
-      if (!frames.length) throw new Error('No preview frames were generated.');
+      if (!frames.length) throw new Error(trKey('clipPreview.no_frames_generated'));
       active = {
         root,
         item,
@@ -564,8 +568,8 @@ const ClipPreviewUI = (() => {
     if (!item) return null;
     const token = ++loadToken;
     stopPlayback();
-    const root = h('div', { class: 'clip-preview-shell' });
-    renderLoading(root, trKey('clipPreview.loading'));
+    const root = hL('div', { class: 'clip-preview-shell' });
+    renderLoading(root, loc('clipPreview.loading'));
     modal(root, {
       wide: true,
       onClose: () => {

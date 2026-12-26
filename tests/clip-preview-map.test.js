@@ -772,6 +772,9 @@ test('temp cache fixture integrates with preview plan and the preview modal rend
   const context = vm.createContext({
     state: { view: 'highlights', hl: {} },
     h: fakeNode,
+    hL: fakeNode,
+    loc: (key, vars) => trKey(key, vars),
+    locFn: fn => fn(),
     icon: svg => fakeNode('svg', { svg }),
     ICONS: { x: 'x', check: 'check', play: 'play' },
     toast: () => {},

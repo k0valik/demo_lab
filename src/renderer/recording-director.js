@@ -1,4 +1,4 @@
-/* global api, state, h, icon, ICONS, toast, spinner, modal, closeModal, mapThumb, avatar, mapName, fmtShort, trKey, renderHighlights, navBatch, ClipPreviewUI */
+/* global api, state, h, hL, loc, locFn, icon, ICONS, toast, spinner, modal, closeModal, mapThumb, avatar, mapName, fmtShort, trKey, renderHighlights, navBatch, ClipPreviewUI */
 'use strict';
 
 // Highlight studio "Recording director" subpage: assigns declarative camera/effect presets to queued
@@ -566,7 +566,7 @@ const RecordingDirector = (() => {
     const st = currentState();
     if (!st || !st.queue || !st.queue.size) return;
     for (const item of st.queue.values()) st.presetByKey.set(queueKey(item), st.defaultPresetId || DEFAULT_PRESET_ID);
-    toast(trKey('recordingDirector.applied_all'), 'ok');
+    toast(loc('recordingDirector.applied_all'), 'ok');
     repaint();
   }
 
@@ -576,7 +576,7 @@ const RecordingDirector = (() => {
     const preset = (st.presetCatalog?.presets || []).find(item => item.id === id);
     for (const item of st.queue.values()) st.presetByKey.set(queueKey(item), id);
     toast(
-      trKey('recordingDirector.applied_preset', {
+      loc('recordingDirector.applied_preset', {
         name: preset ? presetName(preset) : id
       }),
       'ok'
@@ -659,7 +659,7 @@ const RecordingDirector = (() => {
       await api.presetsSave(check.payload);
       st.directorEditing = null;
       st.directorSaving = false;
-      toast(trKey('recordingDirector.saved'), 'ok');
+      toast(loc('recordingDirector.saved'), 'ok');
       await loadCatalog(true);
     } catch (error) {
       st.directorSaving = false;
@@ -671,16 +671,16 @@ const RecordingDirector = (() => {
   function confirmDelete(preset) {
     if (!preset || !preset.id) return;
     const name = presetName(preset);
-    const errorBox = h('div', { class: 'err-box director-modal-error hidden', role: 'alert' });
+    const errorBox = hL('div', { class: 'err-box director-modal-error hidden', role: 'alert' });
     modal([
-      h('h2', {}, trKey('recordingDirector.delete_title')),
-      h('p', {}, trKey('recordingDirector.delete_body', { name })),
+      hL('h2', {}, loc('recordingDirector.delete_title')),
+      hL('p', {}, loc('recordingDirector.delete_body', { name })),
       errorBox,
-      h(
+      hL(
         'div',
         { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => closeModal() }, trKey('common.cancel')),
-        h(
+        hL('button', { class: 'btn', type: 'button', onclick: () => closeModal() }, loc('common.cancel')),
+        hL(
           'button',
           {
             class: 'btn primary',
@@ -697,7 +697,7 @@ const RecordingDirector = (() => {
                     st.directorEditorError = '';
                   }
                 }
-                toast(trKey('recordingDirector.deleted'), 'ok');
+                toast(loc('recordingDirector.deleted'), 'ok');
                 await loadCatalog(true);
               } catch (error) {
                 errorBox.textContent = error && error.message ? error.message : String(error);
@@ -705,49 +705,49 @@ const RecordingDirector = (() => {
               }
             }
           },
-          trKey('common.delete')
+          loc('common.delete')
         )
       )
     ]);
   }
 
   function presetSelectOptions(catalog) {
-    return presetOptions(catalog).map(([id, name]) => h('option', { value: id }, name));
+    return presetOptions(catalog).map(([id, name]) => hL('option', { value: id }, name));
   }
 
   function makeSelect(options, selectedId, attrs = {}) {
-    const select = h('select', attrs, ...options);
+    const select = hL('select', attrs, ...options);
     select.value = selectedId;
     return select;
   }
 
   function renderHeader(st, queueCount) {
-    return h(
+    return hL(
       'header',
       { class: 'director-head' },
-      h(
+      hL(
         'div',
         { class: 'director-head-main' },
-        h(
+        hL(
           'button',
           {
             class: 'btn director-back',
             type: 'button',
-            title: trKey('recordingDirector.back_title'),
+            title: loc('recordingDirector.back_title'),
             onclick: close
           },
           icon(DIRECTOR_ICONS.back),
-          trKey('recordingDirector.back')
+          loc('recordingDirector.back')
         ),
-        h('span', { class: 'hl-kicker' }, trKey('highlights.highlight_studio')),
-        h('h2', {}, trKey('recordingDirector.open')),
-        h('p', { class: 'director-sub' }, trKey('recordingDirector.subtitle'))
+        hL('span', { class: 'hl-kicker' }, loc('highlights.highlight_studio')),
+        hL('h2', {}, loc('recordingDirector.open')),
+        hL('p', { class: 'director-sub' }, loc('recordingDirector.subtitle'))
       ),
-      h(
+      hL(
         'div',
         { class: 'director-head-actions' },
-        h('span', { class: 'director-count' }, trKey('recordingDirector.queue_count', { n: queueCount })),
-        h(
+        hL('span', { class: 'director-count' }, loc('recordingDirector.queue_count', { n: queueCount })),
+        hL(
           'button',
           {
             class: 'btn',
@@ -756,27 +756,27 @@ const RecordingDirector = (() => {
             onclick: () => loadCatalog(true)
           },
           st.presetsLoading ? spinner(14) : icon(DIRECTOR_ICONS.refresh),
-          trKey('recordingDirector.refresh')
+          loc('recordingDirector.refresh')
         )
       )
     );
   }
 
   function renderLoading() {
-    return h(
+    return hL(
       'div',
       { class: 'director-loading', role: 'status' },
       spinner(24),
-      h('span', {}, trKey('recordingDirector.loading'))
+      hL('span', {}, loc('recordingDirector.loading'))
     );
   }
 
   function renderLoadError(st) {
-    return h(
+    return hL(
       'div',
       { class: 'err-box director-error-banner', role: 'alert' },
-      h('span', {}, trKey('recordingDirector.load_error', { message: st.presetsError || '' })),
-      h('button', { class: 'btn', type: 'button', onclick: () => loadCatalog(true) }, trKey('common.try_again'))
+      hL('span', {}, loc('recordingDirector.load_error', { message: st.presetsError || '' })),
+      hL('button', { class: 'btn', type: 'button', onclick: () => loadCatalog(true) }, loc('common.try_again'))
     );
   }
 
@@ -789,7 +789,7 @@ const RecordingDirector = (() => {
       {
         class: 'director-select',
         id: 'directorDefaultPreset',
-        'aria-label': trKey('recordingDirector.default_label'),
+        'aria-label': loc('recordingDirector.default_label'),
         onchange: e => setDefaultPreset(e.target.value)
       }
     );
@@ -801,38 +801,38 @@ const RecordingDirector = (() => {
         selected,
         {
           class: 'director-select director-queue-select',
-          'aria-label': trKey('recordingDirector.clip_preset_title'),
+          'aria-label': loc('recordingDirector.clip_preset_title'),
           onchange: e => assignQueuedPreset(item, e.target.value)
         }
       );
-      return h(
+      return hL(
         'div',
         { class: 'director-queue-row' },
         mapThumb(item.map),
         avatar(item.player.name, item.player.steamid, 'sm'),
-        h(
+        hL(
           'span',
           { class: 'director-queue-text' },
-          h('b', {}, `${mapName(item.map)} · R${item.highlight.round} · ${item.player.name}`),
-          h(
+          hL('b', {}, `${mapName(item.map)} · R${item.highlight.round} · ${item.player.name}`),
+          hL(
             'small',
             {},
             `${fmtShort(item.demo.date)}${item.score ? ` · ${item.score.mine}:${item.score.enemy}` : ''}${item.demo.customName ? ` · ${item.demo.customName}` : ''}`
           )
         ),
-        h(
+        hL(
           'label',
           { class: 'director-queue-preset' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.clip_preset')),
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.clip_preset')),
           select
         ),
-        h(
+        hL(
           'button',
           {
             class: 'btn director-queue-preview',
             type: 'button',
-            title: trKey('recordingDirector.preview_title'),
-            'aria-label': trKey('recordingDirector.preview_title'),
+            title: loc('recordingDirector.preview_title'),
+            'aria-label': loc('recordingDirector.preview_title'),
             onclick: () =>
               ClipPreviewUI.open({
                 item,
@@ -845,60 +845,60 @@ const RecordingDirector = (() => {
               })
           },
           icon(DIRECTOR_ICONS.play),
-          trKey('recordingDirector.preview')
+          loc('recordingDirector.preview')
         ),
-        h(
+        hL(
           'button',
           {
             class: 'icon-btn',
             type: 'button',
-            title: trKey('highlights.remove_from_queue'),
-            'aria-label': trKey('highlights.remove_from_queue'),
+            title: loc('highlights.remove_from_queue'),
+            'aria-label': loc('highlights.remove_from_queue'),
             onclick: () => removeQueued(item)
           },
           icon(ICONS.x)
         )
       );
     });
-    return h(
+    return hL(
       'section',
       { class: 'director-panel director-queue-panel' },
-      h(
+      hL(
         'div',
         { class: 'director-panel-head' },
-        h(
+        hL(
           'div',
           {},
-          h('h3', {}, trKey('recordingDirector.queue_title')),
-          h('p', { class: 'hint' }, trKey('recordingDirector.queue_hint'))
+          hL('h3', {}, loc('recordingDirector.queue_title')),
+          hL('p', { class: 'hint' }, loc('recordingDirector.queue_hint'))
         ),
-        h('span', { class: 'director-count' }, trKey('recordingDirector.queue_count', { n: queue.length }))
+        hL('span', { class: 'director-count' }, loc('recordingDirector.queue_count', { n: queue.length }))
       ),
-      h(
+      hL(
         'div',
         { class: 'director-default-row' },
-        h('label', { class: 'director-field-label', for: 'directorDefaultPreset' }, trKey('recordingDirector.default_label')),
+        hL('label', { class: 'director-field-label', for: 'directorDefaultPreset' }, loc('recordingDirector.default_label')),
         defaultSelect,
-        h(
+        hL(
           'button',
           {
             class: 'btn',
             type: 'button',
             disabled: !queue.length,
-            title: trKey('recordingDirector.apply_all_title'),
+            title: loc('recordingDirector.apply_all_title'),
             onclick: applyDefaultToAll
           },
-          trKey('recordingDirector.apply_all')
+          loc('recordingDirector.apply_all')
         )
       ),
-      h('p', { class: 'hint director-default-hint' }, trKey('recordingDirector.default_hint')),
+      hL('p', { class: 'hint director-default-hint' }, loc('recordingDirector.default_hint')),
       queue.length
-        ? h('div', { class: 'director-queue-items' }, ...rows)
-        : h(
+        ? hL('div', { class: 'director-queue-items' }, ...rows)
+        : hL(
             'div',
             { class: 'director-empty' },
-            h('b', {}, trKey('recordingDirector.queue_empty_title')),
-            h('span', {}, trKey('recordingDirector.queue_empty'))
+            hL('b', {}, loc('recordingDirector.queue_empty_title')),
+            hL('span', {}, loc('recordingDirector.queue_empty'))
           )
     );
   }
@@ -909,17 +909,17 @@ const RecordingDirector = (() => {
     const fields = fieldsOf(catalog);
     const editing = draft.mode === 'edit';
     if (!draft.effects || typeof draft.effects !== 'object') draft.effects = {};
-    const errorBox = h(
+    const errorBox = hL(
       'div',
       { class: `err-box director-editor-error${st.directorEditorError ? '' : ' hidden'}`, role: 'alert' },
       st.directorEditorError || ''
     );
-    const idInput = h('input', {
+    const idInput = hL('input', {
       type: 'text',
       id: 'directorPresetId',
       class: 'director-input',
       value: draft.id || '',
-      placeholder: trKey('recordingDirector.editor_id_placeholder'),
+      placeholder: loc('recordingDirector.editor_id_placeholder'),
       maxlength: 64,
       disabled: editing,
       autocomplete: 'off',
@@ -928,21 +928,21 @@ const RecordingDirector = (() => {
         draft.id = e.target.value;
       }
     });
-    const nameInput = h('input', {
+    const nameInput = hL('input', {
       type: 'text',
       id: 'directorPresetName',
       class: 'director-input',
       value: draft.name || '',
-      placeholder: trKey('recordingDirector.editor_name_placeholder'),
+      placeholder: loc('recordingDirector.editor_name_placeholder'),
       maxlength: 80,
       oninput: e => {
         draft.name = e.target.value;
       }
     });
-    const descInput = h('textarea', {
+    const descInput = hL('textarea', {
       id: 'directorPresetDescription',
       class: 'director-textarea',
-      placeholder: trKey('recordingDirector.editor_description_placeholder'),
+      placeholder: loc('recordingDirector.editor_description_placeholder'),
       maxlength: 240,
       oninput: e => {
         draft.description = e.target.value;
@@ -950,18 +950,19 @@ const RecordingDirector = (() => {
     });
     descInput.value = draft.description || '';
     const effectNodes = Object.entries(fields).map(([key, spec]) => {
-      const label = trKey(EFFECT_LABEL_KEYS[key] || `recordingDirector.effect_${key}`);
+      const labelKey = EFFECT_LABEL_KEYS[key] || `recordingDirector.effect_${key}`;
+      const label = loc(labelKey);
       const hintKey = EFFECT_HINT_KEYS[key];
       if (!spec || !spec.type) return null;
       if (spec.type === 'boolean') {
         const on = draft.effects[key] === true;
-        const btn = h(
+        const btn = hL(
           'button',
           {
             class: `chip-toggle director-effect-toggle${on ? ' on' : ''}`,
             type: 'button',
             'aria-pressed': String(on),
-            title: hintKey ? `${label}: ${trKey(hintKey)}` : label,
+            title: hintKey ? locFn(() => `${trKey(labelKey)}: ${trKey(hintKey)}`) : label,
             onclick: () => {
               const next = btn.getAttribute('aria-pressed') !== 'true';
               btn.setAttribute('aria-pressed', String(next));
@@ -972,19 +973,19 @@ const RecordingDirector = (() => {
           },
           label
         );
-        return h('div', { class: 'director-effect-cell' }, btn);
+        return hL('div', { class: 'director-effect-cell' }, btn);
       }
       if (spec.type === 'enum') {
         const values = Array.isArray(spec.values) ? spec.values : [];
         const options = [
-          h(
+          hL(
             'option',
             { value: '' },
-            trKey(key === 'motionBlur' ? 'recordingDirector.option_default_off' : 'recordingDirector.option_default')
+            loc(key === 'motionBlur' ? 'recordingDirector.option_default_off' : 'recordingDirector.option_default')
           ),
           ...values.map(value => {
             const valueKey = EFFECT_VALUE_KEYS[key] && EFFECT_VALUE_KEYS[key][value];
-            return h('option', { value }, valueKey ? trKey(valueKey) : value);
+            return hL('option', { value }, valueKey ? loc(valueKey) : value);
           })
         ];
         const selected = typeof draft.effects[key] === 'string' ? draft.effects[key] : '';
@@ -996,16 +997,16 @@ const RecordingDirector = (() => {
             else delete draft.effects[key];
           }
         });
-        return h(
+        return hL(
           'label',
           { class: 'director-field' },
-          h('span', { class: 'director-field-label' }, label),
+          hL('span', { class: 'director-field-label' }, label),
           select,
-          hintKey ? h('span', { class: 'director-field-hint' }, trKey(hintKey)) : null
+          hintKey ? hL('span', { class: 'director-field-hint' }, loc(hintKey)) : null
         );
       }
       if (spec.type === 'number') {
-        const input = h('input', {
+        const input = hL('input', {
           type: 'number',
           class: 'director-input',
           min: spec.min,
@@ -1015,10 +1016,10 @@ const RecordingDirector = (() => {
           'aria-label': label,
           placeholder:
             key === 'fov'
-              ? trKey('recordingDirector.editor_fov_placeholder')
+              ? loc('recordingDirector.editor_fov_placeholder')
               : key === 'viewmodelFov'
-                ? trKey('recordingDirector.editor_viewmodelFov_placeholder')
-                : trKey('recordingDirector.option_default'),
+                ? loc('recordingDirector.editor_viewmodelFov_placeholder')
+                : loc('recordingDirector.option_default'),
           value: Number.isFinite(Number(draft.effects[key])) ? Number(draft.effects[key]) : '',
           oninput: e => {
             const raw = e.target.value.trim();
@@ -1050,12 +1051,12 @@ const RecordingDirector = (() => {
             e.target.value = String(clamped);
           }
         });
-        return h(
+        return hL(
           'label',
           { class: 'director-field' },
-          h('span', { class: 'director-field-label' }, label),
+          hL('span', { class: 'director-field-label' }, label),
           input,
-          hintKey ? h('span', { class: 'director-field-hint' }, trKey(hintKey)) : null
+          hintKey ? hL('span', { class: 'director-field-hint' }, loc(hintKey)) : null
         );
       }
       return null;
@@ -1065,7 +1066,7 @@ const RecordingDirector = (() => {
     if (draft.camera && typeof draft.camera !== 'object') draft.camera = null;
     const cameraModeSpec = cameraFields.mode;
     const cameraModes = cameraModeSpec && Array.isArray(cameraModeSpec.values) ? cameraModeSpec.values : [];
-    const cameraLabel = key => trKey(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
+    const cameraLabel = key => loc(CAMERA_LABEL_KEYS[key] || `recordingDirector.camera_${key}`);
     const bagFieldNodes = bag => {
       const nodes = [];
       for (const [key, spec] of Object.entries(cameraFields)) {
@@ -1074,13 +1075,13 @@ const RecordingDirector = (() => {
         if (spec.type === 'enum') {
           const values = Array.isArray(spec.values) ? spec.values : [];
           const options = [
-            h('option', { value: '' }, trKey('recordingDirector.option_default')),
+            hL('option', { value: '' }, loc('recordingDirector.option_default')),
             ...values.map(value =>
-              h(
+              hL(
                 'option',
                 { value },
                 CAMERA_VALUE_KEYS[key] && CAMERA_VALUE_KEYS[key][value]
-                  ? trKey(CAMERA_VALUE_KEYS[key][value])
+                  ? loc(CAMERA_VALUE_KEYS[key][value])
                   : value
               )
             )
@@ -1096,10 +1097,10 @@ const RecordingDirector = (() => {
             }
           });
           nodes.push(
-            h('label', { class: 'director-field' }, h('span', { class: 'director-field-label' }, label), select)
+            hL('label', { class: 'director-field' }, hL('span', { class: 'director-field-label' }, label), select)
           );
         } else if (spec.type === 'number') {
-          const input = h('input', {
+          const input = hL('input', {
             type: 'number',
             class: 'director-input',
             min: spec.min,
@@ -1107,7 +1108,7 @@ const RecordingDirector = (() => {
             step: CAMERA_STEPS[key] ?? (spec.integer ? 1 : 'any'),
             inputmode: 'decimal',
             'aria-label': label,
-            placeholder: trKey('recordingDirector.option_default'),
+            placeholder: loc('recordingDirector.option_default'),
             value: Number.isFinite(Number(bag[key])) ? Number(bag[key]) : '',
             oninput: e => {
               const raw = e.target.value.trim();
@@ -1140,7 +1141,7 @@ const RecordingDirector = (() => {
             }
           });
           nodes.push(
-            h('label', { class: 'director-field' }, h('span', { class: 'director-field-label' }, label), input)
+            hL('label', { class: 'director-field' }, hL('span', { class: 'director-field-label' }, label), input)
           );
         }
       }
@@ -1153,12 +1154,12 @@ const RecordingDirector = (() => {
       const cameraMode = draft.camera && typeof draft.camera.mode === 'string' ? draft.camera.mode : '';
       const cameraModeSelect = makeSelect(
         [
-          h('option', { value: '' }, trKey('recordingDirector.camera_none')),
+          hL('option', { value: '' }, loc('recordingDirector.camera_none')),
           ...cameraModes.map(value =>
-            h(
+            hL(
               'option',
               { value },
-              (CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? trKey(CAMERA_VALUE_KEYS.mode[value]) : value)
+              (CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? loc(CAMERA_VALUE_KEYS.mode[value]) : value)
             )
           )
         ],
@@ -1166,8 +1167,8 @@ const RecordingDirector = (() => {
         {
           class: 'director-select',
           id: 'directorCameraMode',
-          'aria-label': trKey('recordingDirector.camera_mode'),
-          title: trKey('recordingDirector.camera_none_title'),
+          'aria-label': loc('recordingDirector.camera_mode'),
+          title: loc('recordingDirector.camera_none_title'),
           onchange: e => {
             const value = e.target.value;
             if (!value) draft.camera = null;
@@ -1184,12 +1185,12 @@ const RecordingDirector = (() => {
         }
       );
       cameraNodes.push(
-        h(
+        hL(
           'label',
           { class: 'director-field' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.camera_mode')),
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.camera_mode')),
           cameraModeSelect,
-          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_mode_hint'))
+          hL('span', { class: 'director-field-hint' }, loc('recordingDirector.camera_mode_hint'))
         )
       );
       if (draft.camera && cameraModes.includes(draft.camera.mode)) {
@@ -1198,21 +1199,21 @@ const RecordingDirector = (() => {
       const single = normalizeCameraDraft(draft.camera, cameraFields);
       const firstPhase = single.mode ? { ...single } : { mode: cameraModes[0] || 'orbit' };
       cameraNodes.push(
-        h(
+        hL(
           'div',
           { class: 'director-camera-phases-actions director-field-wide' },
-          h(
+          hL(
             'button',
             {
               class: 'btn director-camera-phases-toggle',
               type: 'button',
-              title: trKey('recordingDirector.camera_use_phases_title'),
+              title: loc('recordingDirector.camera_use_phases_title'),
               onclick: () => {
                 draft.camera = { phases: [firstPhase] };
                 repaint();
               }
             },
-            trKey('recordingDirector.camera_use_phases')
+            loc('recordingDirector.camera_use_phases')
           )
         )
       );
@@ -1221,53 +1222,53 @@ const RecordingDirector = (() => {
         .filter(phase => phase && typeof phase === 'object' && !Array.isArray(phase))
         .slice(0, MAX_CAMERA_PHASES);
       cameraNodes.push(
-        h(
+        hL(
           'div',
           { class: 'director-field director-field-wide' },
-          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_phases_hint'))
+          hL('span', { class: 'director-field-hint' }, loc('recordingDirector.camera_phases_hint'))
         )
       );
       phases.forEach((phase, index) => {
         const phaseMode = typeof phase.mode === 'string' ? phase.mode.trim().toLowerCase() : '';
         const modeSelect = makeSelect(
           cameraModes.map(value =>
-            h(
+            hL(
               'option',
               { value },
-              CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? trKey(CAMERA_VALUE_KEYS.mode[value]) : value
+              CAMERA_VALUE_KEYS.mode && CAMERA_VALUE_KEYS.mode[value] ? loc(CAMERA_VALUE_KEYS.mode[value]) : value
             )
           ),
           cameraModes.includes(phaseMode) ? phaseMode : cameraModes[0] || 'orbit',
           {
             class: 'director-select',
             id: `directorCameraModePhase${index + 1}`,
-            'aria-label': trKey('recordingDirector.camera_mode'),
+            'aria-label': loc('recordingDirector.camera_mode'),
             onchange: e => {
               if (cameraModes.includes(e.target.value)) phase.mode = e.target.value;
             }
           }
         );
         cameraNodes.push(
-          h(
+          hL(
             'div',
             {
               class: 'director-camera-phase director-field-wide',
               'data-phase': String(index + 1)
             },
-            h(
+            hL(
               'div',
               { class: 'director-camera-phase-head' },
-              h(
+              hL(
                 'span',
                 { class: 'director-field-label' },
-                trKey('recordingDirector.camera_phase_n', { n: index + 1 })
+                loc('recordingDirector.camera_phase_n', { n: index + 1 })
               ),
-              h(
+              hL(
                 'button',
                 {
                   class: 'btn director-camera-phase-remove',
                   type: 'button',
-                  title: trKey('recordingDirector.camera_phase_remove_title'),
+                  title: loc('recordingDirector.camera_phase_remove_title'),
                   onclick: () => {
                     const list = Array.isArray(draft.camera?.phases) ? draft.camera.phases.slice() : [];
                     list.splice(index, 1);
@@ -1275,31 +1276,31 @@ const RecordingDirector = (() => {
                     repaint();
                   }
                 },
-                trKey('recordingDirector.camera_phase_remove')
+                loc('recordingDirector.camera_phase_remove')
               )
             ),
-            h(
+            hL(
               'label',
               { class: 'director-field' },
-              h('span', { class: 'director-field-label' }, trKey('recordingDirector.camera_mode')),
+              hL('span', { class: 'director-field-label' }, loc('recordingDirector.camera_mode')),
               modeSelect,
-              h('span', { class: 'director-field-hint' }, trKey('recordingDirector.camera_phase_mode_hint'))
+              hL('span', { class: 'director-field-hint' }, loc('recordingDirector.camera_phase_mode_hint'))
             ),
             ...bagFieldNodes(phase)
           )
         );
       });
       cameraNodes.push(
-        h(
+        hL(
           'div',
           { class: 'director-camera-phases-actions director-field-wide' },
-          h(
+          hL(
             'button',
             {
               class: 'btn director-camera-phase-add',
               type: 'button',
               disabled: phases.length >= MAX_CAMERA_PHASES,
-              title: trKey('recordingDirector.camera_phase_add_title'),
+              title: loc('recordingDirector.camera_phase_add_title'),
               onclick: () => {
                 const list = Array.isArray(draft.camera?.phases) ? draft.camera.phases.slice() : [];
                 if (list.length >= MAX_CAMERA_PHASES) return;
@@ -1308,14 +1309,14 @@ const RecordingDirector = (() => {
                 repaint();
               }
             },
-            trKey('recordingDirector.camera_phase_add')
+            loc('recordingDirector.camera_phase_add')
           ),
-          h(
+          hL(
             'button',
             {
               class: 'btn director-camera-phase-single',
               type: 'button',
-              title: trKey('recordingDirector.camera_use_single_title'),
+              title: loc('recordingDirector.camera_use_single_title'),
               onclick: () => {
                 const first = Array.isArray(draft.camera?.phases) ? draft.camera.phases[0] : null;
                 const bag =
@@ -1324,79 +1325,79 @@ const RecordingDirector = (() => {
                 repaint();
               }
             },
-            trKey('recordingDirector.camera_use_single')
+            loc('recordingDirector.camera_use_single')
           )
         )
       );
     }
     const saving = !!st.directorSaving;
-    return h(
+    return hL(
       'section',
-      { class: 'director-editor', 'aria-label': trKey(editing ? 'recordingDirector.editor_edit_title' : 'recordingDirector.editor_new_title') },
-      h(
+      { class: 'director-editor', 'aria-label': loc(editing ? 'recordingDirector.editor_edit_title' : 'recordingDirector.editor_new_title') },
+      hL(
         'div',
         { class: 'director-editor-head' },
-        h('h4', {}, trKey(editing ? 'recordingDirector.editor_edit_title' : 'recordingDirector.editor_new_title'))
+        hL('h4', {}, loc(editing ? 'recordingDirector.editor_edit_title' : 'recordingDirector.editor_new_title'))
       ),
       errorBox,
-      h(
+      hL(
         'div',
         { class: 'director-form-grid' },
-        h(
+        hL(
           'label',
           { class: 'director-field' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.editor_id')),
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.editor_id')),
           idInput,
-          h(
+          hL(
             'span',
             { class: 'director-field-hint' },
-            trKey(editing ? 'recordingDirector.editor_id_locked' : 'recordingDirector.editor_id_hint')
+            loc(editing ? 'recordingDirector.editor_id_locked' : 'recordingDirector.editor_id_hint')
           )
         ),
-        h(
+        hL(
           'label',
           { class: 'director-field' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.editor_name')),
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.editor_name')),
           nameInput
         ),
-        h(
+        hL(
           'label',
           { class: 'director-field director-field-wide' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.editor_description')),
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.editor_description')),
           descInput
         )
       ),
-      h(
+      hL(
         'div',
         { class: 'director-effects-section' },
-        h(
+        hL(
           'div',
           { class: 'director-effects-head' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.editor_effects')),
-          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.editor_effects_hint'))
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.editor_effects')),
+          hL('span', { class: 'director-field-hint' }, loc('recordingDirector.editor_effects_hint'))
         ),
-        h('div', { class: 'director-effects-grid' }, ...effectNodes.filter(Boolean))
+        hL('div', { class: 'director-effects-grid' }, ...effectNodes.filter(Boolean))
       ),
-      h(
+      hL(
         'div',
         { class: 'director-camera-section' },
-        h(
+        hL(
           'div',
           { class: 'director-effects-head' },
-          h('span', { class: 'director-field-label' }, trKey('recordingDirector.editor_camera')),
-          h('span', { class: 'director-field-hint' }, trKey('recordingDirector.editor_camera_hint'))
+          hL('span', { class: 'director-field-label' }, loc('recordingDirector.editor_camera')),
+          hL('span', { class: 'director-field-hint' }, loc('recordingDirector.editor_camera_hint'))
         ),
-        h('div', { class: 'director-camera-grid' }, ...cameraNodes)
+        hL('div', { class: 'director-camera-grid' }, ...cameraNodes)
       ),
-      h(
+      hL(
         'div',
         { class: 'director-editor-actions' },
-        h('button', { class: 'btn', type: 'button', disabled: saving, onclick: closeEditor }, trKey('common.cancel')),
-        h(
+        hL('button', { class: 'btn', type: 'button', disabled: saving, onclick: closeEditor }, loc('common.cancel')),
+        hL(
           'button',
           { class: 'btn primary', type: 'button', disabled: saving, onclick: saveEditor },
           saving ? spinner(14) : null,
-          saving ? trKey('recordingDirector.saving') : trKey('recordingDirector.save')
+          saving ? loc('recordingDirector.saving') : loc('recordingDirector.save')
         )
       )
     );
@@ -1413,78 +1414,78 @@ const RecordingDirector = (() => {
     ];
     const isDefault = st.defaultPresetId === preset.id;
     const queueCount = st.queue && typeof st.queue.size === 'number' ? st.queue.size : 0;
-    return h(
+    return hL(
       'article',
       { class: `director-preset-card${isDefault ? ' is-default' : ''}` },
-      h(
+      hL(
         'div',
         { class: 'director-preset-head' },
-        h(
+        hL(
           'div',
           { class: 'director-preset-title' },
-          h('b', {}, name),
-          h(
+          hL('b', {}, name),
+          hL(
             'span',
             { class: `pill ${builtin ? 'director-badge-builtin' : 'director-badge-custom'}` },
-            trKey(builtin ? 'recordingDirector.badge_builtin' : 'recordingDirector.badge_custom')
+            loc(builtin ? 'recordingDirector.badge_builtin' : 'recordingDirector.badge_custom')
           ),
           isDefault
-            ? h('span', { class: 'pill director-badge-default' }, trKey('recordingDirector.badge_default'))
+            ? hL('span', { class: 'pill director-badge-default' }, loc('recordingDirector.badge_default'))
             : null
         ),
-        h('span', { class: 'director-preset-id' }, preset.id)
+        hL('span', { class: 'director-preset-id' }, preset.id)
       ),
-      h('p', { class: 'director-preset-desc' }, description || trKey('recordingDirector.no_description')),
+      hL('p', { class: 'director-preset-desc' }, description || loc('recordingDirector.no_description')),
       allChips.length
-        ? h(
+        ? hL(
             'div',
             { class: 'director-effect-chips' },
             ...allChips.map(chip =>
-              h(
+              hL(
                 'span',
                 { class: `director-effect-chip${chip.camera ? ' director-camera-chip' : ''}` },
                 chip.text
               )
             )
           )
-        : h('div', { class: 'director-effect-none' }, trKey('recordingDirector.no_extra_effects')),
-      h(
+        : hL('div', { class: 'director-effect-none' }, loc('recordingDirector.no_extra_effects')),
+      hL(
         'div',
         { class: 'director-preset-actions' },
-        h(
+        hL(
           'button',
           {
             class: 'btn',
             type: 'button',
             disabled: isDefault,
             onclick: () => setDefaultPreset(preset.id),
-            title: trKey('recordingDirector.set_default')
+            title: loc('recordingDirector.set_default')
           },
-          isDefault ? trKey('recordingDirector.is_default') : trKey('recordingDirector.set_default')
+          isDefault ? loc('recordingDirector.is_default') : loc('recordingDirector.set_default')
         ),
-        h(
+        hL(
           'button',
           {
             class: 'btn',
             type: 'button',
             disabled: !queueCount,
-            title: trKey('recordingDirector.apply_queue_title'),
+            title: loc('recordingDirector.apply_queue_title'),
             onclick: () => applyPresetToQueue(preset.id)
           },
-          trKey('recordingDirector.apply_queue')
+          loc('recordingDirector.apply_queue')
         ),
         builtin
-          ? h(
+          ? hL(
               'span',
               {
                 class: 'director-readonly',
-                title: trKey('recordingDirector.builtin_readonly_title')
+                title: loc('recordingDirector.builtin_readonly_title')
               },
               icon(DIRECTOR_ICONS.lock),
-              trKey('recordingDirector.read_only')
+              loc('recordingDirector.read_only')
             )
           : [
-              h(
+              hL(
                 'button',
                 {
                   class: 'btn',
@@ -1492,9 +1493,9 @@ const RecordingDirector = (() => {
                   onclick: () => startEdit(preset)
                 },
                 icon(DIRECTOR_ICONS.edit),
-                trKey('common.edit')
+                loc('common.edit')
               ),
-              h(
+              hL(
                 'button',
                 {
                   class: 'btn danger',
@@ -1502,7 +1503,7 @@ const RecordingDirector = (() => {
                   onclick: () => confirmDelete(preset)
                 },
                 icon(ICONS.trash),
-                trKey('common.delete')
+                loc('common.delete')
               )
             ]
       )
@@ -1514,19 +1515,19 @@ const RecordingDirector = (() => {
     const presets = Array.isArray(catalog.presets) ? catalog.presets : [];
     const builtins = presets.filter(preset => builtinIds.has(preset.id));
     const customs = presets.filter(preset => !builtinIds.has(preset.id));
-    return h(
+    return hL(
       'section',
       { class: 'director-panel director-library-panel' },
-      h(
+      hL(
         'div',
         { class: 'director-panel-head' },
-        h(
+        hL(
           'div',
           {},
-          h('h3', {}, trKey('recordingDirector.library')),
-          h('p', { class: 'hint' }, trKey('recordingDirector.library_hint'))
+          hL('h3', {}, loc('recordingDirector.library')),
+          hL('p', { class: 'hint' }, loc('recordingDirector.library_hint'))
         ),
-        h(
+        hL(
           'button',
           {
             class: 'btn primary',
@@ -1535,42 +1536,42 @@ const RecordingDirector = (() => {
             onclick: startCreate
           },
           icon(DIRECTOR_ICONS.plus),
-          trKey('recordingDirector.new_preset')
+          loc('recordingDirector.new_preset')
         )
       ),
       renderEditor(st, catalog),
       st.presetsError ? renderLoadError(st) : null,
-      h(
+      hL(
         'div',
         { class: 'director-preset-group' },
-        h(
+        hL(
           'div',
           { class: 'director-group-head' },
-          h('h4', {}, trKey('recordingDirector.builtin_presets')),
-          h('span', { class: 'hint' }, trKey('recordingDirector.builtin_hint'))
+          hL('h4', {}, loc('recordingDirector.builtin_presets')),
+          hL('span', { class: 'hint' }, loc('recordingDirector.builtin_hint'))
         ),
-        h('div', { class: 'director-preset-grid' }, ...builtins.map(preset => renderPresetCard(st, preset, catalog, true)))
+        hL('div', { class: 'director-preset-grid' }, ...builtins.map(preset => renderPresetCard(st, preset, catalog, true)))
       ),
-      h(
+      hL(
         'div',
         { class: 'director-preset-group' },
-        h(
+        hL(
           'div',
           { class: 'director-group-head' },
-          h('h4', {}, trKey('recordingDirector.custom_presets')),
-          h('span', { class: 'hint' }, trKey('recordingDirector.custom_hint'))
+          hL('h4', {}, loc('recordingDirector.custom_presets')),
+          hL('span', { class: 'hint' }, loc('recordingDirector.custom_hint'))
         ),
         customs.length
-          ? h(
+          ? hL(
               'div',
               { class: 'director-preset-grid' },
               ...customs.map(preset => renderPresetCard(st, preset, catalog, false))
             )
-          : h(
+          : hL(
               'div',
               { class: 'director-empty director-empty-custom' },
-              h('b', {}, trKey('recordingDirector.custom_empty')),
-              h('span', {}, trKey('recordingDirector.custom_empty_hint'))
+              hL('b', {}, loc('recordingDirector.custom_empty')),
+              hL('span', {}, loc('recordingDirector.custom_empty_hint'))
             )
       )
     );
@@ -1587,9 +1588,9 @@ const RecordingDirector = (() => {
         : st.presetsError
           ? renderLoadError(st)
           : renderLoading(st);
-      return h('div', { class: 'page director-page' }, header, body);
+      return hL('div', { class: 'page director-page' }, header, body);
     }
-    return h(
+    return hL(
       'div',
       { class: 'page director-page' },
       header,

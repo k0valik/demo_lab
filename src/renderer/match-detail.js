@@ -1,4 +1,4 @@
-/* global $, api, state, h, icon, ICONS, pickSvg, PICK_ICONS, select, toggle, spinner, toast, guard, copyText, pageBackdrop, renderContent, renderDetail, highlightsView, matchStats, statsPending, teamLabel, ratingClass, scoreboardView, duelsView, integrityView, integrityData, integProgressText, integrityMoments, radarView, heatmapView, aimView, economyView, roundStrip, positionsCard, mapName, mapColor, mapEmblem, mapThumb, mapShotUrl, artImg, clamp, pct, fmtNum, fmtDate, fmtShort, fmtDur, per, aggregate, shownProfile, clipsOf, highlightCard, hlScoreTitle, actionBar, estimateSeconds, openDemo, openHighlightStudio, showView, renderNadeCard, CommunityBaselineUI, killFeedParts, weaponIcon, confirmRecord, RecordingDirector, EditorHandoffUI, clipCard, playClip */
+/* global $, api, state, h, loc, locFn, trKey, icon, ICONS, pickSvg, PICK_ICONS, select, toggle, spinner, toast, guard, copyText, pageBackdrop, renderContent, renderDetail, highlightsView, matchStats, statsPending, teamLabel, ratingClass, scoreboardView, duelsView, integrityView, integrityData, integProgressText, integrityMoments, radarView, heatmapView, aimView, economyView, roundStrip, positionsCard, mapName, mapColor, mapEmblem, mapThumb, mapShotUrl, artImg, clamp, pct, fmtNum, fmtDate, fmtShort, fmtDur, per, aggregate, shownProfile, clipsOf, highlightCard, hlScoreTitle, actionBar, estimateSeconds, openDemo, openHighlightStudio, showView, renderNadeCard, CommunityBaselineUI, killFeedParts, weaponIcon, confirmRecord, RecordingDirector, EditorHandoffUI, clipCard, playClip */
 'use strict';
 
 // Match detail page (extracted from app.js; loaded after it): renderDetail + match tab dispatch
@@ -21,8 +21,8 @@ function renderDetail() {
         'div',
         { class: 'empty' },
         icon(ICONS.demo, 'class="big"'),
-        h('h2', {}, 'Pick a match'),
-        h('div', {}, 'Your Premier & matchmaking demos are found automatically. Download them in CS2 from Watch → Your Matches.')
+        h('h2', {}, loc('matches.pick_a_match')),
+        h('div', {}, loc('status.your_premier_matchmaking_demos_are_found_automatical'))
       )
     );
     return;
@@ -33,8 +33,8 @@ function renderDetail() {
         'div',
         { class: 'empty' },
         h('span', { class: 'spinner', style: { width: '28px', height: '28px' } }),
-        h('h2', {}, 'Reading demo…'),
-        h('div', {}, 'Reading rounds, kills and stats. Each demo is only read once.')
+        h('h2', {}, loc('matches.reading_demo')),
+        h('div', {}, loc('status.reading_rounds_kills_and_stats_each_demo_is_only_rea'))
       )
     );
     return;
@@ -45,13 +45,13 @@ function renderDetail() {
       h(
         'div',
         { class: 'empty' },
-        h('h2', {}, 'Could not read this demo'),
+        h('h2', {}, loc('matches.could_not_read_this_demo')),
         h(
           'div',
           {},
           isRush(state.demo)
-            ? 'This Rush demo could not be read. If CS2 changed the Rush format again, the demo parser needs another update.'
-            : 'The demo parser does not understand this file. This happens with new game modes or corrupted downloads.'
+            ? loc('status.this_rush_demo_could_not_be_read_if_cs2_changed_the_')
+            : loc('status.the_demo_parser_does_not_understand_this_file_this_h')
         ),
         state.analysisError ? h('div', { class: 'err-box' }, state.analysisError) : null
       )
@@ -63,7 +63,7 @@ function renderDetail() {
   const playerSelect = cmpMenu({
     value: a.playerFound ? a.player?.steamid : '',
     search: true,
-    trigger: a.playerFound ? a.player?.name : 'Choose a player…',
+    trigger: a.playerFound ? a.player?.name : loc('matches.choose_a_player'),
     items: [...a.players]
       .sort((x, y) => x.name.localeCompare(y.name))
       .map(p => ({
@@ -73,7 +73,7 @@ function renderDetail() {
       })),
     onpick: steamid => selectPlayer(steamid)
   });
-  playerSelect.setAttribute('aria-label', 'Point of view');
+  playerSelect.setAttribute('aria-label', trKey('matches.point_of_view'));
 
   const res = a.score ? resultOf(a.score.mine, a.score.enemy) : 'd';
   // Numbers of the point-of-view player: from the scoreboard once it's loaded (it has ADR and rating).
@@ -93,8 +93,14 @@ function renderDetail() {
         h(
           'div',
           { class: 'hero-kicker' },
-          d.customName ? mapName(a.map) : d.name.startsWith('match730_') ? 'Valve match' : 'Demo',
-          a.playerFound ? h('span', { class: `result-pill r-${res}` }, res === 'w' ? 'Win' : res === 'l' ? 'Loss' : 'Draw') : null
+          d.customName ? mapName(a.map) : d.name.startsWith('match730_') ? loc('status.valve_match') : loc('status.demo'),
+          a.playerFound
+            ? h(
+                'span',
+                { class: `result-pill r-${res}` },
+                loc(res === 'w' ? 'common.win' : res === 'l' ? 'common.loss' : 'common.draw')
+              )
+            : null
         ),
         h(
           'div',
@@ -104,23 +110,23 @@ function renderDetail() {
             'button',
             {
               class: 'icon-btn rename',
-              title: 'Rename this match (only in DemoLab, the file keeps its name)',
+              title: loc('status.rename_this_match_only_in_demolab_the_file_keeps_its'),
               onclick: e => editName(d, e.currentTarget.previousSibling)
             },
             icon(PENCIL)
           )
         ),
-        h('div', { class: 'sub' }, `${fmtDate(d.date)} · ${a.rounds} rounds · ${fmtSize(d.size)}`)
+        h('div', { class: 'sub' }, loc('matches.var_var_rounds_var', { date: fmtDate(d.date), rounds: a.rounds, size: fmtSize(d.size) }))
       ),
       a.playerFound
         ? h(
             'div',
             { class: 'stat-row' },
-            stat('Score', `${a.score.mine}:${a.score.enemy}`, `score-${res}`),
-            stat('K–D', sb ? `${sb.kills}–${sb.deaths}` : `${a.stats.kills}–${a.stats.deaths}`),
-            sb ? stat('ADR', sb.adr.toFixed(0)) : null,
-            stat('HS %', `${sb ? sb.hsPct : a.stats.hsPct}%`),
-            sb ? stat('Rating', sb.rating == null ? '—' : sb.rating.toFixed(2), ratingClass(sb.rating)) : null
+            stat(loc('common.score'), `${a.score.mine}:${a.score.enemy}`, `score-${res}`),
+            stat(loc('matches.k_d'), sb ? `${sb.kills}–${sb.deaths}` : `${a.stats.kills}–${a.stats.deaths}`),
+            sb ? stat(loc('overview.adr'), sb.adr.toFixed(0)) : null,
+            stat(loc('matches.hs_pct'), `${sb ? sb.hsPct : a.stats.hsPct}%`),
+            sb ? stat(loc('common.rating'), sb.rating == null ? '—' : sb.rating.toFixed(2), ratingClass(sb.rating)) : null
           )
         : null
     ),
@@ -132,7 +138,7 @@ function renderDetail() {
       h(
         'div',
         { class: 'player-pick' },
-        'Point of view',
+        loc('matches.point_of_view'),
         playerSelect,
         viewInCs2Button(
           'View in CS2',
@@ -161,7 +167,7 @@ function renderDetail() {
               renderDetail();
             })
         },
-        l,
+        loc(MATCH_TAB_KEYS[k] || l),
         k === 'highlights' && nHl ? h('span', { class: 'tab-count' }, nHl) : null
       )
     )
@@ -200,6 +206,18 @@ function renderDetail() {
   navConsumePendingScroll();
 }
 
+const MATCH_TAB_KEYS = {
+  scoreboard: 'matches.scoreboard',
+  highlights: 'matches.highlights_clips',
+  deaths: 'matches.deaths',
+  duels: 'matches.duels',
+  economy: 'matches.economy',
+  aim: 'matches.aim',
+  weapons: 'matches.weapons',
+  heatmap: 'matches.heatmap',
+  radar: 'matches.replay',
+  integrity: 'matches.integrity'
+};
 const MATCH_TABS = [
   ['scoreboard', 'Scoreboard'],
   ['highlights', 'Highlights & clips'],
@@ -221,8 +239,8 @@ function highlightsView(a) {
         h(
           'div',
           { class: 'empty' },
-          h('h2', {}, 'This player is not in the demo'),
-          h('div', {}, 'Pick another player above, or open the Highlight studio to review the whole stack.')
+          h('h2', {}, loc('uiPolish.p_this_player_is_not_in_the_demo')),
+          h('div', {}, loc('uiPolish.p_pick_another_player_above_or_open_the_highlight_studio_to_re'))
         )
       ]
     : !hls.length
@@ -230,8 +248,8 @@ function highlightsView(a) {
           h(
             'div',
             { class: 'empty' },
-            h('h2', {}, 'No highlights for this player'),
-            h('div', {}, 'Try another player above, or open the Highlight studio to review every player in this match.')
+            h('h2', {}, loc('uiPolish.p_no_highlights_for_this_player')),
+            h('div', {}, loc('uiPolish.p_try_another_player_above_or_open_the_highlight_studio_to_rev'))
           )
         ]
       : [h('div', { class: 'mhl-grid' }, ...hls.map(hl => highlightCard(hl)))]; // two per row on wide windows: a row is mostly empty otherwise
@@ -240,7 +258,7 @@ function highlightsView(a) {
     h(
       'div',
       { class: 'section-head' },
-      h('h3', {}, 'Highlights'),
+      h('h3', {}, loc('matches.highlights')),
       h('span', { class: 'spacer' }),
       hls.length
         ? h(
@@ -252,7 +270,7 @@ function highlightsView(a) {
                 renderDetail();
               }
             },
-            allOn ? 'Select none' : 'Select all'
+            loc(allOn ? 'matches.select_none' : 'matches.select_all')
           )
         : null,
       h(
@@ -263,7 +281,7 @@ function highlightsView(a) {
           onclick: () => openHighlightStudio({ demo: state.demo.id })
         },
         pickSvg(PICK_ICONS.star),
-        'Open Highlight studio'
+        loc('uiPolish.p_open_highlight_studio')
       )
     ),
     ...list

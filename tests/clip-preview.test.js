@@ -522,6 +522,9 @@ test('preview modal drives animated frames, preset regeneration, scrubber and ap
   const context = vm.createContext({
     state: { view: 'highlights', hl: { presetCatalog: null } },
     h: fakeNode,
+    hL: fakeNode,
+    loc: (key, vars) => trKey(key, vars),
+    locFn: fn => fn(),
     icon: svg => fakeNode('svg', { svg }),
     ICONS: { x: 'x', check: 'check', play: 'play' },
     toast: () => {},

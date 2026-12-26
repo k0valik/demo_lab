@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { toHighlightView } = require('../src/lib/highlightAnalysis');
 const ClipTiming = require('../src/lib/clipTiming');
+const { loadCatalog, createTranslator } = require('../src/lib/i18n');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 const app = read('src/renderer/app.js');
@@ -32,10 +33,16 @@ function setup() {
   });
   let dialog;
   let size;
+  const translator = createTranslator({ catalog: loadCatalog(), language: 'en' });
   const ctx = vm.createContext({
     state: { settings: { timing: { startupWait: 35 }, clipTiming: { beforeSec: 2, afterSec: 2 } }, env: { outputDir: 'clips' } },
     ClipTiming,
     h,
+    hL: h,
+    loc: (key, vars) => translator.t(key, vars),
+    locFn: fn => fn(),
+    trKey: (key, vars) => translator.t(key, vars),
+    trText: (text, vars) => translator.tr(text, vars),
     modal: content => {
       dialog = h('div', {}, content);
     },

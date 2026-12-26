@@ -1,4 +1,4 @@
-/* global api, state, HighlightRating, UI_LOCALE, $, h, icon, ICONS, guard, modal, closeModal, renderContent, fmtDur, fmtDate, mapName, mapColor, mapEmblem, starRow, weaponBuyButton, weaponBuyMenu, galleryBadge, galleryAction, galleryPlayButton, galleryHeadButton, shareBadge, shareDialog, SHARE_ICON, EditorHandoffUI, openHighlightStudio */
+/* global api, state, HighlightRating, UI_LOCALE, $, h, loc, locFn, icon, ICONS, guard, modal, closeModal, renderContent, fmtDur, fmtDate, mapName, mapColor, mapEmblem, starRow, weaponBuyButton, weaponBuyMenu, galleryBadge, galleryAction, galleryPlayButton, galleryHeadButton, shareBadge, shareDialog, SHARE_ICON, EditorHandoffUI, openHighlightStudio, trKey */
 'use strict';
 
 // Clips library page (extracted from app.js; loaded after it): clip list/count loading, weapon and
@@ -134,7 +134,7 @@ function renderClips() {
       picked,
       counts,
       unit: 'clip',
-      subtitle: 'Shows clips with a kill from any picked weapon',
+      subtitle: loc('clips.shows_clips_with_a_kill_from_any_picked_weapon'),
       onDone: renderClips
     })
   );
@@ -147,7 +147,7 @@ function renderClips() {
         'button',
         {
           class: n <= sf ? 'on' : '',
-          title: sf === n ? 'Show all ratings' : `${n}-star clips (${perStar[n]})`,
+          title: sf === n ? loc('clips.show_all_ratings') : loc('clips.var_star_clips_var', { n, count: perStar[n] }),
           onclick: () => {
             state.starFilter = sf === n ? 0 : n;
             renderClips();
@@ -160,7 +160,7 @@ function renderClips() {
   const starGroup = h(
     'div',
     { class: 'clip-rating' },
-    h('span', { class: 'clip-rating-k' }, sf ? `Only ${sf}★` : 'Filter by rating'),
+    h('span', { class: 'clip-rating-k' }, sf ? loc('clips.only_var', { n: sf }) : loc('clips.filter_by_rating')),
     starPicker
   );
 
@@ -170,21 +170,24 @@ function renderClips() {
     h(
       'div',
       { class: 'clips-heading' },
-      h('h2', {}, 'Clips'),
+      h('h2', {}, loc('nav.clips')),
       h(
         'span',
         { class: 'clips-stats' },
-        `${items.length} clip${items.length === 1 ? '' : 's'} · ${fmtDur(items.reduce((s, c) => s + (c.duration || 0), 0))}`
+        loc(items.length === 1 ? 'clips.var_clip_var' : 'clips.var_clips_var', {
+          n: items.length,
+          time: fmtDur(items.reduce((s, c) => s + (c.duration || 0), 0))
+        })
       )
     ),
     h(
       'div',
       { class: 'tabs' },
       ...[
-        ['all', 'All'],
-        ['clip', 'Clips'],
-        ['montage', 'Montages'],
-        ['share', 'Shared']
+        ['all', loc('common.all')],
+        ['clip', loc('nav.clips')],
+        ['montage', loc('clips.montages')],
+        ['share', loc('clips.shared')]
       ].map(([k, l]) =>
         h(
           'button',
@@ -209,9 +212,9 @@ function renderClips() {
     state.clips.length
       ? h(
           'button',
-          { class: 'btn ghost clips-folder', title: 'Open folder', onclick: () => api.open(state.env.outputDir) },
+          { class: 'btn ghost clips-folder', title: loc('common.open_folder'), onclick: () => api.open(state.env.outputDir) },
           icon(ICONS.folder),
-          h('span', {}, 'Open folder')
+          h('span', {}, loc('common.open_folder'))
         )
       : null
   );
@@ -229,15 +232,15 @@ function renderClips() {
       'div',
       { class: 'empty' },
       icon(ICONS.film, 'class="big"'),
-      h('h2', {}, state.clips.length ? 'No clips match' : 'No clips yet'),
+      h('h2', {}, loc(state.clips.length ? 'clips.no_clips_match' : 'clips.no_clips_yet')),
       h(
         'div',
         {},
         state.clips.length
           ? sf
-            ? `No ${sf}-star clips here. Click the star again to show them all.`
-            : 'Try another weapon filter.'
-          : 'Queue moments in the Highlight studio or a match’s Highlights & clips tab, record them, and they will show up here.'
+            ? loc('clips.no_var_star_clips_here_click_the_star_again_to_show_', { n: sf })
+            : loc('clips.try_another_weapon_filter')
+          : loc('uiPolish.p_queue_moments_in_the_highlight_studio_or_a_match_s_highlight')
       ),
       h(
         'button',
@@ -246,7 +249,7 @@ function renderClips() {
           style: { marginTop: '18px' },
           onclick: () => (state.clips.length ? clearFilters() : openHighlightStudio())
         },
-        state.clips.length ? 'Clear filters' : 'Browse highlights'
+        loc(state.clips.length ? 'clips.clear_filters' : 'clips.browse_highlights')
       )
     );
   } else {
@@ -287,7 +290,10 @@ function renderClips() {
               h(
                 'span',
                 { class: 'clips-stats' },
-                `${list.length} clip${list.length === 1 ? '' : 's'} · ${fmtDur(list.reduce((s, c) => s + (c.duration || 0), 0))}`
+                loc(list.length === 1 ? 'clips.var_clip_var' : 'clips.var_clips_var', {
+                  n: list.length,
+                  time: fmtDur(list.reduce((s, c) => s + (c.duration || 0), 0))
+                })
               ),
               ...maps.map(m => h('span', { class: 'clip-day-map' }, mapEmblem(m, 'clip-emblem'), mapName(m))),
               h('span', { class: 'clip-day-rule' }),
@@ -305,7 +311,7 @@ function renderClips() {
                         renderClips();
                       }
                     },
-                    selected ? 'Deselect day' : 'Select day'
+                    loc(selected ? 'clips.deselect_day' : 'clips.select_day')
                   )
                 : null
             ),
@@ -315,7 +321,7 @@ function renderClips() {
     );
   }
   const hint = state.clips.some(c => c.kind === 'clip')
-    ? h('div', { class: 'clips-hint' }, 'Click clips to select them for a montage · joined in the order you click them')
+    ? h('div', { class: 'clips-hint' }, loc('clips.click_clips_to_select_them_for_a_montage_joined_in_t'))
     : null;
   renderContent(
     view,
@@ -333,7 +339,7 @@ function clipCard(c) {
     { class: `thumb ${c.thumb ? '' : 'clip-placeholder'}`, style: thumbStyle },
     !c.thumb ? h('div', { class: 'clip-placeholder-icon' }, icon(ICONS.film)) : null,
     order >= 0 ? h('div', { class: 'order' }, order + 1) : null,
-    c.kind === 'montage' ? h('div', { class: 'kind' }, 'MONTAGE') : null,
+    c.kind === 'montage' ? h('div', { class: 'kind' }, loc('clips.montage_badge')) : null,
     c.kind === 'share' ? h('div', { class: 'kind' }, shareBadge(c)) : null,
     galleryBadge(c),
     h('div', { class: 'dur' }, fmtDur(c.duration || 0))
@@ -371,7 +377,7 @@ function clipCard(c) {
       h(
         'button',
         {
-          title: 'Play',
+          title: loc('clips.play'),
           onclick: e => {
             e.stopPropagation();
             playClip(c);
@@ -383,7 +389,7 @@ function clipCard(c) {
         ? h(
             'button',
             {
-              title: 'Export for sharing: vertical, slow motion, kill feed, music',
+              title: loc('clips.export_for_sharing_vertical_slow_motion_kill_feed_mu'),
               onclick: e => {
                 e.stopPropagation();
                 shareDialog(c);
@@ -396,7 +402,7 @@ function clipCard(c) {
       h(
         'button',
         {
-          title: 'Show in folder',
+          title: loc('clips.show_in_folder'),
           onclick: e => {
             e.stopPropagation();
             api.reveal(c.file);
@@ -407,7 +413,7 @@ function clipCard(c) {
       h(
         'button',
         {
-          title: 'Delete (to Recycle Bin)',
+          title: loc('clips.delete_to_recycle_bin'),
           onclick: e => {
             e.stopPropagation();
             deleteClip(c);
@@ -423,7 +429,7 @@ function clipCard(c) {
         'div',
         { class: 'clip-top' },
         h('div', { class: 'clip-title', title: c.title }, c.title),
-        rating ? h('span', { class: 'clip-score', title: `Score ${Math.round(c.score)}` }, ...starRow(rating)) : null
+        rating ? h('span', { class: 'clip-score', title: loc('clips.score_var', { n: Math.round(c.score) }) }, ...starRow(rating)) : null
       ),
       h(
         'div',
@@ -434,12 +440,14 @@ function clipCard(c) {
           {},
           c.kind === 'share'
             ? shareBadge(c)
-            : c.kind === 'montage'
-              ? `${c.tags?.[0] || 'Montage'} · ${(c.map || '')
-                  .split(',')
-                  .map(m => mapName(m.trim()))
-                  .join(', ')}`
-              : `${mapName(c.map)} · Round ${c.round ?? '?'}`
+            : locFn(() =>
+                c.kind === 'montage'
+                  ? `${c.tags?.[0] || trKey('clips.montage')} · ${(c.map || '')
+                      .split(',')
+                      .map(m => mapName(m.trim()))
+                      .join(', ')}`
+                  : trKey('clips.var_round_var', { map: mapName(c.map), round: c.round ?? '?' })
+              )
         ),
         ms
           ? h(
@@ -465,10 +473,12 @@ function playClip(c) {
         'div',
         { class: 'video-foot' },
         h('div', { class: 't' }, c.title),
-        c.kind !== 'share' ? h('button', { class: 'btn', onclick: () => shareDialog(c) }, icon(SHARE_ICON), 'Export for sharing') : null,
+        c.kind !== 'share'
+          ? h('button', { class: 'btn', onclick: () => shareDialog(c) }, icon(SHARE_ICON), loc('clips.export_for_sharing'))
+          : null,
         galleryPlayButton(c),
-        h('button', { class: 'btn', onclick: () => api.reveal(c.file) }, icon(ICONS.folder), 'Show in folder'),
-        h('button', { class: 'btn', onclick: () => closeModal() }, 'Close')
+        h('button', { class: 'btn', onclick: () => api.reveal(c.file) }, icon(ICONS.folder), loc('clips.show_in_folder')),
+        h('button', { class: 'btn', onclick: () => closeModal() }, loc('common.close'))
       )
     ],
     { wide: true }
@@ -477,12 +487,12 @@ function playClip(c) {
 
 function deleteClip(c) {
   modal([
-    h('h2', {}, 'Delete this clip?'),
-    h('p', {}, `"${c.title}" will be moved to the Recycle Bin.`),
+    h('h2', {}, loc('clips.delete_this_clip')),
+    h('p', {}, loc('clips.var_will_be_moved_to_the_recycle_bin', { title: c.title })),
     h(
       'div',
       { class: 'actions' },
-      h('button', { class: 'btn', onclick: () => closeModal() }, 'Cancel'),
+      h('button', { class: 'btn', onclick: () => closeModal() }, loc('common.cancel')),
       h(
         'button',
         {
@@ -494,7 +504,7 @@ function deleteClip(c) {
             loadClips();
           }
         },
-        'Delete'
+        loc('common.delete')
       )
     )
   ]);
@@ -503,7 +513,7 @@ function deleteClip(c) {
 function montageBar() {
   const n = state.montageSel.length;
   const total = state.montageSel.reduce((s, id) => s + (state.clips.find(c => c.id === id)?.duration || 0), 0);
-  const name = h('input', { type: 'text', placeholder: 'Montage name (optional)' });
+  const name = h('input', { type: 'text', placeholder: loc('clips.montage_name_optional') });
   return h(
     'div',
     { class: `montage-bar ${n ? 'show' : ''}` },
@@ -511,7 +521,7 @@ function montageBar() {
       'div',
       { class: 'info' },
       h('b', { class: 'montage-count' }, n),
-      h('span', {}, `clip${n === 1 ? '' : 's'} selected`),
+      h('span', {}, loc(n === 1 ? 'clips.clip_selected' : 'clips.clips_selected')),
       h('span', { class: 'clips-stats' }, fmtDur(total))
     ),
     h(
@@ -523,7 +533,7 @@ function montageBar() {
           renderClips();
         }
       },
-      'Clear'
+      loc('highlights.clear')
     ),
     h('span', { style: { flex: 1 } }),
     name,
@@ -531,7 +541,7 @@ function montageBar() {
       'button',
       { class: 'btn primary', disabled: n < 2, onclick: () => pickMontageSize(name.value.trim()) },
       icon(ICONS.film),
-      'Create montage'
+      loc('clips.create_montage')
     )
   );
 }
@@ -539,9 +549,9 @@ function montageBar() {
 function pickMontageSize(name) {
   sizeDialog({
     kind: 'montage',
-    title: 'Video size · montage',
+    title: loc('clips.video_size_montage'),
     ids: [...state.montageSel],
-    goLabel: 'Build montage',
+    goLabel: loc('clips.build_montage'),
     goIcon: ICONS.film,
     onGo: mb => makeMontage(name, mb)
   });
@@ -552,9 +562,15 @@ async function makeMontage(name, mb = 0) {
   const progress = h('div', {});
   modal(
     [
-      h('h2', {}, 'Building montage…'),
+      h('h2', {}, loc('clips.building_montage')),
       h('div', { class: 'progress' }, progress),
-      h('p', {}, mb ? `Joining clips with ffmpeg and fitting them into ${mb} MB (may take a second pass).` : 'Joining clips with ffmpeg.')
+      h(
+        'p',
+        {},
+        mb
+          ? loc('clips.joining_clips_with_ffmpeg_and_fitting_them_into_var_', { mb })
+          : loc('clips.joining_clips_with_ffmpeg')
+      )
     ],
     { onClose: false }
   );
@@ -569,9 +585,9 @@ async function makeMontage(name, mb = 0) {
     playClip(item);
   } catch (e) {
     modal([
-      h('h2', {}, 'Montage failed'),
+      h('h2', {}, loc('clips.montage_failed')),
       h('div', { class: 'err-box' }, e.message),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => closeModal() }, 'Close'))
+      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => closeModal() }, loc('common.close')))
     ]);
   } finally {
     off();

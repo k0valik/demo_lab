@@ -510,6 +510,26 @@ async function scenarioInteractive() {
     queueSize: await app.js(`return state.hl.queue.size;`)
   };
 
+  // Language switch while the Highlight studio is open: the keyed page refreshes bound nodes in place
+  // instead of rebuilding the whole studio DOM.
+  await app.perfReset();
+  beforeSnap = await app.perfSnapshot();
+  beforeM = await app.metrics();
+  const highlightNodesBefore = await app.js(`return document.querySelectorAll('#view-highlights *').length;`);
+  result.highlightsLanguageSwitch = {
+    switches: 4,
+    frames: await app.frameStats(
+      `for (let i = 0; i < 4; i++) { await saveLanguage(I18n.language === 'en' ? 'hu' : 'en'); await new Promise(r => setTimeout(r, 80)); }`,
+      250
+    ),
+    metrics: app.metricDelta(beforeM, await app.metrics()),
+    perf: diffPerf(beforeSnap, await app.perfSnapshot()),
+    nodesBefore: highlightNodesBefore,
+    nodesAfter: await app.js(`return document.querySelectorAll('#view-highlights *').length;`),
+    keyed: await app.js(`return Boolean(document.querySelector('#view-highlights')?.__i18nKeyed);`)
+  };
+  await app.js(`if (I18n.language !== 'en') await saveLanguage('en'); await new Promise(r => setTimeout(r, 120));`);
+
   // Language and theme switches.
   await app.js(`showView('settings'); await new Promise(r => setTimeout(r, 100));`);
   await app.perfReset();

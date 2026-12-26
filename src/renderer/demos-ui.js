@@ -1,4 +1,4 @@
-/* global $, api, state, guard, h, icon, ICONS, mapName, mapColor, mapEmblem, ratingClass, playerMenu, PERIODS, select, pickSvg, pickMap, PICK_ICONS, HighlightRating, resultOf, fmtDate, fmtShort, trText, renderContent, renderDetail, renderStatus, applyPageView, navBatch, resetZoom, clipsOf, loadOther, renderOverview, renderMaps, renderAimPage, renderCompare, renderMeCard, rerender */
+/* global $, api, state, guard, h, loc, locFn, icon, ICONS, mapName, mapColor, mapEmblem, ratingClass, playerMenu, PERIODS, select, pickSvg, pickMap, PICK_ICONS, HighlightRating, resultOf, fmtDate, fmtShort, trText, trKey, renderContent, renderDetail, renderStatus, applyPageView, navBatch, resetZoom, clipsOf, loadOther, renderOverview, renderMaps, renderAimPage, renderCompare, renderMeCard, rerender */
 'use strict';
 
 // Demos/player data and match list UI (extracted from app.js; loaded after it): demo loading,
@@ -18,7 +18,7 @@ $('#refreshDemos').addEventListener('click', () => loadDemos());
 $('#githubBtn').addEventListener('click', () => api.openGithub());
 
 async function loadDemos() {
-  $('#demoListSub').textContent = trText('Scanning…');
+  $('#demoListSub').textContent = trKey('status.scanning');
   state.demos = (await guard(() => api.listDemos())) || [];
   // Demos the parser already rejected stay rejected (until the app's parser changes): don't retry them.
   for (const d of state.demos) if (d.failure) d.failed = true;
@@ -232,7 +232,7 @@ function renderDemoFilters(opts) {
     n = demoFilterCount();
   btn.classList.toggle('on', f.open || n > 0);
   btn.setAttribute('aria-expanded', String(f.open));
-  btn.title = trText(n ? `Filter matches (${n} active)` : 'Filter matches');
+  btn.title = n ? trKey('matches.filter_matches_var_active', { n }) : trKey('nav.filterMatches');
   $('#filterCount').textContent = n || '';
   // Rebuilt only when the choices change, so a menu stays open while background reading refreshes the list.
   const key = JSON.stringify([f.open, opts]);
@@ -253,65 +253,67 @@ function renderDemoFilters(opts) {
         f[k] = v;
         renderDemoList();
       },
-      { seg: false, icon, noun: label.toLowerCase() === 'map' ? 'maps' : 'options' }
+      { seg: false, icon, noun: k === 'map' ? loc('review.maps') : loc('review.options') }
     )
   ];
   el.replaceChildren(
     ...row(
-      'Result',
+      loc('matches.result'),
       'result',
       [
-        ['all', 'Any result'],
-        ['w', 'Wins'],
-        ['l', 'Losses'],
-        ['d', 'Draws']
+        ['all', loc('matches.any_result')],
+        ['w', loc('matches.wins')],
+        ['l', loc('matches.losses')],
+        ['d', loc('matches.draws')]
       ],
       () => pickSvg(PICK_ICONS.trophy)
     ),
-    ...(opts.maps.length > 1 ? row('Map', 'map', [['all', 'All maps'], ...opts.maps.map(m => [m, mapName(m)])], v => pickMap(v)) : []),
+    ...(opts.maps.length > 1
+      ? row(loc('common.map'), 'map', [['all', loc('matches.all_maps')], ...opts.maps.map(m => [m, mapName(m)])], v => pickMap(v))
+      : []),
     ...(opts.modes.length
-      ? row('Mode', 'mode', [['all', 'All modes'], ...opts.modes.map(m => [m, m])], v =>
+      ? row(loc('common.mode'), 'mode', [['all', loc('matches.all_modes')], ...opts.modes.map(m => [m, m])], v =>
           pickSvg(PICK_ICONS[v === 'Wingman' ? 'user' : 'users'])
         )
       : []),
-    ...row('Period', 'period', PERIODS, v => pickSvg(PICK_ICONS[v === 'all' ? 'clock' : 'calendar'])),
+    ...row(loc('matches.period'), 'period', PERIODS, v => pickSvg(PICK_ICONS[v === 'all' ? 'clock' : 'calendar'])),
     ...row(
-      'Rating',
+      loc('common.rating'),
       'rating',
       [
-        ['all', 'Any rating'],
-        ['1.2', '1.20 and above'],
-        ['1', '1.00 and above'],
-        ['low', 'Below 1.00']
+        ['all', loc('matches.any_rating')],
+        ['1.2', loc('matches.1_20_and_above')],
+        ['1', loc('matches.1_00_and_above')],
+        ['low', loc('matches.below_1_00')]
       ],
       svg('speed')
     ),
     ...(opts.highlights
       ? row(
-          'Highlights',
+          loc('matches.highlights'),
           'highlights',
           [
-            ['all', 'Any'],
-            ['some', 'With highlights'],
-            ['3', '★★★ or better'],
-            ['4', '★★★★ or better']
+            ['all', loc('common.any')],
+            ['some', loc('matches.with_highlights')],
+            ['3', loc('matches.stars3_or_better')],
+            ['4', loc('matches.or_better')]
           ],
           svg('star')
         )
       : []),
     ...(opts.sources
       ? row(
-          'Source',
+          loc('matches.source'),
           'source',
           [
-            ['all', 'All demos'],
-            ['valve', 'Valve matches'],
-            ['other', 'Other demos']
+            ['all', loc('matches.all_demos')],
+            ['valve', loc('matches.valve_matches')],
+            ['other', loc('matches.other_demos')]
           ],
           svg('film')
         )
       : []),
-    h('div', { class: 'mf-foot' }, h('button', { class: 'link-btn', onclick: clearDemoFilters }, 'Clear filters'))
+    h('div', { class: 'mf-foot' }, h('button', { class: 'link-btn', onclick: clearDemoFilters }, loc('common.clear_filters')))
   );
 }
 function clearDemoFilters() {
@@ -343,27 +345,36 @@ function renderDemoList() {
     h(
       'span',
       {},
-      list.length !== demos.length ? `${list.length} of ${demos.length} matches` : `${demos.length} match${demos.length === 1 ? '' : 'es'}`,
-      filtered ? h('button', { class: 'link-btn mf-clear-inline', type: 'button', onclick: clearDemoFilters }, 'Clear') : null
+      locFn(() =>
+        list.length !== demos.length
+          ? trKey('matches.var_of_var_matches', { shown: list.length, total: demos.length })
+          : trKey(demos.length === 1 ? 'matches.var_match' : 'matches.var_matches', { n: demos.length })
+      ),
+      filtered
+        ? h('button', { class: 'link-btn mf-clear-inline', type: 'button', onclick: clearDemoFilters }, loc('highlights.clear'))
+        : null
     ),
-    state.who ? ` Matches with ${state.other?.name || 'this player'}` : '',
+    state.who
+      ? h('span', {}, ' ', locFn(() => trKey('matches.matches_with_var', { name: state.other?.name || trKey('matches.this_player') })))
+      : null,
     pending
       ? h(
           'span',
           {},
           ' · ',
           h('span', { class: 'spinner', style: { width: '11px', height: '11px', borderWidth: '2px' } }),
-          ` analyzing ${pending}…`
+          ' ',
+          locFn(() => trKey('matches.analyzing_var', { n: pending }))
         )
-      : ''
+      : null
   );
   const empty =
     !list.length && demos.length
       ? h(
           'div',
           { class: 'demos-empty' },
-          filtered ? 'No matches for these filters' : 'No matches found',
-          filtered ? h('button', { class: 'link-btn', onclick: clearDemoFilters }, 'Clear filters') : null
+          filtered ? loc('matches.no_matches_for_these_filters') : loc('matches.no_matches_found'),
+          filtered ? h('button', { class: 'link-btn', onclick: clearDemoFilters }, loc('common.clear_filters')) : null
         )
       : null;
   renderContent(
@@ -390,7 +401,7 @@ function renderDemoList() {
         'div',
         {
           class: 'demo-title',
-          title: 'Double-click to rename',
+          title: loc('status.double_click_to_rename'),
           ondblclick: e => {
             e.stopPropagation();
             editName(d, title);
@@ -398,7 +409,7 @@ function renderDemoList() {
         },
         demoTitle(d)
       );
-      const where = isRush(d) ? 'could not be read' : isMM ? 'Valve match' : d.name.replace(/\.dem$/i, '');
+      const whereKey = isRush(d) ? 'status.could_not_be_read' : isMM ? 'status.valve_match' : null;
       return h(
         'div',
         { class: `demo res-${res || 'none'} ${state.demo?.path === d.path ? 'active' : ''}`, onclick: () => openDemo(d) },
@@ -414,7 +425,10 @@ function renderDemoList() {
               title: `${fmtDate(d.date)}
 ${d.path}`
             },
-            `${fmtShort(d.date)} · ${d.customName && s ? mapName(s.map) : where}`
+            locFn(
+              () =>
+                `${fmtShort(d.date)} · ${d.customName && s ? mapName(s.map) : whereKey ? trKey(whereKey) : d.name.replace(/\.dem$/i, '')}`
+            )
           )
         ),
         h(
