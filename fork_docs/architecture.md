@@ -5,9 +5,9 @@ Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlig
 ## Runtime shape (current)
 
 ```
-Electron main process (src/main.js, ~4k lines; decomposition plan in monolith-decomposition-plan.md)
+Electron main process (src/main.js, ~1.5k-line composition root; IPC registrars in src/lib/*Ipc.js, demoService.js, appWindow.js; decomposition plan in monolith-decomposition-plan.md; training/scenario + auto-process/download helpers still pending M3/M5)
   ├─ preload (src/preload.js) — contextBridge `window.api`
-  ├─ renderer (src/renderer/index.html + app.js + page modules) — contextIsolation, no nodeIntegration, strict CSP
+  ├─ renderer (src/renderer/index.html + app.js shell/boot + page modules) — contextIsolation, no nodeIntegration, strict CSP
   ├─ worker threads (src/lib/parseWorker.js, sight.js, integrity.js) — demo parsing/analysis off the UI thread
   ├─ local child processes — ffmpeg, HLAE/CS2, cargo (inherited 3D viewer), tasklist/taskkill
   └─ network — GitHub (k0valik/demo_lab updater/releases), Steam, marketplaces, HLTV, catbox/qu.ax, awpy-data, CSGO-API (CS.Money/FACEIT removed)
@@ -43,7 +43,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 ### Ingestion / downloads (retained; CS.Money/FACEIT removal only)
 
-- `main.js` OS shell/dialog/window-chrome IPC (`window:icon`, `dialog:*`, `shell:*`) is registered through injectable `src/lib/shellIpc.js`; remaining IPC handlers still live in `main.js` until the staged decomposition (`monolith-decomposition-plan.md`) moves them to domain registrars.
+- Main IPC handlers live in injectable registrars: `shellIpc.js` (`window:icon`/`dialog:*`/`shell:*`), `appIpc.js` (env/i18n/settings/inventory/storage/investments/avatars/assets/updater/downloads/community), `demoIpc.js` (demos/analysis/queue/art/Replay3D/HLTV/baseline), `recordingIpc.js` (record/presets), `previewIpc.js` (`preview:plan`), `sessionIpc.js` (`demo:watch`/`practice:goto`), `clipsIpc.js` (clips/share/gallery/montage/video size), `utilityIpc.js` (lineups/backup), and existing `economyLiveIpc.js`. `main.js` keeps the `handle` wrapper, boot/quit lifecycle, training/scenario lifecycle+handlers (M3 remaining), auto-processing/download match helpers (M5 remaining), and registers the registrars. `demoService.js` owns discovery/parsing/worker queues/candidate pools; `appWindow.js` owns BrowserWindow + `DEMOLAB_*` dev aids.
 - `main.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
 - `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folder scanning is the friend workflow path; app-managed demo archive is out of scope).
 - `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. **Retained**; remove only FACEIT/CS.Money capture paths.
@@ -68,7 +68,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 - `hltv.js` — scrapes hltv.org in a window for compare page. **Retained inherited feature.**
 - `updater.js` — downloads the GitHub release installer from `k0valik/demo_lab`, requires the GitHub asset `sha256:` digest, verifies it, and runs the installer silently on quit/restart.
 - `settings.js`, `outputPipes.js`, `lineupImages.js`, `share.js`.
-- Renderer modules: `ui-kit.js` (shared DOM builders/icons/scroll-preserving renderContent/toasts/modals/form controls/clipboard), `format.js` (locale date/number/duration formatting, map labels, stars, warning marks, relative time; `setFormatLanguage`), `app.js` (large overview/matches/replay/clips shell), `profile.js`, `party.js` (shared Party size/heuristic estimate), `highlights.js`, `community-baseline.js` (local-pool comparison cards + review-flag UI helpers), `recording-director.js`, `clip-preview.js` (animated 3D blockout preview modal), `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-*`, `scene.js`, `weapons.js`, `perf.js` (opt-in renderer perf recorder, enabled by `DEMOLAB_PERF=1`). Main has matching opt-in `src/lib/perfLog.js`; `scripts/perf-bench.js` drives reproducible CDP measurements (see [`runtime-performance.md`](runtime-performance.md)).
+- Renderer modules: foundation `ui-kit.js` (DOM builders/icons/scroll-preserving renderContent/toasts/modals/form controls/clipboard), `format.js` (locale date/number/duration formatting, map labels, stars, warning marks, relative time; `setFormatLanguage`), `state.js` (shared root state), `pages.js` (page registry); shell `app.js` (~167 lines: language/scale/boot/page dispatch), `navigation.js` (top-bar wiring + history), `topbar.js`, `themes.js`, `settings-ui.js`, `downloads-ui.js`, `demos-ui.js`, `player-search.js`, `match-detail.js`, `recording-ui.js`, `clips-ui.js`, `overview-stats.js`/`overview.js`, pre-app `map-art.js`/`radar-images.js`/`zoom-pan.js`, and page modules `heatmap.js`, `replay.js`/`replay-draw.js`, `match-stats.js`/`integrity-ui.js`, `maps-ui.js`, `highlights-match.js`, `utility-ui.js`. Existing feature modules stay: `profile.js`, `party.js`, `highlights.js`, `community-baseline.js`, `recording-director.js`, `clip-preview.js`, `insights.js`, `review.js`, `parserHealth.js`, `inventory.js`, `investments.js`, `training.js`, `scenarios.js`, `gallery.js`, `overview-modules.js`/`overview-customize.js`/`overview-layout.js`, `scene.js`, `weapons.js`, `recording-assets.js`, `update-ui.js`, `economy-*.js`, `editor-handoff.js`, `perf.js` (opt-in renderer perf recorder, enabled by `DEMOLAB_PERF=1`). Main has matching opt-in `src/lib/perfLog.js`; `scripts/perf-bench.js` drives reproducible CDP measurements (see [`runtime-performance.md`](runtime-performance.md)).
 
 ## Intended analysis/review pipeline
 
@@ -99,7 +99,7 @@ Key implications:
 - Tooling baseline: pnpm lockfile (7-day release-age policy), Dependabot, oxlint/oxfmt, lint-staged pre-commit hook, GitHub Actions CI (Ubuntu + Windows), CodeQL, Dependency Review. See [`tooling.md`](tooling.md).
 - `scripts/extract-radars.js` — regenerates radar images/metadata from CS2 VPK via Source2Viewer-CLI.
 - `Start DemoLab.bat` — dev launcher; installs pnpm deps/Electron if missing.
-- `tests/` — 509 `node:test` tests (506 pass, 3 skipped without opt-in real-demo/env prerequisites); many load renderer source slices with `vm`; run with `pnpm test`.
+- `tests/` — `node:test` suite (`node scripts/test.js`; latest local counts in `TODO.md`/plan log); source-slice tests for moved code were migrated to module contracts/vm loaders; run with `pnpm test`.
 - `replay/` — standalone Rust viewer (`eframe`/`glow`/`awpy`/`heatel`/`rodio`/`egui_extras`) vendored from upstream `origin/feat/linux-3d-replay`; separate `Start 3D Replay.bat` / Linux `dust-replay`; **unfrozen/first-party intended work** (not inherited/frozen) and primitive base for first-party 3D preview integration; Dust II only currently, headless screenshots via `pnpm run replay:shots`; Linux/Windows Cargo CI (`.github/workflows/replay.yml`), packaging (`resources/replay/`), and launcher seams (`replay3d.js`) in place; preview integration seams documented in `replay-and-maps.md`.
 
 ## Network surface

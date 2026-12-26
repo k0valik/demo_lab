@@ -1,10 +1,9 @@
 # Cross-repo CI hardening and dependency/collaboration architecture
 
-Status: **implemented on branches (2026-12-25)** — DemoLab `feature/runtime-dependency-manager`
-(worktree `/home/k0valik/projects/demo_lab-deps`), FragLight `feature/ci-hardening` (worktree
-`/home/k0valik/projects/FragLight-ci`), Gegenschlag `feature/ci-hardening` (worktree
-`/home/k0valik/projects/Gegenschlag-ci`). Nothing was merged to main, tagged, published or built as
-an installer. Companion files: [`artifacts/cross-repo/dependency-graph.json`](artifacts/cross-repo/dependency-graph.json)
+Status: **implemented and merged to component main (2026-12-25), re-pinned 2026-12-26** — DemoLab
+`feature/recording-engine-handoff` (merged from `feature/runtime-dependency-manager`), FragLight main
+`8de9990`, Gegenschlag main `f174ce9` (includes slice5 economy foundation). Nothing was tagged,
+published or built as an installer. Companion files: [`artifacts/cross-repo/dependency-graph.json`](artifacts/cross-repo/dependency-graph.json)
 (machine-readable graph), [`runtime-dependencies.md`](runtime-dependencies.md) (full runtime
 dependency inventory/target architecture), [`dependency-maintenance.md`](dependency-maintenance.md).
 
@@ -16,9 +15,9 @@ version/commit/artifact, contract/interface, CI coverage and gaps. Machine-reada
 
 | Edge | Owner repo / pin | Contract / interface | CI coverage (added/existing) | Gaps / risks |
 | --- | --- | --- | --- | --- |
-| **DemoLab → FragLight** | FragLight repo, pinned commit `2eea2c4…` (`vendor/fraglight/PIN.json`, version `0.28.0`, protocol `1`, features `record, autoStart, pov-target, assets, effects.v2, camera.v2, hud.none`, Rust `1.100.1`); hardening branch `8de9990` adds contract/checks/release workflow | `sidecar/README.md` + `sidecar/src/{protocol,preset,camera,main}.rs`; exported `contracts/demolab-contract.json`; DemoLab `recordingPresets.js` whitelists/camera; `assets/PINS.json` POV hash/layout; hello `/shutdown`/record/assets methods | **DemoLab** `scripts/check-fraglight-contract.js` (source compare) + new `scripts/check-cross-repo-contracts.js` (pinned checkout, contract snapshot if present, source constants, POV/hud hashes, HLAE-version lockstep) in `ci.yml` contracts job (pinned `_fraglight` checkout), `recording-engine.yml` and `release.yml`; **FragLight** new `scripts/check-contracts.cjs` + `scripts/contracts.test.cjs` + `ci.yml` contracts job; existing FragLight `ci.yml` Windows build/stdout smoke | Pinned main commit predates exported contract file (branch adds it → re-pin after merge); DemoLab release still builds sidecar from source (existing safe path) rather than consuming a pinned release asset; no runtime binary hash/version probe in app; Windows/CS2/HLAE runtime validation deferred; FragLight workspace Windows-only |
+| **DemoLab → FragLight** | FragLight repo, pinned commit `8de9990…` (`vendor/fraglight/PIN.json`, version `0.28.0`, protocol `1`, features `record, autoStart, pov-target, assets, effects.v2, camera.v2, hud.none`, Rust `1.100.1`); main includes exported contract/checks/release scaffold (sidecar source/hud/POV unchanged from `2eea2c4`) | `sidecar/README.md` + `sidecar/src/{protocol,preset,camera,main}.rs`; exported `contracts/demolab-contract.json`; DemoLab `recordingPresets.js` whitelists/camera; `assets/PINS.json` POV hash/layout; hello `/shutdown`/record/assets methods | **DemoLab** `scripts/check-fraglight-contract.js` (source compare) + `scripts/check-cross-repo-contracts.js` (pinned checkout + exported contract snapshot, source constants, POV/hud hashes, HLAE-version lockstep) in `ci.yml` contracts job (pinned `_fraglight` checkout), `recording-engine.yml` and `release.yml`; **FragLight** `scripts/check-contracts.cjs` + `scripts/contracts.test.cjs` + `ci.yml` contracts job; existing FragLight `ci.yml` Windows build/stdout smoke | DemoLab release still builds sidecar from source (existing safe path) rather than consuming a pinned release asset; no runtime binary hash/version probe in app; Windows/CS2/HLAE runtime validation deferred; FragLight workspace Windows-only |
 | **FragLight → HLAE** | FragLight `assets/PINS.json` `pov.version=hlae-v2.193.2-mirv_pov+clipforge-parts`, DLL SHA-256 `3f4bbbef…`; DemoLab HLAE pin `v2.193.2` (`vendor/recording-assets/PIN.json`) | Patched `res/pov/AfxHookSource2.dll` built from HLAE `v2.193.2` + #1174 + `clipforge-parts.patch`; sidecar hash-checks at runtime and falls back `hud:"game"` → `full` | DemoLab cross-repo check verifies POV file SHA-256 == `assets/PINS.json` == exported contract and that its version contains DemoLab HLAE pin; FragLight contracts job verifies same asset | **Hidden coupling:** bumping HLAE without rebuilding/revalidating POV (or vice versa) breaks `hud:"game"`; current checks catch version/hash drift, not functional compatibility; Windows runtime validation pending |
-| **DemoLab → Gegenschlag** | Gegenschlag repo, pinned commit `779003b…` (`vendor/gegenschlag/PIN.json`, version `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, 12 features incl. `enemy-economy`, `obs-capture`); hardening branch `1749064` adds contract/checks/release workflow | `contracts/demolab-contract.json` (engine/version/protocol/ruleset/features/modes/methods/events/fixtures/docs/obs/ocr/release asset metadata); 22 methods/5 events; protocol fixtures `slice1..4.jsonl`, GSI/parity mirrors; docs `protocol.md`/`rules.md` | **DemoLab** new `scripts/check-cross-repo-contracts.js --gegenschlag` (pinned `_gegenschlag` checkout, source-vs-pin-vs-contract-snapshot, fixture/docs/OCR checks) + `scripts/sync-gegenschlag-protocol.js --check --engine _gegenschlag --require` in `ci.yml` contracts job; offline `scripts/runtime-dependencies.js --validate` verifies `vendor/gegenschlag/PIN.json` + `SYNC.json` + `tests/fixtures/gegenschlag-contract/demolab-contract.json`; **Gegenschlag** new `scripts/check_contracts.py` (+ `--self-test`), Rust `contract_tests` in `cargo test`, `--selftest` CI step | Still **not staged/bundled/packaged in DemoLab installer or runtime manifest delivery entries** (runtime phase 6); pinned main commit predates exported contract file (branch adds → re-pin after merge); DemoLab runtime client does not enforce protocol/features at hello; protocol `0` unstable; `.github/workflows/ci.yml` owns fixtures but DemoLab mirror must be synced on every pin bump; Windows/CS2 GSI runtime validation pending |
+| **DemoLab → Gegenschlag** | Gegenschlag repo, pinned commit `f174ce9…` (`vendor/gegenschlag/PIN.json`, version `0.1.0`, protocol `0`, ruleset `cs2-2025.12`, 16 features incl. `enemy-economy`, `obs-capture`, slice5 `economy-foundation/forecast/observations/adaptive`); main includes exported contract/checks/release scaffold and slice5 | `contracts/demolab-contract.json` (engine/version/protocol/ruleset/features/modes/methods/events/fixtures/docs/obs/ocr/release asset metadata); 26 methods/6 events incl. slice5 `economy.estimate/forecast/observe/strategy` + `economy.observation`; protocol fixtures `slice1..5.jsonl`, GSI/parity mirrors; docs `protocol.md`/`rules.md` | **DemoLab** `scripts/check-cross-repo-contracts.js --gegenschlag` (pinned `_gegenschlag` checkout, source-vs-pin-vs-contract-snapshot incl. multiline event extraction, fixture/docs/OCR checks) + `scripts/sync-gegenschlag-protocol.js --check --engine _gegenschlag --require` in `ci.yml` contracts job; offline `scripts/runtime-dependencies.js --validate` verifies `vendor/gegenschlag/PIN.json` + `SYNC.json` + `tests/fixtures/gegenschlag-contract/demolab-contract.json`; **Gegenschlag** `scripts/check_contracts.py` (+ `--self-test`), Rust `contract_tests` in `cargo test`, `--selftest` CI step | Still **not staged/bundled/packaged in DemoLab installer or runtime manifest delivery entries** (runtime phase 6); DemoLab runtime client does not call or enforce slice5 methods/features or protocol/features at hello (legacy `enemyEconomy`/UI preserved; fake engine advertises the 16 features); protocol `0` unstable; `.github/workflows/ci.yml` owns fixtures but DemoLab mirror must be synced on every pin bump; Windows/CS2 GSI runtime validation pending |
 | **Gegenschlag → OBS** | Gegenschlag constants `EXPECTED_OBS_VERSION=33.0.3`, `EXPECTED_OBS_WEBSOCKET_VERSION=5.7.6` (`gegenschlag-capture/src/config.rs`); snapshot in `vendor/gegenschlag/PIN.json` obs + `tests/fixtures/gegenschlag-contract/` | Managed OBS portable/X11 launch plan, isolated config, display-capture-only allowlist, authenticated loopback obs-websocket v5, HLAE preflight, no `SaveSourceScreenshot` | Gegenschlag `check_contracts.py` compares source constants ↔ contract ↔ `docs/obs-capture.md`; DemoLab cross-repo check compares checkout constants ↔ pin/contract snapshot; upstream watch reports newer OBS releases | OBS remains user-installed/external; no DemoLab pin/download/install/capture UI; official 33.0.3 Linux artifact `.deb` Ubuntu 26.04 only (validation used apt OBS 32.1.0); `capture.*` not exposed in DemoLab IPC/UI |
 | **Gegenschlag → OCR/MNN** | `scripts/ocr/MODEL_PINS.json` (ocr-rs commit `664a945…`; MNN 3.6.1 prebuilt `mnn-3.6.1-d407447e-r1` 4552825/f1cf3e50…; small/medium model+charset hashes); snapshot in `vendor/gegenschlag/PIN.json` ocr | `contracts/demolab-contract.json` `ocr`/`mnn` pins; `vision.status` stays stub; `gegenschlag-vision` CLI model-free | Gegenschlag `check_contracts.py` validates MODEL_PINS vs contract, committed baseline fixture/reference screenshot/captured manifests hashes; DemoLab cross-repo check compares checkout MODEL_PINS vs snapshot/pin | No runtime model packaging/fetch/consent/UI; model binaries live in ocr-rs fork/HF (not yet GitHub release assets); Windows MNN prebuilt not pinned/validated; OCR pipeline interfaces/stubs only |
 | **DemoLab → demoparser2** | LaihoE/demoparser `857808f…`, npm `@laihoe/demoparser2 0.42.0`; `vendor/demoparser2/{BASE_COMMIT,SHA256SUMS,*.node}`, unified manifest entry | NAPI binary for demo header/events/ticks/player info; app-coupled; helper stages same binary | `tests/parser-pin.test.js`; `runtime-dependencies.js --validate` checks actual vendored binary size/SHA, sums, `BASE_COMMIT`, package version; new `runtime-dependencies.test.js`; **parser.yml now reads `BASE_COMMIT` dynamically instead of duplicating the SHA; parser build verifies commit; upload-artifact action SHA unified** | App does not verify vendored binary hash at startup; helper contains a staged duplicate checked at staging; parser break requires DemoLab release (intentional) |
@@ -26,7 +25,7 @@ version/commit/artifact, contract/interface, CI coverage and gaps. Machine-reada
 | **DemoLab → awpy-data geometry** | `src/lib/geometry.js GEOMETRY_RELEASE` tag `2000955`, 47446596/d24bb0ec…; mirrored in unified manifest `geometry` | `geometry.zip` + manifest downloaded on demand into `<userData>/geometry`; `.mesh` AWMH collision geometry for line-of-sight/integrity/aim/community baseline | `runtime-dependencies.js --validate` compares geometry release ↔ manifest; `geometry.test.js`; upstream watch checks awpy-data latest | Still auto-downloads during analysis without consent/UI (runtime phase 5); representative required-file list in manifest; not a vendor manifest yet (only mirrored + drift checked) |
 | **DemoLab → Node.js** | `vendor/node/PIN.json` `22.12.0` win-x64 node.exe 82818704/b3b117a0…; helper pin `vendor/recording-helper/PIN.json` | Recording helper runtime for FragLight `hud.cjs` (`hud:"match"`/`keys`) | `runtime-dependencies.js --validate` compares node pin ↔ helper pin ↔ manifest ↔ workflow `node-version`; upstream watch checks Node same-major/LTS candidates | win32-only pin; 82 MB bundled; no Linux Node pin; no runtime helper hash verification |
 | **FragLight → helper/demoparser/Node** | FragLight `scripts/hud.cjs` hash `6061cf46…` pinned in DemoLab `vendor/recording-helper/PIN.json`; helper stages Node + parser shim | Sidecar invokes `node.path`/`parserDir`; helper `hud.cjs` uses `@laihoe/demoparser2` parseEvents/parseTicks; missing degrades `hud:"match"`/`keys` | FragLight contracts check validates `hud.cjs` hash; DemoLab cross-repo check compares `hud.cjs` hash ↔ helper pin; FragLight CI runs `scripts/hud.test.cjs`; DemoLab Windows workflows stage/verify helper and smoke-load parser shim | `hud.cjs` hardcodes 64-tick/1:55; FragLight source `package.json` still declares `^0.42.0` range while DemoLab stages exact 0.42.0; real demo/Windows validation deferred |
-| **Cross-repo toolchains / mirrors / workflows** | All workflows actions pinned by full SHA; Node `22.12.0`, Rust `1.100.1`; DemoLab mirror `tests/fixtures/gegenschlag-protocol/SYNC.json` engineCommit `779003b…`; unified manifest `vendor/runtime-dependencies/PIN.json` | Contract snapshots (`tests/fixtures/gegenschlag-contract/demolab-contract.json`, FragLight contract in owning repo); deterministic offline validation; `scripts/sync-gegenschlag-protocol.js` checks mirror files/SYNC/pin; release workflows tag-gated/dry-run capable | DemoLab new `tests/runtime-dependencies.test.js`, `tests/cross-repo-ci.test.js`, `tests/check-upstream-dependencies.test.js`, `tests/cross-repo-contracts.test.js`; `pnpm check` now runs `check:deps`; FragLight/Gegenschlag own contract jobs | Sub-pins still duplicated with drift checks instead of single-source retirement; component release workflows are scaffolds not yet exercised by tags/dry-runs; cross-repo CI fetches public repos by pinned SHA (if branch commits are later unreferenced, re-pin to merged main commits) |
+| **Cross-repo toolchains / mirrors / workflows** | All workflows actions pinned by full SHA; Node `22.12.0`, Rust `1.100.1`; DemoLab mirror `tests/fixtures/gegenschlag-protocol/SYNC.json` engineCommit `f174ce9…`; unified manifest `vendor/runtime-dependencies/PIN.json` | Contract snapshots (`tests/fixtures/gegenschlag-contract/demolab-contract.json`, FragLight contract in owning repo); deterministic offline validation; `scripts/sync-gegenschlag-protocol.js` checks mirror files/SYNC/pin; release workflows tag-gated/dry-run capable | DemoLab `tests/runtime-dependencies.test.js`, `tests/cross-repo-ci.test.js`, `tests/check-upstream-dependencies.test.js`, `tests/cross-repo-contracts.test.js`; `pnpm check` runs `check:deps`; FragLight/Gegenschlag own contract jobs | Sub-pins still duplicated with drift checks instead of single-source retirement; component release workflows are scaffolds not yet exercised by tags/dry-runs; cross-repo CI fetches public repos by pinned merged-main commits (re-pin deliberately on future bumps) |
 
 ### 1.1 Findings: hidden coupling, duplicate/conflicting pins, silent skips, stale mirrors, release order
 
@@ -65,12 +64,11 @@ version/commit/artifact, contract/interface, CI coverage and gaps. Machine-reada
   Node/parser staging from DemoLab while FragLight source declares a `^0.42.0` parser range;
   Gegenschlag `obs-capture`/OCR pins live in engine source/MODEL_PINS and are exported/checked;
   `schema`/feature gates cross both protocols.
-- **Concurrent upstream work observed:** while working, the main Gegenschlag checkout advanced beyond
-  origin/main (`slice5.jsonl`, `economy-foundation/forecast/observations/adaptive` features,
-  `economy.estimate/forecast/observe/strategy`, event `economy.observation`). Our pin stays at
-  `origin/main` `779003b…`; local tests skip sibling file-drift when the sibling HEAD is not the pin
-  commit, and CI enforces the pinned checkout. The next pin bump must sync mirror/contract snapshot
-  deliberately after those upstream changes land.
+- **Concurrent upstream work reconciled (2026-12-26):** the slice5 economy workstream landed on
+  Gegenschlag main (`f174ce9`); DemoLab re-pinned to it and synced mirror (`slice5.jsonl`,
+  `protocol.md`/README), contract snapshot, fake engine feature list, release-pin fixtures and docs
+  additively. Legacy `enemyEconomy`/UI remain unchanged; local tests now run the sibling mirror check
+  against the pinned checkout instead of skipping.
 - **Release-order constraints:** component repo feature branches must merge → component release
   workflows can tag/publish (build-only dry-run on `workflow_dispatch`) → DemoLab re-pins
   `vendor/fraglight/PIN.json`, `vendor/gegenschlag/PIN.json`, contract snapshot, mirror `SYNC.json`
@@ -92,11 +90,11 @@ New files:
 - `vendor/runtime-dependencies/PIN.json` — composed unified manifest (9 current entries:
   demoparser2, fraglight-engine, pov-hook, hlae, ffmpeg, recording-helper, replay3d, geometry,
   cs2 prerequisite) valid against `src/lib/runtimeDependencyManifest.js`.
-- `vendor/gegenschlag/PIN.json` — pinned Gegenschlag contract/commit metadata (commit `779003b…`,
+- `vendor/gegenschlag/PIN.json` — pinned Gegenschlag contract/commit metadata (commit `f174ce9…`,
   version `0.1.0`, protocol `0`, ruleset/features/modes, OBS `33.0.3`/`5.7.6`, OCR/MNN pins, mirror
   paths, release asset names).
 - `tests/fixtures/gegenschlag-contract/demolab-contract.json` — exported Gegenschlag contract
-  snapshot (from `feature/ci-hardening` branch; matches pinned `origin/main` source values).
+  snapshot (from merged main `f174ce9`; matches pinned source values incl. slice5).
 - `scripts/runtime-dependencies.js` — offline validation/drift CLI (`--validate`, `--diff`,
   `--json`), pure comparators for FragLight/helper/Node, recording-assets HLAE/FFmpeg, demoparser
   binaries/sums/workflow, geometry, Gegenschlag pin/mirror/contract, license files, package metadata
@@ -258,13 +256,11 @@ Workflow hardening / changes:
    compares embedded manifest, presents consented installs/updates, downloads only pinned URLs with
    size/SHA-256 verification. No hidden network/no self-updating sidecars.
 
-**Important:** while pinned component `main` commits predate the exported contract files (contract
-files live on `feature/ci-hardening` branches), DemoLab's cross-repo check validates source-derived
-contracts/hashes/mirrors and treats the exported contract file as optional (notice). After the
-component branches merge, re-pin DemoLab to the merged commits; the same check then validates the
-exported contract file too and fails on drift. Likewise `Gegenschlag` `origin/main` is expected to
-advance with the concurrent economy workstream (slice5/etc.); sync mirror and bump pins deliberately
-rather than climbing during this branch.
+**Resolved 2026-12-26:** component hardening branches merged to main; DemoLab re-pinned FragLight
+`8de9990` and Gegenschlag `f174ce9` (slice5). Both pinned checkouts now include exported
+`contracts/demolab-contract.json`, so the cross-repo check validates the exported contract files as
+well as source constants/hashes/mirror snapshots (no longer optional notices). Future component bumps
+must sync the mirror/contract snapshot and release-pin fixtures deliberately.
 
 ## 5. Validation performed
 
@@ -290,17 +286,25 @@ rather than climbing during this branch.
 - **Local tooling limitation:** `oxlint`/`oxfmt` native binaries crash with `Illegal instruction` on this
   host CPU (no AVX2); format/lint checks rely on CI (format is non-blocking in DemoLab CI, lint blocking).
   No network was used in tests; upstream checks ran in fixture mode only.
+- **2026-12-26 re-pin validation:** `runtime-dependencies.js --validate` OK (supplemental Gegenschlag
+  pin `f174ce9`, 16 features); `check-cross-repo-contracts.js --fraglight ../FragLight --gegenschlag
+  ../Gegenschlag` OK (FragLight `8de9990` head; Gegenschlag `f174ce9` head, 16 features/26 methods/6
+  events, mirror in sync); full local suite (with new `demo-ipc` regression test) 646 tests / 642
+  pass / 4 skipped; headless smoke and 12-demo perf startup/interactive sanity completed. Review pass
+  also fixed two decomposition regressions (`practice:goto` watching guard, `demo:integrityCached`
+  `readCache` binding). Local `steam-client` test needed a local `node_modules` symlink for
+  `binarykvparser` bundled `long` (install artifact only, not committed).
 
 ## 6. Open decisions / next steps
 
-1. Merge FragLight/Gegenschlag `feature/ci-hardening` branches, then re-pin DemoLab
-   `vendor/fraglight/PIN.json` and `vendor/gegenschlag/PIN.json` to merged main commits and sync the
-   mirror/contract snapshot.
+1. ~~Merge FragLight/Gegenschlag `feature/ci-hardening` branches, then re-pin DemoLab ...~~ Done
+   (2026-12-26): FragLight `8de9990`, Gegenschlag `f174ce9` (slice5), mirror/contract snapshot synced.
 2. Decide whether/when DemoLab release consumes FragLight/Gegenschlag release assets instead of
    source builds (currently source builds preserved; release workflows emit release-pin candidates).
-3. Watch for the concurrent Gegenschlag slice5 economy workstream landing on `main`; after it lands,
-   regenerate `tests/fixtures/gegenschlag-protocol` + contract snapshot and bump pin (likely new
-   features/methods/event `economy.observation`; DemoLab fake engine/shaper may need additive updates).
+3. ~~Watch for the concurrent Gegenschlag slice5 economy workstream landing on `main` ...~~ Done
+   (2026-12-26): mirror/contract snapshot/fake features re-pinned to `f174ce9`; legacy UI unchanged.
+   Future slice5 UI/engine exposure (estimate/forecast/observe/strategy, `economy.observation`) is
+   additive follow-up work.
 4. Runtime manager phases: wire `vendor/runtime-dependencies/PIN.json` into app state/UI, retire
    duplicate sub-pins, integrate Gegenschlag/OBS/OCR/geometry delivery, consent prompts and probes
    (see [`runtime-dependencies.md`](runtime-dependencies.md) §9–§10).

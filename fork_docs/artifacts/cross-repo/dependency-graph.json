@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "capturedAt": "2026-12-25",
+  "capturedAt": "2026-12-26",
   "note": "Machine-readable cross-repo dependency/collaboration graph for DemoLab runtime dependencies, contracts, pins, CI checks and release ordering. Human explanation and open decisions: fork_docs/cross-repo-ci.md and fork_docs/runtime-dependencies.md.",
   "repos": {
     "demo_lab": {
@@ -11,7 +11,7 @@
     },
     "FragLight": {
       "repository": "k0vaclanker/FragLight",
-      "pinnedCommit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+      "pinnedCommit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
       "pinnedVersion": "0.28.0",
       "hardeningBranch": "feature/ci-hardening",
       "hardeningCommit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
@@ -19,7 +19,7 @@
     },
     "Gegenschlag": {
       "repository": "k0vaclanker/Gegenschlag",
-      "pinnedCommit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
+      "pinnedCommit": "f174ce93af84da7669d50dd000881e656fc0149c",
       "pinnedVersion": "0.1.0",
       "hardeningBranch": "feature/ci-hardening",
       "hardeningCommit": "174906417dc81dc8c39470ab48a414597d1c88d6",
@@ -49,7 +49,7 @@
       ],
       "pin": {
         "file": "vendor/fraglight/PIN.json",
-        "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+        "commit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
         "version": "0.28.0",
         "protocol": 1,
         "features": [
@@ -70,7 +70,7 @@
       ],
       "contract": {
         "source": "sidecar/README.md + sidecar/src/{protocol,preset,camera,main}.rs",
-        "export": "contracts/demolab-contract.json (FragLight feature/ci-hardening)",
+        "export": "contracts/demolab-contract.json (FragLight main; exported contract validated at pinned commit)",
         "checks": "DemoLab scripts/check-fraglight-contract.js + scripts/check-cross-repo-contracts.js; FragLight scripts/check-contracts.cjs + scripts/contracts.test.cjs"
       },
       "ci": {
@@ -85,10 +85,10 @@
         ]
       },
       "gaps": [
-        "FragLight pinned main commit predates contracts/demolab-contract.json (hardening branch adds it); re-pin after merge",
         "DemoLab release still builds FragLight from source rather than consuming a pinned FragLight release asset (kept intentionally until release artifacts merge/validate)",
         "Runtime sidecar hello feature gating exists but DemoLab does not verify sidecar binary hash/version against pin at startup",
-        "Windows/CS2/HLAE runtime validation deferred"
+        "Windows/CS2/HLAE runtime validation deferred",
+        "Component release workflow is a scaffold; no tagged release asset consumed by DemoLab yet"
       ]
     },
     {
@@ -122,7 +122,7 @@
       ],
       "pin": {
         "file": "vendor/gegenschlag/PIN.json",
-        "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622",
+        "commit": "f174ce93af84da7669d50dd000881e656fc0149c",
         "version": "0.1.0",
         "protocol": 0,
         "rulesetVersion": "cs2-2025.12",
@@ -138,18 +138,22 @@
           "enemy-priors",
           "calibration",
           "enemy-economy",
-          "obs-capture"
+          "obs-capture",
+          "economy-foundation",
+          "economy-forecast",
+          "economy-observations",
+          "economy-adaptive"
         ]
       },
       "artifacts": [
-        "tests/fixtures/gegenschlag-protocol/{SYNC.json,protocol.md,rules.md,slice1..4.jsonl}",
+        "tests/fixtures/gegenschlag-protocol/{SYNC.json,protocol.md,rules.md,slice1..5.jsonl}",
         "tests/fixtures/gegenschlag-gsi/**",
         "tests/fixtures/gegenschlag-parity/cs2-2025.12.json",
         "tests/fixtures/gegenschlag-contract/demolab-contract.json (contract snapshot)"
       ],
       "contract": {
         "source": "crates/gegenschlag-engine/src/{cli,engine,protocol}.rs + docs/protocol.md + fixtures/protocol/*.jsonl",
-        "export": "contracts/demolab-contract.json (Gegenschlag feature/ci-hardening)",
+        "export": "contracts/demolab-contract.json (Gegenschlag main; exported contract validated at pinned commit)",
         "checks": "DemoLab scripts/check-cross-repo-contracts.js + scripts/sync-gegenschlag-protocol.js --check; Gegenschlag scripts/check_contracts.py + Rust contract_tests"
       },
       "ci": {
@@ -164,10 +168,10 @@
       },
       "gaps": [
         "Gegenschlag is still not staged/bundled/packaged in the DemoLab installer or release manifest delivery entries (runtime manager phase 6)",
-        "Pinned commit predates contracts/demolab-contract.json (hardening branch adds it); re-pin after merge",
         "DemoLab runtime client does not enforce expected protocol/features at hello; hello is only sanitized/passed to UI",
         "Protocol 0 intentionally unstable; upstream main may advance (another agent workstream) requiring mirror sync + pin bump",
-        "Windows/CS2 GSI runtime validation pending"
+        "Windows/CS2 GSI runtime validation pending",
+        "Slice5 economy foundation/forecast/observations/adaptive methods/features are contract-pinned only; DemoLab runtime/UI does not call them yet (legacy enemyEconomy/UI preserved)"
       ]
     },
     {
@@ -253,7 +257,7 @@
         "helper-script-contract"
       ],
       "pin": {
-        "hud": "scripts/hud.cjs @ 2eea2c4, SHA-256 6061cf46...",
+        "hud": "scripts/hud.cjs @ 8de9990 (source unchanged from 2eea2c4), SHA-256 6061cf46...",
         "node": "vendor/node/PIN.json 22.12.0 win-x64 82818704/b3b117a0...",
         "parserShim": "vendor/demoparser2 + @laihoe/demoparser2 0.42.0 package"
       },
@@ -386,7 +390,7 @@
   "openDecisions": [
     "Re-pin DemoLab vendor/fraglight/PIN.json + vendor/gegenschlag/PIN.json to merged main commits after feature/ci-hardening branches merge (and refresh Gegenschlag mirror/contract snapshot).",
     "Whether DemoLab release consumes FragLight/Gegenschlag release assets or keeps building FragLight from pinned source (current release path preserved).",
-    "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md \u00a710).",
+    "Gegenschlag runtime delivery/bundling + OBS managed download/consent (runtime-dependencies.md §10).",
     "Gegenschlag main checkout is concurrently advancing (slice 5 economy features observed in dirty worktree); pin must be bumped deliberately after those changes land on main and mirror/contracts regenerate.",
     "Whether to retire duplicated sub-pins into vendor/runtime-dependencies/PIN.json as single source (phase 1+)."
   ]

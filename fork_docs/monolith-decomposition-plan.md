@@ -1101,3 +1101,25 @@ Harness: `scripts/perf-bench.js` (opt-in `DEMOLAB_PERF=1`; silent otherwise). Ne
     training service + training/scenario IPC registrars; main composition-root service factory split
     (optional further M7); perf phase P1–P3 (boot/render scheduling, lazy main services, page render
     skip, UX passes) — all require their own before/after evidence per §6.
+- 2026-12-26 (review/fix + cross-repo re-pin, commits `ba462c7`, `eb83b5a`, `05fe119`):
+  - Fixed two decomposition regressions: `sessionIpc.js` `practice:goto` dropped `setWatching(open)`
+    while loading CS2 (ownership claim still prevented concurrent actions, but the original guard
+    semantics differed; restored + regression assertions in `tests/cs2-ownership.test.js`), and
+    `demoIpc.js` failed to destructure `readCache` (causing a runtime `ReferenceError` in
+    `demo:integrityCached`; restored + new `tests/demo-ipc.test.js`). Also normalized `recordingIpc.js`
+    to call the injected `library()` consistently.
+  - Re-pinned merged component mains (`ba462c7`/`eb83b5a`/`05fe119`): FragLight `8de9990` (contract export/checks/release scaffold;
+    sidecar source/hud/POV unchanged from `2eea2c4`) and Gegenschlag `f174ce9` (slice5 economy
+    foundation: +4 features, +4 methods, +1 event, `slice5.jsonl`). Updated
+    `vendor/runtime-dependencies/PIN.json`, `vendor/recording-helper/PIN.json`,
+    `THIRD-PARTY-NOTICES.md`, release-pin fixtures, synced `tests/fixtures/gegenschlag-protocol` +
+    contract snapshot, refreshed fake-engine features, updated cross-repo event parser for multiline
+    calls and `runtime-dependencies.js` mirror checks (slice fixtures from contract); legacy
+    `enemyEconomy`/UI unchanged.
+  - Verification: full local suite 646 tests / 642 pass / 4 skipped (mirror check now runs against the
+    pinned sibling instead of skipping); `runtime-dependencies.js --validate` OK; cross-repo contracts
+    + mirror sync OK; headless Electron screenshot smoke okay; 12-demo `perf-bench.js` startup
+    (wallToBootReady ~3.77 s on this run; baseline ~3.44 s) and interactive scenario completed without
+    errors (page/tab timings comparable within host variance). Local `steam-client.test.js` initially
+    failed because this checkout's `node_modules/.pnpm/binarykvparser@2.3.0` lacked the bundled
+    `long` symlink (local install artifact; fixed only in ignored `node_modules`, not committed).

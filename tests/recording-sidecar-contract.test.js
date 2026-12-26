@@ -16,7 +16,7 @@ const {
   BUILTIN_PRESETS
 } = require('../src/lib/recordingPresets');
 
-// Mirrors the FragLight sidecar contract at pinned commit 2eea2c4 (Slice 3B effects + Slice 5
+// Mirrors the FragLight sidecar contract at pinned main 8de9990 (same source as 2eea2c4; Slice 3B effects + Slice 5
 // `effects.v2` look effects + Slice 6 `camera.v2`/`hud.none`): sidecar/src/preset.rs `PresetEffects`
 // + `parse_effects`, sidecar/src/camera.rs camera/phase parser and sidecar/README.md tables.
 const SIDECAR_EFFECT_FIELDS = {

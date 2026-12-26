@@ -99,7 +99,7 @@ The single curated manifest + managed runtime-download model is implemented end-
   `vendor/ffmpeg/SHA256SUMS`, `vendor/hlae/README.md` and `src/lib/hlae.js` download/install/PIN code
   are gone; licenses moved to `vendor/recording-assets/LICENSE-FFMPEG.txt` and
   `LICENSE-HLAE.txt` with `vendor/recording-assets/README.md`.
-- **FragLight sidecar (pinned `2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0`):** `assets.check` takes
+- **FragLight sidecar (pinned `8de9990bfd3c14c33771028feb99509e2a8f7e96`):** `assets.check` takes
   `target` (single asset) or `targets` (`hlae`/`ffmpeg`, both required for `all`) carrying
   `version`/`url`/`size`/`sha256`/layout fields; it compares installed vs target **locally** (no
   GitHub/upstream latest lookup, no network) and returns `latest` (= target version),
@@ -111,7 +111,7 @@ The single curated manifest + managed runtime-download model is implemented end-
   swaps managed dirs and keeps the busy/worker/abort/partial-failed/log/progress semantics.
   FragLight `assets/PINS.json` now carries only engine-owned metadata (`schema: 2`, `pov.sha256`,
   `layout.hlae.requiredFiles`, `layout.ffmpeg.{requiredFiles,executables}`); `sidecar/README.md`
-  documents the explicit target contract. The current `2eea2c4` pin retains Slice 5
+  documents the explicit target contract. The current `8de9990` pin retains Slice 5
   per-clip look effects (`potato`, `motionBlur`, `viewmodelFov`) gated by `hello.features`
   `effects.v2` and adds Slice 6 bounded `camera.phases`/per-insert `speed` (`camera.v2`) and
   `hud:"none"` clean plate (`hud.none`) (protocol stays 1, no new HLAE/asset/network surface;
@@ -149,7 +149,7 @@ The single curated manifest + managed runtime-download model is implemented end-
   handling; exit 1 when a query/validation fails, 2 on CLI usage errors. Pure helpers exported for
   fixtures; tests in `tests/check-recording-assets.test.js`.
 - **Tests / validation:** `node scripts/test.js` (481 tests: 479 pass + 2 environment-skipped after merging preview/editor-handoff `17a1c48`),
-  `node scripts/check-fraglight-contract.js` (matches pinned `2eea2c43`, protocol 1, 18 effects,
+  `node scripts/check-fraglight-contract.js` (matches pinned `8de9990b`, protocol 1, 18 effects,
   15 camera fields, features `record, autoStart, pov-target, assets, effects.v2, camera.v2, hud.none`),
   `node scripts/check-recording-assets.js --fixtures`
   behavior covered by tests, and FragLight Ubuntu pure-library CI + Windows CI. New/updated tests:

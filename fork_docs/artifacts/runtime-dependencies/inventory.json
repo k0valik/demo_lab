@@ -113,7 +113,7 @@
       ],
       "currentPin": {
         "repository": "k0vaclanker/FragLight",
-        "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0",
+        "commit": "8de9990bfd3c14c33771028feb99509e2a8f7e96",
         "version": "0.28.0",
         "protocol": 1,
         "features": [
@@ -131,7 +131,7 @@
           "vendor/fraglight/LICENSE"
         ],
         "build": "cargo build --release -p fraglight-engine",
-        "contract": "contracts/demolab-contract.json exported on feature/ci-hardening (commit 8de9990); release workflow scaffold added; DemoLab pinned source commit 2eea2c4 predates contract file (source/POV/hud hashes checked)"
+        "contract": "contracts/demolab-contract.json exported on FragLight main (commit 8de9990; validated by DemoLab cross-repo checks); release workflow scaffold added; sidecar source/hud/POV unchanged from 2eea2c4"
       },
       "acquisition": "bundled (DemoLab release/recording-engine CI checks out pinned commit, builds, stages build/recording-engine → resources/recording-engine with manifest.json + LICENSE + pov/)",
       "platforms": [
@@ -139,7 +139,7 @@
         "linux-x64 (optional staging; full workspace Windows-only because clipforge-core imports windows_sys)"
       ],
       "license": "MIT (vendor/fraglight/LICENSE)",
-      "owner": "FragLight repo maintainer; DemoLab pins the commit; currently no FragLight release workflow (only ci.yml/pages.yml)",
+      "owner": "FragLight repo maintainer; DemoLab pins the commit; main includes CI/contracts job and tag/dry-run release workflow scaffold",
       "resolution": {
         "resolver": "src/lib/recordingEngine.js resolveEnginePathInfo",
         "order": [
@@ -155,10 +155,10 @@
       "statusProbe": "Path existence + lockstep hello feature checks (effects.v2/camera.v2/hud.none); hello timeout 15 s; no runtime SHA-256 verification of binary; no version pin comparison against vendor pin",
       "ui": "No dedicated top-bar chip; Settings → Recording components flow is HLAE/FFmpeg-only; Economy/whatever sidecar missing errors are per-feature",
       "gaps": [
-        "FragLight has own CI but no own GitHub Release artifacts/workflow yet; DemoLab builds from source at pin commit",
         "No Gegenschlag-style service supervision; short-lived clients/recording run spawn",
         "No runtime integrity/version probe or dependency-center status",
-        "Linux binary not produced/validated on Linux; no release asset consumed"
+        "Linux binary not produced/validated on Linux; no release asset consumed",
+        "Release workflow is a scaffold (dry-run/tag only); DemoLab still builds sidecar from pinned source and does not consume a release asset"
       ],
       "planned": "Pin FragLight release asset (tag + commit + zip + SHA-256) and either bundle verified binary or download on consent via unified manager; always verify binary/pov hashes and hello protocol/features against manifest."
     },
@@ -213,7 +213,7 @@
           "pin": "vendor/node/PIN.json (win32 only)"
         },
         "hud": {
-          "source": "k0vaclanker/FragLight scripts/hud.cjs at commit 2eea2c43...",
+          "source": "k0vaclanker/FragLight scripts/hud.cjs at commit 8de9990b... (source unchanged from 2eea2c4)",
           "sha256": "6061cf469fcd2e7353eb3d4fc87bf39ea3558f201f1d0b8e2f9ff97889c60fff",
           "pin": "vendor/recording-helper/PIN.json",
           "note": "MIT; assumes 64-tick demos and 1:55 round timer"
@@ -500,7 +500,7 @@
       ],
       "currentPin": {
         "repository": "k0vaclanker/Gegenschlag",
-        "commit": "779003baa2eb09f1f421d9d05ffcbc9503a91622 (pinned for CI/contracts; last verified smoke on engine 1d677af slice2 at the time of integration)",
+        "commit": "f174ce93af84da7669d50dd000881e656fc0149c (pinned for CI/contracts; merged main includes slice5 economy foundation/forecast/observations/adaptive; last verified real-engine smoke was slice2 1d677af)",
         "version": "0.1.0 (workspace Cargo.toml)",
         "protocol": 0,
         "rustToolchain": "1.100.1",
@@ -516,9 +516,13 @@
           "enemy-priors",
           "calibration",
           "enemy-economy",
-          "obs-capture"
+          "obs-capture",
+          "economy-foundation",
+          "economy-forecast",
+          "economy-observations",
+          "economy-adaptive"
         ],
-        "pin": "vendor/gegenschlag/PIN.json (commit 779003baa2eb09f1f421d9d05ffcbc9503a91622; protocol 0; 12 features; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC 779003b); not yet in package extraResources/runtime manifest delivery"
+        "pin": "vendor/gegenschlag/PIN.json (commit f174ce93af84da7669d50dd000881e656fc0149c; protocol 0; 16 features; 26 methods/6 events; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC f174ce9 incl. slice5.jsonl); not yet in package extraResources/runtime manifest delivery"
       },
       "acquisition": "not packaged; dev only via DEMOLAB_GEGENSCHLAG_ENGINE / settings.gegenschlagEnginePath / sibling ../Gegenschlag/target/release|debug",
       "platforms": [
