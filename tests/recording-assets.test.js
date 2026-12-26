@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const vm = require('node:vm');
 const { RecordingEngineClient } = require('../src/lib/recordingEngine');
 const {
   SIDECAR_MISSING,
@@ -14,8 +13,7 @@ const {
   runAssetCheck,
   runAssetUpdate,
   resolveHlaeDir,
-  overrideWarning,
-  codedError
+  overrideWarning
 } = require('../src/lib/recordingAssets');
 const { createAssetBridge } = require('../src/lib/recordingAssetBridge');
 const { targetForAsset, targetsForAsset } = require('../src/lib/recordingAssetPins');
@@ -24,20 +22,6 @@ const ffmpeg = require('../src/lib/ffmpeg');
 const root = path.join(__dirname, '..');
 const fixture = path.join(__dirname, 'fixtures', 'fake-recording-engine.js');
 const tempDir = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-
-const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src', 'locales', 'en-hu.json'), 'utf8'));
-const entries = {};
-for (const [group, values] of Object.entries(catalog)) {
-  if (group.startsWith('_') || !values || typeof values !== 'object' || Array.isArray(values)) continue;
-  for (const [key, value] of Object.entries(values)) {
-    if (key.startsWith('_') || !value || typeof value !== 'object' || typeof value.en !== 'string') continue;
-    entries[`${group}.${key}`] = value;
-  }
-}
-const interpolate = (text, vars) =>
-  String(text).replace(/\{([A-Za-z0-9_]+)\}/g, (m, name) =>
-    vars && vars[name] !== undefined && vars[name] !== null ? String(vars[name]) : m
-  );
 
 const hlaeTarget = targetForAsset('hlae', 'win32');
 const ffmpegTargetWin = targetForAsset('ffmpeg', 'win32');
@@ -318,19 +302,6 @@ test('asset bridge delegates to the sidecar with manifest targets, emits events,
     target: hlaeTarget
   });
 
-  const hlaeCheck = await bridge.hlaeCheck();
-  assert.deepEqual(hlaeCheck, {
-    installed: 'v2.193.1',
-    latest: 'v2.193.2',
-    published: null,
-    size: hlaeTarget.size,
-    updateAvailable: true,
-    url: hlaeTarget.url,
-    sha256: hlaeTarget.sha256,
-    verifiedBy: 'vetted_target',
-    source: 'sidecar'
-  });
-
   const updated = await bridge.update({
     asset: 'ffmpeg',
     force: true,
@@ -361,24 +332,11 @@ test('asset bridge delegates to the sidecar with manifest targets, emits events,
   assert(emitted.some(e => e.channel === 'assets:update' && e.payload.type === 'result' && e.payload.asset === 'ffmpeg'));
   assert(logs.some(line => /asset progress: ffmpeg download/.test(line)));
 
-  const hlaeUpdated = await bridge.hlaeUpdate();
-  assert.deepEqual(hlaeUpdated, {
-    version: 'v2.193.2',
-    source: 'sidecar',
-    updated: ['hlae'],
-    skipped: []
-  });
-  assert.equal(calls.update[1].asset, 'hlae');
-  assert.deepEqual(calls.update[1].target, hlaeTarget);
-  assert.equal(calls.refreshFfmpeg, 2);
-
   allow.recording = true;
   await assert.rejects(mutable.bridge.update({ asset: 'ffmpeg' }), /Wait until the recording is finished/);
-  await assert.rejects(mutable.bridge.hlaeUpdate(), /Wait until the recording is finished/);
   allow.recording = false;
   allow.cs2 = true;
   await assert.rejects(mutable.bridge.update({ asset: 'ffmpeg' }), /Close CS2 before updating recording assets/);
-  await assert.rejects(mutable.bridge.hlaeUpdate(), /Close CS2 before updating recording assets/);
 });
 
 test('combined all check/update sends targets for both managed assets', async () => {
@@ -450,52 +408,10 @@ test('asset bridge whitelists renderer input to asset/force and never accepts pa
       target: ffmpegTargetWin
     }
   });
-  const main = fs.readFileSync(path.join(root, 'src/lib/appIpc.js'), 'utf8');
-  assert.match(main, /handle\('assets:check', params => assetsBridge\.check\(normalizeAssetInput\(params\)\)\)/);
-  assert.match(main, /handle\('assets:update', params => assetsBridge\.update\(normalizeAssetInput\(params, \{ allowForce: true \}\)\)\)/);
-  assert.doesNotMatch(main, /assetsBridge\.(check|update)\(params \|\| \{\}\)/);
-});
-
-test('legacy HLAE channels delegate to the pinned sidecar only and never fall back to a bundled archive', async () => {
-  const emitted = [];
-  for (const failure of [
-    codedError(SIDECAR_MISSING, 'Recording engine sidecar is required for asset management: missing'),
-    codedError(ASSETS_UNSUPPORTED, 'The recording engine sidecar does not support asset management')
-  ]) {
-    emitted.length = 0;
-    const made = makeBridge({
-      assetOps: {
-        status: async () => {
-          throw failure;
-        },
-        check: async () => {
-          throw failure;
-        },
-        update: async () => {
-          throw failure;
-        }
-      }
-    });
-    await assert.rejects(made.bridge.hlaeCheck(), error => error === failure);
-    await assert.rejects(made.bridge.hlaeUpdate(), error => {
-      assert.equal(error, failure);
-      return true;
-    });
-    assert(made.emitted.some(e => e.channel === 'assets:update' && e.payload.type === 'error' && e.payload.asset === 'hlae'));
-  }
-  const networkFailure = new Error('network down');
-  const { bridge } = makeBridge({
-    assetOps: {
-      check: async () => {
-        throw networkFailure;
-      },
-      update: async () => {
-        throw networkFailure;
-      }
-    }
-  });
-  await assert.rejects(bridge.hlaeCheck(), /network down/);
-  await assert.rejects(bridge.hlaeUpdate(), /network down/);
+  const appIpc = fs.readFileSync(path.join(root, 'src/lib/appIpc.js'), 'utf8');
+  assert.doesNotMatch(appIpc, /handle\('(?:assets|hlae):/);
+  const preload = fs.readFileSync(path.join(root, 'src/preload.js'), 'utf8');
+  assert.doesNotMatch(preload, /\b(?:assetsStatus|assetsCheck|assetsUpdate|onAssetsUpdate|hlaeCheck|hlaeUpdate)\b/);
 });
 
 test('path resolution uses managed app-data folders primarily, dev overrides explicitly and never bundled resources', () => {
@@ -597,319 +513,6 @@ test('path resolution uses managed app-data folders primarily, dev overrides exp
   }
 });
 
-function mountRecordingAssetsUi(overrides = {}) {
-  const source = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-assets.js'), 'utf8');
-  const listeners = { assets: null };
-  const toasts = [];
-  const calls = { status: 0, check: [], update: [], refreshEnv: 0, renderSettings: 0 };
-  const state = {
-    view: 'settings',
-    env: {
-      capabilities: { platform: 'win32', recording: true },
-      assetPins: { hlae: { version: 'v2.193.2' }, ffmpeg: { version: 'N-130505-g065ec55e1d' } },
-      hlae: { dir: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\hlae', installed: true, version: '2.193.1' },
-      ffmpeg: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\ffmpeg\\bin\\ffmpeg.exe',
-      assetOverrideWarning: ''
-    },
-    assets: null,
-    assetCheck: null,
-    assetBusy: {},
-    assetProgress: null,
-    assetLog: [],
-    assetStatusError: '',
-    assetCheckError: '',
-    assetUpdateError: '',
-    assetUpdateErrorAsset: '',
-    assetStatusTried: false,
-    assetCheckTried: false,
-    ...(overrides.state || {})
-  };
-  const api = {
-    onAssetsUpdate: fn => {
-      listeners.assets = fn;
-      return () => {};
-    },
-    async assetsStatus() {
-      calls.status++;
-      return {
-        assetsDir: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab',
-        hlae: {
-          dir: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\hlae',
-          path: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\hlae\\HLAE.exe',
-          installed: true,
-          version: 'v2.193.2',
-          source: 'managed',
-          usable: true
-        },
-        ffmpeg: {
-          path: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\ffmpeg\\bin\\ffmpeg.exe',
-          installed: true,
-          version: 'N-130505-g065ec55e1d',
-          source: 'managed',
-          usable: true
-        },
-        pov: {
-          available: true,
-          path: 'C:\\Program Files\\CS2 DemoLab\\resources\\recording-engine\\pov\\AfxHookSource2.dll'
-        }
-      };
-    },
-    async assetsCheck(params) {
-      calls.check.push(params);
-      const result = {};
-      const asset = params.asset || 'all';
-      if (asset === 'all' || asset === 'hlae') {
-        result.hlae = {
-          current: 'v2.193.1',
-          latest: 'v2.193.2',
-          updateAvailable: true,
-          url: hlaeTarget.url,
-          sha256: hlaeTarget.sha256,
-          size: hlaeTarget.size,
-          verifiedBy: 'vetted_target'
-        };
-      }
-      if (asset === 'all' || asset === 'ffmpeg') {
-        result.ffmpeg = {
-          current: 'N-1',
-          latest: 'N-130505-g065ec55e1d',
-          updateAvailable: true,
-          url: ffmpegTargetWin.url,
-          sha256: ffmpegTargetWin.sha256,
-          size: ffmpegTargetWin.size,
-          verifiedBy: 'vetted_target'
-        };
-      }
-      return result;
-    },
-    async assetsUpdate(params) {
-      calls.update.push(params);
-      return {
-        assetsDir: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab',
-        hlae: { path: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\hlae\\HLAE.exe', installed: true, version: 'v2.193.2', source: 'managed', usable: true },
-        ffmpeg: { path: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\ffmpeg\\bin\\ffmpeg.exe', installed: true, version: 'N-130505-g065ec55e1d', source: 'managed', usable: true },
-        updated: params.asset === 'all' ? ['hlae', 'ffmpeg'] : [params.asset],
-        skipped: [],
-        managed: { hlaeVersion: 'v2.193.2', ffmpegVersion: 'N-130505-g065ec55e1d' }
-      };
-    },
-    ...(overrides.api || {})
-  };
-  const trKey = (key, vars) => {
-    const entry = entries[key];
-    assert.ok(entry, `locale key ${key} exists`);
-    assert(entry.en.trim().length > 0, `${key} has English`);
-    assert(entry.hu.trim().length > 0, `${key} has Hungarian`);
-    return interpolate(entry.hu, vars);
-  };
-  const h = (tag, attrs = {}, ...children) => ({
-    tag,
-    attrs: attrs || {},
-    children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false),
-    onclick: attrs?.onclick
-  });
-  const context = {
-    state,
-    api,
-    h,
-    trKey,
-    trText: interpolate,
-    toast: (msg, kind) => toasts.push({ msg, kind }),
-    save: async () => {},
-    refreshEnv: async () => {
-      calls.refreshEnv++;
-    },
-    renderSettings: () => {
-      calls.renderSettings++;
-    },
-    console,
-    Promise,
-    setTimeout
-  };
-  vm.createContext(context);
-  vm.runInContext(`${source}\nthis.__RecordingAssets = RecordingAssets;`, context);
-  const text = node => {
-    if (typeof node === 'string') return node;
-    if (!node || typeof node !== 'object') return '';
-    return (node.children || []).map(text).join(' ');
-  };
-  const all = node => (node && typeof node === 'object' ? [node, ...(node.children || []).flatMap(all)] : []);
-  const button = (tree, label) => all(tree).find(n => n.tag === 'button' && text(n).includes(label));
-  return { ui: context.__RecordingAssets, state, api, calls, toasts, listeners, text, all, button };
-}
-
-test('recording asset UI renders managed status, pinned targets, per-asset and combined install/update flows', async () => {
-  const mounted = mountRecordingAssetsUi();
-  const { ui, state, calls, toasts, listeners, text, button } = mounted;
-  await ui.refreshStatus({ silent: true });
-  assert.equal(calls.status, 1);
-  assert.equal(state.assetStatusTried, true);
-  ui.maybeLoadAssetStatus(); // already tried -> no duplicate status call
-  assert.equal(calls.status, 1);
-
-  let hlaeTree = ui.hlaeUpdateCtl();
-  let hlaeText = text(hlaeTree);
-  assert.match(hlaeText, /HLAE v2\.193\.2/);
-  assert.match(hlaeText, /Sidecar-kezelt/);
-  assert.match(hlaeText, /Rögzített célverzió: v2\.193\.2/);
-  assert.match(hlaeText, /A frissítés állapota még nincs ellenőrizve/);
-  assert.ok(button(hlaeTree, entries['recordingAssets.check_updates'].hu));
-
-  await button(hlaeTree, entries['recordingAssets.check_updates'].hu).attrs.onclick();
-  assert.equal(calls.check[0].asset, 'hlae');
-  assert.equal(state.assetCheck.hlae.updateAvailable, true);
-  hlaeTree = ui.hlaeUpdateCtl();
-  hlaeText = text(hlaeTree);
-  assert.match(hlaeText, /Frissítés elérhető: v2\.193\.1 → v2\.193\.2/);
-  const updateBtn = button(hlaeTree, 'Frissítés: v2.193.2');
-  assert.ok(updateBtn);
-
-  const pending = updateBtn.attrs.onclick();
-  listeners.assets({ type: 'progress', asset: 'hlae', step: 'download', done: 1, total: 4, progress: 0.5 });
-  listeners.assets({ type: 'log', asset: 'hlae', message: 'sha ok' });
-  let progressText = text(ui.progressNode('hlae'));
-  assert.match(progressText, /Letöltés… \(50%\)/);
-  assert.match(progressText, /Nyers sidecar napló: sha ok/);
-  listeners.assets({ type: 'progress', asset: 'hlae', step: 'unknown_step', progress: 0.75 });
-  progressText = text(ui.progressNode('hlae'));
-  assert.match(progressText, /unknown_step \(75%\)/);
-  listeners.assets({ type: 'log', asset: 'hlae', message: 'updating asset(s): hlae (assetsDir=C:\\data)' });
-  assert.match(text(ui.progressNode('hlae')), /Eszközök frissítése: hlae \(kezelt mappa: C:\\data\)/);
-  listeners.assets({ type: 'log', asset: 'hlae', message: 'update failed: checksum mismatch' });
-  assert.match(text(ui.progressNode('hlae')), /Sidecar frissítés sikertelen: checksum mismatch/);
-  assert.equal(ui.progressNode('ffmpeg'), null, 'progress is scoped to the updated asset');
-  await pending;
-  assert.equal(calls.update.length, 1);
-  assert.equal(calls.update[0].asset, 'hlae');
-  assert.equal(calls.refreshEnv, 1);
-  assert.match(toasts.at(-1).msg, /HLAE frissítve: v2\.193\.2/);
-  assert.equal(state.assetCheck.hlae.updateAvailable, false);
-  assert.equal(state.assetProgress, null);
-
-  assert.equal(text(ui.hlaeUpdateCtl()).includes(entries['recordingAssets.browse'].hu), false, 'no HLAE Browse control');
-  assert.equal(text(ui.ffmpegAssetCtl()).includes(entries['recordingAssets.browse'].hu), false, 'no FFmpeg Browse control');
-
-  await ui.check('all');
-  assert.equal(calls.check.at(-1).asset, 'all');
-  const combinedBtn = button(ui.componentsCtl(), entries['recordingAssets.install_update_components'].hu);
-  assert.ok(combinedBtn, 'combined install/update action');
-  await combinedBtn.attrs.onclick();
-  assert.equal(calls.update.at(-1).asset, 'all');
-  assert.equal(calls.update.at(-1).force, false);
-  assert.match(toasts.at(-1).msg, /Felvételi komponensek frissítve/);
-  assert.equal(state.assetCheck.ffmpeg.updateAvailable, false);
-  assert.equal(ui.assetNeedsAction('hlae'), false);
-  assert.equal(ui.assetNeedsAction('ffmpeg'), false);
-  assert.match(text(ui.componentsCtl()), /A felvételi komponensek naprakészek/);
-
-  const povTree = ui.povHookCtl();
-  assert.match(text(povTree), /Elérhető/);
-  state.assets = { ...state.assets, pov: { available: false, path: '' } };
-  assert.match(text(ui.povHookCtl()), /Hiányzik/);
-  state.assets = null;
-  assert.match(text(ui.povHookCtl()), /Az állapot nem érhető el/);
-});
-
-test('recording asset UI shows pinned fallback status, override warnings, errors and partial failures', async () => {
-  const mounted = mountRecordingAssetsUi({
-    api: {
-      async assetsStatus() {
-        throw new Error('sidecar missing');
-      },
-      async assetsCheck() {
-        return {
-          hlae: {
-            current: 'v2.193.1',
-            latest: null,
-            updateAvailable: false,
-            url: null,
-            error: "couldn't get the latest HLAE version: network down"
-          }
-        };
-      },
-      async assetsUpdate() {
-        throw new Error('update failed');
-      }
-    },
-    state: {
-      assetCheck: { hlae: { current: '2.193.1', latest: '2.193.2', updateAvailable: true } },
-      env: {
-        capabilities: { platform: 'win32', recording: true },
-        assetPins: { hlae: { version: 'v2.193.2' }, ffmpeg: { version: 'N-130505-g065ec55e1d' } },
-        hlae: { dir: 'C:\\managed\\hlae', installed: true, version: '2.193.1' },
-        ffmpeg: 'C:\\managed\\ffmpeg\\ffmpeg.exe',
-        assetOverrideWarning: 'Saved HLAE folder setting is ignored; using C:\\managed\\hlae.'
-      }
-    }
-  });
-  const { ui, state, toasts, text, button } = mounted;
-  await ui.refreshStatus({ silent: true });
-  assert.equal(state.assetStatusTried, true);
-  assert.equal(state.assetStatusError, 'sidecar missing');
-  const hlaeTree = ui.hlaeUpdateCtl();
-  const copy = text(hlaeTree);
-  assert.match(copy, /Az eszközállapot nem érhető el: sidecar missing/);
-  assert.match(copy, /a felvételi sidecar elérhető/);
-  assert.match(copy, /HLAE 2\.193\.1/);
-  assert.match(text(ui.componentsCtl()), /Saved HLAE folder setting is ignored/);
-
-  await button(hlaeTree, entries['recordingAssets.check_updates'].hu).attrs.onclick();
-  assert.equal(state.assetCheck.hlae.error, "couldn't get the latest HLAE version: network down");
-  assert.match(text(ui.hlaeUpdateCtl()), /Frissítésellenőrzés sikertelen: couldn't get the latest HLAE version: network down/);
-
-  state.assetCheck = { hlae: { current: 'v2.193.1', latest: 'v2.193.2', updateAvailable: true } };
-  const updateBtn = button(ui.hlaeUpdateCtl(), 'Frissítés: v2.193.2');
-  assert.ok(updateBtn);
-  await updateBtn.attrs.onclick();
-  assert.equal(state.assetUpdateError, 'update failed');
-  assert.equal(toasts.at(-1).kind, 'error');
-  assert.match(text(ui.hlaeUpdateCtl()), /Frissítés sikertelen: update failed/);
-
-  assert.match(text(ui.ffmpegAssetCtl()), /C:\\managed\\ffmpeg\\ffmpeg\.exe/);
-  assert.match(text(ui.povHookCtl()), /Az állapot nem érhető el/);
-
-  state.assets = { pov: { available: true, path: '' } };
-  state.assetBusy = { status: true };
-  assert.match(text(ui.hlaeUpdateCtl()), /Frissítés…/);
-  state.env = {};
-  state.assets = null;
-  assert.match(text(ui.hlaeUpdateCtl()), /Eszközállapot betöltése…/);
-});
-
-test('recording asset UI reports up-to-date and partial update failures', async () => {
-  const mounted = mountRecordingAssetsUi({
-    api: {
-      async assetsStatus() {
-        return { assetsDir: '/managed', hlae: {}, ffmpeg: {}, pov: { available: true, path: '/pov/AfxHookSource2.dll', warning: 'runtime checksum mismatch' } };
-      },
-      async assetsUpdate() {
-        return {
-          assetsDir: '/managed',
-          hlae: { dir: '/managed/hlae', path: '/managed/hlae/HLAE.exe', installed: true, version: 'v2.193.2', source: 'managed', usable: true },
-          ffmpeg: { path: '/managed/ffmpeg/bin/ffmpeg.exe', installed: true, version: 'N-1', source: 'managed', usable: true },
-          updated: ['hlae'],
-          skipped: [],
-          failed: [{ asset: 'ffmpeg', error: 'checksum mismatch' }]
-        };
-      }
-    },
-    state: {
-      assetCheck: { ffmpeg: { current: 'N-1', latest: 'N-2', updateAvailable: true } },
-      assets: { pov: { available: true, path: '/pov/AfxHookSource2.dll', warning: 'runtime checksum mismatch' } }
-    }
-  });
-  const { ui, state, toasts, text, button } = mounted;
-  assert.match(text(ui.povHookCtl()), /Játék HUD hook figyelmeztetés: runtime checksum mismatch/);
-  const updateBtn = button(ui.ffmpegAssetCtl(), 'Frissítés: N-2');
-  assert.ok(updateBtn);
-  await updateBtn.attrs.onclick();
-  assert.equal(toasts.at(-1).kind, 'error');
-  assert.match(toasts.at(-1).msg, /ffmpeg: checksum mismatch/);
-  assert.equal(state.assetUpdateErrorAsset, 'ffmpeg');
-  assert.match(state.assetUpdateError, /checksum mismatch/);
-  assert.match(text(ui.ffmpegAssetCtl()), /Frissítés sikertelen: ffmpeg: checksum mismatch/);
-});
-
 test('asset bridge preserves and logs partial "all" asset update failures from the sidecar', async () => {
   const { bridge, logs, emitted } = makeBridge({
     assetOps: {
@@ -933,40 +536,4 @@ test('asset bridge preserves and logs partial "all" asset update failures from t
   assert.deepEqual(result.failed, [{ asset: 'ffmpeg', error: 'checksum mismatch' }]);
   assert(logs.some(line => /asset update partial failure: ffmpeg checksum mismatch/.test(line)));
   assert(emitted.some(e => e.channel === 'assets:update' && e.payload.type === 'result' && Array.isArray(e.payload.result.failed)));
-});
-
-test('all recording-assets locale keys used by the UI exist with EN/HU text and matching placeholders', () => {
-  const moduleSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-assets.js'), 'utf8');
-  const settingsUiSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'settings-ui.js'), 'utf8');
-  const recordingUiSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-ui.js'), 'utf8');
-  const keys = new Set();
-  for (const source of [moduleSource, settingsUiSource, recordingUiSource]) {
-    for (const match of source.matchAll(/['"](recordingAssets\.[A-Za-z0-9_]+)['"]/g)) keys.add(match[1]);
-  }
-  assert(keys.size >= 30);
-  const placeholders = text =>
-    [...String(text).matchAll(/\{([A-Za-z0-9_]+)\}/g)]
-      .map(m => m[1])
-      .sort()
-      .join(',');
-  for (const key of keys) {
-    const entry = entries[key];
-    assert.ok(entry, `locale key ${key} exists`);
-    assert(entry.en.trim().length > 0, `${key} has English`);
-    assert(entry.hu.trim().length > 0, `${key} has Hungarian`);
-    assert.equal(placeholders(entry.en), placeholders(entry.hu), `${key} keeps placeholders`);
-  }
-  assert.ok(entries['recordingAssets.close_cs2_before_updating_recording_assets']);
-  assert.ok(entries['recordingAssets.sidecar_missing_template']);
-  assert.ok(entries['recordingAssets.sidecar_unsupported_features_template']);
-  assert.ok(entries['recordingAssets.install_update_components']);
-  for (const step of ['check', 'download', 'verify', 'extract', 'verify_executable', 'install', 'complete', 'error']) {
-    const key = `recordingAssets.step_${step}`;
-    assert.ok(entries[key], `sidecar asset step key ${key} exists`);
-    assert.match(entries[key].hu, /[a-záéíóöőúüű]/i, `${key} has Hungarian copy`);
-  }
-  const assetsUi = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-assets.js'), 'utf8');
-  assert.doesNotMatch(assetsUi, /onHlaeUpdate|handleHlaeUpdate/);
-  const preload = fs.readFileSync(path.join(root, 'src', 'preload.js'), 'utf8');
-  assert.doesNotMatch(preload, /onHlaeUpdate|hlae:update-available/);
 });

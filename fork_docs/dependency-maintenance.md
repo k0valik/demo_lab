@@ -1,6 +1,6 @@
 # Dependency, release and recording-asset maintenance (authoritative)
 
-Status: **authoritative operational model** as of 2026-12-24; since 2026-12-26 the HLAE/FFmpeg status and explicit Install/Update actions are surfaced through the shared **Dependencies** top-bar popover / Settings → Dependencies card built on the unified manifest/probe/manager (see [`runtime-dependencies.md`](runtime-dependencies.md) §0; the sidecar contract, pins, managed folders and `assets.*` flow below are unchanged). Read this first when doing a DemoLab release, bumping FragLight/demoparser/HLAE/FFmpeg pins, changing packaging, or touching the asset update flow. If code and this document disagree, fix them together; do not silently continue with two update paths.
+Status: **authoritative operational model** as of 2026-12-24; since 2026-12-26 the HLAE/FFmpeg status and explicit Install/Update actions are surfaced through the shared **Dependencies** top-bar popover / Settings → Dependencies card built on the unified manifest/probe/manager (see [`runtime-dependencies.md`](runtime-dependencies.md) §0; the sidecar contract, pins, managed folders and `assets.*` flow below are unchanged). **Phase-3 update (2026-12-26):** the legacy `renderer/recording-assets.js` controls and `assets:*`/`hlae:*` renderer IPC/preload are retired; path selection is centralized in `src/lib/runtimePaths.js` (probes and consumers agree; overrides are surfaced as warnings in probe/state/UI/diagnostics), and gated features use the shared `DependencyPreflight` modal. Read this first when doing a DemoLab release, bumping FragLight/demoparser/HLAE/FFmpeg pins, changing packaging, or touching the asset update flow. If code and this document disagree, fix them together; do not silently continue with two update paths.
 
 > Planned successor (2026-12-25): [`runtime-dependencies.md`](runtime-dependencies.md) inventories every runtime dependency (including FragLight/Gegenschlag/OBS/OCR/geometry/Node/replay/parser) and proposes a unified manifest, generic manager/executor ownership, dependency state model and consent-first UI/update flow with a staged plan. The HLAE/FFmpeg/recording-asset model below remains authoritative until those phases land; keep both consistent meanwhile.
 >
@@ -117,22 +117,23 @@ The single curated manifest + managed runtime-download model is implemented end-
   `hud:"none"` clean plate (`hud.none`) (protocol stays 1, no new HLAE/asset/network surface;
   helper commit updated with unchanged `scripts/hud.cjs` hash).
 - **DemoLab asset flow/UI:** `src/lib/recordingAssetBridge.js` resolves manifest `target`/`targets`
-  main-side for `assets.check`/`assets.update` and legacy `hlae:check`/`hlae:update` now delegate to
-  the pinned sidecar only (no bundled archive fallback/download); renderer input stays `{asset,
-  force}` and paths/targets remain main-resolved. `src/lib/recordingAssets.js` resolves managed
-  `<userData>/hlae` primary (dev `tools/hlae`/`build/hlae` fallbacks only) and reports dev/legacy
-  override warnings (env `DEMOLAB_HLAE_DIR` explicit; saved `settings.hlae.path` ignored).
-  `src/lib/ffmpeg.js` resolves managed `<userData>/ffmpeg/bin` primary (legacy flattened managed
-  fallback; dev `build/ffmpeg`/PATH only; no packaged `resources/ffmpeg`; explicit dev override env
-  `DEMOLAB_FFMPEG_PATH`; saved `settings.ffmpegPath` ignored + warned). `src/lib/hlae.js` keeps only
-  `hlaeFiles`/`hlaeVersion`/`missingFiles`/`isInstalled`/`cs2Pids`. Settings → Recording/Output
-  (`src/renderer/recording-assets.js`, EN/HU `recordingAssets` locale group) shows installed vs
-  pinned versions, per-asset Check/Install-Update, a combined **Install / update recording
-  components** action, progress/log/partial-failure/error states and the patched hook status; normal
-  UI has no HLAE/FFmpeg path browsing. `env:get` exposes `assetPins` + `assetOverrideWarning`.
-  Recording preflight errors use `HLAE_MISSING`/`FFMPEG_MISSING` pointing to the one-click Install/
-  Update components action (modal button calls pinned `assets.update` all); after update DemoLab
-  re-resolves paths and the next recording run uses them immediately.
+  main-side for `assets.check`/`assets.update` (used by the dependency manager; legacy
+  `hlae:check`/`hlae:update` bridge helpers and `assets:*`/`hlae:*` renderer IPC/preload were retired
+  in phase 3; no bundled archive fallback/download). Path selection for all runtime components is
+  centralized in `src/lib/runtimePaths.js` (see `runtime-dependencies.md` §0/§5.4): explicit env
+  overrides (warned) → managed app-data → warned legacy dev settings overrides → packaged/bundled →
+  dev fallbacks → system/external. `src/lib/recordingAssets.js`/`ffmpeg.js` wrappers delegate to it
+  (managed `<userData>/hlae`, `<userData>/ffmpeg/bin` primary, legacy flattened FFmpeg fallback, dev
+  `build/ffmpeg`/PATH only, no packaged FFmpeg; saved `settings.hlae.path`/`ffmpegPath` ignored +
+  warned). `src/lib/hlae.js` keeps only `hlaeFiles`/`hlaeVersion`/`missingFiles`/`isInstalled`/
+  `cs2Pids`. The unified Dependency Center renders HLAE/FFmpeg/recording-helper status, per-row and
+  combined Install/Update, progress/log/partial-failure/error states, override warnings and POV hook
+  status through `dependencies:*` IPC; normal UI has no HLAE/FFmpeg path browsing. `env:get` exposes
+  `assetPins`, `assets` cached status, `effectivePaths` and `assetOverrideWarning`. Recording
+  preflight errors use `HLAE_MISSING`/`FFMPEG_MISSING` and open the generic `DependencyPreflight`
+  recording modal, which installs/updates the required pinned components explicitly and then
+  continues; after update DemoLab re-resolves paths and the next recording run uses them
+  immediately.
 - **Packaging/build:** `package.json` bundles only app files + `vendor/recording-assets/**` + sidecar/
   helper `extraResources` (and inherited replay config); `build/ffmpeg` and `build/hlae` are removed
   from both win/linux `extraResources`. `scripts/dist.js` only stages/ensures the sidecar/helper and

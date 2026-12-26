@@ -78,7 +78,16 @@ function main() {
     realOnboarding: null,
     realReleaseDiff: null
   };
-  const fixturePages = ['dependencies-onboarding', 'dependencies-release', 'dependencies-geometry', 'dependencies-center', 'dependencies-center-update-pill'];
+  const fixturePages = [
+    'dependencies-onboarding',
+    'dependencies-release',
+    'dependencies-geometry',
+    'dependencies-preflight-recording',
+    'dependencies-preflight-economy',
+    'dependencies-preflight-capture',
+    'dependencies-center',
+    'dependencies-center-update-pill'
+  ];
 
   for (const [size, lang] of [
     ['1100x680', 'en'],
@@ -204,6 +213,44 @@ function main() {
       preferencesUnchanged: true
     };
     console.log('PASS real Electron post-update manifest diff dialog (no download/ack without user action)');
+
+    // Real feature preflight from the real dependency manager state (fresh userdata, no fixture
+    // injection): opening it must not download or mutate records/preferences.
+    const preflightUserData = path.join(tempRoot, 'preflight-userdata');
+    const preflightOut = path.join(outDir, 'real-preflight');
+    const preflightLog = run(
+      process.execPath,
+      [
+        path.join(root, 'scripts', 'screenshots.js'),
+        '--direct',
+        '--fresh',
+        '--no-prefs-seed',
+        '--userdata',
+        preflightUserData,
+        '--pages',
+        'dependencies-preflight-real',
+        '--out',
+        preflightOut,
+        '--size',
+        '1100x680',
+        '--lang',
+        'en'
+      ],
+      { label: 'real preflight smoke' }
+    );
+    fs.writeFileSync(path.join(preflightOut, 'smoke.log'), preflightLog);
+    const preflightChecked = checkShotRun(preflightOut, ['dependencies-preflight-real'], 'real preflight');
+    const preflightPrefsFile = path.join(preflightUserData, 'dependencies', 'preferences.json');
+    const preflightPrefs = fs.existsSync(preflightPrefsFile) ? JSON.parse(fs.readFileSync(preflightPrefsFile, 'utf8')) : null;
+    if (preflightPrefs && preflightPrefs.onboarded === true) throw new Error('real preflight smoke mutated onboarded preference without user action');
+    const preflightRecords = path.join(preflightUserData, 'dependencies', 'records.json');
+    if (fs.existsSync(preflightRecords)) throw new Error('real preflight smoke unexpectedly installed a dependency');
+    summary.realPreflight = {
+      dir: path.relative(root, preflightOut),
+      screenshot: path.relative(root, path.join(preflightOut, 'dependencies-preflight-real.png')),
+      preferencesUnchanged: true
+    };
+    console.log('PASS real Electron feature preflight dialog (no automatic download/preference mutation)');
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }

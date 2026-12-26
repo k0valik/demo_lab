@@ -1,18 +1,25 @@
 # Runtime dependency management, pinning, fetch/update UX and release-carried bumps
 
-Status: **phases 1–5 basics implemented** on `feature/recording-engine-handoff` (2026-12-26, built on
-`feature/runtime-dependency-ui`): the unified manifest, local-only probe/store/manager layer, narrow
-`dependencies:*` IPC/preload surface, top-bar chips + Dependency Center popover and Settings →
-Dependencies card are wired and validated locally. Next-phase additions landed: the generic verified
-`builtin-download` executor (injected transport, official-origin/pinned-URL/size/SHA-256 checks, safe
-zip/tar.gz/file extraction, atomic staging/rollback, progress/error/busy guards), first-run dependency
-onboarding and post-app-update manifest-diff consent dialogs (bundled vs downloadable, per-item
-confirmation, persisted declined/opt-out/enable preferences, copy diagnostics, EN/HU copy), and the
-geometry hidden-download gap is closed (analysis reads only a local cache; explicit first-use consent
-dialog/opt-in action with pinned size/SHA-256/origin, decline/keep-local/progress/errors, manifest
-pin derived from the unified manifest). The FragLight sidecar remains the only executor for HLAE/FFmpeg
-downloads; component release artifact consumption (Gegenschlag/OBS/OCR model packs/FFmpeg Linux
-`tar.xz`), Windows validation and central path/preflight consolidation remain staged follow-ups below.
+Status: **phases 1–5 basics + phase-3 consolidation implemented** on `feature/recording-engine-handoff`
+(2026-12-26, built on `feature/runtime-dependency-ui`): the unified manifest, local-only
+probe/store/manager layer, narrow `dependencies:*` IPC/preload surface, top-bar chips + Dependency
+Center popover and Settings → Dependencies card are wired and validated locally. Next-phase additions
+landed: the generic verified `builtin-download` executor (injected transport,
+official-origin/pinned-URL/size/SHA-256 checks, safe zip/tar.gz/file extraction, atomic
+staging/rollback, progress/error/busy guards), first-run dependency onboarding and post-app-update
+manifest-diff consent dialogs (bundled vs downloadable, per-item confirmation, persisted
+declined/opt-out/enable preferences, copy diagnostics, EN/HU copy), and the geometry hidden-download
+gap is closed (analysis reads only a local cache; explicit first-use consent dialog/opt-in action with
+pinned size/SHA-256/origin, decline/keep-local/progress/errors, manifest pin derived from the unified
+manifest). **Phase-3 consolidation (2026-12-26)** adds centralized effective path resolution
+(`src/lib/runtimePaths.js` shared by probes and all runtime consumers with visible override warnings),
+a generic localized feature-preflight modal/API (`src/renderer/dependencies-preflight.js`, integrated
+with Highlight recording, Live Economy, OBS capture, 3D replay, OCR stub and existing geometry
+consent), popover keyboard focus trap/restore/aria + focus-preserving re-renders, and retirement of
+the legacy `renderer/recording-assets.js` and `assets:*`/`hlae:*` renderer IPC (sidecar bridge stays
+main-side only). The FragLight sidecar remains the only executor for HLAE/FFmpeg downloads; component
+release artifact consumption (Gegenschlag/OBS/OCR model packs/FFmpeg Linux `tar.xz`), Windows
+validation and sub-pin retirement remain staged follow-ups below.
 The operational model for HLAE/FFmpeg/recording assets remains
 [`dependency-maintenance.md`](dependency-maintenance.md) (now surfaced through the shared
 Dependencies view); this document is the architecture/reference for everything required at runtime.
@@ -38,6 +45,9 @@ Companion artifacts in this branch:
 - [`cross-repo-ci.md`](cross-repo-ci.md) + [`artifacts/cross-repo/dependency-graph.json`](artifacts/cross-repo/dependency-graph.json) —
   cross-repo dependency/collaboration graph, CI hardening/checks, release artifact/pin consumption
   scaffold and findings.
+- [`artifacts/runtime-dependencies/phase3-validation.json`](artifacts/runtime-dependencies/phase3-validation.json) —
+  record of the phase-3 pass (central path resolution, generic feature preflight, legacy cleanup,
+  popover a11y polish), test/smoke/CI results and remaining gaps.
 - `vendor/runtime-dependencies/PIN.json` + `vendor/gegenschlag/PIN.json` — composed real manifest and
   pinned Gegenschlag contract metadata (validated offline; loaded by the runtime manager for local
   status/UI; non-sidecar entries remain external/stub until phase 6).
@@ -45,14 +55,18 @@ Companion artifacts in this branch:
   platform resolution, manifest diff and dependency state/action derivation (wired through the
   probe/store/manager; no network/filesystem mutation in these modules).
 - `src/lib/runtimeDependencyProbe.js` + `runtimeDependencyStore.js` + `runtimeDependencyManager.js` +
-  `runtimeDependencyIpc.js` — local-only probes, records/preferences store, orchestrator and narrow
-  IPC; `src/renderer/dependencies.js` + `dependencies-ui.js` — chips/popover/settings view.
+  `runtimeDependencyIpc.js` + `src/lib/runtimePaths.js` — local-only probes, records/preferences
+  store, orchestrator, narrow IPC and centralized effective path resolution;
+  `src/renderer/dependencies.js` + `dependencies-ui.js` + `dependencies-preflight.js` —
+  chips/popover/settings view and shared feature preflight.
 - `tests/runtime-dependency-manifest.test.js` + `runtime-dependency-state.test.js` +
   `runtime-dependency-probe.test.js` + `runtime-dependency-store.test.js` +
   `runtime-dependency-manager.test.js` + `runtime-dependency-ipc.test.js` +
   `runtime-dependencies.test.js` + `tests/dependencies-model.test.js` + `tests/dependencies-ui.test.js`
-  + `tests/fixtures/runtime-dependencies/manifest.json` — validation, drift, probes/store/manager,
-  IPC whitelist, state model and renderer tests.
+  + `tests/runtime-paths.test.js` + `tests/dependencies-a11y.test.js` +
+  `tests/dependencies-preflight.test.js` + `tests/recording-preflight.test.js` +
+  `tests/fixtures/runtime-dependencies/manifest.json` — validation, drift, path precedence,
+  probes/store/manager, IPC whitelist, state model, preflight/a11y and renderer tests.
 
 Related docs: [`dependency-maintenance.md`](dependency-maintenance.md) (current HLAE/FFmpeg/recording
 asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), [`dependencies.md`](dependencies.md)
@@ -166,20 +180,67 @@ asset model), [`packaging-release.md`](packaging-release.md) (release CI/OIDC), 
   dialog confirming no automatic download/preference mutation). Local `oxlint`/`oxfmt` still crash
   (`SIGILL`), CI must verify lint/format.
 
+**Landed in the phase-3 pass (2026-12-26, `feature/recording-engine-handoff`)**
+
+- **Centralized effective path resolution (`src/lib/runtimePaths.js`):** one local-only resolver
+  used by probes and runtime consumers for FragLight, Gegenschlag, HLAE, FFmpeg, recording helper,
+  demoparser, replay3d, geometry and OBS. Precedence: explicit env override (warned) → managed
+  app-data install → legacy developer settings override for dev-only paths (warned, never silent) →
+  packaged/bundled resource → dev repo build/tools/sibling → system/external fallback. Legacy
+  `settings.hlae.path`/`settings.ffmpegPath` remain ignored+warned; missing env overrides fall back
+  with a warning. Probe results carry `warnings`; the manager/state model/UI/diagnostics surface them.
+  Wrappers (`recordingAssets`, `ffmpeg.resolveInfo`, `recordingEngine.resolveEnginePathInfo`,
+  `recordingHelper.resolveRecordingHelperInfo`, `gegenschlagEngine.resolveEnginePathInfo`,
+  `Replay3d.resolution()`, `parser.js`, geometry dir, OBS) delegate to the same resolver;
+  Gegenschlag service passes the resolved OBS path to the engine (`GEGENSCHLAG_OBS_EXE`);
+  `env:get.effectivePaths` exposes the compact effective resolution for diagnostics. New
+  `tests/runtime-paths.test.js` covers precedence/missing/custom/legacy/wrapper agreement.
+- **Generic feature preflight modal/API (`src/renderer/dependencies-preflight.js`):** shared
+  localized flow with features `recording`, `economy`, `capture`, `geometry`, `replay3d`, `ocr`;
+  shows required/optional dependency rows with provenance/version/size/license/feature impact/
+  source/URL/SHA-256/warnings/errors/progress, explicit actions (Install/Update required,
+  per-row Install/Update, Enable, Use existing local re-check, Check again, Open Dependency Center,
+  Close/Retry) and no automatic download. Gated via `DependencyPreflight.gate()` (resolves true when
+  required deps are ready, true on cancel/no-state, continues automatically after explicit updates
+  make required components ready) or `open()`; `openForError()` maps dependency error codes/messages
+  to the right feature. Integrated into Highlight recording start/catch (replacing the old
+  HLAE/FFmpeg install modal + legacy `assetsUpdate` call), Live Economy engine-missing/error banners,
+  OBS capture card/capture dependencies button, 3D replay missing/error/open paths, OCR/vision
+  foundation card (stub notice, no actions), Watch/Practice/Training HLAE error surfaces; geometry
+  Integrity/Aim keeps its dedicated first-use consent dialog backed by the same dependency states.
+  Shared `modal()` focus trap/Escape/restore; EN/HU copy.
+- **Popover a11y/polish:** `aria-controls`/`aria-expanded` follow the actual opener chip; opening
+  moves focus into the popover; Tab/Shift+Tab are trapped inside; Escape restores focus to the
+  opening chip; outside click closes without stealing focus; re-renders preserve keyboard focus on
+  the equivalent action button; popover keys are ignored while a modal is open; copy-diagnostics
+  includes probe/path warnings and effective paths and reports success once (`copyText` sync/async).
+- **Legacy cleanup:** retired `src/renderer/recording-assets.js` (and its `recordingAssets` locale
+  group, heavy UI tests) and the old `assets:status|check|update` / `hlae:check|update` renderer IPC,
+  preload methods, event subscription and bridge `hlaeCheck`/`hlaeUpdate` helpers; the sidecar bridge
+  stays main-side for the dependency manager. `scripts/runtime-dependencies.js --validate` now emits
+  `derivation` metadata documenting each authoring sub-pin, its unified entries, validator and
+  consumers, and the warning clarifies composition/drift enforcement.
+- **Validation:** full `node scripts/test.js` (773 tests / 765 pass / 8 skipped),
+  `node scripts/runtime-dependencies.js --validate`, cross-repo check (only local sibling
+  Gegenschlag HEAD drift noted), extended `scripts/smoke-dependencies-electron.js` covering
+  preflight fixture pages at 1100×680/1920×1080/2560×1440 EN + 1100×680 HU, real fresh-state
+  preflight dialog with no download/preference mutation, and existing onboarding/release/geometry
+  flows; screenshots reviewed for 1100×680 popover/update pill and preflight layouts.
+
 **Remaining / follow-ups**
 
-- Phase 3 remainder: keyboard focus trap inside the popover itself (dialogs already use the shared
-  `modal()` trap), retiring the legacy `recording-assets.js` module/tests once no longer referenced,
-  and optional copy-log action (copy-diagnostics is implemented).
-- Phase 4: generic preflight modal using dependency states (HLAE/FFmpeg-specific modals still work);
-  centralize effective path resolution across helper/ffmpeg/replay/Gegenschlag; real Windows hello
-  and packaged-binary validation; more detailed Gegenschlag/OBS/OCR rows (cached GSI/session detail
-  is collected in probes but not yet rendered).
+- Phase 4 remainder: real Windows hello/packaged-binary validation; more detailed Gegenschlag/OBS/
+  OCR rows (cached GSI/session detail is collected in probes but not yet rendered); optional
+  copy-log action (copy-diagnostics is implemented); explicit path chooser for external OBS beyond
+  local re-check of managed/PATH candidates (normal-user overrides remain intentionally absent for
+  managed components).
 - Phases 6–7: publish/consume component release artifacts (Gegenschlag/OBS/FFmpeg Linux/OCR model
   packs), replace external stubs with pinned `download` entries (real URLs/releases still not ready
   here; `builtin-download` rejects `tar.xz` so FFmpeg Linux remains sidecar/external until a vetted
   asset/decision exists), real end-to-end geometry download validation against the 47 MB awpy-data
-  asset and Windows validation, and retiring duplicate sub-pin files.
+  asset and Windows validation, and retiring duplicate sub-pin files (authoring sources documented
+  in `scripts/runtime-dependencies.js` `DERIVATION_SOURCES`; retirement needs a coordinated release/
+  pin-bump workflow change).
 
 ## 1. Goal and non-negotiable constraints
 
@@ -384,16 +445,16 @@ self-update or runtime-download; a new DemoLab release carries any bump.
 ### 4.3 Runtime modules and data flow
 
 - **Parser:** `src/lib/parser.js` chooses vendored `.node` (if exists, else npm package) → `parserAdapter.js` → workers/analysis; `parseHealth.js` collects failures/warnings → top-bar pill/popover (`renderer/parserHealth.js`).
-- **Recording assets (HLAE/FFmpeg):** `src/main.js` creates `assetsBridge = createAssetBridge({...})`; IPC `assets:status`, `assets:check`, `assets:update`; legacy `hlae:check`, `hlae:update` delegate to same sidecar path. `recordingAssetBridge.assertUpdateAllowed()` refuses while recording/CS2 running; `claimUpdateOwner()` claims `cs2Ownership` `assetUpdate` (throws if CS2 pids); renderer inputs whitelisted to `{asset, force}`; main resolves `assetsDir`, `hlaeDir`, `ffmpegPath` and manifest target(s); `recordingAssets.runAssetStatus/Check/Update` spawns a short-lived `RecordingEngineClient` on `resolveEnginePathInfo` sidecar, `hello` checks `assets` feature, calls sidecar `assets.*`, forwards `assets.progress`/`assets.log` events as `assets:update` payloads; on update success `refreshFfmpeg()` re-resolves FFmpeg and re-picks encoder, refreshes status, emits `{type:'result', asset, result, status}`; renderer `src/renderer/recording-assets.js` consumes status/check/result/events, shows pills/check/update/progress/log/error and combined action; `env:get` includes `assetPins`, `assets` cached status, `assetOverrideWarning`, `hlae` dir/installed/version.
+- **Recording assets (HLAE/FFmpeg):** `src/main.js` creates `assetsBridge = createAssetBridge({...})` main-side only (legacy `assets:*`/`hlae:*` renderer IPC, preload methods and `src/renderer/recording-assets.js` were retired in phase 3; the unified Dependency Center drives the manager). `recordingAssetBridge.assertUpdateAllowed()` refuses while recording/CS2 running; `claimUpdateOwner()` claims `cs2Ownership` `assetUpdate` (throws if CS2 pids); main resolves `assetsDir`, `hlaeDir`, `ffmpegPath` and manifest target(s); `recordingAssets.runAssetStatus/Check/Update` spawns a short-lived `RecordingEngineClient` on the centrally resolved sidecar (`runtimePaths`), `hello` checks the `assets` feature, calls sidecar `assets.*`, forwards `assets.progress`/`assets.log` events to the dependency manager for normalized `dependencies:update` progress/log/error state; on update success `refreshFfmpeg()` re-resolves FFmpeg and re-picks encoder, refreshes status; `env:get` includes `assetPins`, `assets` cached status, `assetOverrideWarning`, `effectivePaths`, `hlae` dir/installed/version. All runtime path resolution (HLAE/FFmpeg/FragLight/helper/Gegenschlag/replay3d/parser/geometry/OBS) now goes through `src/lib/runtimePaths.js`; probes and consumers share it and developer/legacy overrides surface as visible warnings in probe state/UI/diagnostics.
 - **Sidecar staging:** `scripts/recording-engine.js` stages `build/recording-engine/{fraglight-engine(.exe), LICENSE, manifest.json, pov/*}` from pinned checkout; `scripts/dist.js` packages via `extraResources`; `resolveEnginePathInfo` finds `resources/recording-engine/fraglight-engine(.exe)` or dev fallbacks (settings/env override first); `env:get` has no engine status field; settings has `recordingEnginePath`.
-- **Recording helper:** `src/lib/recordingHelper.js` `resolveRecordingHelperInfo` local existence checks (settings path → env → packaged resources → dev build) for node/hud/parser files; `main.js record:start` passes `node: { path, parserDir }` or logs missing helper fallback; `env:get.recordingHelper` exposes available/source/paths or error; no download/hash verification; settings `recordingHelperPath`.
-- **FFmpeg:** `src/lib/ffmpeg.js` `resolve(custom, {userData,...})` picks first existing executable from override → managed `<userData>/ffmpeg/bin` → legacy flattened → dev `build/ffmpeg` → PATH/known locations; `main.js` sets `ffmpegFound`, `encoderReady = ffmpeg.pickEncoder(settings.encoder)`; `env:get` exposes `ffmpeg` path, `encoder`; top bar `ffmpeg` row shows encoder or Missing; Settings Output row `ffmpegAssetCtl()`; `FFMPEG_MISSING` errors in record preflight, gallery/share/montage paths; `overrideWarning` for env/legacy settings.
-- **HLAE:** `src/lib/hlae.js` only local layout/version/missing-file/process helpers (`HLAE.exe`, `x64/AfxHookSource2.dll`, `ffmpeg/ffmpeg.ini`, `changelog.xml` version, `tasklist` `cs2.exe` PIDs); `recordingAssets.resolveHlaeDir` chooses dev override → userData/hlae → dev tools/build; legacy `settings.hlae.path` ignored/warned; top bar `Recorder` row uses `hlae.installed`/version.
+- **Recording helper:** `src/lib/recordingHelper.js` `resolveRecordingHelperInfo` delegates candidate ordering to `runtimePaths.helperCandidates` (env override → managed app-data → dev settings override (warned) → packaged resources → dev build) and validates node/hud/parser files; `main.js record:start` passes `node: { path, parserDir }` or logs missing helper fallback; `env:get.recordingHelper` exposes available/source/paths or error; no download/hash verification; settings `recordingHelperPath` stays a warned dev override.
+- **FFmpeg:** `src/lib/ffmpeg.js` `resolve`/`resolveInfo` delegate to `runtimePaths` (warned env override → managed `<userData>/ffmpeg/bin` → legacy flattened managed → dev `build/ffmpeg` → system PATH/known locations; no packaged resources); `main.js` sets `ffmpegFound`, `encoderReady = ffmpeg.pickEncoder(settings.encoder)`; `env:get` exposes `ffmpeg` path, `encoder`; top bar `ffmpeg` chip; `FFMPEG_MISSING` errors route to the generic recording preflight, gallery/share/montage paths; `overrideWarning` for env/legacy settings.
+- **HLAE:** `src/lib/hlae.js` only local layout/version/missing-file/process helpers (`HLAE.exe`, `x64/AfxHookSource2.dll`, `ffmpeg/ffmpeg.ini`, `changelog.xml` version, `tasklist` `cs2.exe` PIDs); `recordingAssets.resolveHlaeDir` delegates to `runtimePaths` (env override → managed userData/hlae → dev tools/build; managed folder returned as install target when missing); legacy `settings.hlae.path` ignored/warned.
 - **Watch/Practice/training/scenario:** `hlaeSession.js` + `cs2Ownership.js` launch `HLAE.exe`/CS2 themselves (not sidecar) and gate on `hlae.missingFiles`/capabilities; they are another consumer of HLAE.
 - **App updater:** `src/lib/updater.js` `Updater` fetches `api.github.com/repos/k0valik/demo_lab/releases/latest`, finds `CS2-DemoLab-Setup-*.exe`, requires `asset.digest` `sha256:…`, downloads to `<userData>/updates` with size+SHA verification, `install({relaunch})` spawns silent installer `/S --updated [--force-run]`; `main.js` schedules check 15 s after startup then every 6 h when `settings.updates.auto`, auto-downloads if `installed`; renderer `update-ui.js` shows top-bar `#updatePill` (available/downloading/ready) + confirmation modal + Settings `#updateCard` with `updates.auto` toggle.
 - **Gegenschlag:** `src/lib/gegenschlagEngine.js` `GegenschlagEngineClient` NDJSON + `resolveEnginePathInfo` (env → settings → resources/gegenschlag-engine → dev build/tools → sibling repo release/debug); `src/lib/gegenschlagService.js` `createGegenschlagService`: lazy start, lifecycle/restart/stop, resolves `<userData>/gegenschlag`, builds args, `hello`, caches sanitized status/engine/GsiStatus/snapshot, forwards `economyLive:update`, `visionStatus` exists; `economyLiveIpc.js` whitelists IPC; `economyPopout.js` singleton always-on-top window; renderer `economy-live*.js` shows `Engine missing` with build/stage path instructions; `env:get` does not include Gegenschlag status; no capture/vision UI.
 - **Replay3D:** `Replay3d` in `replay3d.js` resolves `resources/replay/dust-replay(.exe)` then `replay/target/release`; IPC `replay3d:status/open/build`; capabilities `replay3d: win32||linux`; renderer gates on capabilities; `replay3d.build()` optional dev cargo build.
-- **Geometry:** `main.js geometryDir(map)` calls `ensureGeometry(<userData>/geometry, net.fetch, log, map)` on demand (integrity/aim/community-baseline parse paths; errors log and return null); `geometry.js` fetches manifest + zip, verifies size/SHA, unzips into `<map>.mesh`, writes marker; cache marker checked with `GEOMETRY_RELEASE.tag`; `clipPreviewMap.js` unrelated local `maps3d` cache.
+- **Geometry:** analysis reads only the local `<userData>/geometry/<map>.mesh` cache via `runtimePaths.geometryDirFor` (integrity/aim/community-baseline/recording preview paths; never network); downloading/updating is the explicit optional manifest `builtin-download` action with first-use consent in `DependencyUI.showGeometryConsent`/`DependencyActions.geometryGate`, accepted legacy `manifest.json` or managed `.demolab-install.json` markers; `clipPreviewMap.js` unrelated local `maps3d` cache.
 - **Top bar/status/top-level UI:** `index.html` has `.topbar` with `#status` div; `app.js renderStatus()` builds rows `CS2` (`cs2Dir` / `cs2Running`), `ffmpeg` (`ffmpegFound`, encoder), `Recorder` (`hlae.installed`/version) on Windows or `Parser` (`capabilities.parser`) on non-recording platforms; `refreshEnv()` calls `env:get` every 30 s (visible) plus focus/visibility triggers; `renderStatus` signature-gated. Separate `parserHealth` top-bar pill inserted before `.me-wrap`. `#updatePill` button before GitHub button. Responsive CSS: labels hidden ≤1650 px; status hidden ≤1410 px when update pill visible; topnav labels hidden ≤1220 px/hide `.brand-name` ≤1400; update pill collapses to icon ≤1535 px.
 - **Preload/IPC:** `window.api` exposes `env`, `getSettings`/`setSettings`, `assetsStatus/Check/Update`, `onAssetsUpdate`, `hlaeCheck/Update`, `updateState/Check/Download/Install/Page/onUpdate`, `replay3d*`, parser health, economyLive*, etc. `main.js registerIpc()` handles all `handle(...)` channels with capability checks and input whitelisting.
 
@@ -648,21 +709,30 @@ Managed layout & atomicity:
 
 Resolution/override priority (per component, resolved in one place):
 
+Implemented centrally in `src/lib/runtimePaths.js` (probes and consumers share it):
+
 1. Explicit developer env override (`DEMOLAB_HLAE_DIR`, `DEMOLAB_FFMPEG_PATH`,
    `DEMOLAB_RECORDING_ENGINE`, `DEMOLAB_RECORDING_HELPER_DIR`, `DEMOLAB_GEGENSCHLAG_ENGINE`,
-   `DEMOLAB_PARSER=npm`) — honored, visibly warned, never silently shadowed or updated.
-2. Managed downloaded install (`<userData>/dependencies/...` or existing `<userData>/hlae`,
-   `<userData>/ffmpeg` for sidecar assets).
-3. Bundled app resource (`resources/recording-engine`, `resources/recording-helper`,
-   `resources/replay`, `resources/gegenschlag-engine` if bundled, `vendor/demoparser2`).
-4. Dev fallbacks (`build/...`, `tools/...`, sibling repo for Gegenschlag, `replay/target/release`)
-   only when not packaged; explicitly labeled source `dev`.
-5. System/PATH fallback only for dev validation (FFmpeg Linux/Windows) and external prerequisites;
-   packaged builds must not silently prefer system binaries over a missing pinned target without
-   surfacing `external` provenance and warnings.
-Legacy saved path settings (`settings.hlae.path`, `settings.ffmpegPath`) stay ignored/warned as today;
-normal users get no path override UI for download-managed components (only external prerequisites
-like CS2 folder or external OBS "Use existing").
+   `GEGENSCHLAG_OBS_EXE`, `DEMOLAB_PARSER=npm`) — honored, visibly warned in probe/state/UI/
+   diagnostics, never silently shadowing a managed install. A missing file/env override falls back
+   with the warning retained (HLAE env dir remains the install target; legacy settings warned).
+2. Managed downloaded install (`<userData>/dependencies/<id>/...`, `<userData>/hlae`,
+   `<userData>/ffmpeg`, `<userData>/geometry`).
+3. Legacy developer settings overrides for dev-only paths (`settings.recordingEnginePath`,
+   `settings.recordingHelperPath`, `settings.gegenschlagEnginePath`) — honored when present with a
+   visible warning, below managed installs so they never silently shadow a managed update. Legacy
+   saved path settings for managed downloads (`settings.hlae.path`, `settings.ffmpegPath`) remain
+   ignored + warned only.
+4. Bundled app resource (`resources/recording-engine`, `resources/recording-helper`,
+   `resources/replay`, `resources/gegenschlag-engine`, `vendor/demoparser2`).
+5. Dev fallbacks (`build/...`, `tools/...`, sibling repo for Gegenschlag, `replay/target/release`)
+   when not packaged; labeled source `dev` (warning when a packaged resource was expected).
+6. System/PATH fallback only for dev validation (FFmpeg Linux/Windows) and external prerequisites
+   (OBS system install); surfaced with `external` provenance and warnings.
+
+Normal users get no path override UI for download-managed components (only external prerequisites
+like CS2 folder or external OBS "Use existing" re-check; explicit external path chooser remains a
+future follow-up).
 
 Offline / partial / custom / mismatch behavior:
 

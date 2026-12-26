@@ -13468,301 +13468,6 @@
       "hu": "Nem készültek előnézeti képkockák."
     }
   },
-  "recordingAssets": {
-    "pov_row_label": {
-      "en": "Game HUD hook",
-      "hu": "Játék HUD hook",
-      "note": "Patched HLAE mirv_pov hook status (shown in Settings → Dependencies)"
-    },
-    "pov_row_hint": {
-      "en": "Patched HLAE hook (mirv_pov) for the As in game HUD. Bundled with the recording sidecar; no separate download.",
-      "hu": "Patchelt HLAE hook (mirv_pov) az „Ahogy a játékban” HUD-hoz. A felvételi sidecarral együtt érkezik; nincs külön letöltés."
-    },
-    "label_hlae": {
-      "en": "HLAE",
-      "hu": "HLAE"
-    },
-    "label_ffmpeg": {
-      "en": "FFmpeg",
-      "hu": "FFmpeg"
-    },
-    "not_found": {
-      "en": "Not found",
-      "hu": "Nem található"
-    },
-    "not_usable": {
-      "en": "Not usable",
-      "hu": "Nem használható"
-    },
-    "source_managed": {
-      "en": "Sidecar-managed",
-      "hu": "Sidecar-kezelt"
-    },
-    "source_bundled": {
-      "en": "Bundled",
-      "hu": "Csomagolt"
-    },
-    "source_system": {
-      "en": "System",
-      "hu": "Rendszer"
-    },
-    "source_override": {
-      "en": "Settings override",
-      "hu": "Beállítás felülírás"
-    },
-    "status_loading": {
-      "en": "Loading asset status…",
-      "hu": "Eszközállapot betöltése…"
-    },
-    "status_unavailable_plain": {
-      "en": "Status unavailable",
-      "hu": "Az állapot nem érhető el"
-    },
-    "status_unavailable": {
-      "en": "Asset status unavailable: {message}",
-      "hu": "Az eszközállapot nem érhető el: {message}"
-    },
-    "fallback_note": {
-      "en": "Install recording components from Settings → Dependencies once the recording sidecar is available.",
-      "hu": "A felvételi komponenseket a Beállítások → Függőségek menüpontból telepítheted, amint a felvételi sidecar elérhető."
-    },
-    "check_failed_var": {
-      "en": "Update check failed: {error}",
-      "hu": "Frissítésellenőrzés sikertelen: {error}"
-    },
-    "update_state_unchecked": {
-      "en": "Update state not checked yet",
-      "hu": "A frissítés állapota még nincs ellenőrizve"
-    },
-    "update_available_var": {
-      "en": "Update available: {latest}",
-      "hu": "Frissítés elérhető: {latest}"
-    },
-    "up_to_date_var": {
-      "en": "Up to date ({current})",
-      "hu": "Naprakész ({current})"
-    },
-    "update_failed_var": {
-      "en": "Update failed: {error}",
-      "hu": "Frissítés sikertelen: {error}"
-    },
-    "update_in_progress": {
-      "en": "Updating {asset}…",
-      "hu": "{asset} frissítése…"
-    },
-    "starting_update": {
-      "en": "Starting update…",
-      "hu": "Frissítés indítása…"
-    },
-    "progress_with_percent": {
-      "en": "{step} ({percent}%)",
-      "hu": "{step} ({percent}%)"
-    },
-    "log_line": {
-      "en": "Raw sidecar log: {message}",
-      "hu": "Nyers sidecar napló: {message}"
-    },
-    "updating": {
-      "en": "Updating…",
-      "hu": "Frissítés…"
-    },
-    "update_asset": {
-      "en": "Update to {version}",
-      "hu": "Frissítés: {version}"
-    },
-    "install_asset": {
-      "en": "Install {version}",
-      "hu": "Telepítés: {version}"
-    },
-    "refreshing_status": {
-      "en": "Refreshing…",
-      "hu": "Frissítés…"
-    },
-    "refresh_status": {
-      "en": "Refresh status",
-      "hu": "Állapot frissítése"
-    },
-    "checking_updates": {
-      "en": "Checking for updates…",
-      "hu": "Frissítések keresése…"
-    },
-    "check_updates": {
-      "en": "Check for updates",
-      "hu": "Frissítések keresése"
-    },
-    "browse": {
-      "en": "Browse",
-      "hu": "Tallózás"
-    },
-    "pov_unknown": {
-      "en": "Status unavailable",
-      "hu": "Az állapot nem érhető el"
-    },
-    "pov_available": {
-      "en": "Available",
-      "hu": "Elérhető"
-    },
-    "pov_missing": {
-      "en": "Missing",
-      "hu": "Hiányzik"
-    },
-    "pov_warning": {
-      "en": "Game HUD hook warning: {warning}",
-      "hu": "Játék HUD hook figyelmeztetés: {warning}"
-    },
-    "hlae_updated_to_var": {
-      "en": "HLAE updated to {version}",
-      "hu": "HLAE frissítve: {version}"
-    },
-    "hlae_updated": {
-      "en": "HLAE updated",
-      "hu": "HLAE frissítve"
-    },
-    "ffmpeg_updated_to_var": {
-      "en": "ffmpeg updated to {version}",
-      "hu": "ffmpeg frissítve: {version}"
-    },
-    "ffmpeg_updated": {
-      "en": "ffmpeg updated",
-      "hu": "ffmpeg frissítve"
-    },
-    "close_cs2_before_updating_recording_assets": {
-      "en": "Close CS2 before updating recording assets.",
-      "hu": "A felvételi eszközök frissítése előtt zárd be a CS2-t."
-    },
-    "sidecar_missing_template": {
-      "en": "Recording engine sidecar is required for asset management: {detail}",
-      "hu": "A felvételi motor sidecarja szükséges az eszközkezeléshez: {detail}"
-    },
-    "sidecar_unsupported_features_template": {
-      "en": "The recording engine sidecar does not support asset management (features: {features}). Update the FragLight sidecar.",
-      "hu": "A felvételi motor sidecarja nem támogatja az eszközkezelést (funkciók: {features}). Frissítsd a FragLight sidecarját."
-    },
-    "sidecar_unsupported_method_template": {
-      "en": "The recording engine sidecar does not support asset management ({method} is unavailable). Update the FragLight sidecar.",
-      "hu": "A felvételi motor sidecarja nem támogatja az eszközkezelést ({method} nem érhető el). Frissítsd a FragLight sidecarját."
-    },
-    "source_custom": {
-      "en": "Custom path",
-      "hu": "Egyéni útvonal"
-    },
-    "managed_update_hint": {
-      "en": "Installs and updates go into DemoLab's managed app-data folder and are used by the next recording immediately.",
-      "hu": "A telepítések és frissítések a DemoLab kezelt alkalmazásadat-mappájába kerülnek, és a következő felvétel azonnal használja őket."
-    },
-    "hlae_up_to_date": {
-      "en": "HLAE is already up to date",
-      "hu": "A HLAE már naprakész"
-    },
-    "ffmpeg_up_to_date": {
-      "en": "ffmpeg is already up to date",
-      "hu": "Az ffmpeg már naprakész"
-    },
-    "log_updating_assets": {
-      "en": "Updating assets: {asset} (managed folder: {dir})",
-      "hu": "Eszközök frissítése: {asset} (kezelt mappa: {dir})"
-    },
-    "log_update_failed": {
-      "en": "Sidecar update failed: {error}",
-      "hu": "Sidecar frissítés sikertelen: {error}"
-    },
-    "step_check": {
-      "en": "Checking asset…",
-      "hu": "Eszköz ellenőrzése…"
-    },
-    "step_download": {
-      "en": "Downloading…",
-      "hu": "Letöltés…"
-    },
-    "step_verify": {
-      "en": "Verifying archive…",
-      "hu": "Archívum ellenőrzése…"
-    },
-    "step_extract": {
-      "en": "Extracting archive…",
-      "hu": "Archívum kicsomagolása…"
-    },
-    "step_verify_executable": {
-      "en": "Checking executable…",
-      "hu": "Futtatható fájl ellenőrzése…"
-    },
-    "step_install": {
-      "en": "Installing…",
-      "hu": "Telepítés…"
-    },
-    "step_complete": {
-      "en": "Complete",
-      "hu": "Kész"
-    },
-    "step_error": {
-      "en": "Error",
-      "hu": "Hiba"
-    },
-    "pinned_target_var": {
-      "en": "Pinned target: {version}",
-      "hu": "Rögzített célverzió: {version}"
-    },
-    "update_available_from_var": {
-      "en": "Update available: {current} → {latest}",
-      "hu": "Frissítés elérhető: {current} → {latest}"
-    },
-    "install_required_var": {
-      "en": "Install required: {latest}",
-      "hu": "Telepítés szükséges: {latest}"
-    },
-    "components_row_label": {
-      "en": "Recording components",
-      "hu": "Felvételi komponensek"
-    },
-    "components_row_hint": {
-      "en": "HLAE and FFmpeg are downloaded into DemoLab's managed app-data folder on explicit install/update; recording uses them immediately.",
-      "hu": "A HLAE és az FFmpeg explicit telepítéskor/frissítéskor a DemoLab kezelt alkalmazásadat-mappájába töltődik le; a felvétel azonnal ezeket használja."
-    },
-    "install_update_components": {
-      "en": "Install / update recording components",
-      "hu": "Felvételi komponensek telepítése / frissítése"
-    },
-    "updating_components": {
-      "en": "Updating recording components…",
-      "hu": "Felvételi komponensek frissítése…"
-    },
-    "installing_components": {
-      "en": "Installing pinned recording components…",
-      "hu": "Rögzített felvételi komponensek telepítése…"
-    },
-    "components_action_hint": {
-      "en": "Recording components need install/update",
-      "hu": "A felvételi komponensek telepítést/frissítést igényelnek"
-    },
-    "components_up_to_date": {
-      "en": "Recording components are up to date",
-      "hu": "A felvételi komponensek naprakészek"
-    },
-    "components_updated": {
-      "en": "Recording components updated",
-      "hu": "Felvételi komponensek frissítve"
-    },
-    "components_updated_with_var": {
-      "en": "Recording components updated: {versions}",
-      "hu": "Felvételi komponensek frissítve: {versions}"
-    },
-    "override_warning_var": {
-      "en": "Path override warning: {warning}",
-      "hu": "Útvonal-felülírás figyelmeztetés: {warning}"
-    },
-    "could_not_start": {
-      "en": "Could not start",
-      "hu": "Nem sikerült elindítani"
-    },
-    "close": {
-      "en": "Close",
-      "hu": "Bezárás"
-    },
-    "update_failed_short": {
-      "en": "update failed",
-      "hu": "frissítés sikertelen"
-    }
-  },
   "dependencies": {
     "group_core": {
       "en": "Demos & analysis",
@@ -14463,6 +14168,122 @@
     "geometry_consent_downloading_hint": {
       "en": "The archive is checked against the pinned size and SHA-256 before it is unpacked into DemoLab’s app-data folder.",
       "hu": "Az archívum a rögzített méret- és SHA-256-ellenőrzés után kerül kicsomagolásra a DemoLab alkalmazásadat mappájába."
+    },
+    "preflight_recording_title": {
+      "en": "Recording setup needs attention",
+      "hu": "A felvétel beállítása figyelmet igényel"
+    },
+    "preflight_recording_desc": {
+      "en": "Highlight recording uses the FragLight sidecar, the patched POV hook, HLAE, FFmpeg and your CS2 game files. Required components must be ready before recording starts; optional components only affect extras.",
+      "hu": "A highlight-felvétel a FragLight sidecarra, a patchelt POV hookra, a HLAE-ra, az FFmpeg-re és a CS2 játékfájlokra épül. A kötelező komponenseknek készen kell lenniük a felvétel indítása előtt; az opcionálisak csak a kiegészítőket érintik."
+    },
+    "preflight_economy_title": {
+      "en": "Live Economy setup needs attention",
+      "hu": "Az élő gazdaság beállítása figyelmet igényel"
+    },
+    "preflight_economy_desc": {
+      "en": "The Live Economy page uses the Gegenschlag sidecar engine (and optionally OBS Studio for display capture). Engine version, protocol and feature compatibility are checked locally.",
+      "hu": "Az Élő gazdaság oldal a Gegenschlag sidecar motort használja (és opcionálisan az OBS Studio-t a képernyőfelvételhez). A motor verzióját, protokollját és funkciókompatibilitását helyben ellenőrizzük."
+    },
+    "preflight_capture_title": {
+      "en": "OBS display capture setup needs attention",
+      "hu": "Az OBS képernyőfelvétel beállítása figyelmet igényel"
+    },
+    "preflight_capture_desc": {
+      "en": "OBS display capture needs the Gegenschlag sidecar with the obs-capture feature and an external or managed OBS Studio installation.",
+      "hu": "Az OBS képernyőfelvételhez a Gegenschlag sidecar obs-capture funkciójára és külső vagy kezelt OBS Studio telepítésre van szükség."
+    },
+    "preflight_geometry_title": {
+      "en": "Map geometry is not installed",
+      "hu": "A térképgeometria nincs telepítve"
+    },
+    "preflight_geometry_desc": {
+      "en": "Integrity, Aim and community-baseline accuracy use the optional map collision mesh pack. Without it analysis continues with the radar fallback.",
+      "hu": "Az Integrity, az Aim és a közösségi alapvonal pontossága az opcionális térképütközés-háló csomagot használja. Nélküle az elemzés a radar alapú becsléssel folytatódik."
+    },
+    "preflight_replay3d_title": {
+      "en": "3D replay setup needs attention",
+      "hu": "A 3D visszajátszás beállítása figyelmet igényel"
+    },
+    "preflight_replay3d_desc": {
+      "en": "The first-party 3D replay viewer needs its bundled binary and your CS2 game files. Map geometry is optional for preview accuracy.",
+      "hu": "Az első féltől származó 3D visszajátszóhoz a csomagolt bináris és a CS2 játékfájlok szükségesek. A térképgeometria opcionális az előnézet pontosságához."
+    },
+    "preflight_ocr_title": {
+      "en": "OCR / vision dependencies (future)",
+      "hu": "OCR / látás függőségek (jövőbeli)"
+    },
+    "preflight_ocr_desc": {
+      "en": "PP-OCRv6 models and the MNN runtime are pinned for the future vision pipeline. OCR/vision inference is not enabled yet; nothing can be downloaded or started here.",
+      "hu": "A PP-OCRv6 modellek és az MNN futtatókörnyezet a jövőbeli látásfolyamathoz vannak rögzítve. Az OCR/látás következtetés még nincs engedélyezve; itt semmi sem tölthető le vagy indítható."
+    },
+    "preflight_ocr_note": {
+      "en": "Interfaces and stubs only today — no OCR pipeline or inference runtime is active. These optional entries are shown for transparency and future consent.",
+      "hu": "Ma csak interfészek és csonkok vannak — OCR folyamat vagy következtetési futtatókörnyezet nem aktív. Ezek az opcionális elemek az átláthatóság és a jövőbeli hozzájárulás miatt látszanak."
+    },
+    "preflight_required_title": {
+      "en": "Required for this feature",
+      "hu": "Ehhez a funkcióhoz kötelező"
+    },
+    "preflight_optional_title": {
+      "en": "Optional components",
+      "hu": "Opcionális komponensek"
+    },
+    "preflight_ready": {
+      "en": "All required dependencies are ready.",
+      "hu": "Minden kötelező függőség rendben van."
+    },
+    "preflight_ready_continue": {
+      "en": "Continue to feature",
+      "hu": "Folytatás a funkcióhoz"
+    },
+    "preflight_blocked_summary": {
+      "en": "{count} required component(s) need action · {size}",
+      "hu": "{count} kötelező komponens igényel műveletet · {size}"
+    },
+    "preflight_install_required": {
+      "en": "Install/update required ({count} · {size})",
+      "hu": "Kötelező telepítése/frissítése ({count} · {size})"
+    },
+    "preflight_install_required_title": {
+      "en": "Install or update the required pinned components after you confirm the exact sources shown above",
+      "hu": "A fent látható pontos források megerősítése után telepítsd vagy frissítsd a kötelező rögzített komponenseket"
+    },
+    "preflight_updating": {
+      "en": "Installing or updating required components…",
+      "hu": "Kötelező komponensek telepítése vagy frissítése…"
+    },
+    "preflight_waiting": {
+      "en": "Waiting for an update to finish…",
+      "hu": "Várakozás a frissítés befejezésére…"
+    },
+    "preflight_open_center": {
+      "en": "Open Dependency Center",
+      "hu": "Függőségközpont megnyitása"
+    },
+    "preflight_close": {
+      "en": "Close",
+      "hu": "Bezárás"
+    },
+    "preflight_use_existing": {
+      "en": "Use existing (re-check local)",
+      "hu": "Meglévő használata (helyi újraellenőrzés)"
+    },
+    "preflight_use_existing_title": {
+      "en": "Re-check existing local or system installations without downloading",
+      "hu": "Meglévő helyi vagy rendszertelepítések újraellenőrzése letöltés nélkül"
+    },
+    "preflight_open_button": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "preflight_error_prefix": {
+      "en": "Dependency check failed: {error}",
+      "hu": "A függőségellenőrzés sikertelen: {error}"
+    },
+    "preflight_optional_note": {
+      "en": "Optional components do not block this feature. Install or enable them here or in the Dependency Center.",
+      "hu": "Az opcionális komponensek nem blokkolják a funkciót. Telepítsd vagy engedélyezd őket itt vagy a Függőségközpontban."
     }
   },
   "editorHandoff": {

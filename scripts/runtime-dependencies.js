@@ -11,6 +11,49 @@ const recordingAssetPins = require('../src/lib/recordingAssetPins');
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_REL = path.join('vendor', 'runtime-dependencies', 'PIN.json');
 
+// Authoring sources composed into the unified manifest. Each row is validated by an exact
+// comparator below on every `--validate` run (pnpm check, CI, release workflow), so the composed
+// manifest cannot drift from its sub-pins. Retiring a sub-pin requires updating its consumers
+// (packaging/build scripts, maintainer checks, tests) deliberately; see fork_docs/runtime-dependencies.md.
+const DERIVATION_SOURCES = Object.freeze([
+  {
+    source: 'vendor/recording-assets/PIN.json',
+    feeds: ['hlae', 'ffmpeg'],
+    validator: 'compareRecordingAssetsPin',
+    consumers: ['src/lib/recordingAssetPins.js', 'scripts/check-recording-assets.js']
+  },
+  {
+    source: 'vendor/fraglight/PIN.json',
+    feeds: ['fraglight-engine', 'pov-hook'],
+    validator: 'compareFraglightPin',
+    consumers: ['scripts/recording-engine.js', 'scripts/check-fraglight-contract.js']
+  },
+  {
+    source: 'vendor/recording-helper/PIN.json',
+    feeds: ['recording-helper'],
+    validator: 'compareFraglightPin',
+    consumers: ['scripts/recording-helper.js']
+  },
+  {
+    source: 'vendor/node/PIN.json',
+    feeds: ['recording-helper'],
+    validator: 'compareFraglightPin',
+    consumers: ['scripts/node-vendor.js', 'scripts/recording-helper.js']
+  },
+  {
+    source: 'vendor/demoparser2/{BASE_COMMIT,SHA256SUMS}',
+    feeds: ['demoparser2'],
+    validator: 'compareDemoparserPin',
+    consumers: ['src/lib/parserAdapter.js', 'scripts/recording-helper.js']
+  },
+  {
+    source: 'vendor/gegenschlag/PIN.json',
+    feeds: ['gegenschlag-engine', 'obs', 'ocr-small', 'ocr-medium', 'ocr-mnn'],
+    validator: 'compareSupplementalPins',
+    consumers: ['tests/fixtures/gegenschlag-contract/', 'scripts/check-cross-repo-contracts.js']
+  }
+]);
+
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const stable = value =>
   JSON.stringify(
@@ -469,12 +512,15 @@ function validateAll(root = ROOT) {
   errors.push(...compareWorkflowPins(root, { manifest, fragPin, nodePin, baseCommit }));
 
   const warnings = [];
-  const deprecated = ['vendor/recording-assets/PIN.json', 'vendor/fraglight/PIN.json', 'vendor/node/PIN.json', 'vendor/recording-helper/PIN.json'];
-  warnings.push(`Composed manifest currently mirrors ${deprecated.join(', ')}; retire duplicate sources in runtime-dependency phase 1+ when all consumers read the unified manifest.`);
+  const authoring = DERIVATION_SOURCES.map(item => item.source);
+  warnings.push(
+    `Authoring sub-pins remain separate (${authoring.join(', ')}); vendor/runtime-dependencies/PIN.json is composed from them and --validate enforces exact drift equality for each row on every check/CI/release. Retiring the sub-pins into a single source requires updating the pin-bump workflow and their build/maintainer consumers (staged follow-up).`
+  );
   return {
     ok: errors.length === 0,
     errors: [...new Set(errors)],
     warnings,
+    derivation: DERIVATION_SOURCES,
     manifest,
     supplemental: gegPin ? { gegenschlagPin: gegPin, contractSnapshotPresent: !!contract } : null
   };
@@ -566,6 +612,7 @@ module.exports = {
   compareSupplementalPins,
   compareWorkflowPins,
   checkLicenseFiles,
+  DERIVATION_SOURCES,
   listMirrorFiles,
   validateAll,
   parseCli,

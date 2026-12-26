@@ -165,10 +165,39 @@ const PAGE_DEFS = [
     wait: 1200
   },
   {
+    name: 'dependencies-preflight-real',
+    eval:
+      "(async () => { closeModal?.(); state.dependencies.onboardingShown = true; state.dependencies.releaseShown = true; await DependencyActions.load({ force: true }); await DependencyPreflight.open('economy'); })();",
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="preflight-economy"]\')',
+    timeout: 25000,
+    wait: 1200
+  },
+  {
     name: 'dependencies-center',
     eval:
       "(async () => { DependencyUI.closeActiveDialogs?.(); closeModal?.(); state.dependencies.onboardingShown = true; state.dependencies.releaseShown = true; if (state.dependencies.open) DependencyActions.closePopover(); await DependencyActions.load({ force: true }); document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click(); })();",
     waitFor: 'state.dependencies && state.dependencies.open && !!document.querySelector("#dependencyCenter .dep-row")',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-preflight-recording',
+    eval: buildDependencyFixtureEval('preflight-recording'),
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="preflight-recording"]\')',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-preflight-economy',
+    eval: buildDependencyFixtureEval('preflight-economy'),
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="preflight-economy"]\')',
+    timeout: 20000,
+    wait: 1200
+  },
+  {
+    name: 'dependencies-preflight-capture',
+    eval: buildDependencyFixtureEval('preflight-capture'),
+    waitFor: '!!document.querySelector(\'[data-dep-dialog="preflight-capture"]\')',
     timeout: 20000,
     wait: 1200
   },
@@ -754,6 +783,105 @@ function buildDependencyFixtureEval(mode) {
   state.dependencies.releaseShown = true;
   DependencyActions.applyState(__data);
   DependencyUI.showGeometryConsent({});
+})();`;
+  }
+  if (mode.startsWith('preflight-')) {
+    const feature = mode.slice('preflight-'.length);
+    const hlae = dep('hlae');
+    const ffmpeg = dep('ffmpeg');
+    const fraglight = dep('fraglight-engine');
+    const pov = dep('pov-hook');
+    const helper = dep('recording-helper');
+    const geg = dep('gegenschlag-engine');
+    const obs = dep('obs');
+    const ocrSmall = dep('ocr-small');
+    const ocrMedium = dep('ocr-medium');
+    const ocrMnn = dep('ocr-mnn');
+    const hlaeTarget = targetFor('hlae');
+    const ffmpegTarget = targetFor('ffmpeg');
+    const baseState = (entry, target, patch) => ({
+      id: entry.id,
+      title: entry.title,
+      kind: entry.kind,
+      optional: !!entry.optional,
+      delivery: entry.delivery,
+      executor: entry.executor,
+      version: entry.pin.version,
+      pinned: {
+        version: entry.pin.version,
+        sha256: (target && target.sha256) || '',
+        size: (target && target.size) || 0,
+        url: (target && target.url) || '',
+        path: (target && target.path) || '',
+        source: entry.source,
+        license: entry.license
+      },
+      installed: null,
+      state: 'ready',
+      provenance: 'managed',
+      action: null,
+      needsAction: false,
+      blocked: false,
+      blockedReason: '',
+      reason: '',
+      error: '',
+      warnings: [],
+      underlyingState: null,
+      operation: null,
+      probe: { ok: true },
+      license: entry.license,
+      source: entry.source,
+      featureGates: entry.featureGates || [],
+      ...patch
+    });
+    const patches = [];
+    if (feature === 'recording') {
+      patches.push(
+        baseState(fraglight, null, { delivery: 'bundled', executor: 'bundled-verify', provenance: 'bundled', source: 'packaged resources', pinned: { version: fraglight.pin.version, sha256: '', size: 0, url: '', path: 'resources/recording-engine/fraglight-engine.exe', source: fraglight.source, license: fraglight.license }, probe: { ok: true, version: fraglight.pin.version, protocol: 1, features: fraglight.pin.features } }),
+        baseState(pov, null, { delivery: 'bundled', executor: 'bundled-verify', provenance: 'bundled', pinned: { version: pov.pin.version, sha256: '', size: 0, url: '', path: 'resources/recording-engine/pov/AfxHookSource2.dll', source: pov.source, license: pov.license }, probe: { ok: true } }),
+        baseState(hlae, hlaeTarget, { state: 'missing', provenance: null, action: { type: 'install', reason: 'not-installed' }, needsAction: true, reason: 'not-installed', probe: { ok: false, missingFiles: ['HLAE.exe'] } }),
+        baseState(ffmpeg, ffmpegTarget, { state: 'outdated', provenance: 'managed', action: { type: 'update', reason: 'version-mismatch' }, needsAction: true, reason: 'version-mismatch', installed: { version: 'N-130000-g0000000000', path: 'C:\\Users\\Friend\\AppData\\Roaming\\cs2-demolab\\ffmpeg\\bin\\ffmpeg.exe', source: 'managed' }, probe: { ok: true, version: 'N-130000-g0000000000' } }),
+        baseState(helper, null, { state: 'missing', provenance: 'bundled', optional: true, delivery: 'bundled', executor: 'bundled-verify', action: { type: 'reinstall-app', reason: 'missing' }, needsAction: false, reason: 'missing', probe: { ok: false, error: 'Recording helper is not present' } })
+      );
+    } else if (feature === 'economy') {
+      patches.push(
+        baseState(geg, null, { state: 'incompatible', provenance: 'external', optional: true, delivery: 'external', executor: 'external-probe', action: { type: 'configure-external', reason: 'protocol-mismatch' }, needsAction: true, reason: 'protocol-mismatch', installed: { version: '0.0.9', sha256: '', path: '/home/friend/Gegenschlag/target/release/gegenschlag-engine', source: 'external' }, probe: { ok: true, version: '0.0.9', protocol: 2, features: ['gsi', 'sessions'] } }),
+        baseState(obs, null, { state: 'missing', provenance: null, optional: true, action: { type: 'configure-external', reason: 'not-found' }, needsAction: false, reason: 'not-found', probe: { ok: false, error: 'OBS Studio was not found' } }),
+        baseState(ocrSmall, null, { state: 'declined', provenance: null, optional: true, action: { type: 'enable', reason: 'user-declined' }, reason: 'user-declined', probe: { ok: false, error: 'OCR model files are not installed' } }),
+        baseState(ocrMedium, null, { state: 'missing', provenance: null, optional: true, action: { type: 'configure-external', reason: 'not-found' }, needsAction: false, reason: 'not-found', probe: { ok: false, error: 'OCR model files are not installed' } }),
+        baseState(ocrMnn, null, { state: 'missing', provenance: null, optional: true, action: { type: 'configure-external', reason: 'not-found' }, needsAction: false, reason: 'not-found', probe: { ok: false, error: 'MNN is statically linked into vision-enabled Gegenschlag builds' } })
+      );
+    } else if (feature === 'capture') {
+      patches.push(
+        baseState(geg, null, { state: 'ready', provenance: 'external', optional: true, delivery: 'external', executor: 'external-probe', action: null, probe: { ok: true, version: geg.pin.version, protocol: 0, features: ['gsi', 'sessions', 'economy-ledger', 'obs-capture'] } }),
+        baseState(obs, null, { state: 'missing', provenance: null, optional: true, action: { type: 'configure-external', reason: 'not-found' }, needsAction: false, reason: 'not-found', probe: { ok: false, error: 'OBS Studio was not found in managed or system locations' } })
+      );
+    }
+    return `(async () => {
+  DependencyUI.closeActiveDialogs?.();
+  closeModal?.();
+  const __data = await api.dependenciesState();
+  __data.preferences = { declined: [], lastSeenRelease: __data.release.version, onboarded: true, dismissedRelease: __data.release.version };
+  __data.onboarding = { ...( __data.onboarding || {}), pending: false, onboarded: true, items: [] };
+  __data.releaseUpdate = { ...( __data.releaseUpdate || {}), changed: false, pending: false, dismissed: true };
+  const __patches = ${JSON.stringify(patches)};
+  for (const patch of __patches) {
+    const index = __data.states.findIndex(item => item.id === patch.id);
+    if (index >= 0) __data.states[index] = { ...__data.states[index], ...patch };
+    else __data.states.push(patch);
+    __data.summary.byId[patch.id] = __data.states.find(item => item.id === patch.id);
+  }
+  if (__data.states.some(item => item.id === 'cs2')) {
+    const cs2 = __data.states.find(item => item.id === 'cs2');
+    Object.assign(cs2, { state: 'ready', provenance: 'prerequisite', optional: false, delivery: 'prerequisite', executor: 'external-probe', action: null, needsAction: false, reason: '', version: '14160', probe: { ok: true, version: '14160', path: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive' } });
+    __data.summary.byId.cs2 = cs2;
+  }
+  __data.summary.overall = 'attention';
+  __data.summary.attentionCount = 2;
+  state.dependencies.onboardingShown = true;
+  state.dependencies.releaseShown = true;
+  DependencyActions.applyState(__data);
+  await DependencyPreflight.open(${JSON.stringify(feature)});
 })();`;
   }
   return '';

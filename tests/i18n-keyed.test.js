@@ -274,7 +274,7 @@ test('priority renderer modules only reference existing catalog keys', () => {
     'review.js',
     'ui-kit.js',
     'community-baseline.js',
-    'recording-assets.js'
+    'dependencies-preflight.js'
   ];
   for (const file of files) {
     const source = fs.readFileSync(path.join(root, 'src', 'renderer', file), 'utf8');

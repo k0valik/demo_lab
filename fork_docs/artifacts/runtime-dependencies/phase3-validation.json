@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "capturedAt": "2026-12-26",
+  "branch": "feature/recording-engine-handoff",
+  "baseCommit": "275b6e4",
+  "pathResolutionCommit": "25cde53",
+  "note": "Runtime dependency manager phase 3: generic feature preflight modal/action flow, centralized effective path resolution, legacy recording-assets/UI cleanup and popover a11y polish. See fork_docs/runtime-dependencies.md section 0.",
+  "landed": {
+    "centralPathResolution": {
+      "module": "src/lib/runtimePaths.js",
+      "kinds": ["hlae", "ffmpeg", "fraglight", "recording-helper", "gegenschlag", "replay3d", "parser", "geometry", "obs"],
+      "precedence": [
+        "explicit developer env override (warned in probe/state/UI/diagnostics; missing file override falls back with warning retained; HLAE env dir remains install target)",
+        "managed app-data install (<userData>/hlae, <userData>/ffmpeg, <userData>/dependencies/<id>, <userData>/geometry)",
+        "legacy developer settings overrides for dev-only paths (recordingEnginePath/recordingHelperPath/gegenschlagEnginePath; warned; below managed so they never silently shadow managed updates)",
+        "packaged/bundled resource (resources/recording-engine, resources/recording-helper, resources/replay, resources/gegenschlag-engine, vendor/demoparser2)",
+        "dev repository fallbacks (build/, tools/, sibling Gegenschlag release/debug, replay/target/release)",
+        "system/external fallback (FFmpeg PATH/known locations, OBS system locations)"
+      ],
+      "legacyPolicy": "settings.hlae.path and settings.ffmpegPath remain ignored + warned; no normal-user path override UI for managed components.",
+      "consumers": [
+        "recordingAssets.resolveHlaeDir/overrideWarning",
+        "ffmpeg.resolveInfo/resolve/overrideWarning",
+        "recordingEngine.resolveEnginePathInfo",
+        "recordingHelper.resolveRecordingHelperInfo",
+        "gegenschlagEngine.resolveEnginePathInfo",
+        "Replay3d.resolution()/exe()",
+        "parser.js/resolveParser + main parserSource",
+        "demoService/recordingIpc/previewIpc/main geometryDirFor",
+        "runtimeDependencyProbe probes for all components",
+        "gegenschlagService passes resolved OBS path to engine env GEGENSCHLAG_OBS_EXE"
+      ],
+      "warningsSurfacing": [
+        "probe.warnings -> state.warnings -> Dependency Center row warnings/meta/detail",
+        "DependencyModel.diagnostics includes probe warnings and env:get.effectivePaths",
+        "env:get.assetOverrideWarning combines HLAE/FFmpeg/runtimePaths override warnings",
+        "env:get.effectivePaths compact path/tier/source/warnings map"
+      ],
+      "tests": "tests/runtime-paths.test.js (precedence/missing/custom/legacy/wrapper agreement), extended runtime-dependency-probe/state/manager/recording-engine/recording-helper tests"
+    },
+    "featurePreflight": {
+      "module": "src/renderer/dependencies-preflight.js",
+      "features": ["recording", "economy", "capture", "geometry", "replay3d", "ocr"],
+      "actions": ["install/update required", "per-row install/update", "enable declined optional", "use existing local re-check", "check again local", "retry on error", "open Dependency Center", "close"],
+      "behavior": [
+        "shows required/optional dependency rows with provenance, pinned/installed version, size, license, feature impact, source/URL/SHA-256, missing files, warnings, errors and progress",
+        "no automatic download; only explicit user click calls dependencies:update",
+        "gate() returns true when required deps are ready or state unavailable; otherwise opens focus-trapped modal, resolves true once updates/checks make required deps ready, false on close/Escape/Open Center",
+        "openForError() maps stable error codes (HLAE_MISSING/FFMPEG_MISSING/EFFECTS_V2_UNSUPPORTED/CAMERA_V2_UNSUPPORTED/HUD_NONE_UNSUPPORTED/GEGENSCHLAG_ENGINE_MISSING/OBS_VERSION_UNEXPECTED) and messages",
+        "optional components never block a feature; globally optional components required by a feature show as required rows inside the modal"
+      ],
+      "integrations": [
+        "Highlight recording startRecord gate + error catch replaces old HLAE/FFmpeg install modal and legacy assetsUpdate call",
+        "Live Economy engine-missing/error banner Dependencies button",
+        "OBS capture card Dependencies button (Gegenschlag + OBS)",
+        "3D replay missing/error Dependencies button + open gate",
+        "OCR/vision foundation card stub preflight (future notice; no download)",
+        "Watch/Practice/Training HLAE errors route to preflight",
+        "geometry Integrity/Aim keeps dedicated first-use consent dialog using the same dependency states"
+      ],
+      "tests": "tests/dependencies-preflight.test.js, tests/recording-preflight.test.js; EN/HU catalog keys in dependencies group"
+    },
+    "popoverA11yPolish": {
+      "chips": "aria-controls=dependencyCenter, aria-expanded tracks actual opening chip/opener",
+      "popover": "opening focuses inside; Tab/Shift+Tab trapped; Escape closes and restores opener chip focus; outside click closes without stealing focus; re-render preserves focus on equivalent action button; popover ignores keys/outside click while a modal is open; tabindex=-1 + focus-visible styling",
+      "diagnostics": "copy-diagnostics includes probe/override warnings and effective paths, handles sync/async copy once, keeps focus",
+      "tests": "tests/dependencies-a11y.test.js, extended dependencies-model/ui tests"
+    },
+    "legacyCleanup": {
+      "removed": [
+        "src/renderer/recording-assets.js",
+        "recordingAssets locale group",
+        "preload assetsStatus/assetsCheck/assetsUpdate/onAssetsUpdate/hlaeCheck/hlaeUpdate",
+        "appIpc assets:status/assets:check/assets:update/hlae:check/hlae:update handlers and normalizeAssetInput wiring",
+        "recordingAssetBridge hlaeCheck/hlaeUpdate helpers",
+        "main assets:update renderer event forwarding (manager ingests sidecar asset events main-side)"
+      ],
+      "retained": "src/lib/recordingAssets.js sidecar spawn helpers and recordingAssetBridge main-side status/check/update for the dependency manager; vendor/recording-assets/PIN.json + licenses for composition/build",
+      "subPinDerivation": "scripts/runtime-dependencies.js DERIVATION_SOURCES documents each authoring sub-pin, unified entries, comparator and consumers; --validate --json repeats it in report.derivation; duplicate source retirement remains a coordinated follow-up documented in runtime-dependencies.md section 0 and TODO.",
+      "tests": "tests/recording-assets.test.js reduced to backend/sidecar/bridge/path tests; tests/i18n* updated; tests/cs2-ownership bridge guard switched to update()"
+    }
+  },
+  "validation": {
+    "tests": {
+      "command": "node scripts/test.js",
+      "total": 773,
+      "pass": 765,
+      "fail": 0,
+      "skipped": 8,
+      "newFiles": [
+        "tests/runtime-paths.test.js",
+        "tests/dependencies-preflight.test.js",
+        "tests/dependencies-a11y.test.js",
+        "tests/recording-preflight.test.js"
+      ],
+      "extendedFiles": [
+        "tests/runtime-dependency-probe.test.js",
+        "tests/runtime-dependency-state.test.js",
+        "tests/runtime-dependency-manager.test.js",
+        "tests/recording-engine.test.js",
+        "tests/recording-helper.test.js",
+        "tests/recording-assets.test.js",
+        "tests/cs2-ownership.test.js",
+        "tests/i18n.test.js",
+        "tests/i18n-keyed.test.js",
+        "tests/dependencies-ui.test.js"
+      ]
+    },
+    "manifestValidation": "node scripts/runtime-dependencies.js --validate => OK (14 dependencies, 3 download, 5 bundled; supplemental Gegenschlag pin cb6eb3ec; derivation metadata 6 authoring sub-pin sources)",
+    "crossRepo": "scripts/check-cross-repo-contracts.js --fraglight ../FragLight --gegenschlag ../Gegenschlag reports only the local sibling /home/k0valik/projects/Gegenschlag checkout drift (HEAD 65c27b1a vs pinned cb6eb3ec, edited by another agent); no pins were changed. CI checks out the pinned commits; FragLight checkout checks pass.",
+    "electronSmoke": {
+      "script": "scripts/smoke-dependencies-electron.js",
+      "outDir": "screenshots/dependencies-phase3-smoke (gitignored local artifacts)",
+      "screenshotSizes": ["1100x680 en", "1920x1080 en", "2560x1440 en", "1100x680 hu"],
+      "fixturePages": [
+        "dependencies-onboarding",
+        "dependencies-release",
+        "dependencies-geometry",
+        "dependencies-preflight-recording",
+        "dependencies-preflight-economy",
+        "dependencies-preflight-capture",
+        "dependencies-center",
+        "dependencies-center-update-pill"
+      ],
+      "realFlows": [
+        "fresh userdata: real onboarding dialog opens from manager state; preferences not marked onboarded; no records installed",
+        "previous seen manifest: real post-update diff dialog opens from stored manifest; lastSeenRelease/dismissal unchanged",
+        "fresh userdata: real feature preflight (economy) opens from real manager state; no download/record/preference mutation"
+      ],
+      "result": "PASS (no renderer/main errors; local screenshots inspected for 1100x680 popover+update pill and recording preflight layout)"
+    },
+    "lintFormat": "Local oxlint/oxfmt native binaries still crash with Illegal instruction (SIGILL, no AVX2); delegated to CI as before."
+  },
+  "remaining": [
+    "component release artifact pins/consumption for Gegenschlag, OBS portable ZIP, FFmpeg Linux tar.xz/native decision, OCR model packs (real releases not published yet; no URLs invented)",
+    "real awpy-data geometry.zip end-to-end download validation and Windows runtime/packaged hello validation",
+    "explicit external OBS path chooser / Use existing path persistence (currently local re-check of managed/PATH candidates)",
+    "retire duplicated authoring sub-pins into a single source (requires coordinated pin-bump workflow / build/maintainer consumer changes)",
+    "optional copy-log action (copy-diagnostics already includes per-state operation/error/warnings/effective paths; raw sidecar log copy remains optional)",
+    "Windows manual validation of runtime dependency installs/recording/OBS/GSI"
+  ]
+}

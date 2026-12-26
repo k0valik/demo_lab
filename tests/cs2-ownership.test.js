@@ -143,7 +143,6 @@ test('asset update claim/release uses the same ownership state and keeps CS2 pid
 
   ownership.claim('recording');
   await assert.rejects(() => bridge.update({ asset: 'hlae' }), /Wait until the recording is finished/);
-  await assert.rejects(() => bridge.hlaeUpdate(), /Wait until the recording is finished/);
   ownership.release('recording');
 
   ownership.claim('training');

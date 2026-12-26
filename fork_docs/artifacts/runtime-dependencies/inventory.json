@@ -3,7 +3,7 @@
   "capturedAt": "2026-12-25",
   "branch": "feature/runtime-dependency-manager",
   "baseCommit": "adbdad3",
-  "note": "Machine-readable current-state inventory for the runtime dependency management plan. Pins/hashes are recorded as of the captured date; planned entries for Gegenschlag/OBS/OCR are not pinned in DemoLab yet. See fork_docs/runtime-dependencies.md for the full analysis and target architecture. Cross-repo CI hardening (same branch): unified vendor/runtime-dependencies/PIN.json + runtime-dependencies.js validation, vendor/gegenschlag/PIN.json, FragLight/Gegenschlag exported contracts + release workflow scaffolds, cross-repo CI checks; see fork_docs/cross-repo-ci.md.",
+  "note": "Machine-readable current-state inventory for the runtime dependency management plan. Pins/hashes are recorded as of the captured date; planned entries for Gegenschlag/OBS/OCR are not pinned in DemoLab yet. See fork_docs/runtime-dependencies.md for the full analysis and target architecture. Cross-repo CI hardening (same branch): unified vendor/runtime-dependencies/PIN.json + runtime-dependencies.js validation, vendor/gegenschlag/PIN.json, FragLight/Gegenschlag exported contracts + release workflow scaffolds, cross-repo CI checks; see fork_docs/cross-repo-ci.md. Phase-3 update (2026-12-26): centralized effective path resolution (runtimePaths.js), generic feature preflight, popover a11y polish, and retirement of renderer/recording-assets.js + legacy assets/hlae renderer IPC; remaining component release artifact consumption and sub-pin retirement are tracked in phase3-validation.json / runtime-dependencies.md section 0.",
   "components": [
     {
       "id": "demolab-app",

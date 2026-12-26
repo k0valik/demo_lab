@@ -14,6 +14,7 @@ function applyLanguage() {
   I18n.applyStatic(document);
   if (globalThis.ParserHealth) ParserHealth.render();
   if (globalThis.DependencyUI) globalThis.DependencyUI.renderPopover();
+  if (globalThis.DependencyPreflight) globalThis.DependencyPreflight.updateActive?.();
   const btn = $('#langBtn');
   if (!btn) return;
   const next = lang === 'hu' ? 'en' : 'hu';

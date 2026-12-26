@@ -713,11 +713,21 @@ function replay3dPanel(data, a) {
       });
   }
   const dem = /\.dem$/i.test(d.path || '');
+  const depsLabel = typeof trKey === 'function' ? trKey('dependencies.preflight_open_button') : 'Dependencies';
+  const openReplayDeps = () => {
+    if (globalThis.DependencyPreflight?.open) return globalThis.DependencyPreflight.open('replay3d');
+    return null;
+  };
   let action,
     note = null;
   if (!st) action = h('button', { class: 'btn primary r3d-go', disabled: true }, spinner(14), 'Checking the 3D viewer…');
   else if (st.error) {
-    action = null;
+    action = h(
+      'button',
+      { class: 'btn r3d-go', type: 'button', onclick: () => openReplayDeps() },
+      icon(ICON_3D),
+      depsLabel
+    );
     note = st.error;
   } else if (!st.supported) {
     action = h(
@@ -764,8 +774,26 @@ function replay3dPanel(data, a) {
         icon(ICON_3D),
         'Build the 3D viewer'
       );
-      action = h('div', { class: 'r3d-build' }, btn, line);
-    } else note = 'The 3D viewer is not part of this install.';
+      action = h(
+        'div',
+        { class: 'r3d-build' },
+        btn,
+        h(
+          'button',
+          { class: 'btn', type: 'button', onclick: () => openReplayDeps() },
+          depsLabel
+        ),
+        line
+      );
+    } else {
+      action = h(
+        'button',
+        { class: 'btn primary r3d-go', type: 'button', onclick: () => openReplayDeps() },
+        icon(ICON_3D),
+        depsLabel
+      );
+      note = 'The 3D viewer is not part of this install.';
+    }
   } else if (!dem) note = "The 3D replay reads the match's .dem file, and this match has none.";
   else
     action = h(
@@ -775,9 +803,14 @@ function replay3dPanel(data, a) {
         onclick: async () => {
           R.playing = false;
           try {
+            if (globalThis.DependencyPreflight?.gate) {
+              const ready = await globalThis.DependencyPreflight.gate('replay3d');
+              if (!ready) return;
+            }
             await api.replay3dOpen({ demo: d.path, map, tick: R.tick, steamid: R.pov3d || pov });
             toast('The 3D replay opens in its own window');
           } catch (e) {
+            if (globalThis.DependencyPreflight?.openForError?.(e, { feature: 'replay3d' })) return;
             toast(e.message, 'err');
           }
         }
@@ -949,6 +982,11 @@ function viewInCs2Button(label, cls, title, opts, doneMsg) {
       await api.watchDemo(file, o);
       toast(doneMsg, 'ok');
     } catch (e) {
+      if (globalThis.DependencyPreflight?.openForError?.(e, { feature: 'recording' })) {
+        btn.disabled = false;
+        text.textContent = trText(label);
+        return;
+      }
       toast(e.message.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, ''), 'error');
     }
     btn.disabled = false;

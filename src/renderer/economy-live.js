@@ -614,6 +614,7 @@ const EconomyLive = (() => {
         openReplay,
         closeReplay,
         openMemberEditor,
+        openDependencies: feature => globalThis.DependencyPreflight?.open?.(feature),
         capture: captureCtx(),
         foundation: foundationCtx()
       })

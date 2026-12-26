@@ -461,6 +461,14 @@ const DependencyModel = (() => {
       if (state.source) lines.push(`  source: ${state.source}`);
       if (pinned.url) lines.push(`  url: ${pinned.url}`);
     }
+    const effective = env?.effectivePaths && typeof env.effectivePaths === 'object' ? env.effectivePaths : null;
+    if (effective) {
+      lines.push('', 'Effective runtime paths:');
+      for (const [kind, info] of Object.entries(effective)) {
+        lines.push(`  ${kind}: ${info?.path || '(not found)'} [${info?.tier || 'missing'}${info?.source ? ` · ${info.source}` : ''}]`);
+        for (const warning of info?.warnings || []) lines.push(`    warning: ${warning}`);
+      }
+    }
     const prefs = built.preferences;
     if (prefs) {
       lines.push('', 'Preferences:');
@@ -512,6 +520,7 @@ const DependencyActions = (() => {
       lastErrors: {},
       open: false,
       focus: 'all',
+      opener: '',
       onboardingOpen: false,
       onboardingShown: false,
       releaseOpen: false,
@@ -703,20 +712,31 @@ const DependencyActions = (() => {
     }
   }
 
-  function openPopover(focus = 'all') {
+  function restoreOpenerFocus(opener) {
+    if (!opener || typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    try {
+      document.querySelector(`.dep-chip[data-chip="${opener}"]`)?.focus?.({ preventScroll: true });
+    } catch {}
+  }
+  function openPopover(focus = 'all', opener = '') {
     d.open = true;
     d.focus = focus || 'all';
+    d.opener = opener || '';
     if (!d.data && !d.loading) load();
     notify();
   }
-  function closePopover() {
+  function closePopover({ restoreFocus = true } = {}) {
     if (!d.open) return;
+    const opener = d.opener;
     d.open = false;
+    d.focus = 'all';
+    d.opener = '';
     notify();
+    if (restoreFocus) restoreOpenerFocus(opener);
   }
-  function togglePopover(focus = 'all') {
-    if (d.open && (!focus || d.focus === focus)) closePopover();
-    else openPopover(focus);
+  function togglePopover(focus = 'all', opener = '') {
+    if (d.open && (!focus || d.focus === focus) && (!opener || !d.opener || d.opener === opener)) closePopover();
+    else openPopover(focus, opener);
   }
   async function setDeclined(id, declined) {
     ensureSubscribed();

@@ -1,4 +1,4 @@
-/* global h, icon, spinner, EconomyShape */
+/* global h, icon, spinner, EconomyShape, trKey */
 'use strict';
 // OBS display-capture UI + state controller for the top-level Economy companion page.
 // The sidecar owns OBS control and persistence; this module only builds the capture card and
@@ -523,6 +523,20 @@ const EconomyCapture = (() => {
             : [])
         ),
         h('span', { class: 'spacer' }),
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            'data-econ-event': 'capture-dependencies',
+            title: 'Check Gegenschlag/OBS dependency status locally',
+            onclick: () => {
+              if (typeof ctx.openDependencies === 'function') ctx.openDependencies();
+              else globalThis.DependencyPreflight?.open?.('capture');
+            }
+          },
+          typeof trKey === 'function' ? trKey('dependencies.preflight_open_button') : 'Dependencies'
+        ),
         h(
           'button',
           {

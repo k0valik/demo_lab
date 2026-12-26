@@ -189,7 +189,11 @@ api.onTraining(st => {
     toast(`Training saved${st.result?.score != null ? `: score ${st.result.score}` : ''}.`, 'ok');
     loadTraining(true);
   }
-  if (st.phase === 'error') toast(st.error.replace(/^.*(HLAE_MISSING|WORKSHOP_MISSING):\s*/, ''), 'error');
+  if (st.phase === 'error') {
+    if (/HLAE_MISSING/.test(String(st.error || '')) && globalThis.DependencyPreflight?.openForError?.(new Error(st.error), { feature: 'recording' })) {
+      // preflight modal explains the missing dependency
+    } else toast(st.error.replace(/^.*(HLAE_MISSING|WORKSHOP_MISSING):\s*/, ''), 'error');
+  }
   const bar = $('#trLive');
   if (state.view === 'training' && bar && st.phase === 'running') bar.replaceWith(liveBar());
   else if (state.view === 'training') renderTraining();
@@ -416,7 +420,10 @@ function liveBar() {
 }
 
 function trGuard(fn) {
-  return fn().catch(e => toast(e.message.replace(/^.*(HLAE_MISSING|WORKSHOP_MISSING):\s*/, ''), 'error'));
+  return fn().catch(e => {
+    if (globalThis.DependencyPreflight?.openForError?.(e, { feature: 'recording' })) return;
+    toast(e.message.replace(/^.*(HLAE_MISSING|WORKSHOP_MISSING):\s*/, ''), 'error');
+  });
 }
 
 function sessionList(list) {

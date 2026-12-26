@@ -214,12 +214,6 @@ contextBridge.exposeInMainWorld('api', {
   communitySignOut: () => call('community:signOut'),
 
   onDownloads: on('downloads:update'),
-  hlaeCheck: () => call('hlae:check'),
-  hlaeUpdate: () => call('hlae:update'),
-  assetsStatus: params => call('assets:status', params || {}),
-  assetsCheck: params => call('assets:check', params || {}),
-  assetsUpdate: params => call('assets:update', params || {}),
-  onAssetsUpdate: on('assets:update'),
   dependenciesState: () => call('dependencies:state'),
   dependenciesCheck: () => call('dependencies:check'),
   dependenciesUpdate: input => call('dependencies:update', input || {}),

@@ -20647,6 +20647,13 @@ table.sb {
 .dep-center.hidden {
   display: none;
 }
+.dep-center:focus {
+  outline: none;
+}
+.dep-center:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
 .dep-center-card {
   position: static;
   width: 100%;
@@ -21047,6 +21054,23 @@ table.sb {
 }
 .dep-confirm-row.static {
   cursor: default;
+}
+.dep-preflight .dep-preflight-row + .dep-preflight-row {
+  margin-top: 6px;
+}
+.dep-preflight-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.dep-preflight .info-box {
+  margin-bottom: 8px;
+}
+.dep-preflight .dep-row {
+  background: var(--panel-2);
+}
+.dep-preflight .dep-dialog-body {
+  padding-bottom: 2px;
 }
 
 /* Compact the right-side dependency chips before they squeeze the top navigation.

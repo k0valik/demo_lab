@@ -47,7 +47,6 @@ function registerAppIpc(ctx) {
     checkMatches,
     updater,
     assetsBridge,
-    normalizeAssetInput,
     captureSite,
     avatars,
     autoStatus,
@@ -227,19 +226,6 @@ function registerAppIpc(ctx) {
   });
   handle('avatars:get', ids => avatars.get(Array.isArray(ids) ? ids : []));
   handle('auto:status', () => autoStatus());
-  handle('assets:status', () => assetsBridge.status());
-  handle('assets:check', params => assetsBridge.check(normalizeAssetInput(params)));
-  handle('assets:update', params => assetsBridge.update(normalizeAssetInput(params, { allowForce: true })));
-  // Legacy HLAE channels stay; the bridge delegates to the pinned sidecar asset path only (no
-  // bundled archive fallback).
-  handle('hlae:check', () => {
-    requireCapability('hlae', 'HLAE is only supported on Windows.');
-    return assetsBridge.hlaeCheck();
-  });
-  handle('hlae:update', () => {
-    requireCapability('hlae', 'HLAE is only supported on Windows.');
-    return assetsBridge.hlaeUpdate();
-  });
 
   handle('update:state', () => updater.state());
   handle('update:check', async () => {

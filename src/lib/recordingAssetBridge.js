@@ -4,8 +4,9 @@
 //    (main-side only; renderer input remains whitelisted to `{ asset, force }`).
 //  - `assets.check` is local-only (sidecar compares installed vs supplied target, no upstream
 //    latest lookup); `assets.update` downloads only the supplied exact pinned target.
-//  - `hlae:check` / `hlae:update` delegate to the same pinned sidecar path only (no legacy bundled
-//    archive fallback/download).
+//  - The legacy `assets:*` / `hlae:*` renderer IPC surface was retired with the old
+//    `renderer/recording-assets.js` controls; the unified Dependency Center drives the manager,
+//    which uses this bridge main-side only.
 const path = require('path');
 const {
   runAssetStatus,
@@ -156,66 +157,10 @@ function createAssetBridge({
     }
   }
 
-  // Legacy HLAE check delegates to the pinned sidecar assets.check only (local-only).
-  async function hlaeCheck() {
-    const result = await check({ asset: 'hlae' });
-    const info = result?.hlae || {};
-    const mapped = {
-      installed: info.current ?? null,
-      latest: info.latest ?? info.current ?? null,
-      published: info.published ?? null,
-      size: info.size ?? null,
-      updateAvailable: !!info.updateAvailable,
-      source: 'sidecar'
-    };
-    for (const key of ['url', 'sha256', 'verifiedBy', 'error']) {
-      if (info[key] !== undefined) mapped[key] = info[key];
-    }
-    return mapped;
-  }
-
-  // Legacy HLAE update delegates to the pinned sidecar assets.update only (no bundled fallback).
-  async function hlaeUpdate() {
-    assertUpdateAllowed();
-    const release = claimUpdateOwner();
-    try {
-      const result = await ops.update(
-        assetParams({ asset: 'hlae' }),
-        engineOptions({ onAssetEvent: message => forwardAssetEvent(message) })
-      );
-      const statusObj = result?.status && typeof result.status === 'object' ? result.status : result;
-      const managed = result?.managed && typeof result.managed === 'object' ? result.managed : {};
-      const version = managed.hlaeVersion || statusObj?.hlae?.version || result?.hlae?.version || result?.version || null;
-      refreshFfmpeg();
-      let refreshed = null;
-      if (statusObj && statusObj.hlae && statusObj.ffmpeg) {
-        cachedStatus = statusObj;
-        refreshed = statusObj;
-      } else {
-        refreshed = await refreshStatusCache();
-      }
-      emit('assets:update', { type: 'result', asset: 'hlae', result, status: refreshed });
-      log('HLAE updated to', version || 'unknown');
-      return {
-        version: version || 'unknown',
-        source: 'sidecar',
-        ...(Array.isArray(result?.updated) ? { updated: result.updated } : {}),
-        ...(Array.isArray(result?.skipped) ? { skipped: result.skipped } : {})
-      };
-    } catch (error) {
-      emit('assets:update', { type: 'error', asset: 'hlae', message: error.message });
-      throw error;
-    } finally {
-      release();
-    }
-  }
-
   return {
     status,
     check,
     update,
-    hlaeCheck,
-    hlaeUpdate,
     refreshStatusCache,
     getCachedStatus: () => cachedStatus,
     getCachedCheck: () => cachedCheck

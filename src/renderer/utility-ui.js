@@ -928,6 +928,10 @@ function utDetail(x) {
       await api.watchDemo(demo.path, { tick: x.source.tick, name: x.source.player, lead: 5, pause: true });
       toast('CS2 plays the throw and pauses when the grenade leaves the hand.', 'ok');
     } catch (e) {
+      if (globalThis.DependencyPreflight?.openForError?.(e, { feature: 'recording' })) {
+        watch.disabled = false;
+        return;
+      }
       toast(e.message.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, ''), 'error');
     }
     watch.disabled = false;

@@ -487,49 +487,28 @@ async function startRecord(hls, mb = state.settings.videoSize?.clip || 0, contex
     if (state.settings.clipTiming?.beforeSec !== clipTiming.beforeSec || state.settings.clipTiming?.afterSec !== clipTiming.afterSec) {
       await save({ clipTiming });
     }
+    if (globalThis.DependencyPreflight?.gate) {
+      const ready = await globalThis.DependencyPreflight.gate('recording');
+      if (!ready) return;
+    }
     const r = await api.record(items, steamid, { mb, clipTiming });
     state.recording = { total: r.count, log: [] };
     context.onStarted?.(hls);
     renderRecording({ state: 'running', step: 'Starting…', progress: 0 });
   } catch (e) {
-    const missingAsset = /HLAE_MISSING:|FFMPEG_MISSING:/.test(e.message);
-    const msg = e.message.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, '');
-    const status = hL('div', { class: 'hint' });
-    const install = missingAsset
-      ? hL(
-          'button',
-          {
-            class: 'btn primary',
-            onclick: async ev => {
-              const btn = ev.currentTarget;
-              btn.disabled = true;
-              I18n.setText(status, 'recordingAssets.installing_components');
-              try {
-                const r = await api.assetsUpdate({ asset: 'all', force: false });
-                const failed = Array.isArray(r?.failed) && r.failed.length;
-                if (failed) throw new Error(failed.map(item => `${item.asset || 'component'}: ${item.error || trKey('recordingAssets.update_failed_short')}`).join('; '));
-                toast(trKey('recordingAssets.components_updated'), 'ok');
-                await refreshEnv();
-                closeModal();
-                startRecord(hls, mb, context, overrides, clipTiming);
-              } catch (err) {
-                status.textContent = '✗ ' + trText(err.message);
-                btn.disabled = false;
-              }
-            }
-          },
-          loc('recordingAssets.install_update_components')
-        )
-      : null;
+    const rawMessage = String(e?.message || e || '');
+    const dependencyError =
+      /HLAE_MISSING:|FFMPEG_MISSING:|EFFECTS_V2_UNSUPPORTED|CAMERA_V2_UNSUPPORTED|HUD_NONE_UNSUPPORTED/.test(rawMessage) ||
+      ['EFFECTS_V2_UNSUPPORTED', 'CAMERA_V2_UNSUPPORTED', 'HUD_NONE_UNSUPPORTED'].includes(e?.code);
+    if (dependencyError && globalThis.DependencyPreflight?.openForError?.(e, { feature: 'recording' })) return;
+    const msg = rawMessage.replace(/^.*(HLAE_MISSING|FFMPEG_MISSING):\s*/, '');
     modal([
-      hL('h2', {}, loc('recordingAssets.could_not_start')),
+      hL('h2', {}, loc('clips.could_not_start')),
       hL('div', { class: 'err-box' }, msg),
-      status,
       hL(
         'div',
         { class: 'actions' },
-        hL('button', { class: 'btn', onclick: () => closeModal() }, loc('recordingAssets.close')),
-        install
+        hL('button', { class: 'btn', onclick: () => closeModal() }, loc('common.close'))
       )
     ]);
   } finally {

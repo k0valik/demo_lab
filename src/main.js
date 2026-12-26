@@ -39,7 +39,7 @@ const { registerEconomyCaptureIpc } = require('./lib/economyCaptureIpc');
 const { registerEconomyFoundationIpc } = require('./lib/economyFoundationIpc');
 const { registerShellIpc } = require('./lib/shellIpc');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
-const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
+const { createAssetBridge } = require('./lib/recordingAssetBridge');
 const { resolveHlaeDir, overrideWarning: hlaeOverrideWarning } = require('./lib/recordingAssets');
 const { loadManifest, pinsSummary } = require('./lib/recordingAssetPins');
 const { buildRecordingJob } = require('./lib/recordingJob');
@@ -1082,7 +1082,7 @@ function registerIpc() {
     repoRoot: path.join(__dirname, '..'), outputDir, mySteamId, isCs2Running, currentCapabilities,
     requireCapability, parserThreads, refreshEnv, watchDemoFolders, inventory, steamClient, investments,
     community, localCurrency, signIn, signOut, downloader, checkMatches, updater, assetsBridge,
-    normalizeAssetInput, captureSite, avatars, autoStatus,
+    captureSite, avatars, autoStatus,
     getEncoderReady: () => encoderReady, setEncoderReady: v => { encoderReady = v; },
     getFfmpegFound: () => ffmpegFound, getCommunityState: () => communityState,
     setCommunityState: v => { communityState = v; }, getMarketImportRunning: () => marketImportRunning,
@@ -1531,7 +1531,6 @@ app.whenReady().then(() => {
     },
     log: (...parts) => log(...parts),
     emit: (channel, payload) => {
-      send(channel, payload);
       if (channel === 'assets:update') dependenciesManager?.ingestAssetEvent(payload);
     }
   });

@@ -23,9 +23,15 @@ const EconomyLiveSections = (() => {
       openReplay,
       closeReplay,
       openMemberEditor,
+      openDependencies,
       capture,
       foundation
     } = ctx;
+    const depLabel = key => (typeof trKey === 'function' ? trKey(key) : 'Dependencies');
+    const openDeps = feature => {
+      if (typeof openDependencies === 'function') return openDependencies(feature);
+      return globalThis.DependencyPreflight?.open?.(feature);
+    };
     const CaptureUI = typeof EconomyCapture !== 'undefined' ? EconomyCapture.createUI({ kvRow }) : null;
     const FoundationUI =
       typeof EconomyFoundation !== 'undefined' && foundation
@@ -147,7 +153,18 @@ const EconomyLiveSections = (() => {
           h(
             'div',
             { class: 'econ-banner-actions' },
-            h('button', { class: 'btn sm', type: 'button', onclick: () => retryStart() }, 'Retry start')
+            h('button', { class: 'btn sm', type: 'button', onclick: () => retryStart() }, 'Retry start'),
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                'data-econ-event': 'dependencies',
+                title: 'Check engine/version/feature dependencies locally',
+                onclick: () => openDeps('economy')
+              },
+              depLabel('dependencies.preflight_open_button')
+            )
           )
         )
       );
@@ -161,7 +178,18 @@ const EconomyLiveSections = (() => {
           h(
             'div',
             { class: 'econ-banner-actions' },
-            h('button', { class: 'btn sm', type: 'button', onclick: () => retryStart() }, 'Retry start')
+            h('button', { class: 'btn sm', type: 'button', onclick: () => retryStart() }, 'Retry start'),
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                'data-econ-event': 'dependencies',
+                title: 'Check engine/version/feature dependencies locally',
+                onclick: () => openDeps('economy')
+              },
+              depLabel('dependencies.preflight_open_button')
+            )
           )
         )
       );
@@ -819,7 +847,8 @@ const EconomyLiveSections = (() => {
               applyConfig: () => capture?.applyConfig(),
               requestAction: action => capture?.requestAction(action),
               confirmAction: () => capture?.confirmAction(),
-              cancelAction: () => capture?.cancelAction()
+              cancelAction: () => capture?.cancelAction(),
+              openDependencies: () => openDeps('capture')
             })
           : null,
         gsiCard(st),

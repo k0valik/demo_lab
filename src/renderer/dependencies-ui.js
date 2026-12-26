@@ -377,12 +377,14 @@ const DependencyUI = (() => {
     const model = DependencyModel.model(d().data, currentState?.env);
     const ui = d();
     const chips = model.chips.map(chip => {
+      const expanded = ui.open && (ui.opener ? ui.opener === chip.id : ui.focus === chip.focus);
       const attrs = {
         class: `dep-chip dep-chip-${chip.id}`,
         type: 'button',
         'data-chip': chip.id,
         'aria-haspopup': 'dialog',
-        'aria-expanded': ui.open && ui.focus === chip.focus ? 'true' : 'false',
+        'aria-controls': 'dependencyCenter',
+        'aria-expanded': expanded ? 'true' : 'false',
         'aria-label': chip.title,
         title: chip.title
       };
@@ -400,32 +402,73 @@ const DependencyUI = (() => {
           )
         );
       }
-      return hL('button', { ...attrs, onclick: ev => { ev?.preventDefault?.(); ev?.stopPropagation?.(); DependencyActions.togglePopover(chip.focus); } }, ...children);
+      return hL(
+        'button',
+        {
+          ...attrs,
+          onclick: ev => {
+            ev?.preventDefault?.();
+            ev?.stopPropagation?.();
+            DependencyActions.togglePopover(chip.focus, chip.id);
+          }
+        },
+        ...children
+      );
     });
     setAttr(el, 'aria-label', tr('dependencies.chips_label'));
     setChildren(el, chips);
+  }
+
+  function popoverFocusSel(el) {
+    if (!el) return null;
+    const action = el.getAttribute?.('data-dep-action') || el.dataset?.depAction || el.attrs?.['data-dep-action'] || '';
+    const id = el.getAttribute?.('data-dep-id') || el.dataset?.depId || el.attrs?.['data-dep-id'] || '';
+    if (action) {
+      return id
+        ? `[data-dep-action="${action}"][data-dep-id="${id}"]`
+        : `[data-dep-action="${action}"]`;
+    }
+    if (el.id) return `#${el.id}`;
+    return null;
   }
 
   function renderPopover() {
     const center = typeof document !== 'undefined' && document.querySelector ? document.querySelector('#dependencyCenter') : null;
     if (!center) return;
     const ui = d();
+    const wasHidden = center.classList?.contains?.('hidden') !== false;
     if (!ui.open) {
       classToggle(center, 'hidden', true);
       setAttr(center, 'aria-hidden', 'true');
       return;
     }
+    const opening = wasHidden;
+    const doc = typeof document !== 'undefined' ? document : null;
+    const activeBefore = doc?.activeElement || null;
+    let focusSel = null;
+    if (!opening && activeBefore && center.contains?.(activeBefore)) focusSel = popoverFocusSel(activeBefore);
     classToggle(center, 'hidden', false);
     setAttr(center, 'aria-hidden', 'false');
     setAttr(center, 'aria-label', tr('dependencies.center_title'));
+    setAttr(center, 'tabindex', '-1');
     const model = modelFor();
     const nodes = bodyNodes(model, { popover: true });
     setChildren(center, nodes);
     const focus = ui.focus;
-    if (focus && focus !== 'all') {
+    if (opening) {
       try {
-        const target = center.querySelector?.(`.dep-group[data-dep-group="${focus}"]`);
-        target?.scrollIntoView?.({ block: 'start' });
+        const first = center.querySelector?.('.dep-close') || center.querySelector?.('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        (first || center).focus?.({ preventScroll: true });
+      } catch {}
+      if (focus && focus !== 'all') {
+        try {
+          const target = center.querySelector?.(`.dep-group[data-dep-group="${focus}"]`);
+          target?.scrollIntoView?.({ block: 'start' });
+        } catch {}
+      }
+    } else if (focusSel) {
+      try {
+        center.querySelector?.(focusSel)?.focus?.({ preventScroll: true });
       } catch {}
     }
   }
@@ -448,6 +491,7 @@ const DependencyUI = (() => {
     renderPopover();
     updateSettingsCard();
     if (activeGeometryConsent) activeGeometryConsent.update();
+    globalThis.DependencyPreflight?.updateActive?.();
     maybeAutoDialogs();
   }
 
@@ -921,7 +965,8 @@ const DependencyUI = (() => {
   }
 
   function closeActiveDialogs() {
-    if (activeGeometryConsent) activeGeometryConsent.cancel();
+    if (globalThis.DependencyPreflight?.activeFeature?.()) globalThis.DependencyPreflight.closeActive?.(false);
+    else if (activeGeometryConsent) activeGeometryConsent.cancel();
     else closeModal?.();
   }
 
@@ -932,7 +977,9 @@ const DependencyUI = (() => {
       if (typeof toast === 'function') toast(tr('dependencies.toast_diagnostics_copied'), 'ok');
     };
     if (typeof copyText === 'function') {
-      copyText(report).then(done, () => {});
+      const result = copyText(report);
+      if (result && typeof result.then === 'function') result.then(done, () => {});
+      else done();
       return report;
     }
     return report;
@@ -1030,26 +1077,78 @@ function renderDependenciesSettingsCard() {
   return DependencyUI.settingsCard();
 }
 
+function dependencyModalOpen() {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+  try {
+    const overlay = document.querySelector('#overlay');
+    return !!overlay && typeof overlay.classList?.contains === 'function' && !overlay.classList.contains('hidden');
+  } catch {
+    return false;
+  }
+}
+
+const POPOVER_FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
+function dependencyPopoverFocusables(center) {
+  if (!center || typeof center.querySelectorAll !== 'function') return [];
+  try {
+    return [...center.querySelectorAll(POPOVER_FOCUSABLE)].filter(
+      el => el && !el.disabled && el.getAttribute?.('aria-hidden') !== 'true'
+    );
+  } catch {
+    return [];
+  }
+}
+
 globalThis.DependencyUI = DependencyUI;
 globalThis.renderDependenciesSettingsCard = renderDependenciesSettingsCard;
 
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('mousedown', ev => {
     const ui = state.dependencies;
-    if (!ui?.open) return;
+    if (!ui?.open || dependencyModalOpen()) return;
     const target = ev.target;
     if (target && typeof target.closest === 'function' && target.closest('.dep-wrap, #dependencyCenter')) return;
-    DependencyActions.closePopover();
+    DependencyActions.closePopover({ restoreFocus: false });
   });
   document.addEventListener('keydown', ev => {
     const ui = state.dependencies;
-    if (ev.key !== 'Escape' || !ui?.open) return;
-    const focus = ui.focus;
-    DependencyActions.closePopover();
-    try {
-      const chip = document.querySelector?.(`.dep-chip[data-chip="${focus === 'recording' ? 'rec' : focus === 'economy' ? 'eco' : focus === 'core' ? 'cs2' : focus === 'replay' ? 'replay' : 'deps'}"]`);
-      chip?.focus?.();
-    } catch {}
+    if (!ui?.open || dependencyModalOpen()) return;
+    const center = typeof document.querySelector === 'function' ? document.querySelector('#dependencyCenter') : null;
+    if (ev.key === 'Escape') {
+      ev.preventDefault?.();
+      ev.stopPropagation?.();
+      DependencyActions.closePopover();
+      return;
+    }
+    if (ev.key !== 'Tab' || !center || center.classList?.contains?.('hidden')) return;
+    const list = dependencyPopoverFocusables(center);
+    if (!list.length) {
+      ev.preventDefault?.();
+      center.focus?.({ preventScroll: true });
+      return;
+    }
+    const active = document.activeElement;
+    const first = list[0];
+    const last = list[list.length - 1];
+    const inside = typeof center.contains === 'function' ? center.contains(active) : false;
+    if (!inside) {
+      ev.preventDefault?.();
+      (ev.shiftKey ? last : first).focus?.({ preventScroll: true });
+    } else if (ev.shiftKey && active === first) {
+      ev.preventDefault?.();
+      last.focus?.({ preventScroll: true });
+    } else if (!ev.shiftKey && active === last) {
+      ev.preventDefault?.();
+      first.focus?.({ preventScroll: true });
+    }
   });
 }
 

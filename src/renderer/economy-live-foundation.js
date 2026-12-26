@@ -1363,7 +1363,21 @@ const EconomyFoundation = (() => {
             )
           ),
           el('div', { class: 'hint' }, L('economyFoundation.vision_note')),
-          f.visionError ? el('div', { class: 'warn-box' }, f.visionError) : null
+          f.visionError ? el('div', { class: 'warn-box' }, f.visionError) : null,
+          el(
+            'div',
+            { class: 'econ-foundation-controls' },
+            el(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                'data-econ-event': 'vision-dependencies',
+                onclick: () => globalThis.DependencyPreflight?.open?.('ocr')
+              },
+              L('dependencies.preflight_open_button')
+            )
+          )
         ),
         el('h4', {}, L('economyFoundation.ingest_title')),
         el('div', { class: 'desc' }, L('economyFoundation.ingest_description')),
