@@ -200,13 +200,8 @@ test('overview aggregate round-weights match ratings, equal to rating2 on pooled
 
 test('rating colours use the same thresholds as the overview rating levels and display to 2 decimals', () => {
   const { RATING_LEVELS: levels } = require('../src/renderer/overview-stats');
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
-  const classCtx = {};
-  vm.runInNewContext(
-    source.slice(source.indexOf('const ratingClass ='), source.indexOf('// [header, tooltip')) + '\nthis.ratingClass = ratingClass;',
-    classCtx
-  );
-  const ratingClass = classCtx.ratingClass;
+  const { ratingClass } = require('../src/renderer/match-stats');
+  const source = fs.readFileSync(require.resolve('../src/renderer/match-stats.js'), 'utf8');
   assert.deepEqual(Array.from(levels, ([min, label]) => [min, label]), [
     [1.2, 'Excellent'],
     [1.08, 'Good'],

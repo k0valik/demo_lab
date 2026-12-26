@@ -140,24 +140,20 @@ test('the Aim summary carries reaction time and its warnings', () => {
 });
 
 test('scoreboard behaviour flags and integrity warnings', () => {
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
+  const source = fs.readFileSync(require.resolve('../src/renderer/match-stats.js'), 'utf8');
   const context = vm.createContext({ WARN_LABEL: { unusual: 'Unusual', very: 'Very unusual' } });
-  vm.runInContext(
-    source.slice(source.indexOf('const sbAvg ='), source.indexOf('const SB_LENSES =')) +
-      source.slice(source.indexOf("// One player's integrity warning"), source.indexOf('function scoreboardView')) +
-      '\nthis.SB_BEHAVIOUR = SB_BEHAVIOUR; this.SB_UTILITY = SB_UTILITY; this.integWarn = integWarn;',
-    context
-  );
-  const flag = (k, p) => context.SB_BEHAVIOUR.find(c => c[0] === k)[5](p);
+  vm.runInContext(`${source}\nthis.__ms = { SB_BEHAVIOUR, SB_UTILITY, integWarn };`, context);
+  const { SB_BEHAVIOUR, SB_UTILITY, integWarn } = context.__ms;
+  const flag = (k, p) => SB_BEHAVIOUR.find(c => c[0] === k)[5](p);
   assert.equal(flag('TDMG', { teamDamage: 99 }), null);
   assert.equal(flag('TDMG', { teamDamage: 100 }), 'unusual');
   assert.equal(flag('TK', { teamKills: 1 }), 'unusual');
   assert.equal(flag('TF', { teamFlashed: 7 }), null);
-  const blind = context.SB_UTILITY.find(c => c[0] === 'Blind');
+  const blind = SB_UTILITY.find(c => c[0] === 'Blind');
   assert.equal(blind[3]({ enemyBlindTime: 5, enemiesFlashed: 2 }), '2.50 s');
   assert.equal(blind[3]({ enemyBlindTime: 0, enemiesFlashed: 0 }), '—');
-  assert.equal(context.integWarn({ level: 'normal', signals: [] }), null);
-  const w = context.integWarn({
+  assert.equal(integWarn({ level: 'normal', signals: [] }), null);
+  const w = integWarn({
     level: 'very',
     signals: [
       { label: 'Instant reactions', display: '40%', level: 'very' },
