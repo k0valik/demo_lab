@@ -64,7 +64,7 @@ function main() {
         path.join(root, 'scripts', 'screenshots.js'),
         '--direct',
         '--pages',
-        'economy,economy-detail,economy-replay,economy-capture',
+        'economy,economy-detail,economy-replay,economy-capture,economy-foundation,economy-adaptive',
         '--economy-fixture',
         fixture,
         '--out',
@@ -78,7 +78,7 @@ function main() {
     );
     fs.writeFileSync(path.join(dir, 'screenshots.log'), log);
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-    if (!manifest.pages || manifest.pages.length !== 4) throw new Error(`screenshots ${size} did not produce all pages`);
+    if (!manifest.pages || manifest.pages.length !== 6) throw new Error(`screenshots ${size} did not produce all pages`);
     for (const page of manifest.pages) {
       if (!page.bytes) throw new Error(`missing screenshot ${size} ${page.name}`);
     }

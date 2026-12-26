@@ -189,11 +189,14 @@ test('Gegenschlag protocol mirror is present, valid and in sync with the sibling
   ]) {
     assert.ok(combinedPairs.byMethod.has(required), `protocol fixtures cover ${required}`);
   }
-  for (const eventName of ['economy.snapshot', 'gsi.status', 'warning']) {
+  for (const eventName of ['economy.snapshot', 'gsi.status', 'warning', 'economy.observation']) {
     assert.ok(
       combinedPairs.events.some(event => event.event === eventName),
       `protocol fixtures cover ${eventName} event`
     );
+  }
+  for (const required of ['economy.strategy', 'economy.estimate', 'economy.forecast', 'economy.observe']) {
+    assert.ok(combinedPairs.byMethod.has(required), `protocol fixtures cover ${required}`);
   }
 
   const sync = JSON.parse(fs.readFileSync(path.join(protocolDir, 'SYNC.json'), 'utf8'));
@@ -315,6 +318,123 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
   }
 });
 
+test('protocol fixtures validate slice 5 generic foundation shapes and basis/evidence fields', () => {
+  const slice5 = loadFixture('slice5.jsonl');
+  const { byMethod, events } = findFixturePairs(slice5);
+  for (const [method, list] of byMethod) {
+    for (const { response } of list) {
+      assert.equal(response.ok, true, `slice5 ${method} ok`);
+      if (method === 'hello') {
+        for (const feature of ['economy-foundation', 'economy-forecast', 'economy-observations', 'economy-adaptive']) {
+          assert.ok(response.result.features.includes(feature), `slice5 hello advertises ${feature}`);
+        }
+      }
+      if (method === 'economy.strategy') {
+        const shaped = EconomyShape.shapeStrategyResult(response.result);
+        assert.equal(shaped.defaultEstimator, 'generic-rules');
+        assert.equal(shaped.defaultForecaster, 'scenario-rules');
+        assert.ok(shaped.estimators.length >= 1 && shaped.estimators[0].versionLabel !== undefined || shaped.estimators[0].versions.strategyId);
+        assert.ok(shaped.adaptivePolicy.arms.length >= 1);
+        assert.equal(shaped.observationSummary.rounds, 0);
+        assert.ok(shaped.selectedArms.length >= 1);
+      }
+      if (method === 'economy.estimate') {
+        const shaped = EconomyShape.shapeEstimateResult(response.result);
+        assert.ok(shaped.estimates.length >= 1);
+        const estimate = shaped.estimates[0];
+        assert.equal(estimate.subjectKind, 'ownTeam');
+        assert.ok(estimate.metrics.some(metric => metric.key === 'preBuyMoney' && metric.hasInterval));
+        assert.ok(['calibrated_prior', 'deterministic_rules', 'direct_observation'].includes(estimate.basis));
+        assert.ok(estimate.basisLabel.length > 0);
+        assert.ok(estimate.tags.some(tag => tag.key === 'teamBuyTag' && tag.distribution.length === 4));
+        assert.ok(estimate.versions.estimatorVersion.length > 0);
+        assert.ok(estimate.evidence.sources.length > 0);
+      }
+      if (method === 'economy.forecast') {
+        const shaped = EconomyShape.shapeForecastResult(response.result);
+        assert.ok(shaped.forecasts.length >= 1);
+        const forecast = shaped.forecasts[0];
+        assert.equal(forecast.horizon, 1);
+        assert.ok(forecast.branches.length >= 1);
+        assert.ok(forecast.branches.every(branch => branch.scenario.isSpeculative || branch.basis !== 'unknown'));
+        assert.ok(forecast.expected && forecast.expected.metrics.some(metric => metric.key === 'nextRoundPreBuyMoney'));
+        assert.ok(forecast.adaptiveContext && forecast.adaptiveContext.subjectKind === 'team');
+      }
+      if (method === 'economy.observe') {
+        const shaped = EconomyShape.shapeObserveResult(response.result);
+        assert.equal(shaped.summary.batches, 1);
+        assert.equal(shaped.reports[0].accepted, 1);
+        assert.equal(shaped.updatesScored, 1);
+        assert.ok(shaped.adaptivePolicy.updates >= 1);
+        assert.ok(shaped.behaviorOverlay && shaped.behaviorOverlay.observations === 1);
+      }
+    }
+  }
+  const observationEvent = events.find(event => event.event === 'economy.observation');
+  assert.ok(observationEvent && observationEvent.params.sessionId, 'slice5 observation event exists');
+  assert.ok(Array.isArray(observationEvent.params.reports));
+  assert.equal(observationEvent.params.summary.rounds, 1);
+  assert.equal(observationEvent.params.updatesScored, 1);
+  // The legacy slice-4 enemyEconomy sample still shapes alongside the additive foundation fields.
+  const slice4 = loadFixture('slice4.jsonl');
+  let legacySample = null;
+  walk(slice4, node => {
+    if (!legacySample && node && typeof node === 'object' && node.enemyEconomy && typeof node.enemyEconomy === 'object') {
+      legacySample = node.enemyEconomy;
+    }
+  });
+  assert.ok(legacySample, 'slice4 fixtures expose legacy enemyEconomy');
+  const legacy = EconomyShape.shapeLegacyEnemyEconomy(legacySample);
+  assert.equal(legacy.enemySide, 'T');
+  assert.ok(legacy.metrics.some(metric => metric.key === 'teamPreBuyMoney' && metric.point === 18600));
+});
+
+const ADDITIVE_SNAPSHOT_FIELDS = [
+  'enemyEconomy',
+  'economyEstimates',
+  'economyForecasts',
+  'economyObservations',
+  'economyAdaptive',
+  'behaviorOverlay'
+];
+
+function withoutAdditiveSnapshotFields(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(withoutAdditiveSnapshotFields);
+  const out = { ...value };
+  if (Object.prototype.hasOwnProperty.call(out, 'localPlayer') && Object.prototype.hasOwnProperty.call(out, 'match')) {
+    for (const field of ADDITIVE_SNAPSHOT_FIELDS) delete out[field];
+  }
+  if (out.snapshot && typeof out.snapshot === 'object') out.snapshot = withoutAdditiveSnapshotFields(out.snapshot);
+  return out;
+}
+
+function schemaDiffsSubset(expected, actual, at = '$', out = []) {
+  if (expected === null || expected === undefined) return out;
+  if (Array.isArray(expected)) {
+    if (!Array.isArray(actual)) {
+      out.push(`${at}: expected array, got ${typeof actual}`);
+      return out;
+    }
+    if (expected.length && actual.length) schemaDiffsSubset(expected[0], actual[0], `${at}[0]`, out);
+    return out;
+  }
+  if (typeof expected === 'object') {
+    if (!actual || typeof actual !== 'object' || Array.isArray(actual)) {
+      out.push(`${at}: expected object, got ${Array.isArray(actual) ? 'array' : typeof actual}`);
+      return out;
+    }
+    for (const key of Object.keys(expected)) {
+      if (!Object.prototype.hasOwnProperty.call(actual, key)) out.push(`${at}: missing key ${key}`);
+      else schemaDiffsSubset(expected[key], actual[key], `${at}.${key}`, out);
+    }
+    return out;
+  }
+  if (expected !== null && actual === null) return out;
+  if (typeof expected !== typeof actual) out.push(`${at}: expected ${typeof expected}, got ${typeof actual}`);
+  return out;
+}
+
 test('fake Gegenschlag engine responses match the checked-in protocol fixture schema', async () => {
   const currentRecords = loadFixture('slice2.jsonl');
   const { byMethod, events } = findFixturePairs(currentRecords);
@@ -358,7 +478,11 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     compare('rules.get.result', first('rules.get').response.result, await client.request('rules.get', {}));
 
     const baseState = await client.economyGetState({});
-    compare('economy.getState.result', first('economy.getState').response.result, baseState);
+    compare(
+      'economy.getState.result (slice-1/2 fields)',
+      first('economy.getState').response.result,
+      withoutAdditiveSnapshotFields(baseState)
+    );
 
     const list = await client.sessionList({});
     const historicalList = historical.byMethod.get('session.list')?.[0]?.response?.result;
@@ -366,9 +490,9 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     const sessionId = list.sessions[0].sessionId;
     const replay = await client.sessionReplay({ sessionId });
     compare(
-      'session.replay.result',
+      'session.replay.result (slice-1/2/3 fields)',
       { ...first('session.replay').response.result, captureFrames: [] },
-      replay
+      withoutAdditiveSnapshotFields(replay)
     );
 
     compare('vision.status.result', first('vision.status').response.result, await client.visionStatus({}));
@@ -430,6 +554,93 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     const warningFixture = historical.events.find(event => event.event === 'warning').params;
     const warningSample = fakeEvents.find(event => event.event === 'warning')?.params;
     if (warningSample) compare('warning event schema', warningFixture, warningSample);
+
+    // Slice 5 additive generic foundation contract: fake responses/events match slice5.jsonl.
+    const slice5 = findFixturePairs(loadFixture('slice5.jsonl'));
+    const slice5First = method => slice5.byMethod.get(method)[0].response.result;
+    compare('economy.strategy.result', slice5First('economy.strategy'), await client.economyStrategy({}));
+    const slice5EstimateRequest = slice5.byMethod.get('economy.estimate')[0].request.params;
+    compare('economy.estimate.result', slice5First('economy.estimate'), await client.economyEstimate(slice5EstimateRequest));
+    const slice5ForecastRequest = slice5.byMethod.get('economy.forecast')[0].request.params;
+    compare('economy.forecast.result', slice5First('economy.forecast'), await client.economyForecast(slice5ForecastRequest));
+    const slice5ObserveRequest = slice5.byMethod.get('economy.observe')[0].request.params;
+    const slice5Observe = await client.economyObserve(slice5ObserveRequest);
+    const observeWithoutSnapshot = { ...slice5Observe };
+    delete observeWithoutSnapshot.snapshot;
+    const expectedObserve = { ...slice5First('economy.observe') };
+    delete expectedObserve.snapshot;
+    compare('economy.observe.result (without full snapshot)', expectedObserve, observeWithoutSnapshot);
+    assert.ok(Array.isArray(slice5Observe.snapshot.economyEstimates) && slice5Observe.snapshot.economyEstimates.length >= 1);
+    assert.ok(Array.isArray(slice5Observe.snapshot.economyForecasts) && slice5Observe.snapshot.economyForecasts.length >= 1);
+    assert.equal(slice5Observe.snapshot.economyObservations.batches, 1);
+    assert.equal(slice5Observe.snapshot.economyAdaptive.updates, 1);
+    assert.equal(slice5Observe.snapshot.behaviorOverlay.observations, 1);
+    const observationEventFixture = slice5.events.find(event => event.event === 'economy.observation')?.params;
+    const observationEvents = [];
+    for (let i = 0; i < 20 && !observationEvents.length; i++) {
+      const found = fakeEvents.filter(event => event.event === 'economy.observation');
+      if (found.length) observationEvents.push(...found);
+      else await new Promise(resolve => setTimeout(resolve, 15));
+    }
+    assert.ok(observationEvents.length >= 1, 'economy.observation event emitted');
+    const observationEvent = observationEvents[0].params;
+    assert.equal(typeof observationEvent.sessionId, 'string');
+    assert.ok(Array.isArray(observationEvent.reports));
+    assert.equal(typeof observationEvent.summary.rounds, 'number');
+    assert.equal(typeof observationEvent.summary.batches, 'number');
+    assert.equal(typeof observationEvent.updatesScored, 'number');
+    assert.equal(
+      schemaDiffsSubset(observationEventFixture, observationEvent).length,
+      0,
+      `economy.observation event drifted: ${schemaDiffsSubset(observationEventFixture, observationEvent).join('; ')}`
+    );
+    const shapedSnapshot = EconomyShape.shapeSnapshot(slice5Observe.snapshot, { now: 1766657705000 });
+    assert.ok(shapedSnapshot.economyEstimates.length >= 1);
+    assert.ok(shapedSnapshot.economyForecasts.length >= 1);
+    assert.equal(shapedSnapshot.economyObservations.batches, 1);
+    assert.equal(shapedSnapshot.economyAdaptive.updates, 1);
+    assert.equal(shapedSnapshot.behaviorOverlay.observations, 1);
+    assert.ok(shapedSnapshot.suggestions.length >= 1, 'legacy suggestions still shape after slice5 fields');
+    assert.ok(shapedSnapshot.ledger.length >= 1, 'legacy ledger still shapes after slice5 fields');
+
+    // Stateless post-match smoothing contract (economy.smooth, non-causal).
+    const smoothResult = await client.economySmooth({
+      rounds: [
+        { round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 8000, observationSigma: 400 },
+        { round: 6, teamIncome: 15500, spendRatioMean: 0.55, spendRatioSigma: 0.22 }
+      ]
+    });
+    assert.equal(smoothResult.postMatch, true);
+    assert.equal(smoothResult.causal, false);
+    assert.equal(smoothResult.method, 'team_grid_map_smoother_v1');
+    assert.equal(smoothResult.version, 'economy-postmatch-smoothing-2025.12.1');
+    assert.equal(smoothResult.rounds.length, 2);
+    for (const round of smoothResult.rounds) {
+      assert.deepEqual(Object.keys(round).sort(), [
+        'assumptions',
+        'causal',
+        'endCash',
+        'hasObservation',
+        'intervalNominalCoverage',
+        'method',
+        'postBuyMoney',
+        'postMatch',
+        'preBuyMoney',
+        'round',
+        'spent',
+        'teamIncome',
+        'version'
+      ]);
+      assert.equal(round.postMatch, true);
+      assert.equal(round.causal, false);
+      for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
+        assert.deepEqual(Object.keys(round[field]).sort(), ['high', 'low', 'point']);
+        assert.ok(round[field].low <= round[field].point && round[field].point <= round[field].high);
+      }
+    }
+    const shapedSmooth = EconomyShape.shapeSmoothResult(smoothResult);
+    assert.equal(shapedSmooth.nonCausal, true);
+    assert.equal(shapedSmooth.rounds[0].causal, false);
 
     assert.deepEqual(diffs, [], `fake engine drifted from protocol fixture:\n${diffs.join('\n')}`);
   } finally {

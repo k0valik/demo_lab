@@ -249,7 +249,7 @@ async function main() {
     assert.equal(started.gsi.running, true);
     assert.equal(started.gsi.connected, false);
     assert.equal(started.gsi.sessionId, null);
-    for (const feature of ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration']) {
+    for (const feature of ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration', 'obs-capture', 'economy-foundation', 'economy-forecast', 'economy-observations', 'economy-adaptive']) {
       assert.ok(started.hello.features.includes(feature), `hello.features includes ${feature}`);
     }
     assert.equal(started.engine.calibration.version, 'calibration-2025.12');
@@ -377,6 +377,96 @@ async function main() {
     assert.equal(payloadLog.includes(token), false, 'persisted raw payloads strip auth token');
     assert.equal(JSON.parse(payloadLog.trim().split('\n')[0]).raw.auth, undefined);
     console.log('PASS synthetic GSI POST -> snapshot event, provenance, session files');
+
+    // 4a) Generic economy foundation: strategy/estimate/forecast/observe/smooth (slice 5).
+    assert.equal(started.economyFeatures.foundation, true, 'pinned engine advertises economy-foundation');
+    const strategyInfo = await svc.economyStrategy({});
+    assert.equal(typeof strategyInfo.defaultEstimator, 'string');
+    assert.ok(Array.isArray(strategyInfo.estimators) && strategyInfo.estimators.length >= 1);
+    const estimate = await svc.economyEstimate({ subjects: ['ownTeam', 'enemyTeam', 'localPlayer'], strategy: 'generic-rules' });
+    assert.ok(estimate.estimates.length >= 1, 'generic estimates returned');
+    const shapedEstimate = EconomyShape.shapeEstimateResult(estimate);
+    assert.ok(shapedEstimate.estimates[0].metrics.some(metric => metric.key === 'preBuyMoney' && metric.hasInterval));
+    const allowPreIter2 = process.env.DEMOLAB_SMOKE_ALLOW_PRE_ITER2 === '1';
+    let forecast;
+    try {
+      forecast = await svc.economyForecast({
+        subjects: ['ownTeam', 'enemyTeam'],
+        options: { horizon: 2, includeNextBuy: true, defaultWinProbability: 0.5, defaultObjectiveProbability: 0.3 }
+      });
+      assert.equal(forecast.forecasts[0].horizon, 2);
+      assert.ok(Array.isArray(forecast.forecasts[0].horizonSteps) && forecast.forecasts[0].horizonSteps.length === 2);
+    } catch (error) {
+      if (!allowPreIter2) throw error;
+      console.log(`SKIP multi-round horizon on pre-iteration2 binary: ${error.message}`);
+      forecast = await svc.economyForecast({
+        subjects: ['ownTeam', 'enemyTeam'],
+        options: { horizon: 1, defaultWinProbability: 0.5, defaultObjectiveProbability: 0.3 }
+      });
+      assert.equal(forecast.forecasts[0].horizon, 1);
+    }
+    assert.ok(EconomyShape.shapeForecastResult(forecast).forecasts[0].branches.length >= 1);
+    const observe = await svc.economyObserve({
+      batches: [
+        {
+          batchId: `smoke-obs-${Date.now()}`,
+          round: 5,
+          moment: 'freeze_end',
+          observedAtMs: Date.now(),
+          source: 'vision',
+          channel: 'gsi_scoreboard',
+          confidence: 0.9,
+          observations: [
+            {
+              type: 'scoreboardRow',
+              moment: 'freeze_end',
+              playerId: 'smoke-e1',
+              name: 'smoke-enemy',
+              side: 'T',
+              money: 2400,
+              equipmentValue: 3200,
+              preBuyMoney: 3500,
+              spent: 1100,
+              source: 'vision',
+              confidence: 0.9
+            }
+          ]
+        }
+      ]
+    });
+    assert.equal(observe.summary.batches, 1);
+    assert.ok(observe.reports[0].accepted >= 1, 'observation row accepted');
+    await waitForAsync(() => Promise.resolve(events.some(event => event.channel === 'economyLive:observation')), { timeoutMs: 5000 });
+    assert.ok(svc.getStatus().lastObservation && svc.getStatus().lastObservation.summary.batches >= 1);
+    const strategyAfterObserve = await svc.economyStrategy({});
+    assert.ok(strategyAfterObserve.behaviorOverlay, 'behavior overlay active after observation');
+    assert.ok(strategyAfterObserve.observationSummary.batches >= 1);
+    let smooth = null;
+    try {
+      smooth = await svc.economySmooth({
+        rounds: [
+          { round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 8000, observationSigma: 400 },
+          { round: 6, teamIncome: 15500, spendRatioMean: 0.55, spendRatioSigma: 0.22 }
+        ]
+      });
+      assert.equal(smooth.postMatch, true);
+      assert.equal(smooth.causal, false);
+      assert.equal(EconomyShape.shapeSmoothResult(smooth).nonCausal, true);
+    } catch (error) {
+      if (!allowPreIter2) throw error;
+      console.log(`SKIP economy.smooth on pre-iteration2 binary: ${error.message}`);
+    }
+    assert.equal((await svc.visionStatus()).available, false);
+    const shapedObserved = EconomyShape.shapeSnapshot(await svc.getState({}));
+    assert.ok(shapedObserved.economyEstimates.length >= 1);
+    assert.ok(shapedObserved.economyForecasts.length >= 1);
+    assert.ok(shapedObserved.economyObservations.batches >= 1);
+    assert.ok(shapedObserved.economyObservations.evidence.observationsAccepted >= 1);
+    assert.ok(shapedObserved.economyAdaptive && Number.isFinite(shapedObserved.economyAdaptive.updates));
+    assert.ok(shapedObserved.behaviorOverlay && shapedObserved.behaviorOverlay.observations >= 1);
+    assert.ok(fs.existsSync(path.join(sessionDir, 'observations.ndjson')), 'observations persisted');
+    assertNoTokenIn(await svc.getState({}), token, 'foundation live snapshot');
+    console.log('PASS generic economy foundation strategy/estimate/forecast/observe/smooth');
 
     // 4b) OBS display-capture protocol/service surface without launching OBS.
     assert.equal(started.captureSupported, true, 'pinned engine advertises obs-capture');
@@ -696,7 +786,7 @@ async function main() {
     assertNoTokenIn(svc.getStatus(), token, 'service status');
     assertNoTokenIn(await svc.getState({}), token, 'live snapshot');
     assertNoTokenIn(await svc.sessionReplay({ sessionId }), token, 'replay result');
-    for (const file of ['meta.json', 'payloads.ndjson', 'overrides.json', 'latest.json', 'events.ndjson']) {
+    for (const file of ['meta.json', 'payloads.ndjson', 'overrides.json', 'latest.json', 'events.ndjson', 'observations.ndjson', 'adaptive_policy.json']) {
       const fullPath = path.join(sessionDir, file);
       if (fs.existsSync(fullPath)) {
         assert.equal(fs.readFileSync(fullPath, 'utf8').includes(token), false, `${file} must not contain the GSI token`);

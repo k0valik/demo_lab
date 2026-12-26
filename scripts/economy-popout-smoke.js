@@ -62,6 +62,23 @@ function loadFixture() {
       captureStatus = { ...captureStatus, lastFrame: captureFrame, framesCaptured: 1, framesEvicted: 0, framesSkipped: 0 };
     }
   }
+  const slice5Path = path.join(path.dirname(fixturePath), 'slice5.jsonl');
+  if (fs.existsSync(slice5Path)) {
+    const lines5 = fs
+      .readFileSync(slice5Path, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const s5 = id => lines5.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
+    const estimate = s5(3);
+    const forecast = s5(4);
+    const observe = s5(5);
+    if (estimate?.estimates) snapshot.economyEstimates = estimate.estimates;
+    if (forecast?.forecasts) snapshot.economyForecasts = forecast.forecasts;
+    if (observe?.summary) snapshot.economyObservations = observe.summary;
+    if (observe?.adaptivePolicy) snapshot.economyAdaptive = observe.adaptivePolicy;
+    if (observe?.behaviorOverlay) snapshot.behaviorOverlay = observe.behaviorOverlay;
+  }
   const status = {
     phase: 'running',
     running: true,
@@ -71,8 +88,27 @@ function loadFixture() {
       engineVersion: snapshot.engineVersion,
       protocol: snapshot.protocol,
       rulesetVersion: snapshot.rulesetVersion,
-      features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration', 'obs-capture']
+      features: [
+        'gsi',
+        'sessions',
+        'economy-ledger',
+        'suggestions',
+        'manual-overrides',
+        'vision-stub',
+        'rules-parity',
+        'replay-frames',
+        'enemy-priors',
+        'calibration',
+        'enemy-economy',
+        'obs-capture',
+        'economy-foundation',
+        'economy-forecast',
+        'economy-observations',
+        'economy-adaptive'
+      ]
     },
+    economyFeatures: { foundation: true, forecast: true, observations: true, adaptive: true, smooth: true },
+    vision: { available: false, provider: 'stub', capabilities: [] },
     engine: {
       engineVersion: snapshot.engineVersion,
       rulesetVersion: snapshot.rulesetVersion,
@@ -116,7 +152,10 @@ async function waitForText(win, needles, timeoutMs = 15000) {
     await sleep(150);
   }
   const errorText = await win.webContents.executeJavaScript('document.querySelector(".pop-err")?.textContent || ""').catch(() => '');
-  throw new Error(`pop-out text missing expected content. Got: ${text.slice(0, 500)}${errorText ? ` | errorBanner: ${errorText}` : ''}`);
+  const missing = needles.filter(needle => !text.includes(needle));
+  throw new Error(
+    `pop-out text missing expected content: ${missing.join(', ')}. Got: ${text.slice(0, 500)}${errorText ? ` | errorBanner: ${errorText}` : ''}`
+  );
 }
 
 async function main() {
@@ -221,6 +260,9 @@ async function main() {
       'Team force / save guidance',
       'Prior buy',
       'Inferred/manual feeds calculations',
+      'Generic estimates & forecast',
+      'Causal forecasts & scenarios',
+      'Adaptive policy',
       'Unknowns & warnings',
       'exclusive fullscreen'
     ]);
@@ -284,7 +326,7 @@ async function main() {
       if (!win2.webContents.isLoading()) resolve();
       else win2.webContents.once('did-finish-load', resolve);
     });
-    await waitForText(win2, ['Live local state', 'OBS capture', 'GSI corr.', 'Team force / save guidance']);
+    await waitForText(win2, ['Live local state', 'OBS capture', 'GSI corr.', 'Team force / save guidance', 'Generic estimates & forecast']);
     const reopenedBounds = win2.getBounds();
     if (reopenedBounds.width !== 480 || reopenedBounds.height !== 620) {
       throw new Error(`reopened pop-out did not restore bounds: ${JSON.stringify(reopenedBounds)}`);
@@ -315,6 +357,18 @@ async function main() {
     }
     const image = await win2.webContents.capturePage();
     fs.writeFileSync(screenshotFile, image.toPNG());
+    const foundationScreenshotFile = path.join(outDir, 'popout-foundation.png');
+    let foundationRendered = false;
+    try {
+      foundationRendered = await win2.webContents.executeJavaScript(
+        'const card = document.querySelector(".pop-foundation-card"); if (card) card.scrollIntoView({ block: "start" }); Boolean(card)'
+      );
+      if (foundationRendered) {
+        await sleep(300);
+        const foundationImage = await win2.webContents.capturePage();
+        fs.writeFileSync(foundationScreenshotFile, foundationImage.toPNG());
+      }
+    } catch {}
     const evidence = {
       ok: true,
       platform: process.platform,
@@ -358,6 +412,9 @@ async function main() {
         'Team force / save guidance',
         'Prior buy',
         'Inferred/manual feeds calculations',
+        'Generic estimates & forecast',
+        'Causal forecasts & scenarios',
+        'Adaptive policy',
         'Unknowns & warnings',
         'exclusive fullscreen'
       ],
@@ -370,6 +427,8 @@ async function main() {
         screenshotConfirmed: captureCalls.includes('screenshot')
       },
       screenshot: path.relative(root, screenshotFile),
+      foundationScreenshot: foundationRendered ? path.relative(root, foundationScreenshotFile) : null,
+      foundationRendered,
       logs,
       emits: emits.length
     };

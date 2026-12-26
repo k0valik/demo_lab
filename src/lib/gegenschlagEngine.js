@@ -11,6 +11,9 @@ const PROTOCOL_VERSION = 0;
 const DEFAULT_MAX_LINE_LENGTH = 2 * 1024 * 1024;
 const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 const DEFAULT_HELLO_TIMEOUT_MS = 15000;
+// Generic economy foundation methods may run multi-horizon forecasts/particle estimates or smoothing
+// over many rounds; give them a five-minute budget instead of the default short request timeout.
+const ECONOMY_REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
   hello: DEFAULT_HELLO_TIMEOUT_MS,
   'engine.status': 10000,
@@ -24,6 +27,11 @@ const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
   'session.list': 10000,
   'session.replay': 15000,
   'rules.get': 10000,
+  'economy.estimate': ECONOMY_REQUEST_TIMEOUT_MS,
+  'economy.forecast': ECONOMY_REQUEST_TIMEOUT_MS,
+  'economy.observe': ECONOMY_REQUEST_TIMEOUT_MS,
+  'economy.smooth': ECONOMY_REQUEST_TIMEOUT_MS,
+  'economy.strategy': ECONOMY_REQUEST_TIMEOUT_MS,
   'vision.status': 5000,
   'capture.status': 10000,
   'capture.preflight': 20000,
@@ -463,6 +471,26 @@ class GegenschlagEngineClient {
     return this.request('rules.get', params);
   }
 
+  economyStrategy(params = {}) {
+    return this.request('economy.strategy', params);
+  }
+
+  economyEstimate(params = {}) {
+    return this.request('economy.estimate', params);
+  }
+
+  economyForecast(params = {}) {
+    return this.request('economy.forecast', params);
+  }
+
+  economyObserve(params = {}) {
+    return this.request('economy.observe', params);
+  }
+
+  economySmooth(params = {}) {
+    return this.request('economy.smooth', params);
+  }
+
   visionStatus(params = {}) {
     return this.request('vision.status', params);
   }
@@ -530,6 +558,7 @@ module.exports = {
   DEFAULT_MAX_LINE_LENGTH,
   DEFAULT_REQUEST_TIMEOUT_MS,
   DEFAULT_HELLO_TIMEOUT_MS,
+  ECONOMY_REQUEST_TIMEOUT_MS,
   DEFAULT_REQUEST_TIMEOUTS,
   GegenschlagEngineClient,
   engineName,

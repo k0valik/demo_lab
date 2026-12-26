@@ -1,4 +1,4 @@
-/* global h, icon, spinner, EconomyShape, EconomyCapture */
+/* global h, icon, spinner, EconomyShape, EconomyCapture, EconomyFoundation */
 'use strict';
 // Economy live page section/card builders. Pure DOM view code (no fs/process access); state and
 // actions live in economy-live.js. Split out to keep the page composition small and testable.
@@ -23,9 +23,14 @@ const EconomyLiveSections = (() => {
       openReplay,
       closeReplay,
       openMemberEditor,
-      capture
+      capture,
+      foundation
     } = ctx;
     const CaptureUI = typeof EconomyCapture !== 'undefined' ? EconomyCapture.createUI({ kvRow }) : null;
+    const FoundationUI =
+      typeof EconomyFoundation !== 'undefined' && foundation
+        ? EconomyFoundation.createUI({ controller: foundation, store, paint })
+        : null;
 
   function badges(info) {
     if (!info) return null;
@@ -831,11 +836,13 @@ const EconomyLiveSections = (() => {
           h('div', { class: 'econ-team-grid' }, teamCard(friendly || teams[0]), teamCard(enemy || teams[1])),
           manualForm(st)
         ),
+        FoundationUI ? FoundationUI.foundationCard(st) : null,
         Detail.projectionsCard(st),
         Detail.roundHistoryCard(st),
         Detail.replayCard(st),
         Detail.suggestionsCard(st),
         Detail.enemyEstimatesCard(st),
+        FoundationUI ? FoundationUI.adaptiveCard(st) : null,
         Detail.unknownsCard(st),
         Detail.sessionsCard(st)
       ),

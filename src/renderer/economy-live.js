@@ -1,4 +1,4 @@
-/* global api, state, h, icon, ICONS, toast, spinner, guard, renderContent, $, EconomyShape, EconomyLiveSections, EconomyCapture, mapName */
+/* global api, state, h, icon, ICONS, toast, spinner, guard, renderContent, $, EconomyShape, EconomyLiveSections, EconomyCapture, EconomyFoundation, mapName */
 'use strict';
 // Top-level Economy live companion page. Renders live GSI/local state, explicit unknown/team/enemy
 // cards, minimal manual overrides, projections/ledger/suggestions and the compact pop-out toggle.
@@ -7,6 +7,7 @@ const EconomyLive = (() => {
   const Shape = typeof EconomyShape !== 'undefined' ? EconomyShape : null;
   const Sections = typeof EconomyLiveSections !== 'undefined' ? EconomyLiveSections : null;
   const Capture = typeof EconomyCapture !== 'undefined' ? EconomyCapture : null;
+  const Foundation = typeof EconomyFoundation !== 'undefined' ? EconomyFoundation : null;
   const POLL_NOTE =
     'Windows exclusive fullscreen CS2 may cover the always-on-top companion; use borderless/windowed fullscreen or a second monitor.';
 
@@ -18,6 +19,7 @@ const EconomyLive = (() => {
     return {
       active: false,
       capture: Capture ? Capture.defaultState() : null,
+      foundation: Foundation ? Foundation.defaultState() : null,
       started: false,
       loading: false,
       busy: '',
@@ -51,10 +53,12 @@ const EconomyLive = (() => {
     if (!st.form) st.form = Shape ? Shape.emptyManualDraft('local') : {};
     if (!st.config) st.config = { port: '', observerMode: false };
     if (Capture) Capture.ensure(st);
+    if (Foundation) Foundation.ensure(st);
     return st;
   }
 
   let captureController = null;
+  let foundationController = null;
   function captureApi() {
     return typeof api !== 'undefined' ? api : null;
   }
@@ -64,6 +68,18 @@ const EconomyLive = (() => {
       api: captureApi(),
       paint,
       toast: showToast
+    }) : null);
+  }
+  function foundationCtx() {
+    return foundationController || (foundationController = Foundation ? Foundation.createController({
+      getState: () => store(),
+      api: captureApi(),
+      paint: rerenderIfCurrent,
+      toast: showToast,
+      onSnapshot: raw => {
+        const st = store();
+        shapeInto(st, raw);
+      }
     }) : null);
   }
 
@@ -122,6 +138,7 @@ const EconomyLive = (() => {
     if (gsi.port !== undefined && !st.configTouched) st.config.port = String(gsi.port);
     if (st.snapshot) shapeInto(st, st.snapshot);
     captureCtx()?.syncFromStatus(status);
+    if (Foundation) Foundation.syncFromStatus(st, status);
   }
 
   function handleUpdate(payload) {
@@ -133,6 +150,9 @@ const EconomyLive = (() => {
     if (payload.warning) st.lastWarning = payload.warning;
     if (payload.type === 'capture.status' && payload.capture) captureCtx()?.applyStatus(payload.capture);
     if (payload.type === 'capture.frame' && payload.frame) captureCtx()?.handleFrame(payload.frame);
+    if ((payload.type === 'observation' && payload.observation) || payload.observation) {
+      if (Foundation) Foundation.applyObservation(st, payload.observation || payload);
+    }
     if (payload.type === 'warning' && payload.warning?.message) showToast(payload.warning.message, 'error');
     rerenderIfCurrent();
   }
@@ -156,6 +176,12 @@ const EconomyLive = (() => {
       if (typeof api?.onEconomyLiveCaptureFrame === 'function')
         api.onEconomyLiveCaptureFrame(frame => {
           captureCtx()?.handleFrame(frame);
+          rerenderIfCurrent();
+        });
+      if (typeof api?.onEconomyLiveObservation === 'function')
+        api.onEconomyLiveObservation(observation => {
+          const st = store();
+          if (Foundation) Foundation.applyObservation(st, observation);
           rerenderIfCurrent();
         });
     } catch {}
@@ -224,7 +250,18 @@ const EconomyLive = (() => {
     if (typeof api?.economyLiveCaptureStatus === 'function') {
       tasks.push(captureCtx()?.refresh({ quiet: true }));
     }
-    return Promise.all(tasks).finally(() => {
+    return Promise.all(tasks)
+      .then(async () => {
+        const current = store();
+        if (
+          Foundation &&
+          (current.status?.phase === 'running' || current.status?.running) &&
+          (typeof api?.economyLiveStrategy === 'function' || typeof api?.economyLiveVisionStatus === 'function')
+        ) {
+          await foundationCtx()?.refresh({ quiet: true });
+        }
+      })
+      .finally(() => {
       if (!quiet) {
         st.busy = '';
         st.loading = false;
@@ -287,6 +324,9 @@ const EconomyLive = (() => {
           }
           if (typeof api?.economyLiveSessionList === 'function') await loadSessionsInto(st);
           if (typeof api?.economyLiveCaptureStatus === 'function') await captureCtx()?.refresh({ quiet: true });
+          if (Foundation && (typeof api?.economyLiveStrategy === 'function' || typeof api?.economyLiveVisionStatus === 'function')) {
+            await foundationCtx()?.refresh({ quiet: true });
+          }
         }
         if (typeof api?.economyLivePopoutState === 'function') {
           const popoutState = await api.economyLivePopoutState().catch(() => null);
@@ -574,7 +614,8 @@ const EconomyLive = (() => {
         openReplay,
         closeReplay,
         openMemberEditor,
-        capture: captureCtx()
+        capture: captureCtx(),
+        foundation: foundationCtx()
       })
     : null;
 
@@ -609,6 +650,12 @@ const EconomyLive = (() => {
     captureRequestAction: action => captureCtx()?.requestAction(action),
     captureConfirmAction: () => captureCtx()?.confirmAction(),
     captureCancelAction: () => captureCtx()?.cancelAction(),
+    foundationRefresh: (opts = {}) => foundationCtx()?.refresh(opts),
+    foundationEstimate: () => foundationCtx()?.estimate(),
+    foundationForecast: () => foundationCtx()?.forecast(),
+    foundationObserveSample: kind => foundationCtx()?.observeSample(kind),
+    foundationObservePayloadFromJson: () => foundationCtx()?.observePayloadFromJson(),
+    foundationSmoothSample: () => foundationCtx()?.smoothSample(),
     view,
     render,
     shapeSnapshot: Shape ? Shape.shapeSnapshot : null,

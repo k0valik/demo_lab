@@ -868,3 +868,211 @@
 .econ-capture-frame-chip.is-uncorrelated .econ-capture-chip-corr {
   color: var(--warn);
 }
+
+/* Generic economy foundation (slice 5): estimates, forecasts, adaptive/observations, smoothing. */
+.econ-foundation-card,
+.econ-adaptive-card {
+  grid-column: 1 / -1;
+}
+.econ-foundation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: flex-end;
+  margin: 10px 0;
+}
+.econ-foundation-controls .econ-field {
+  min-width: 140px;
+  flex: 0 1 180px;
+}
+.econ-foundation-controls .btn {
+  min-height: 34px;
+}
+.econ-basis {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.econ-basis.basis-deterministic_rules {
+  color: var(--win);
+  border-color: color-mix(in srgb, var(--win) 42%, transparent);
+}
+.econ-basis.basis-direct_observation {
+  color: var(--ct);
+  border-color: color-mix(in srgb, var(--ct) 42%, transparent);
+}
+.econ-basis.basis-calibrated_prior {
+  color: var(--text);
+  border-color: var(--line);
+}
+.econ-basis.basis-speculative {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.econ-foundation-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.econ-foundation-estimate,
+.econ-foundation-forecast,
+.econ-foundation-branch,
+.econ-foundation-step,
+.econ-foundation-descriptor,
+.econ-foundation-smooth-round {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+  min-width: 0;
+}
+.econ-foundation-estimate.is-latest,
+.econ-foundation-forecast.is-latest {
+  border-color: color-mix(in srgb, var(--ct) 38%, transparent);
+}
+.econ-foundation-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.econ-foundation-metric,
+.econ-foundation-tag {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 4px 0;
+  min-width: 0;
+}
+.econ-foundation-metric.is-unknown .econ-kv-value {
+  color: var(--warn);
+}
+.econ-foundation-metric-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.econ-foundation-metric-head .econ-kv-label {
+  flex: 0 0 auto;
+}
+.econ-foundation-metric-head .econ-kv-value {
+  flex: 1;
+  min-width: 60px;
+}
+.econ-foundation-metric-interval {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+}
+.econ-foundation-distribution {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 4px;
+}
+.econ-foundation-dist-chip {
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
+}
+.econ-foundation-notes,
+.econ-foundation-evidence {
+  margin-top: 6px;
+  min-width: 0;
+}
+.econ-foundation-forecast > .econ-suggestion-head,
+.econ-foundation-estimate > .econ-suggestion-head,
+.econ-foundation-branch > .econ-suggestion-head,
+.econ-foundation-step > .econ-suggestion-head,
+.econ-foundation-descriptor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.econ-foundation-branches {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.econ-foundation-branch.is-speculative {
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--line-soft));
+}
+.econ-foundation-expected {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+.econ-foundation-horizon {
+  margin: 8px 0;
+}
+.econ-foundation-step {
+  margin: 6px 0;
+  padding: 8px 10px;
+}
+.econ-foundation-descriptors {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.econ-foundation-descriptor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.econ-foundation-descriptor .hint {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.econ-foundation-overlay,
+.econ-foundation-observations,
+.econ-foundation-vision,
+.econ-foundation-adaptive,
+.econ-foundation-smooth {
+  margin: 6px 0 10px;
+  min-width: 0;
+}
+.econ-foundation-smooth-round {
+  margin: 8px 0;
+}
+.econ-foundation-json-field {
+  margin-top: 10px;
+}
+.econ-foundation-json-field textarea {
+  width: 100%;
+  min-height: 66px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.econ-foundation-basis-note {
+  margin: 8px 0;
+}
+.econ-foundation-basis-note,
+.econ-foundation-card .warn-box,
+.econ-foundation-card .info-box,
+.econ-adaptive-card .warn-box,
+.econ-adaptive-card .info-box {
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .econ-foundation-controls .econ-field {
+    flex: 1 1 100%;
+  }
+  .econ-foundation-list {
+    grid-template-columns: 1fr;
+  }
+}

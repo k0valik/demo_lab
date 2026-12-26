@@ -1,0 +1,158 @@
+{
+  "ok": true,
+  "platform": "linux",
+  "electron": "44.9.1",
+  "fixture": "tests/fixtures/gegenschlag-protocol/slice2.jsonl",
+  "initial": {
+    "opened": {
+      "open": true,
+      "alwaysOnTop": true,
+      "bounds": {
+        "x": 473,
+        "y": 88,
+        "width": 420,
+        "height": 560,
+        "displayId": 1881264395124801
+      },
+      "displayId": 1881264395124801
+    },
+    "bounds": {
+      "x": 473,
+      "y": 88,
+      "width": 420,
+      "height": 560
+    },
+    "alwaysOnTop": true,
+    "prefsFileExists": true,
+    "prefs": {
+      "bounds": {
+        "x": 473,
+        "y": 88,
+        "width": 420,
+        "height": 560,
+        "displayId": 1881264395124801
+      },
+      "alwaysOnTop": true
+    }
+  },
+  "boundsPersistence": {
+    "requested": {
+      "x": 513,
+      "y": 118,
+      "width": 480,
+      "height": 620
+    },
+    "persisted": {
+      "x": 513,
+      "y": 116,
+      "width": 480,
+      "height": 620,
+      "displayId": 1881264395124801
+    },
+    "reopened": {
+      "x": 513,
+      "y": 114,
+      "width": 480,
+      "height": 620
+    },
+    "reopenedState": {
+      "open": true,
+      "alwaysOnTop": true,
+      "bounds": {
+        "x": 513,
+        "y": 116,
+        "width": 480,
+        "height": 620,
+        "displayId": 1881264395124801
+      },
+      "displayId": 1881264395124801
+    },
+    "alwaysOnTopAfterReopen": true
+  },
+  "pin": {
+    "pinnedBeforeClick": true,
+    "afterUnpin": {
+      "state": {
+        "open": true,
+        "alwaysOnTop": false,
+        "bounds": {
+          "x": 513,
+          "y": 114,
+          "width": 480,
+          "height": 620,
+          "displayId": 1881264395124801
+        },
+        "displayId": 1881264395124801
+      },
+      "native": false,
+      "buttonText": "Pin"
+    },
+    "afterRepin": {
+      "state": {
+        "open": true,
+        "alwaysOnTop": true,
+        "bounds": {
+          "x": 513,
+          "y": 114,
+          "width": 480,
+          "height": 620,
+          "displayId": 1881264395124801
+        },
+        "displayId": 1881264395124801
+      },
+      "native": true
+    }
+  },
+  "domChecks": [
+    "Economy",
+    "Live",
+    "Pinned",
+    "Live local state",
+    "Dust2",
+    "Actual loadout",
+    "Affordability",
+    "OBS capture",
+    "Format / width",
+    "#1",
+    "Trigger",
+    "Timed",
+    "GSI corr.",
+    "Within tolerance",
+    "Local OBS display capture only",
+    "Team force / save guidance",
+    "Prior buy",
+    "Inferred/manual feeds calculations",
+    "Generic estimates & forecast",
+    "Causal forecasts & scenarios",
+    "Adaptive policy",
+    "Unknowns & warnings",
+    "exclusive fullscreen"
+  ],
+  "capture": {
+    "previewLoaded": true,
+    "calls": [
+      "frameGet",
+      "status",
+      "preflight",
+      "stop",
+      "status",
+      "start",
+      "status",
+      "screenshot",
+      "frameGet",
+      "status",
+      "frameGet",
+      "status",
+      "frameGet"
+    ],
+    "preflightConfirmed": true,
+    "stopConfirmed": true,
+    "startConfirmed": true,
+    "screenshotConfirmed": true
+  },
+  "screenshot": "../../../../tmp/econ-smoke-final2/popout/popout.png",
+  "foundationScreenshot": "../../../../tmp/econ-smoke-final2/popout/popout-foundation.png",
+  "foundationRendered": true,
+  "logs": [],
+  "emits": 5
+}

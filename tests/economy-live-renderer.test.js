@@ -4,16 +4,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const EconomyShape = require('../src/renderer/economy-shape');
+const { loadCatalog, flattenCatalog } = require('../src/lib/i18n');
 
 const root = path.join(__dirname, '..');
 const liveSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live.js'), 'utf8');
 const liveSectionsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-sections.js'), 'utf8');
 const liveDetailSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-detail.js'), 'utf8');
 const captureSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-capture.js'), 'utf8');
+const foundationSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-foundation.js'), 'utf8');
 const popoutSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
 const NOW = 1766000005000;
+const catalogEntries = flattenCatalog(loadCatalog());
+function translateKey(key, vars) {
+  const entry = catalogEntries[key];
+  let text = entry ? entry.en : key;
+  if (vars && typeof vars === 'object') {
+    for (const [name, value] of Object.entries(vars)) text = text.split(`{${name}}`).join(String(value));
+  }
+  return text;
+}
 
 const slice2Records = fs
   .readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol', 'slice2.jsonl'), 'utf8')
@@ -30,6 +41,17 @@ const slice3Records = fs
   .split('\n')
   .map(line => JSON.parse(line));
 const slice3Response = id => slice3Records.find(record => record.dir === 's2c' && record.msg.id === id).msg.result;
+const slice5Records = fs
+  .readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol', 'slice5.jsonl'), 'utf8')
+  .trim()
+  .split('\n')
+  .map(line => JSON.parse(line));
+const slice5Response = id => slice5Records.find(record => record.dir === 's2c' && record.msg.id === id).msg.result;
+const slice5Strategy = slice5Response(2);
+const slice5Estimate = slice5Response(3);
+const slice5Forecast = slice5Response(4);
+const slice5Observe = slice5Response(5);
+const slice5ObservationEvent = slice5Records.find(record => record.dir === 's2c' && record.msg.event === 'economy.observation').msg.params;
 const slice3CaptureStatus = slice3Response(2);
 const slice3Preflight = slice3Response(3);
 const slice3Frame = slice3Response(6);
@@ -288,6 +310,9 @@ function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
     state,
     api,
     h,
+    hL: h,
+    loc: (key, vars) => translateKey(key, vars),
+    trKey: translateKey,
     icon: () => ({ tag: 'svg', attrs: {}, children: [] }),
     spinner: () => ({ tag: 'span', attrs: { class: 'spinner' }, children: [] }),
     toast: (message, kind) => toasts.push({ message, kind }),
@@ -303,7 +328,7 @@ function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
     console
   });
   vm.runInContext(
-    `${captureSource}\n${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`,
+    `${foundationSource}\n${captureSource}\n${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`,
     context
   );
   return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered };
@@ -2196,4 +2221,418 @@ test('economy-live compact pop-out renders capture status/latest frame and confi
   ui.applyStatus({ ...status, captureSupported: false });
   ui.render();
   assert.match(treeText({ children: rootEl.children }), /Not supported by this sidecar build/);
+});
+
+
+function foundationSnapshot(extra = {}) {
+  return {
+    ...sampleSnapshot(),
+    enemyEconomy: {
+      round: 5,
+      enemySide: 'CT',
+      phase: 'freeze_end',
+      teamPreBuyMoney: { point: 18600, low: 12100, high: 25100, source: 'inferred', confidence: 'low' },
+      teamPostBuyMoney: { point: 6900, low: 2100, high: 13700, source: 'inferred', confidence: 'low' },
+      teamSpent: { point: 11700, low: 5200, high: 18900, source: 'inferred', confidence: 'low' },
+      teamEquipValue: { point: 17800, low: 10800, high: 24800, source: 'inferred', confidence: 'low' },
+      teamNextPreBuyMoney: { point: 9300, low: 4400, high: 15200, source: 'inferred', confidence: 'low' },
+      teamBuyTag: { point: 'full', distribution: { full: 0.71, half: 0.18, force: 0.07, eco: 0.04 }, source: 'inferred', confidence: 'low' },
+      players: [],
+      evidence: { sources: ['public', 'local_player'], roundsCommitted: 4, killsObserved: 0, scoreboardRowsObserved: 0, moneyRowsAssimilated: 0, directRowsAssimilated: 0 },
+      assumptions: ['live GSI does not expose enemy cash'],
+      unknowns: [{ path: 'enemyTeam.teamPreBuyMoney', reason: 'hidden', hint: 'capture scoreboard' }],
+      estimatorVersion: 'enemy-economy-2025.12.1',
+      calibrationVersion: 'behavior-2025.12.1',
+      rulesetVersion: 'cs2-2025.12',
+      method: 'particle_filter',
+      intervalNominalCoverage: 0.8,
+      confidence: 'low'
+    },
+    economyEstimates: slice5Estimate.estimates.map(estimate => ({ ...estimate, resolved: { ...estimate.resolved, side: estimate.resolved.side || 'T' } })),
+    economyForecasts: slice5Forecast.forecasts,
+    economyObservations: slice5Observe.summary,
+    economyAdaptive: slice5Observe.adaptivePolicy,
+    behaviorOverlay: slice5Observe.behaviorOverlay,
+    ...extra
+  };
+}
+
+function foundationStatus(extra = {}) {
+  return runningStatus({
+    hello: {
+      engine: 'gegenschlag-engine',
+      engineVersion: '0.1.0',
+      protocol: 0,
+      rulesetVersion: 'cs2-2025.12',
+      features: ['gsi', 'sessions', 'economy-foundation', 'economy-forecast', 'economy-observations', 'economy-adaptive']
+    },
+    economyFeatures: { foundation: true, forecast: true, observations: true, adaptive: true, smooth: true },
+    vision: { available: false, provider: 'stub', capabilities: [] },
+    ...extra
+  });
+}
+
+test('EconomyShape shapes slice 5 foundation estimates/forecasts/observations/adaptive/overlay and legacy enemyEconomy', () => {
+  const shaped = EconomyShape.shapeSnapshot(foundationSnapshot(), { now: NOW });
+  assert.equal(shaped.economyEstimates.length, 1);
+  const estimate = shaped.economyEstimates[0];
+  assert.equal(estimate.subjectKind, 'ownTeam');
+  assert.equal(estimate.basis, 'calibrated_prior');
+  assert.equal(estimate.basisLabel, 'Calibrated prior');
+  assert.ok(estimate.metrics.some(metric => metric.key === 'preBuyMoney' && metric.point === 18650 && metric.hasInterval));
+  assert.ok(estimate.tags.some(tag => tag.key === 'teamBuyTag' && tag.distribution[0].tag === 'full'));
+  assert.ok(estimate.versions.estimatorVersion.length > 0);
+  assert.ok(estimate.evidence.sources.includes('public'));
+
+  assert.equal(shaped.economyForecasts.length, 1);
+  const forecast = shaped.economyForecasts[0];
+  assert.equal(forecast.subjectKind, 'enemyTeam');
+  assert.equal(forecast.horizon, 1);
+  assert.equal(forecast.branches.length, 1);
+  assert.equal(forecast.branches[0].scenario.label, 'unit_win');
+  assert.equal(forecast.branches[0].isSpeculative, true);
+  assert.ok(forecast.branches[0].metrics.some(metric => metric.key === 'nextRoundPreBuyMoney' && metric.low === 7000));
+  assert.ok(forecast.expected && forecast.expected.metrics.some(metric => metric.key === 'nextRoundPreBuyMoney'));
+  assert.equal(forecast.adaptiveContext.side, 'T');
+
+  assert.equal(shaped.economyObservations.rounds, 1);
+  assert.equal(shaped.economyObservations.evidence.scoreboardRowsObserved, 1);
+  assert.equal(shaped.economyObservations.latestRound, 5);
+  assert.equal(shaped.economyAdaptive.updates, 1);
+  assert.equal(shaped.economyAdaptive.arms.length, 4);
+  assert.equal(shaped.economyAdaptive.global[0].arm, 'generic-rules');
+  assert.equal(shaped.behaviorOverlay.observations, 1);
+  assert.equal(shaped.behaviorOverlay.buckets[0].key, '*');
+  assert.equal(shaped.enemyEconomy.enemySide, 'CT');
+  assert.ok(shaped.enemyEconomy.metrics.some(metric => metric.key === 'teamPreBuyMoney' && metric.point === 18600));
+  // Legacy slices remain shaped unchanged.
+  assert.ok(shaped.suggestions.length >= 1);
+  assert.ok(shaped.ledger.length >= 1);
+
+  const strategy = EconomyShape.shapeStrategyResult(slice5Strategy);
+  assert.equal(strategy.defaultEstimator, 'generic-rules');
+  assert.equal(strategy.estimators[0].basisLabel, 'Calibrated prior');
+  assert.ok(strategy.selectedArms.some(arm => arm.context === 'own:CT'));
+
+  const observed = EconomyShape.shapeObserveResult(slice5Observe);
+  assert.equal(observed.reports[0].accepted, 1);
+  assert.equal(observed.summary.batches, 1);
+  assert.equal(observed.updatesScored, 1);
+
+  const smoothed = EconomyShape.shapeSmoothResult({
+    postMatch: true,
+    causal: false,
+    method: 'team_grid_map_smoother_v1',
+    version: 'economy-postmatch-smoothing-2025.12.1',
+    rounds: [
+      {
+        round: 5,
+        preBuyMoney: { point: 24000, low: 22000, high: 26000 },
+        postBuyMoney: { point: 8000, low: 7500, high: 8500 },
+        spent: { point: 16000, low: 14500, high: 17500 },
+        endCash: { point: 24000, low: 23800, high: 24200 },
+        teamIncome: 16000,
+        hasObservation: true,
+        postMatch: true,
+        causal: false,
+        method: 'team_grid_map_smoother_v1',
+        version: 'economy-postmatch-smoothing-2025.12.1',
+        intervalNominalCoverage: 0.8,
+        assumptions: ['non-causal']
+      }
+    ]
+  });
+  assert.equal(smoothed.nonCausal, true);
+  assert.equal(smoothed.causal, false);
+  assert.equal(smoothed.rounds[0].causal, false);
+  assert.equal(smoothed.rounds[0].preBuyMoney.point, 24000);
+});
+
+test('EconomyLive renders slice 5 foundation cards and drives estimate/forecast/observe/smoothing actions', async () => {
+  const calls = [];
+  const snapshot = foundationSnapshot();
+  const api = {
+    economyLiveStatus: async () => foundationStatus(),
+    economyLiveStart: async () => foundationStatus(),
+    economyLiveGetState: async () => snapshot,
+    economyLiveManualGet: async () => ({ overrides: {}, snapshot }),
+    economyLiveSessionList: async () => ({ sessions: [] }),
+    economyLivePopoutState: async () => ({ open: false, alwaysOnTop: true, bounds: null }),
+    economyLiveStrategy: async input => {
+      calls.push(['strategy', input]);
+      return slice5Strategy;
+    },
+    economyLiveVisionStatus: async () => ({ available: false, provider: 'stub', capabilities: [] }),
+    economyLiveEstimate: async input => {
+      calls.push(['estimate', input]);
+      return slice5Estimate;
+    },
+    economyLiveForecast: async input => {
+      calls.push(['forecast', input]);
+      const forecast = {
+        ...slice5Forecast.forecasts[0],
+        horizon: input.options.horizon,
+        targetRound: slice5Forecast.forecasts[0].fromRound + input.options.horizon,
+        horizonSteps: [
+          {
+            step: 1,
+            targetRound: 6,
+            branches: slice5Forecast.forecasts[0].branches,
+            expected: slice5Forecast.forecasts[0].expected,
+            assumptions: ['current round outcome not observed'],
+            unknowns: []
+          },
+          {
+            step: 2,
+            targetRound: 7,
+            branches: slice5Forecast.forecasts[0].branches.map(branch => ({
+              ...branch,
+              scenario: { ...branch.scenario, label: `${branch.scenario.label}>win` }
+            })),
+            expected: slice5Forecast.forecasts[0].expected,
+            assumptions: ['future round outcome probabilities are speculative'],
+            unknowns: []
+          }
+        ]
+      };
+      return { ...slice5Forecast, forecasts: [forecast] };
+    },
+    economyLiveObserve: async input => {
+      calls.push(['observe', input]);
+      return {
+        ...slice5Observe,
+        snapshot: { ...sampleSnapshot(), ...foundationSnapshot(), seq: 9, economyObservations: slice5Observe.summary }
+      };
+    },
+    economyLiveSmooth: async input => {
+      calls.push(['smooth', input]);
+      return {
+        postMatch: true,
+        causal: false,
+        method: 'team_grid_map_smoother_v1',
+        version: 'economy-postmatch-smoothing-2025.12.1',
+        rounds: [
+          {
+            round: input.rounds[0].round,
+            preBuyMoney: { point: 24000, low: 22000, high: 26000 },
+            postBuyMoney: { point: 8000, low: 7500, high: 8500 },
+            spent: { point: 16000, low: 14500, high: 17500 },
+            endCash: { point: 24000, low: 23800, high: 24200 },
+            teamIncome: 16000,
+            hasObservation: true,
+            postMatch: true,
+            causal: false,
+            method: 'team_grid_map_smoother_v1',
+            version: 'economy-postmatch-smoothing-2025.12.1',
+            intervalNominalCoverage: 0.8,
+            assumptions: ['non-causal sample']
+          }
+        ]
+      };
+    }
+  };
+  const { live, state, toasts } = loadLiveApi({ api });
+  live.handleUpdate({ type: 'snapshot', status: foundationStatus(), snapshot });
+  live.activate();
+  await flushAsync(8);
+  let text = treeText(live.view());
+  for (const expected of [
+    'Generic estimates & forecast',
+    'Foundation ready',
+    'Snapshot estimates',
+    'Own team',
+    'Calibrated prior',
+    'Pre-buy money',
+    '$18,650',
+    '$18,100 – $19,200',
+    'Causal forecasts & scenarios',
+    'Snapshot forecasts',
+    'unit_win',
+    'Speculative',
+    'Expected (probability-weighted mixture)',
+    'Post-match smoothing (non-causal)',
+    'Non-causal offline refinement preview',
+    'Adaptive strategy, overlay & observations',
+    'Adaptive policy',
+    'Observation ledger status',
+    'Online behavior overlay',
+    'Vision bridge',
+    'No (stub)',
+    'Observation ingestion',
+    'Ingest sample scoreboard row',
+    'Ingest sample vision batch',
+    'Custom observation batch JSON',
+    'Send observation JSON'
+  ]) {
+    assert.ok(text.includes(expected), `foundation page contains "${expected}"`);
+  }
+  assert.ok(calls.some(call => call[0] === 'strategy'));
+  assert.equal(state.economyLive.foundation.strategy.defaultEstimator, 'generic-rules');
+  assert.equal(state.economyLive.foundation.vision.available, false);
+
+  // Estimate action uses the subject selector and renders the latest result.
+  state.economyLive.foundation.subject = 'enemyTeam';
+  await live.foundationEstimate();
+  assert.deepEqual(plain(calls.find(call => call[0] === 'estimate')[1]), { subjects: ['enemyTeam'] });
+  text = treeText(live.view());
+  assert.ok(text.includes('Requested estimate'));
+  assert.ok(text.includes('Enemy team'));
+
+  // Forecast horizon 2 sends speculative default probabilities + includeNextBuy and shows horizon steps.
+  state.economyLive.foundation.horizon = 2;
+  state.economyLive.foundation.winProbability = 0.55;
+  state.economyLive.foundation.objectiveProbability = 0.25;
+  await live.foundationForecast();
+  const forecastCall = calls.find(call => call[0] === 'forecast')[1];
+  assert.deepEqual(plain(forecastCall.options), {
+    horizon: 2,
+    includeNextBuy: true,
+    defaultWinProbability: 0.55,
+    defaultObjectiveProbability: 0.25
+  });
+  text = treeText(live.view());
+  assert.ok(text.includes('Requested forecast'));
+  assert.ok(text.includes('Horizon steps'));
+  assert.ok(text.includes('Step 1 → Round 6'));
+  assert.ok(text.includes('Step 2 → Round 7'));
+
+  // Invalid probability is rejected client-side without an engine call.
+  const forecastCallsBefore = calls.filter(call => call[0] === 'forecast').length;
+  state.economyLive.foundation.winProbability = '1.5';
+  await live.foundationForecast();
+  assert.equal(calls.filter(call => call[0] === 'forecast').length, forecastCallsBefore);
+  assert.match(state.economyLive.foundation.forecastError, /probabilities must be numbers between 0 and 1/);
+  state.economyLive.foundation.winProbability = 0.5;
+
+  // Observation ingestion via sample scoreboard row updates ledger/notice and snapshot.
+  state.economyLive.foundation.observeRound = '5';
+  await live.foundationObserveSample('scoreboard');
+  const observeCall = calls.find(call => call[0] === 'observe')[1];
+  assert.equal(observeCall.batches.length, 1);
+  assert.equal(observeCall.batches[0].round, 5);
+  assert.equal(observeCall.batches[0].observations[0].type, 'scoreboardRow');
+  text = treeText(live.view());
+  assert.ok(text.includes('1 accepted'));
+  assert.ok(toasts.some(toast => /1 accepted/.test(toast.message)));
+
+  await live.foundationObserveSample('vision');
+  const visionCall = calls.filter(call => call[0] === 'observe').at(-1)[1];
+  assert.ok(Array.isArray(visionCall.visionBatches) && visionCall.visionBatches[0].batch.observations[0].killfeedKill);
+  assert.equal(visionCall.visionBatches[0].batch.observations[1].scoreboardRow.money, 3500);
+
+  // Custom observation JSON validation + send.
+  state.economyLive.foundation.observeJson = '{not json';
+  await live.foundationObservePayloadFromJson();
+  assert.match(state.economyLive.foundation.observeError, /not valid JSON/);
+  state.economyLive.foundation.observeJson = JSON.stringify({
+    batches: [
+      {
+        batchId: 'custom-ui-1',
+        round: 5,
+        moment: 'freeze_end',
+        source: 'vision',
+        channel: 'gsi_scoreboard',
+        confidence: 0.95,
+        observations: [{ type: 'scoreboardRow', playerId: 'e1', side: 'CT', money: 2100, equipmentValue: 2900, source: 'vision', confidence: 0.9 }]
+      }
+    ]
+  });
+  const observeCallsBefore = calls.filter(call => call[0] === 'observe').length;
+  await live.foundationObservePayloadFromJson();
+  assert.equal(calls.filter(call => call[0] === 'observe').length, observeCallsBefore + 1);
+  assert.deepEqual(plain(calls.filter(call => call[0] === 'observe').at(-1)[1].batches[0].batchId), 'custom-ui-1');
+
+  // Observation event updates the last-observation status even without a snapshot event.
+  live.handleUpdate({ type: 'observation', status: foundationStatus(), snapshot, observation: slice5ObservationEvent });
+  assert.equal(state.economyLive.foundation.observeLast.summary.rounds, 1);
+  assert.ok(treeText(live.view()).includes('Last observation event'));
+
+  // Smoothing preview is explicitly labelled non-causal.
+  await live.foundationSmoothSample();
+  const smoothCall = calls.find(call => call[0] === 'smooth')[1];
+  assert.equal(smoothCall.rounds.length, 3);
+  text = treeText(live.view());
+  assert.ok(text.includes('postMatch · causal=false'));
+  assert.ok(text.includes('Smoothed sample bands'));
+  assert.ok(text.includes('Round 1'));
+
+  // Missing feature is gated in UI/controller without calling the sidecar.
+  live.handleUpdate({
+    type: 'state',
+    status: foundationStatus({ economyFeatures: { foundation: false, forecast: false, observations: false, adaptive: false, smooth: false }, vision: null }),
+    snapshot
+  });
+  text = treeText(live.view());
+  assert.ok(text.includes('Feature missing'));
+  assert.ok(text.includes('does not advertise economy-foundation/economy-forecast'));
+  const estimateCallsBefore = calls.filter(call => call[0] === 'estimate').length;
+  await live.foundationEstimate();
+  assert.equal(calls.filter(call => call[0] === 'estimate').length, estimateCallsBefore);
+  assert.match(state.economyLive.foundation.estimateError, /does not advertise economy-foundation/);
+});
+
+test('economy-live compact pop-out renders slice 5 estimates/forecast/adaptive summary', async () => {
+  const rootEl = {
+    children: [],
+    replaceChildren(...nodes) {
+      this.children = nodes;
+    }
+  };
+  function makeEl(tag) {
+    return {
+      tag,
+      nodeType: 1,
+      className: '',
+      attrs: {},
+      events: {},
+      children: [],
+      disabled: false,
+      value: '',
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      addEventListener(type, fn) {
+        this.events[type] = fn;
+      },
+      setAttribute(key, value) {
+        this.attrs[key] = value;
+      }
+    };
+  }
+  const document = {
+    readyState: 'loading',
+    addEventListener: () => {},
+    createElement: makeEl,
+    createTextNode: text => ({ nodeType: 3, text: String(text) }),
+    getElementById: id => (id === 'popout-root' ? rootEl : null)
+  };
+  const api = {
+    status: async () => foundationStatus(),
+    start: async () => foundationStatus(),
+    getState: async () => foundationSnapshot(),
+    popoutState: async () => ({ open: true, alwaysOnTop: true, bounds: null }),
+    onUpdate: () => {},
+    onPopoutState: () => {}
+  };
+  const context = vm.createContext({ document, economyApi: api, EconomyShape, console, Date, setTimeout });
+  vm.runInContext(`${popoutSource}\nthis.__popout = EconomyPopoutUI;`, context);
+  const ui = context.__popout;
+  ui.init();
+  await flushAsync(8);
+  const text = treeText({ children: rootEl.children });
+  for (const expected of [
+    'Generic estimates & forecast',
+    'Own team',
+    'Pre-buy money',
+    'Causal forecasts & scenarios',
+    'unit_win',
+    'Default scenario probabilities are speculative',
+    'Adaptive policy',
+    'Policy version',
+    'Rounds',
+    'Online behavior overlay',
+    'Calibrated priors are transparent'
+  ]) {
+    assert.ok(text.includes(expected), `popout foundation contains "${expected}"`);
+  }
 });

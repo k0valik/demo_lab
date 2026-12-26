@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-26T10:24:20.752Z",
+  "branch": "feature/recording-engine-handoff",
+  "fixtures": [
+    "tests/fixtures/gegenschlag-protocol/slice2.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice3.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice4.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice5.jsonl",
+    "tests/fixtures/gegenschlag-capture/frame-sample.jpg"
+  ],
+  "tests": {
+    "command": "node scripts/test.js",
+    "result": "706 tests / 702 pass / 4 skipped / 0 fail"
+  },
+  "electronXvfb": {
+    "command": "node scripts/smoke-economy-electron.js --out <tmp>",
+    "pages": [
+      "economy",
+      "economy-detail",
+      "economy-replay",
+      "economy-capture",
+      "economy-foundation",
+      "economy-adaptive"
+    ],
+    "sizes": [
+      "1100x680",
+      "1920x1080"
+    ],
+    "output": [
+      "PASS 1100x680 Economy screenshots (economy, economy-detail, economy-replay, economy-capture, economy-foundation, economy-adaptive)",
+      "PASS 1920x1080 Economy screenshots (economy, economy-detail, economy-replay, economy-capture, economy-foundation, economy-adaptive)",
+      "PASS real Electron pop-out smoke (always-on-top + pin toggle + bounds persistence)"
+    ],
+    "committedScreenshots": [
+      "1100x680/economy-foundation.png",
+      "1100x680/economy-adaptive.png",
+      "1100x680/economy-foundation-hu.png",
+      "1100x680/economy-adaptive-hu.png",
+      "1920x1080/economy-foundation.png",
+      "1920x1080/economy-adaptive.png"
+    ],
+    "note": "Deterministic protocol-fixture injection into the real Electron renderer (slice 2/3/4/5 fixtures); not a live CS2 claim."
+  },
+  "popout": {
+    "command": "node scripts/economy-popout-smoke.js --out <dir> (under xvfb-run)",
+    "screenshots": [
+      "popout/popout.png",
+      "popout/popout-foundation.png"
+    ],
+    "evidence": "popout/popout-evidence.json",
+    "checks": [
+      "compact capture card + slice-5 generic estimates/forecast/adaptive summary rendered from shared EconomyShape",
+      "always-on-top native true, pin toggle on/off/on, bounds 420x560 -> 480x620 persisted and restored",
+      "foundation card rendered and scrolled screenshot captured"
+    ]
+  },
+  "realEngineLinux": {
+    "command": "DEMOLAB_GEGENSCHLAG_ENGINE=<local pre-iteration2 debug binary> DEMOLAB_SMOKE_ALLOW_PRE_ITER2=1 node scripts/smoke-gegenschlag.js",
+    "engine": "local Gegenschlag debug binary built before iteration2 (commit around f174ce9-era slice5; pinned target is cb6eb3e)",
+    "output": "real-engine-pre-iteration2-smoke.log",
+    "note": "Slice-5 strategy/estimate/forecast(h1)/observe/smooth-gating + legacy capture/manual/replay/session smoke PASS on the local binary. Iteration-2 horizon>1 (horizonSteps) and economy.smooth were skipped because that local binary predates them; strict default smoke validates those against the pinned cb6eb3e binary in CI/release validation. No sibling repo was modified or built in this task."
+  },
+  "limitations": [
+    "Vision/OCR remains the sidecar stub; UI observation ingestion is a validated local IPC seam with sample/custom JSON batches only (no live capture/OCR pipeline).",
+    "Forecast default probabilities are explicitly speculative; horizon>1 branches/steps are not a calibrated win-probability model.",
+    "Post-match smoothing UI is a clearly labelled non-causal sample preview; it never feeds live estimates/suggestions and is not automatically wired to saved-session replay.",
+    "Windows/CS2 real runtime validation remains deferred."
+  ]
+}

@@ -398,3 +398,47 @@ select {
 .pop-capture-caveat {
   margin-top: 6px;
 }
+
+/* Compact generic economy foundation summary */
+.pop-foundation-card .pop-section-title,
+.pop-foundation-card h4 {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pop-basis {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pop-basis.basis-deterministic_rules {
+  color: var(--win);
+  border-color: color-mix(in srgb, var(--win) 42%, transparent);
+}
+.pop-basis.basis-direct_observation {
+  color: var(--ct);
+  border-color: color-mix(in srgb, var(--ct) 42%, transparent);
+}
+.pop-basis.basis-speculative {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+.pop-kv-list {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+}
+.pop-kv-list .pop-kv-value {
+  font-size: 11.5px;
+  font-weight: 650;
+}

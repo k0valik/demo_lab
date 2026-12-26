@@ -36,6 +36,7 @@ const { createGegenschlagService } = require('./lib/gegenschlagService');
 const { createEconomyPopout } = require('./lib/economyPopout');
 const { registerEconomyLiveIpc } = require('./lib/economyLiveIpc');
 const { registerEconomyCaptureIpc } = require('./lib/economyCaptureIpc');
+const { registerEconomyFoundationIpc } = require('./lib/economyFoundationIpc');
 const { registerShellIpc } = require('./lib/shellIpc');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
@@ -1275,6 +1276,7 @@ function registerIpc() {
     log: (...parts) => log(...parts)
   });
   registerEconomyCaptureIpc({ handle, service: economyLive });
+  registerEconomyFoundationIpc({ handle, service: economyLive });
 }
 
 // ---------- Match downloads ----------

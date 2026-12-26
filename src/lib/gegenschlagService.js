@@ -19,6 +19,16 @@ const {
   sanitizeCapturePreflight,
   safeCaptureError
 } = require('./gegenschlagCapture');
+const {
+  economyFeaturesFromHello,
+  economyUnsupportedError,
+  safeEconomyError,
+  normalizeEstimateInput,
+  normalizeForecastInput,
+  normalizeObserveInput,
+  normalizeStrategyInput,
+  normalizeSmoothInput
+} = require('./gegenschlagEconomy');
 
 const DATA_DIR_NAME = 'gegenschlag';
 const GSI_SECTIONS = new Set([
@@ -473,6 +483,12 @@ class GegenschlagService {
     this.capture = null;
     this.captureSupported = false;
     this._lastCaptureFrameKey = '';
+    this.economyFeatures = economyFeaturesFromHello(null);
+    this.vision = null;
+    this.lastObservation = null;
+    this.inflight = new Map();
+    this.observeChain = Promise.resolve();
+    this.observePending = 0;
     this.snapshot = null;
     this.overrides = null;
     this.sessions = null;
@@ -550,6 +566,9 @@ class GegenschlagService {
       capture: this.capture,
       captureSupported: this.captureSupported,
       captureGuard: this._captureGuard(),
+      economyFeatures: this.economyFeatures,
+      vision: this.vision,
+      lastObservation: this.lastObservation,
       overrides: this.overrides || {},
       warnings: this.warnings,
       restart: this.restartState,
@@ -589,6 +608,14 @@ class GegenschlagService {
       this.emit('economyLive:captureStatus', sanitizeValue(status));
     } catch (error) {
       this._log('capture status emit failed', error?.message || error);
+    }
+  }
+
+  _emitObservation(observation) {
+    try {
+      this.emit('economyLive:observation', sanitizeValue(observation));
+    } catch (error) {
+      this._log('observation emit failed', error?.message || error);
     }
   }
 
@@ -694,6 +721,13 @@ class GegenschlagService {
       this._emitCaptureFrame(params);
       return;
     }
+    if (event === 'economy.observation') {
+      const observation = sanitizeValue(params);
+      this.lastObservation = observation;
+      this._emitObservation(observation);
+      this._emitUpdate('observation', null, { observation });
+      return;
+    }
     if (event === 'warning') {
       const warning = this._pushWarning(params);
       this._emitUpdate('warning', warning);
@@ -722,6 +756,8 @@ class GegenschlagService {
     this.engineInfo = null;
     this.capture = null;
     this.captureSupported = false;
+    this.economyFeatures = economyFeaturesFromHello(null);
+    this.vision = null;
     const reason = info?.error
       ? info.error.message
       : `exited${info?.code !== null && info?.code !== undefined ? ` with code ${info.code}` : info?.signal ? ` (${info.signal})` : ''}`;
@@ -847,6 +883,10 @@ class GegenschlagService {
     this.capture = null;
     this.captureSupported = false;
     this._lastCaptureFrameKey = '';
+    this.economyFeatures = economyFeaturesFromHello(null);
+    this.vision = null;
+    this.lastObservation = null;
+    this.inflight.clear();
     this.snapshot = null;
     this._emitUpdate('state');
     let client;
@@ -894,6 +934,7 @@ class GegenschlagService {
       }
       this.hello = sanitizeValue(hello);
       this.captureSupported = captureSupportedFromHello(this.hello);
+      this.economyFeatures = economyFeaturesFromHello(this.hello);
       this.phase = 'running';
       this.error = null;
       this.errorCode = null;
@@ -1140,7 +1181,121 @@ class GegenschlagService {
   async visionStatus() {
     const client = await this._ensureRunning();
     const result = await client.visionStatus({});
-    return sanitizeValue(result && typeof result === 'object' ? result : { available: false });
+    const safe = sanitizeValue(result && typeof result === 'object' ? result : { available: false });
+    this.vision = safe;
+    return safe;
+  }
+
+  _requireEconomyFeature(featureKey, method) {
+    if (!this.economyFeatures?.[featureKey]) throw economyUnsupportedError(featureKey, method);
+  }
+
+  _economyFailure(error, method) {
+    const safe = safeEconomyError(error, 'ECONOMY_REQUEST_FAILED');
+    const warning = this._pushWarning({ code: safe.code || null, message: safe.message });
+    this._emitUpdate('warning', warning);
+    const wrapped = new Error(safe.message);
+    wrapped.code = safe.code || 'ECONOMY_REQUEST_FAILED';
+    wrapped.method = method;
+    return wrapped;
+  }
+
+  _inflight(key, fn) {
+    const existing = this.inflight.get(key);
+    if (existing) return existing;
+    let promise;
+    promise = Promise.resolve()
+      .then(fn)
+      .finally(() => {
+        if (this.inflight.get(key) === promise) this.inflight.delete(key);
+      });
+    this.inflight.set(key, promise);
+    return promise;
+  }
+
+  async economyStrategy(raw = {}) {
+    const clean = normalizeStrategyInput(raw);
+    const client = await this._ensureRunning();
+    this._requireEconomyFeature('adaptive', 'economy.strategy');
+    const key = `strategy:${JSON.stringify(clean)}`;
+    try {
+      return await this._inflight(key, async () => sanitizeValue(await client.economyStrategy(clean)));
+    } catch (error) {
+      throw this._economyFailure(error, 'economy.strategy');
+    }
+  }
+
+  async economyEstimate(raw = {}) {
+    const clean = normalizeEstimateInput(raw);
+    const client = await this._ensureRunning();
+    this._requireEconomyFeature('foundation', 'economy.estimate');
+    const key = `estimate:${JSON.stringify(clean)}`;
+    try {
+      return await this._inflight(key, async () => sanitizeValue(await client.economyEstimate(clean)));
+    } catch (error) {
+      throw this._economyFailure(error, 'economy.estimate');
+    }
+  }
+
+  async economyForecast(raw = {}) {
+    const clean = normalizeForecastInput(raw);
+    const client = await this._ensureRunning();
+    this._requireEconomyFeature('forecast', 'economy.forecast');
+    const key = `forecast:${JSON.stringify(clean)}`;
+    try {
+      return await this._inflight(key, async () => sanitizeValue(await client.economyForecast(clean)));
+    } catch (error) {
+      throw this._economyFailure(error, 'economy.forecast');
+    }
+  }
+
+  economyObserve(raw = {}) {
+    const clean = normalizeObserveInput(raw);
+    const pending = (async () => {
+      const client = await this._ensureRunning();
+      this._requireEconomyFeature('observations', 'economy.observe');
+      return this.observeChain.then(
+        () => this._runObserve(client, clean),
+        () => this._runObserve(client, clean)
+      );
+    })();
+    this.observePending += 1;
+    pending.finally(() => {
+      this.observePending = Math.max(0, this.observePending - 1);
+    }).catch(() => {});
+    return pending;
+  }
+
+  async _runObserve(client, clean) {
+    try {
+      const result = await client.economyObserve(clean);
+      const safe = sanitizeValue(result && typeof result === 'object' ? result : {});
+      if (safe.snapshot && typeof safe.snapshot === 'object') this._setSnapshot(safe.snapshot, 'observe');
+      if (safe.summary || Array.isArray(safe.reports)) {
+        this.lastObservation = sanitizeValue({
+          sessionId: safe.sessionId,
+          reports: Array.isArray(safe.reports) ? safe.reports : [],
+          summary: safe.summary || null,
+          updatesScored: safe.updatesScored ?? 0
+        });
+      }
+      this._emitUpdate('snapshot');
+      return safe;
+    } catch (error) {
+      throw this._economyFailure(error, 'economy.observe');
+    }
+  }
+
+  async economySmooth(raw = {}) {
+    const clean = normalizeSmoothInput(raw);
+    const client = await this._ensureRunning();
+    this._requireEconomyFeature('smooth', 'economy.smooth');
+    const key = `smooth:${JSON.stringify(clean)}`;
+    try {
+      return await this._inflight(key, async () => sanitizeValue(await client.economySmooth(clean)));
+    } catch (error) {
+      throw this._economyFailure(error, 'economy.smooth');
+    }
   }
 
   async _requireCaptureClient() {
@@ -1296,6 +1451,12 @@ class GegenschlagService {
     this.capture = null;
     this.captureSupported = false;
     this._lastCaptureFrameKey = '';
+    this.economyFeatures = economyFeaturesFromHello(null);
+    this.vision = null;
+    this.lastObservation = null;
+    this.inflight.clear();
+    this.observePending = 0;
+    this.observeChain = Promise.resolve();
     this.error = null;
     this.errorCode = null;
     this.stopping = false;

@@ -116,6 +116,22 @@ const PAGE_DEFS = [
     wait: 1800
   },
   {
+    name: 'economy-foundation',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-foundation-card')?.scrollIntoView({ block: 'start' }), 600)",
+    waitFor:
+      'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-foundation-card .econ-foundation-estimate")',
+    timeout: 30000,
+    wait: 1800
+  },
+  {
+    name: 'economy-adaptive',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-adaptive-card')?.scrollIntoView({ block: 'start' }), 600)",
+    waitFor:
+      'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-adaptive-card .econ-foundation-observations")',
+    timeout: 30000,
+    wait: 1800
+  },
+  {
     name: 'dependencies-center',
     eval: "document.querySelector('.dep-chip[data-chip=\"deps\"]')?.click();",
     waitFor: 'state.dependencies && state.dependencies.open && !!document.querySelector("#dependencyCenter .dep-row")',
@@ -312,6 +328,38 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
       captureFrame = { ...captureFrame, sessionId: captureStatus.sessionId || captureFrame.sessionId };
     }
   }
+  const slice5Path = path.join(path.dirname(fixturePath), 'slice5.jsonl');
+  let foundationStrategy = null;
+  let foundationEstimate = null;
+  let foundationForecast = null;
+  let foundationObserve = null;
+  if (fs.existsSync(slice5Path)) {
+    const lines5 = fs
+      .readFileSync(slice5Path, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const s5 = id => lines5.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
+    foundationStrategy = s5(2) || null;
+    foundationEstimate = s5(3) || null;
+    foundationForecast = s5(4) || null;
+    foundationObserve = s5(5) || null;
+    if (foundationEstimate?.estimates) snapshot.economyEstimates = foundationEstimate.estimates;
+    if (foundationForecast?.forecasts) snapshot.economyForecasts = foundationForecast.forecasts;
+    if (foundationObserve?.summary) snapshot.economyObservations = foundationObserve.summary;
+    if (foundationObserve?.adaptivePolicy) snapshot.economyAdaptive = foundationObserve.adaptivePolicy;
+    if (foundationObserve?.behaviorOverlay) snapshot.behaviorOverlay = foundationObserve.behaviorOverlay;
+  }
+  const slice4Path = path.join(path.dirname(fixturePath), 'slice4.jsonl');
+  if (fs.existsSync(slice4Path)) {
+    const lines4 = fs
+      .readFileSync(slice4Path, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const enemyEconomy = lines4.find(record => record.dir === 's2c' && record.msg.id === 2)?.msg?.result?.enemyEconomy;
+    if (enemyEconomy) snapshot.enemyEconomy = enemyEconomy;
+  }
   const sessionList = s2c(11) || {
     sessions: [
       {
@@ -340,8 +388,33 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
       engineVersion: snapshot.engineVersion,
       protocol: snapshot.protocol,
       rulesetVersion: snapshot.rulesetVersion,
-        features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration', 'obs-capture']
+      features: [
+        'gsi',
+        'sessions',
+        'economy-ledger',
+        'suggestions',
+        'manual-overrides',
+        'vision-stub',
+        'rules-parity',
+        'replay-frames',
+        'enemy-priors',
+        'calibration',
+        'enemy-economy',
+        'obs-capture',
+        'economy-foundation',
+        'economy-forecast',
+        'economy-observations',
+        'economy-adaptive'
+      ]
     },
+    economyFeatures: {
+      foundation: !!foundationStrategy,
+      forecast: !!foundationForecast,
+      observations: !!foundationObserve,
+      adaptive: !!foundationStrategy,
+      smooth: !!foundationStrategy
+    },
+    vision: { available: false, provider: 'stub', capabilities: [] },
     engine: {
       engineVersion: snapshot.engineVersion,
       protocol: snapshot.protocol,
@@ -389,6 +462,10 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   const __preflight = ${JSON.stringify(capturePreflight)};
   const __frame = ${JSON.stringify(captureFrame)};
   const __image = ${JSON.stringify(captureImage)};
+  const __foundationStrategy = ${JSON.stringify(foundationStrategy)};
+  const __foundationEstimate = ${JSON.stringify(foundationEstimate)};
+  const __foundationForecast = ${JSON.stringify(foundationForecast)};
+  const __foundationObserve = ${JSON.stringify(foundationObserve)};
   state.economyLive = {
     active: false,
     started: true,
@@ -416,6 +493,49 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
     lastUpdatedAt: 0,
     lastActivateAt: Date.now()
   };
+  if (typeof EconomyFoundation !== 'undefined') {
+    const f = EconomyFoundation.defaultState();
+    if (__foundationStrategy) {
+      f.strategy = EconomyShape.shapeStrategyResult(__foundationStrategy);
+      f.vision = EconomyShape.shapeVisionStatus({ available: false, provider: 'stub', capabilities: [] });
+      f.strategyLoadedAt = Date.now();
+    }
+    if (__foundationEstimate) f.estimateResult = EconomyShape.shapeEstimateResult(__foundationEstimate);
+    if (__foundationForecast) f.forecastResult = EconomyShape.shapeForecastResult(__foundationForecast);
+    if (__foundationObserve) {
+      f.observeResult = EconomyShape.shapeObserveResult(__foundationObserve);
+      f.observeLast = {
+        sessionId: __foundationObserve.sessionId || '',
+        reports: f.observeResult.reports || [],
+        summary: f.observeResult.summary || null,
+        updatesScored: f.observeResult.updatesScored || 0
+      };
+    }
+    f.smoothResult = EconomyShape.shapeSmoothResult({
+      postMatch: true,
+      causal: false,
+      method: 'team_grid_map_smoother_v1',
+      version: 'economy-postmatch-smoothing-2025.12.1',
+      rounds: [
+        {
+          round: 1,
+          preBuyMoney: { point: 20000, low: 17000, high: 23000 },
+          postBuyMoney: { point: 10000, low: 9000, high: 11000 },
+          spent: { point: 10000, low: 8000, high: 12000 },
+          endCash: { point: 14000, low: 13000, high: 15000 },
+          teamIncome: 4000,
+          hasObservation: true,
+          postMatch: true,
+          causal: false,
+          method: 'team_grid_map_smoother_v1',
+          version: 'economy-postmatch-smoothing-2025.12.1',
+          intervalNominalCoverage: 0.8,
+          assumptions: ['post-match non-causal team-level smoother; never feeds live causal estimates automatically']
+        }
+      ]
+    });
+    state.economyLive.foundation = f;
+  }
   showView('economy');
   EconomyLive.handleUpdate({ type: 'snapshot', status: __status, snapshot: __snapshot });
   state.economyLive.sessions = __sessions.sessions || [];

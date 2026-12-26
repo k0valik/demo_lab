@@ -702,6 +702,177 @@ const EconomyPopoutUI = (() => {
     return el('section', { class: 'pop-card' }, ...children.filter(Boolean));
   }
 
+  function renderFoundationCard() {
+    const shaped = state.shaped;
+    if (!shaped) return null;
+    const estimates = shaped.economyEstimates || [];
+    const forecasts = shaped.economyForecasts || [];
+    const observations = shaped.economyObservations || null;
+    const adaptive = shaped.economyAdaptive || null;
+    const overlay = shaped.behaviorOverlay || null;
+    const legacyEnemy = shaped.enemyEconomy || null;
+    if (!estimates.length && !forecasts.length && !observations && !adaptive && !overlay && !legacyEnemy) return null;
+    const children = [el('h2', {}, 'Generic estimates & forecast')];
+    const subjectLabel = estimate => {
+      if (estimate.subjectKind === 'ownTeam') return 'Own team';
+      if (estimate.subjectKind === 'enemyTeam') return 'Enemy team';
+      if (estimate.subjectKind === 'localPlayer') return 'Local player';
+      if (estimate.subjectKind === 'team') return estimate.side ? `Team ${estimate.side}` : 'Team';
+      if (estimate.subjectKind === 'player') return estimate.name || estimate.playerId || 'Player';
+      return 'Unknown';
+    };
+    const basisBadge = info =>
+      info?.basis
+        ? el('span', { class: `pop-basis basis-${info.basis}` }, info.basisLabel || info.basis)
+        : null;
+    const metricView = metric => {
+      const point = metric.point !== null && metric.point !== undefined ? Shape.formatMoney(metric.point) : 'Unknown';
+      const interval =
+        metric.low !== null && metric.high !== null && (metric.low !== metric.point || metric.high !== metric.point)
+          ? ` (${Shape.formatMoney(metric.low)} – ${Shape.formatMoney(metric.high)})`
+          : '';
+      return kvRow(metric.label || metric.key, `${point}${interval}`, null);
+    };
+    const estimateView = estimate =>
+      el(
+        'div',
+        { class: 'pop-team' },
+        el(
+          'div',
+          { class: 'pop-team-head' },
+          el('b', {}, subjectLabel(estimate)),
+          estimate.side ? el('span', { class: `pop-team-side ${estimate.side}` }, estimate.side) : null,
+          estimate.round !== null && estimate.round !== undefined ? el('span', { class: 'pop-note' }, `R${estimate.round}`) : null,
+          badge(estimate.info),
+          basisBadge(estimate.info)
+        ),
+        el(
+          'div',
+          { class: 'pop-kv-list' },
+          ...(estimate.metrics || []).slice(0, 4).map(metric => metricView(metric))
+        ),
+        ...(estimate.tags || []).slice(0, 1).map(tag =>
+          el(
+            'div',
+            { class: 'pop-note' },
+            `${tag.label}: ${tag.point || 'Unknown'}${tag.distribution?.length ? ` (${tag.distribution.slice(0, 4).map(item => `${item.label} ${Math.round(item.value * 100)}%`).join(' · ')})` : ''}`
+          )
+        ),
+        estimate.isSpeculative ? el('div', { class: 'pop-warn' }, 'Speculative') : null
+      );
+    for (const estimate of estimates.slice(0, 3)) children.push(estimateView(estimate));
+    if (!estimates.length && legacyEnemy) {
+      children.push(
+        el(
+          'div',
+          { class: 'pop-team' },
+          el(
+            'div',
+            { class: 'pop-team-head' },
+            el('b', {}, 'Enemy team'),
+            badge(legacyEnemy.info)
+          ),
+          el(
+            'div',
+            { class: 'pop-kv-list' },
+            ...(legacyEnemy.metrics || []).slice(0, 3).map(metric =>
+              kvRow(
+                metric.label,
+                `${Shape.formatMoney(metric.point)} (${Shape.formatMoney(metric.low)} – ${Shape.formatMoney(metric.high)})`,
+                metric.info
+              )
+            )
+          )
+        )
+      );
+    }
+    if (forecasts.length) {
+      children.push(el('h4', { class: 'pop-section-title' }, 'Causal forecasts & scenarios'));
+      for (const forecast of forecasts.slice(0, 2)) {
+        const branches = (forecast.branches || []).slice(0, 4);
+        children.push(
+          el(
+            'div',
+            { class: 'pop-team' },
+            el(
+              'div',
+              { class: 'pop-team-head' },
+              el('b', {}, subjectLabel(forecast)),
+              el('span', { class: 'pop-note' }, `R${forecast.fromRound ?? '?'} → R${forecast.targetRound ?? '?'} · H${forecast.horizon ?? 1}`),
+              badge(forecast.info),
+              basisBadge(forecast.info)
+            ),
+            forecast.expected
+              ? el(
+                  'div',
+                  { class: 'pop-kv' },
+                  el('div', { class: 'pop-note' }, 'Expected (probability-weighted mixture)'),
+                  ...(forecast.expected.metrics || []).slice(0, 1).map(metric => metricView(metric))
+                )
+              : null,
+            ...branches.map(branch =>
+              el(
+                'div',
+                { class: 'pop-note' },
+                `${branch.scenario?.label || 'scenario'}${branch.scenario?.winner ? ` · ${branch.scenario.winner}` : ''}${
+                  branch.scenario?.probability !== null && branch.scenario?.probability !== undefined
+                    ? ` · ${Math.round(branch.scenario.probability * 100)}%`
+                    : ''
+                } · ${branch.basisLabel || branch.basis || 'unknown'}${
+                  branch.metrics?.find(metric => metric.key === 'nextRoundPreBuyMoney' || metric.key === 'nextPreBuyMoney')
+                    ? ` · ${Shape.formatMoney(
+                        (branch.metrics.find(metric => metric.key === 'nextRoundPreBuyMoney' || metric.key === 'nextPreBuyMoney') || {}).point
+                      )}`
+                    : ''
+                }`
+              )
+            ),
+            forecast.isSpeculative ? el('div', { class: 'pop-warn' }, 'Default scenario probabilities are speculative, not a learned win-probability model.') : null
+          )
+        );
+      }
+    }
+    if (adaptive || observations) {
+      children.push(el('h4', { class: 'pop-section-title' }, 'Adaptive policy'));
+      if (adaptive) {
+        children.push(
+          el(
+            'div',
+            { class: 'pop-kv-list' },
+            kvRow('Policy version', adaptive.version || '—', null),
+            kvRow('Online updates', String(adaptive.updates ?? 0), null),
+            kvRow('Context buckets', String(adaptive.contextCount ?? 0), null)
+          )
+        );
+      }
+      if (observations) {
+        children.push(
+          el(
+            'div',
+            { class: 'pop-kv-list' },
+            kvRow('Rounds', String(observations.rounds ?? 0), null),
+            kvRow('Batches', String(observations.batches ?? 0), null),
+            kvRow('Conflicts', String(observations.conflicts ?? 0), null),
+            kvRow('Rejections', String(observations.rejections ?? 0), null)
+          )
+        );
+      }
+      if (overlay) {
+        children.push(
+          el(
+            'div',
+            { class: 'pop-note' },
+            `Online behavior overlay ${overlay.version || ''} · ${overlay.observations ?? 0} obs`
+          )
+        );
+      } else {
+        children.push(el('div', { class: 'pop-note' }, 'Overlay inactive: no trusted pre-buy/spent observations yet.'));
+      }
+      children.push(el('div', { class: 'pop-note' }, 'Calibrated priors are transparent, not a guarantee.'));
+    }
+    return el('section', { class: 'pop-card pop-foundation-card' }, ...children.filter(Boolean));
+  }
+
   function renderWarningsCard() {
     const shaped = state.shaped;
     const warnings = Shape
@@ -1001,7 +1172,7 @@ const EconomyPopoutUI = (() => {
         )
       );
     }
-    children.push(renderCaptureCard(), renderLocalCard(), renderTeamsCard(), renderProjectionCard(), renderWarningsCard());
+    children.push(renderCaptureCard(), renderLocalCard(), renderTeamsCard(), renderProjectionCard(), renderFoundationCard(), renderWarningsCard());
     return el('div', { class: 'pop-scroll' }, ...children.filter(Boolean));
   }
 

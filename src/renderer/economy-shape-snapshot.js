@@ -1,4 +1,4 @@
-/* global module, globalThis, EconomyShapeCore, EconomyShapeLedger, EconomyShapeSuggestions, EconomyShapeOverrides */
+/* global module, globalThis, EconomyShapeCore, EconomyShapeLedger, EconomyShapeSuggestions, EconomyShapeOverrides, EconomyShapeFoundation */
 'use strict';
 // EconomySnapshot shaping: team/player/enemy cards, loadout/affordability, snapshot aggregation,
 // provenance/conflicts and session replay/rond frames.
@@ -26,6 +26,12 @@ const EconomyShapeSnapshot = (() => {
       ? EconomyShapeOverrides
       : typeof require === 'function'
         ? require('./economy-shape-overrides')
+        : {};
+  const Foundation =
+    typeof EconomyShapeFoundation !== 'undefined'
+      ? EconomyShapeFoundation
+      : typeof require === 'function'
+        ? require('./economy-shape-foundation')
         : {};
   const {
     cleanString,
@@ -602,6 +608,12 @@ const EconomyShapeSnapshot = (() => {
     );
     const suggestions = shapeSuggestions(raw.suggestions);
     const enemyEstimates = shapeEnemyEstimates(raw.enemyEstimates);
+    const economyEstimates = Foundation.shapeEconomicsList ? Foundation.shapeEconomicsList(raw.economyEstimates) : [];
+    const economyForecasts = Foundation.shapeForecastsList ? Foundation.shapeForecastsList(raw.economyForecasts) : [];
+    const economyObservations = Foundation.shapeObservationSummary ? Foundation.shapeObservationSummary(raw.economyObservations) : null;
+    const economyAdaptive = Foundation.shapeAdaptivePolicy ? Foundation.shapeAdaptivePolicy(raw.economyAdaptive) : null;
+    const behaviorOverlay = Foundation.shapeBehaviorOverlay ? Foundation.shapeBehaviorOverlay(raw.behaviorOverlay) : null;
+    const legacyEnemyEconomy = Foundation.shapeLegacyEnemyEconomy ? Foundation.shapeLegacyEnemyEconomy(raw.enemyEconomy) : null;
 
     return {
       rulesetVersion: cleanString(raw.rulesetVersion, 60),
@@ -655,6 +667,12 @@ const EconomyShapeSnapshot = (() => {
       roundHistory,
       suggestions,
       enemyEstimates,
+      enemyEconomy: legacyEnemyEconomy,
+      economyEstimates,
+      economyForecasts,
+      economyObservations,
+      economyAdaptive,
+      behaviorOverlay,
       overrides,
       conflicts,
       unknowns,

@@ -171,6 +171,779 @@ if (process.env.FAKE_GEGENSCHLAG_OVERRIDES_FILE) {
   } catch {}
 }
 
+function featureList() {
+  return (
+    process.env.FAKE_GEGENSCHLAG_FEATURES ||
+    'gsi,sessions,economy-ledger,suggestions,manual-overrides,vision-stub,rules-parity,replay-frames,enemy-priors,calibration,enemy-economy,obs-capture,economy-foundation,economy-forecast,economy-observations,economy-adaptive'
+  )
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
+    .filter(feature => !(feature === 'obs-capture' && (scenario === 'capture-unsupported' || envFlag('FAKE_GEGENSCHLAG_CAPTURE_UNSUPPORTED'))));
+}
+
+function hasFeature(feature) {
+  return featureList().includes(feature);
+}
+
+// --- Generic economy foundation (additive slice 5) fake state ---
+const FOUNDATION_SESSION_ID = SESSION_ID;
+const seenObservationBatches = new Set();
+const observationState = {
+  rounds: new Set(),
+  batches: 0,
+  conflicts: 0,
+  rejections: 0,
+  latestRound: null,
+  revision: 0,
+  sources: new Set(),
+  observationsIngested: 0,
+  observationsAccepted: 0,
+  observationsRejected: 0,
+  duplicatesRejected: 0,
+  conflictsRecorded: 0,
+  roundsCommitted: 0,
+  killsObserved: 0,
+  scoreboardRowsObserved: 0,
+  directRowsObserved: 0,
+  manualRowsIngested: 0
+};
+const adaptiveState = {
+  updates: 0,
+  global: { 'generic-rules': { count: 1992.0, meanReward: 0.48 } }
+};
+let behaviorOverlayState = null;
+let foundationEstimateSeq = 0;
+let foundationForecastSeq = 0;
+let foundationObservationSeq = 0;
+
+function emptyObservationSummary() {
+  return {
+    rounds: 0,
+    batches: 0,
+    conflicts: 0,
+    rejections: 0,
+    manualActive: Object.keys(overrides || {}).length > 0,
+    evidence: {
+      sources: [],
+      observationsIngested: 0,
+      observationsAccepted: 0,
+      observationsRejected: 0,
+      duplicatesRejected: 0,
+      conflictsRecorded: 0,
+      roundsCommitted: 0,
+      killsObserved: 0,
+      scoreboardRowsObserved: 0,
+      directRowsObserved: 0
+    },
+    revision: 0
+  };
+}
+
+function currentObservationSummary({ includeLatestRound = true } = {}) {
+  const summary = {
+    rounds: observationState.rounds.size,
+    batches: observationState.batches,
+    conflicts: observationState.conflicts,
+    rejections: observationState.rejections,
+    manualActive: Object.keys(overrides || {}).length > 0,
+    evidence: {
+      sources: [...observationState.sources].sort(),
+      observationsIngested: observationState.observationsIngested,
+      observationsAccepted: observationState.observationsAccepted,
+      observationsRejected: observationState.observationsRejected,
+      duplicatesRejected: observationState.duplicatesRejected,
+      conflictsRecorded: observationState.conflictsRecorded,
+      roundsCommitted: observationState.roundsCommitted,
+      killsObserved: observationState.killsObserved,
+      scoreboardRowsObserved: observationState.scoreboardRowsObserved,
+      directRowsObserved: observationState.directRowsObserved
+    },
+    revision: observationState.revision
+  };
+  if (includeLatestRound && observationState.latestRound !== null) summary.latestRound = observationState.latestRound;
+  return summary;
+}
+
+function adaptivePolicySummary() {
+  return {
+    version: 'adaptive-2025.12.1',
+    arms: ['generic-rules', 'enemy-economy-particle', 'enemy-economy-intervals', 'static-prior'],
+    updates: adaptiveState.updates,
+    contextCount: 48,
+    global: clone(adaptiveState.global)
+  };
+}
+
+function selectedArmsMap() {
+  const side = localObservedValues().side;
+  const enemySide = side === 'CT' ? 'T' : 'CT';
+  return { [`own:${side}`]: 'enemy-economy-particle', [`enemy:${enemySide}`]: 'enemy-economy-particle' };
+}
+
+function strategyVersions(strategyId = 'generic-rules') {
+  if (strategyId === 'enemy-economy-particle') {
+    return {
+      strategyId,
+      estimatorVersion: 'enemy-economy-2025.12.1',
+      calibrationVersion: CALIBRATION_VERSION,
+      rulesetVersion: 'cs2-2025.12'
+    };
+  }
+  if (strategyId === 'scenario-rules') {
+    return {
+      strategyId,
+      estimatorVersion: 'economy-scenario-forecast-2025.12.1',
+      calibrationVersion: CALIBRATION_VERSION,
+      rulesetVersion: 'cs2-2025.12'
+    };
+  }
+  return {
+    strategyId,
+    estimatorVersion: 'economy-rules-baseline-2025.12.1',
+    calibrationVersion: CALIBRATION_VERSION,
+    rulesetVersion: 'cs2-2025.12'
+  };
+}
+
+function strategyMethod(strategyId = 'generic-rules') {
+  if (strategyId === 'enemy-economy-particle') return 'particle_filter';
+  if (strategyId === 'enemy-economy-intervals') return 'rule_intervals';
+  if (strategyId === 'static-prior') return 'static_prior';
+  return 'generic_rules_baseline';
+}
+
+function foundationEvidence() {
+  const summary = currentObservationSummary();
+  return {
+    sources: summary.evidence.sources.length ? [...summary.evidence.sources] : ['public', 'gsi', 'roster'],
+    observationsIngested: summary.evidence.observationsIngested,
+    observationsAccepted: summary.evidence.observationsAccepted,
+    observationsRejected: summary.evidence.observationsRejected,
+    duplicatesRejected: summary.evidence.duplicatesRejected,
+    conflictsRecorded: summary.evidence.conflictsRecorded,
+    roundsCommitted: 4,
+    killsObserved: summary.evidence.killsObserved,
+    scoreboardRowsObserved: summary.evidence.scoreboardRowsObserved,
+    directRowsObserved: summary.evidence.directRowsObserved
+  };
+}
+
+function foundationMoneyEstimate(point, low, high, source = 'inferred', confidence = 'low') {
+  return { point, low, high, source, confidence };
+}
+
+function foundationMetric(point, low, high, { source = 'inferred', confidence = 'low', basis = 'calibrated_prior' } = {}) {
+  return { point, low, high, source, confidence, basis };
+}
+
+function foundationTag(point, distribution, { source = 'inferred', confidence = 'low', basis = 'calibrated_prior' } = {}) {
+  return { point, distribution, source, confidence, basis };
+}
+
+function canonicalSubject(subject) {
+  if (typeof subject === 'string') {
+    const trimmed = subject.trim();
+    const map = {
+      ownTeam: 'ownTeam',
+      own_team: 'ownTeam',
+      own: 'ownTeam',
+      enemyTeam: 'enemyTeam',
+      enemy_team: 'enemyTeam',
+      enemy: 'enemyTeam',
+      localPlayer: 'localPlayer',
+      local_player: 'localPlayer',
+      local: 'localPlayer'
+    };
+    if (!map[trimmed]) return { error: `invalid subject string: ${trimmed}` };
+    return { kind: map[trimmed] };
+  }
+  if (!subject || typeof subject !== 'object' || Array.isArray(subject)) return { error: 'invalid subject' };
+  const kind = subject.kind;
+  if (!['ownTeam', 'enemyTeam', 'localPlayer', 'team', 'player'].includes(kind)) return { error: 'invalid subject kind' };
+  const out = { kind };
+  if (kind === 'team' || kind === 'player') {
+    const side = String(subject.side || '').toUpperCase();
+    if (side !== 'CT' && side !== 'T') return { error: 'subject side must be CT or T' };
+    out.side = side;
+    if (kind === 'player') {
+      if (subject.playerId !== undefined) out.playerId = String(subject.playerId);
+      if (subject.name !== undefined) out.name = String(subject.name);
+      if (subject.slot !== undefined) out.slot = Number(subject.slot);
+    }
+  }
+  return out;
+}
+
+function resolveSubject(subject) {
+  const observedSide = localObservedValues().side;
+  const enemySide = observedSide === 'CT' ? 'T' : 'CT';
+  if (subject.kind === 'ownTeam') return { kind: 'team', side: observedSide };
+  if (subject.kind === 'enemyTeam') return { kind: 'team', side: enemySide };
+  if (subject.kind === 'localPlayer') {
+    return { kind: 'player', side: observedSide, playerId: LOCAL_STEAMID, name: localObservedValues().name };
+  }
+  if (subject.kind === 'team') return { kind: 'team', side: subject.side };
+  const out = { kind: 'player', side: subject.side };
+  if (subject.playerId !== undefined) out.playerId = subject.playerId;
+  if (subject.name !== undefined) out.name = subject.name;
+  if (subject.slot !== undefined) out.slot = subject.slot;
+  return out;
+}
+
+function buildEconomyEstimate(rawSubject, strategyId = 'generic-rules', round = 5) {
+  const subject = canonicalSubject(rawSubject);
+  const canonical = subject.error ? { kind: 'ownTeam' } : subject;
+  const resolved = resolveSubject(canonical);
+  const isEnemy = canonical.kind === 'enemyTeam' || (canonical.kind === 'team' && resolved.side !== localObservedValues().side);
+  const isLocalPlayer = canonical.kind === 'localPlayer' || resolved.kind === 'player';
+  const side = resolved.side || localObservedValues().side;
+  const obs = localObservedValues();
+  const base = isEnemy
+    ? { preBuy: 15150, preLow: 10100, preHigh: 20200, post: 8500, postLow: 4000, postHigh: 13000, spent: 6650, spentLow: 3000, spentHigh: 10300, equip: 14500, equipLow: 9500, equipHigh: 19500 }
+    : isLocalPlayer
+      ? { preBuy: obs.money + 3500, preLow: obs.money + 3000, preHigh: obs.money + 4000, post: obs.money, postLow: obs.money, postHigh: obs.money, spent: 3500, spentLow: 3200, spentHigh: 3800, equip: obs.equipmentValue, equipLow: obs.equipmentValue, equipHigh: obs.equipmentValue }
+      : { preBuy: 18650, preLow: 18100, preHigh: 19200, post: 10500, postLow: 6700, postHigh: 14300, spent: 8150, spentLow: 5000, spentHigh: 11000, equip: 19500, equipLow: 15000, equipHigh: 24000 };
+  const direct = isLocalPlayer && typeof obs.money === 'number';
+  const metricSource = direct ? 'gsi' : 'inferred';
+  const metricConfidence = direct ? 'high' : 'low';
+  const metricBasis = direct ? 'direct_observation' : 'calibrated_prior';
+  const method = strategyMethod(strategyId);
+  const basis = direct ? 'direct_observation' : 'calibrated_prior';
+  const distribution = isEnemy
+    ? { full: 60, half: 20, force: 10, eco: 10 }
+    : { full: 78, half: 14, force: 5, eco: 3 };
+  const normalizedDistribution = Object.fromEntries(Object.entries(distribution).map(([k, v]) => [k, v / 100]));
+  return {
+    subject: canonical,
+    resolved,
+    round,
+    phase: 'freeze_end',
+    metrics: {
+      preBuyMoney: foundationMetric(base.preBuy, base.preLow, base.preHigh, { source: metricSource, confidence: metricConfidence, basis: metricBasis }),
+      postBuyMoney: foundationMetric(base.post, base.postLow, base.postHigh, { source: metricSource, confidence: metricConfidence, basis: metricBasis }),
+      spent: foundationMetric(base.spent, base.spentLow, base.spentHigh, { source: metricSource, confidence: metricConfidence, basis: metricBasis }),
+      equipValue: foundationMetric(base.equip, base.equipLow, base.equipHigh, { source: metricSource, confidence: metricConfidence, basis: metricBasis })
+    },
+    tags: {
+      teamBuyTag: foundationTag(isEnemy ? 'force' : 'full', normalizedDistribution, {
+        source: metricSource,
+        confidence: metricConfidence,
+        basis: metricBasis
+      })
+    },
+    players: [],
+    source: metricSource,
+    confidence: metricConfidence,
+    basis,
+    assumptions: [strategyId === 'generic-rules' ? 'generic rules-baseline method' : `${strategyId} estimator with calibrated prior`],
+    unknowns: isEnemy
+      ? [
+          {
+            path: 'estimate.enemyTeam.postBuyMoney',
+            reason: 'hidden purchases/remaining cash not directly observed for all players',
+            hint: 'Capture scoreboard money rows or enter manual enemy/team estimates'
+          }
+        ]
+      : [],
+    evidence: foundationEvidence(),
+    versions: strategyVersions(strategyId),
+    method,
+    intervalNominalCoverage: 0.8
+  };
+}
+
+function buildEstimateResult(params, sessionId) {
+  const rawSubjects = Array.isArray(params.subjects) && params.subjects.length ? params.subjects : ['ownTeam', 'enemyTeam'];
+  for (const raw of rawSubjects) {
+    const canonical = canonicalSubject(raw);
+    if (canonical.error) return { error: { code: 'INVALID_REQUEST', message: canonical.error } };
+  }
+  const strategyId = typeof params.strategy === 'string' && params.strategy ? params.strategy : 'generic-rules';
+  if (!['generic-rules', 'enemy-economy-particle', 'enemy-economy-intervals', 'static-prior'].includes(strategyId)) {
+    return { error: { code: 'STRATEGY_ERROR', message: `unknown estimator strategy: ${strategyId}` } };
+  }
+  const round = 5;
+  const estimates = rawSubjects.map(raw => buildEconomyEstimate(raw, strategyId, round));
+  const primary = estimates[0];
+  return {
+    result: {
+      sessionId,
+      round,
+      estimates,
+      evidence: { sources: primary.evidence.sources },
+      assumptions: [...primary.assumptions],
+      unknowns: [
+        {
+          path: 'estimate.enemyTeam.postBuyMoney',
+          reason: 'hidden purchases/remaining cash not directly observed for all players',
+          hint: 'Capture scoreboard money rows or enter manual enemy/team estimates'
+        }
+      ],
+      versions: clone(primary.versions)
+    }
+  };
+}
+
+function foundationScenarioFromInput(raw, fallbackLabel = 'unit_win', fallbackWinner = 'CT') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { label: fallbackLabel, probability: 0.5, winner: fallbackWinner, basis: 'speculative', assumptions: ['default transparent scenario probability'] };
+  }
+  const out = {
+    label: typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim() : fallbackLabel
+  };
+  if (typeof raw.probability === 'number' && Number.isFinite(raw.probability)) out.probability = raw.probability;
+  if (raw.winner === 'CT' || raw.winner === 'T') out.winner = raw.winner;
+  if (typeof raw.planted === 'boolean') out.planted = raw.planted;
+  if (typeof raw.defused === 'boolean') out.defused = raw.defused;
+  if (typeof raw.exploded === 'boolean') out.exploded = raw.exploded;
+  out.basis = typeof raw.basis === 'string' && raw.basis ? raw.basis : 'speculative';
+  const assumptions = Array.isArray(raw.assumptions)
+    ? raw.assumptions.filter(item => typeof item === 'string' && item.trim())
+    : typeof raw.assumptions === 'string' && raw.assumptions.trim()
+      ? [raw.assumptions.trim()]
+      : [];
+  out.assumptions = assumptions.length ? assumptions : ['default transparent scenario probability'];
+  return out;
+}
+
+function foundationBranchMetrics(winner, side) {
+  const won = !winner || winner === side;
+  const pre = won ? 18250 : 13450;
+  const post = won ? 6100 : 4200;
+  return {
+    nextRoundPreBuyMoney: foundationMetric(pre, Math.round(pre * 0.5), pre + 1200),
+    nextRoundPostBuyMoney: foundationMetric(post, Math.max(0, post - 2500), post + 2500),
+    nextRoundSpent: foundationMetric(pre - post, 3000, Math.min(pre, pre - post + 1800)),
+    nextRoundEquipValue: foundationMetric(won ? 16250 : 12500, 5000, 20000),
+    nextPreBuyMoney: foundationMetric(pre, Math.round(pre * 0.5), pre + 1200),
+    roundEndCash: foundationMetric(pre, Math.round(pre * 0.5), pre + 1200)
+  };
+}
+
+function buildForecastBranch(scenario, targetRound, resolved) {
+  const side = resolved.side || localObservedValues().side;
+  return {
+    scenario,
+    targetRound,
+    metrics: foundationBranchMetrics(scenario.winner, side),
+    tags: {
+      teamBuyTag: foundationTag('full', { full: 0.6, half: 0.2, force: 0.1, eco: 0.1 })
+    },
+    source: 'inferred',
+    confidence: 'low',
+    basis: scenario.basis || 'speculative',
+    assumptions: [`scenario '${scenario.label}' uses speculative/transparent default assumptions`],
+    unknowns: []
+  };
+}
+
+function buildExpectedForecastBranch(branches, targetRound) {
+  const allScored = branches.length > 0 && branches.every(branch => typeof branch.scenario.probability === 'number');
+  if (!allScored) return null;
+  const total = branches.reduce((sum, branch) => sum + branch.scenario.probability, 0) || 1;
+  const weighted = field => {
+    const point = branches.reduce((sum, branch) => sum + branch.metrics[field].point * branch.scenario.probability, 0) / total;
+    const low = Math.min(...branches.map(branch => branch.metrics[field].low));
+    const high = Math.max(...branches.map(branch => branch.metrics[field].high));
+    return foundationMetric(Math.round(point), low, high);
+  };
+  return {
+    scenario: { label: 'expected', probability: 1.0, basis: 'speculative' },
+    targetRound,
+    metrics: { nextRoundPreBuyMoney: weighted('nextRoundPreBuyMoney') },
+    tags: {},
+    source: 'inferred',
+    confidence: 'low',
+    basis: 'speculative',
+    assumptions: ['probability-weighted mixture of scenario branch point estimates'],
+    unknowns: []
+  };
+}
+
+function buildForecastForSubject(rawSubject, fromRound, options = {}) {
+  const subject = canonicalSubject(rawSubject);
+  if (subject.error) return { error: subject.error };
+  const resolved = resolveSubject(subject);
+  const horizon = Number.isInteger(options.horizon) && options.horizon > 0 ? options.horizon : 1;
+  const side = resolved.side || localObservedValues().side;
+  const explicit = Array.isArray(options.scenarios) && options.scenarios.length
+    ? options.scenarios.map(item => foundationScenarioFromInput(item))
+    : [
+        foundationScenarioFromInput({ label: 'target_win_objective', probability: 0.5 * (options.defaultObjectiveProbability ?? 0.3), winner: side, planted: true, defused: side === 'CT', basis: 'speculative' }),
+        foundationScenarioFromInput({ label: 'target_win_elimination', probability: 0.5 * (1 - (options.defaultObjectiveProbability ?? 0.3)), winner: side, basis: 'speculative' }),
+        foundationScenarioFromInput({ label: 'target_loss_objective', probability: 0.5 * (options.defaultObjectiveProbability ?? 0.3), winner: side === 'CT' ? 'T' : 'CT', planted: true, exploded: side === 'T', basis: 'speculative' }),
+        foundationScenarioFromInput({ label: 'target_loss_elimination', probability: 0.5 * (1 - (options.defaultObjectiveProbability ?? 0.3)), winner: side === 'CT' ? 'T' : 'CT', basis: 'speculative' })
+      ];
+  const stepBranches = [];
+  const steps = [];
+  let previousBranches = explicit.map(scenario => buildForecastBranch(scenario, fromRound + 1, resolved));
+  if (horizon > 1) {
+    const futureSteps = Array.isArray(options.futureStepScenarios) ? options.futureStepScenarios : [];
+    for (let step = 1; step <= horizon; step++) {
+      const targetRound = fromRound + step;
+      let branches;
+      if (step === 1) {
+        branches = previousBranches;
+      } else {
+        const supplied = Array.isArray(futureSteps[step - 2]) && futureSteps[step - 2].length ? futureSteps[step - 2] : null;
+        const stepScenarios = supplied
+          ? supplied.map(item => foundationScenarioFromInput(item))
+          : [
+              foundationScenarioFromInput({ label: 'win', probability: 0.5, winner: side, basis: 'speculative' }),
+              foundationScenarioFromInput({ label: 'loss', probability: 0.5, winner: side === 'CT' ? 'T' : 'CT', basis: 'speculative' })
+            ];
+        const parentLabels = [...new Set(previousBranches.map(branch => branch.scenario.label))];
+        branches = [];
+        for (const parent of parentLabels) {
+          for (const child of stepScenarios) {
+            const parentBranch = previousBranches.find(branch => branch.scenario.label === parent);
+            const probability =
+              typeof child.probability === 'number' && typeof parentBranch?.scenario?.probability === 'number'
+                ? child.probability * parentBranch.scenario.probability
+                : undefined;
+            const scenario = { ...child, label: `${parent}>${child.label}` };
+            if (probability !== undefined) scenario.probability = probability;
+            branches.push(buildForecastBranch(scenario, targetRound, resolved));
+          }
+        }
+      }
+      const expected = buildExpectedForecastBranch(branches, targetRound);
+      steps.push({
+        step,
+        targetRound,
+        branches,
+        ...(expected ? { expected } : {}),
+        assumptions: step > 1 ? ['future round outcome probabilities are speculative'] : ['current round outcome not observed'],
+        unknowns: []
+      });
+      previousBranches = branches;
+    }
+  }
+  const terminalTarget = fromRound + horizon;
+  const branches = horizon > 1 ? previousBranches : previousBranches;
+  const expected = buildExpectedForecastBranch(branches, terminalTarget);
+  const adaptiveContext = {
+    side: resolved.side || localObservedValues().side,
+    roundBucket: 'mid',
+    scoreState: 'tied',
+    lossStreakBin: '0',
+    subjectKind: resolved.kind === 'player' ? 'player' : 'team',
+    evidence: ['forecast'],
+    ownSide: subject.kind === 'ownTeam' || subject.kind === 'localPlayer'
+  };
+  return {
+    forecast: {
+      subject,
+      resolved,
+      fromRound,
+      targetRound: terminalTarget,
+      horizon,
+      branches,
+      ...(expected ? { expected } : {}),
+      ...(horizon > 1 ? { horizonSteps: steps } : {}),
+      source: 'inferred',
+      confidence: 'low',
+      basis: 'speculative',
+      evidence: { sources: ['forecast_scenario'] },
+      method: 'rule_scenario',
+      versions: strategyVersions('scenario-rules'),
+      assumptions: ['current round outcome not observed'],
+      unknowns: [],
+      intervalNominalCoverage: 0.8,
+      adaptiveContext
+    }
+  };
+}
+
+function buildForecastResult(params, sessionId) {
+  const rawSubjects = Array.isArray(params.subjects) && params.subjects.length ? params.subjects : ['ownTeam', 'enemyTeam'];
+  const options = params.options && typeof params.options === 'object' && !Array.isArray(params.options) ? params.options : {};
+  const horizon = options.horizon === undefined ? 1 : Number(options.horizon);
+  if (!Number.isInteger(horizon) || horizon < 1 || horizon > 4) {
+    return { error: { code: 'INVALID_REQUEST', message: 'horizon must be between 1 and 4' } };
+  }
+  if (horizon > 1 && options.includeNextBuy === false) {
+    return { error: { code: 'INVALID_REQUEST', message: 'horizon > 1 requires includeNextBuy=true' } };
+  }
+  const forecasts = [];
+  for (const raw of rawSubjects) {
+    const built = buildForecastForSubject(raw, 5, options);
+    if (built.error) return { error: { code: 'INVALID_REQUEST', message: built.error } };
+    forecasts.push(built.forecast);
+  }
+  const primary = forecasts[0];
+  return {
+    result: {
+      sessionId,
+      fromRound: 5,
+      forecasts,
+      evidence: { sources: ['forecast_scenario'] },
+      assumptions: ['current round outcome not observed'],
+      unknowns: [],
+      versions: strategyVersions('scenario-rules')
+    }
+  };
+}
+
+function strategyResult() {
+  return {
+    defaultEstimator: 'generic-rules',
+    defaultForecaster: 'scenario-rules',
+    estimators: [
+      {
+        id: 'generic-rules',
+        description: 'Deterministic rules + calibrated behavior mean-field baseline for any team/player subject',
+        kind: 'estimator',
+        basis: 'calibrated_prior',
+        versions: strategyVersions('generic-rules')
+      },
+      {
+        id: 'enemy-economy-particle',
+        description: 'Adapted legacy enemy-economy particle_filter estimator via generic subject/observation API',
+        kind: 'estimator',
+        basis: 'calibrated_prior',
+        versions: strategyVersions('enemy-economy-particle')
+      }
+    ],
+    forecasters: [
+      {
+        id: 'scenario-rules',
+        description: 'Deterministic rules + calibrated behavior scenario/horizon forecaster',
+        kind: 'forecaster',
+        basis: 'calibrated_prior',
+        versions: strategyVersions('scenario-rules')
+      }
+    ],
+    adaptivePolicy: adaptivePolicySummary(),
+    behaviorOverlay: behaviorOverlayState ? clone(behaviorOverlayState) : null,
+    observationSummary: currentObservationSummary(),
+    selectedArms: selectedArmsMap()
+  };
+}
+
+function validateFakeObservationBatch(batch, index) {
+  if (!batch || typeof batch !== 'object' || Array.isArray(batch)) return { error: `batches[${index}] must be an object` };
+  if (typeof batch.batchId !== 'string' || !batch.batchId.trim() || batch.batchId.length > 128) return { error: `batches[${index}].batchId invalid` };
+  if (!Number.isInteger(batch.round) || batch.round < 1 || batch.round > 10000) return { error: `batches[${index}].round invalid` };
+  if (typeof batch.moment !== 'string' || !batch.moment.trim()) return { error: `batches[${index}].moment invalid` };
+  if (typeof batch.channel !== 'string' || !batch.channel.trim()) return { error: `batches[${index}].channel invalid` };
+  if (typeof batch.confidence !== 'number' || !Number.isFinite(batch.confidence) || batch.confidence < 0 || batch.confidence > 1) {
+    return { error: `batches[${index}].confidence must be 0..=1` };
+  }
+  if (!Array.isArray(batch.observations)) return { error: `batches[${index}].observations must be an array` };
+  if (batch.observations.length > 256) return { error: `batches[${index}].observations too many` };
+  for (const [obsIndex, obs] of batch.observations.entries()) {
+    if (!obs || typeof obs !== 'object' || Array.isArray(obs)) return { error: `observation ${obsIndex} invalid` };
+    if (typeof obs.type !== 'string' || !obs.type) return { error: `observation ${obsIndex}.type missing` };
+  }
+  return null;
+}
+
+function visionParamsToBatch(vision, index) {
+  if (!vision || typeof vision !== 'object' || Array.isArray(vision)) return { error: `visionBatches[${index}] must be an object` };
+  if (!Number.isInteger(vision.round) || vision.round < 1 || vision.round > 10000) return { error: `visionBatches[${index}].round invalid` };
+  const batch = vision.batch;
+  if (!batch || typeof batch !== 'object' || Array.isArray(batch)) return { error: `visionBatches[${index}].batch invalid` };
+  if (typeof batch.confidence !== 'number' || !Number.isFinite(batch.confidence) || batch.confidence < 0 || batch.confidence > 1) {
+    return { error: `visionBatches[${index}].batch.confidence must be 0..=1` };
+  }
+  if (!Array.isArray(batch.observations)) return { error: `visionBatches[${index}].batch.observations invalid` };
+  const source = typeof batch.source === 'string' && batch.source ? batch.source : 'vision';
+  return {
+    batch: {
+      batchId: `vision-${batch.seq ?? index}-${source}`,
+      round: vision.round,
+      moment: typeof vision.moment === 'string' && vision.moment ? vision.moment : 'freeze_end',
+      observedAtMs: Number.isFinite(batch.observedAtMs) ? batch.observedAtMs : Date.now(),
+      source: 'vision',
+      channel: 'vision_bridge',
+      confidence: batch.confidence,
+      observations: batch.observations.map(entry => {
+        const key = entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.keys(entry)[0] : null;
+        if (key === 'killfeedKill') return { type: 'kill', source: 'vision', confidence: Number(entry[key]?.confidence ?? batch.confidence) };
+        if (key === 'scoreboardRow') {
+          const row = entry[key] || {};
+          return {
+            type: 'scoreboardRow',
+            moment: 'freeze_end',
+            playerId: row.steamidOrName || row.identityKey,
+            name: row.canonicalName || row.steamidOrName,
+            side: row.side === 'CT' || row.side === 'T' ? row.side : undefined,
+            kills: Number.isFinite(row.kills) ? row.kills : undefined,
+            deaths: Number.isFinite(row.deaths) ? row.deaths : undefined,
+            money: Number.isFinite(row.money) ? row.money : undefined,
+            equipmentValue: Number.isFinite(row.equipmentValue) ? row.equipmentValue : undefined,
+            source: 'vision',
+            confidence: Number(row.confidence ?? batch.confidence)
+          };
+        }
+        if (key === 'bombEvent') {
+          const bomb = entry[key] || {};
+          return { type: 'bomb', kind: bomb.kind || 'planted', source: 'vision', confidence: Number(bomb.confidence ?? batch.confidence) };
+        }
+        return { type: 'nameMention', text: entry?.[key]?.text || 'unknown', source: 'vision', confidence: Number(entry?.[key]?.confidence ?? batch.confidence) };
+      })
+    }
+  };
+}
+
+function observeResult(params, sessionId) {
+  const rawBatches = Array.isArray(params.batches) ? params.batches : [];
+  const rawVision = Array.isArray(params.visionBatches) ? params.visionBatches : [];
+  if (rawBatches.length + rawVision.length === 0) {
+    return { error: { code: 'INVALID_REQUEST', message: 'batches or visionBatches must supply at least one observation batch' } };
+  }
+  if (rawBatches.length + rawVision.length > 64) {
+    return { error: { code: 'INVALID_REQUEST', message: 'at most 64 observation batches per request' } };
+  }
+  const batches = [];
+  for (const [index, batch] of rawBatches.entries()) {
+    const problem = validateFakeObservationBatch(batch, index);
+    if (problem) return { error: { code: 'INVALID_REQUEST', message: problem.error } };
+    batches.push(clone(batch));
+  }
+  for (const [index, vision] of rawVision.entries()) {
+    const adapted = visionParamsToBatch(vision, index);
+    if (adapted.error) return { error: { code: 'INVALID_REQUEST', message: adapted.error } };
+    batches.push(adapted.batch);
+  }
+  const reports = [];
+  let updatesScored = 0;
+  let anyAccepted = false;
+  for (const batch of batches) {
+    const batchConfidence = Number(batch.confidence);
+    const duplicate = seenObservationBatches.has(batch.batchId);
+    const total = batch.observations.length;
+    let accepted = 0;
+    let rejected = 0;
+    let duplicates = 0;
+    if (duplicate) {
+      duplicates = total;
+      observationState.duplicatesRejected += total;
+    } else {
+      seenObservationBatches.add(batch.batchId);
+      observationState.batches += 1;
+      observationState.rounds.add(batch.round);
+      observationState.latestRound = Math.max(observationState.latestRound ?? 0, batch.round);
+      if (typeof batch.source === 'string' && batch.source) observationState.sources.add(batch.source.toLowerCase());
+      if (typeof batch.channel === 'string' && batch.channel) observationState.sources.add(batch.channel.toLowerCase());
+      for (const obs of batch.observations) {
+        observationState.observationsIngested += 1;
+        const obsConfidence = Number.isFinite(obs.confidence) ? obs.confidence : batchConfidence;
+        if (obsConfidence < 0.35) {
+          rejected += 1;
+          observationState.observationsRejected += 1;
+          observationState.rejections += 1;
+          continue;
+        }
+        accepted += 1;
+        observationState.observationsAccepted += 1;
+        if (obs.type === 'kill') observationState.killsObserved += 1;
+        if (obs.type === 'scoreboardRow') observationState.scoreboardRowsObserved += 1;
+        if (obs.type === 'playerState') observationState.directRowsObserved += 1;
+        if (obs.type === 'scoreboardRow' && (obs.preBuyMoney !== undefined || obs.spent !== undefined)) observationState.manualRowsIngested += 1;
+        const trusted = (obs.source === 'gsi' || (obs.source === 'vision' && obsConfidence >= 0.6)) && ['scoreboardRow', 'playerState', 'roundOutcome'].includes(obs.type);
+        if (trusted) updatesScored += 1;
+      }
+      if (accepted > 0) anyAccepted = true;
+    }
+    reports.push({
+      batchId: batch.batchId,
+      round: batch.round,
+      accepted,
+      rejected,
+      duplicates,
+      conflicts: 0
+    });
+  }
+  if (anyAccepted) {
+    observationState.revision += 1;
+    adaptiveState.updates += 1;
+    adaptiveState.global = { 'generic-rules': { count: Number(adaptiveState.updates), meanReward: 0.8 } };
+    const accepted = observationState.observationsAccepted;
+    behaviorOverlayState = {
+      version: 'adaptive-behavior-2025.12.1',
+      observations: accepted,
+      buckets: { '*': { observations: Number(accepted), meanSpendRatio: 0.0, meanEquipRatio: 0.8 } },
+      evidence: { sources: ['online_behavior'], observationsAccepted: accepted }
+    };
+  }
+  const summary = currentObservationSummary();
+  const snapshot = buildSnapshot(++snapshotSeq);
+  return {
+    result: {
+      sessionId,
+      reports,
+      summary,
+      adaptivePolicy: adaptivePolicySummary(),
+      behaviorOverlay: behaviorOverlayState ? clone(behaviorOverlayState) : null,
+      updatesScored,
+      snapshot
+    },
+    reports,
+    summary,
+    updatesScored,
+    snapshot
+  };
+}
+
+function smoothResult(params) {
+  const rounds = params.rounds;
+  if (!Array.isArray(rounds) || rounds.length === 0) {
+    return { error: { code: 'INVALID_REQUEST', message: 'rounds must supply at least one smoothing round input' } };
+  }
+  let last = 0;
+  const out = [];
+  for (const [index, input] of rounds.entries()) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}] must be an object` } };
+    if (!Number.isInteger(input.round) || input.round < 1) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].round invalid` } };
+    if (input.round <= last) return { error: { code: 'INVALID_REQUEST', message: 'rounds must be strictly increasing' } };
+    last = input.round;
+    if (typeof input.teamIncome !== 'number' || !Number.isFinite(input.teamIncome)) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].teamIncome invalid` } };
+    if (typeof input.spendRatioMean !== 'number' || input.spendRatioMean < 0 || input.spendRatioMean > 1) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].spendRatioMean invalid` } };
+    if (typeof input.spendRatioSigma !== 'number' || input.spendRatioSigma <= 0) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].spendRatioSigma invalid` } };
+    const hasObservation = typeof input.observedPostBuy === 'number' && Number.isFinite(input.observedPostBuy);
+    const pre = typeof input.preReset === 'number' && Number.isFinite(input.preReset)
+      ? input.preReset
+      : hasObservation
+        ? input.observedPostBuy + input.teamIncome
+        : Math.max(0, 4000 + input.teamIncome);
+    const post = hasObservation ? input.observedPostBuy : Math.max(0, pre * (1 - input.spendRatioMean));
+    const spent = Math.max(0, pre - post);
+    const endCash = Math.max(0, post + input.teamIncome);
+    const preSigma = Math.max(100, Math.round(pre * (typeof input.spendRatioSigma === 'number' ? input.spendRatioSigma : 0.2)));
+    const postSigma = Math.max(100, Math.round((Number.isFinite(input.observationSigma) && input.observationSigma > 0 ? input.observationSigma : 400)));
+    const spentSigma = Math.max(100, Math.round(Math.hypot(preSigma, postSigma)));
+    const incomeSigma = typeof input.incomeSigma === 'number' && input.incomeSigma > 0 ? input.incomeSigma : 0;
+    const band = (point, sigma) => ({ point: Math.round(point), low: Math.round(Math.max(0, point - sigma)), high: Math.round(point + sigma) });
+    out.push({
+      round: input.round,
+      preBuyMoney: band(pre, preSigma),
+      postBuyMoney: band(post, postSigma),
+      spent: band(spent, spentSigma),
+      endCash: band(endCash, Math.sqrt(postSigma * postSigma + incomeSigma * incomeSigma)),
+      teamIncome: input.teamIncome,
+      hasObservation,
+      postMatch: true,
+      causal: false,
+      method: 'team_grid_map_smoother_v1',
+      version: 'economy-postmatch-smoothing-2025.12.1',
+      intervalNominalCoverage: 0.8,
+      assumptions: ['post-match non-causal team-level smoother; never feeds live causal estimates automatically']
+    });
+  }
+  return {
+    result: {
+      postMatch: true,
+      causal: false,
+      method: 'team_grid_map_smoother_v1',
+      version: 'economy-postmatch-smoothing-2025.12.1',
+      rounds: out
+    }
+  };
+}
+
 // --- OBS display-capture (additive slice 3) fake state ---
 const CAPTURE_ALLOWED_KINDS = [
   'monitor_capture',
@@ -785,6 +1558,53 @@ function buildLedgerEntry(localMoney, localEquip, localName, roundNumber) {
   };
 }
 
+function buildLegacyEnemyEconomy(round = 5) {
+  const observedSide = localObservedValues().side;
+  const enemySide = observedSide === 'CT' ? 'T' : 'CT';
+  return {
+    round,
+    enemySide,
+    phase: 'freeze_end',
+    teamPreBuyMoney: foundationMoneyEstimate(18600, 12100, 25100),
+    teamPostBuyMoney: foundationMoneyEstimate(6900, 2100, 13700),
+    teamSpent: foundationMoneyEstimate(11700, 5200, 18900),
+    teamEquipValue: foundationMoneyEstimate(17800, 10800, 24800),
+    teamNextPreBuyMoney: foundationMoneyEstimate(9300, 4400, 15200),
+    teamBuyTag: {
+      point: 'full',
+      distribution: { full: 0.71, half: 0.18, force: 0.07, eco: 0.04 },
+      source: 'inferred',
+      confidence: 'low'
+    },
+    players: [],
+    evidence: {
+      sources: ['public', 'local_player'],
+      roundsCommitted: 4,
+      killsObserved: observationState.killsObserved,
+      scoreboardRowsObserved: observationState.scoreboardRowsObserved,
+      moneyRowsAssimilated: observationState.manualRowsIngested,
+      directRowsAssimilated: observationState.directRowsObserved
+    },
+    assumptions: [
+      'live GSI does not expose enemy cash; propagated from rules + calibrated behavioral prior',
+      'unknown planter/defuser individual identity and late purchases are modeled as bounded noise'
+    ],
+    unknowns: [
+      {
+        path: 'enemyTeam.teamPreBuyMoney',
+        reason: 'enemy cash/savings are hidden; interval reflects cumulative hidden spend',
+        hint: 'Capture a scoreboard money row (if visible) or enter a manual enemy estimate'
+      }
+    ],
+    estimatorVersion: 'enemy-economy-2025.12.1',
+    calibrationVersion: 'behavior-2025.12.1',
+    rulesetVersion: 'cs2-2025.12',
+    method: 'particle_filter',
+    intervalNominalCoverage: 0.8,
+    confidence: 'low'
+  };
+}
+
 function buildSnapshot(seq = snapshotSeq, options = {}) {
   const now = Date.now();
   const sessionId = options.sessionId || SESSION_ID;
@@ -1244,6 +2064,19 @@ function buildSnapshot(seq = snapshotSeq, options = {}) {
         ? [{ code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }]
         : []
   };
+  // Additive slice 4/5 fields (legacy enemyEconomy preserved alongside generic foundation data).
+  result.enemyEconomy = buildLegacyEnemyEconomy(currentRound);
+  result.economyEstimates = [
+    buildEconomyEstimate({ kind: 'ownTeam' }, 'generic-rules', currentRound),
+    buildEconomyEstimate({ kind: 'enemyTeam' }, 'generic-rules', currentRound)
+  ];
+  result.economyForecasts = [
+    buildForecastForSubject({ kind: 'enemyTeam' }, currentRound, { horizon: 1 }).forecast,
+    buildForecastForSubject({ kind: 'ownTeam' }, currentRound, { horizon: 1 }).forecast
+  ];
+  result.economyObservations = currentObservationSummary();
+  result.economyAdaptive = adaptivePolicySummary();
+  if (behaviorOverlayState) result.behaviorOverlay = clone(behaviorOverlayState);
   return result;
 }
 
@@ -1489,14 +2322,7 @@ function handleLine(line) {
     if (scenario === 'warning') {
       emitEvent('warning', { code: 'GSI_CFG_RESTART_NEEDED', message: 'Restart CS2 to load the GSI config' }, ++eventSeq);
     }
-    const features = (
-      process.env.FAKE_GEGENSCHLAG_FEATURES ||
-      'gsi,sessions,economy-ledger,suggestions,manual-overrides,vision-stub,rules-parity,replay-frames,enemy-priors,calibration,enemy-economy,obs-capture,economy-foundation,economy-forecast,economy-observations,economy-adaptive'
-    )
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-      .filter(feature => !(feature === 'obs-capture' && (scenario === 'capture-unsupported' || envFlag('FAKE_GEGENSCHLAG_CAPTURE_UNSUPPORTED'))));
+    const features = featureList();
     const result = {
       engine: 'gegenschlag-engine',
       engineVersion: '0.1.0',
@@ -1916,6 +2742,96 @@ function handleLine(line) {
       result.imageData = `data:image/jpeg;base64,${b64}`;
     }
     ok(id, result);
+    return;
+  }
+  if (method === 'economy.strategy') {
+    if (!hasFeature('economy-adaptive')) {
+      fail(id, 'UNKNOWN_METHOD', `Unknown method: ${method}`);
+      return;
+    }
+    if (params && typeof params === 'object' && !Array.isArray(params) && Object.keys(params).length > 0) {
+      fail(id, 'INVALID_REQUEST', 'economy.strategy accepts no parameters');
+      return;
+    }
+    ok(id, strategyResult());
+    return;
+  }
+  if (method === 'economy.estimate' || method === 'economy.forecast' || method === 'economy.observe') {
+    const requiredFeature =
+      method === 'economy.estimate' ? 'economy-foundation' : method === 'economy.forecast' ? 'economy-forecast' : 'economy-observations';
+    if (!hasFeature(requiredFeature)) {
+      fail(id, 'UNKNOWN_METHOD', `Unknown method: ${method}`);
+      return;
+    }
+    if (!hasSession) {
+      fail(id, 'INVALID_REQUEST', 'no active session; wait for a GSI payload first');
+      return;
+    }
+    let sessionId = SESSION_ID;
+    if (params.sessionId !== undefined && params.sessionId !== null) {
+      if (typeof params.sessionId !== 'string') {
+        fail(id, 'INVALID_REQUEST', 'sessionId must be a string');
+        return;
+      }
+      if (!SAFE_SESSION_ID.test(params.sessionId)) {
+        fail(id, 'SESSION_ID_INVALID', `invalid session id: ${params.sessionId}`);
+        return;
+      }
+      if (params.sessionId !== SESSION_ID) {
+        fail(id, 'SESSION_NOT_FOUND', `session not found: ${params.sessionId}`);
+        return;
+      }
+      sessionId = params.sessionId;
+    }
+    const run = () => {
+      if (method === 'economy.observe') {
+        const observed = observeResult(params, sessionId);
+        if (observed.error) {
+          fail(id, observed.error.code, observed.error.message);
+          return;
+        }
+        ok(id, observed.result);
+        emitEvent(
+          'economy.observation',
+          {
+            sessionId,
+            reports: observed.reports,
+            summary: observed.summary,
+            updatesScored: observed.updatesScored
+          },
+          ++eventSeq
+        );
+        emitEvent('economy.snapshot', observed.snapshot, ++eventSeq);
+        return;
+      }
+      const built = method === 'economy.estimate' ? buildEstimateResult(params, sessionId) : buildForecastResult(params, sessionId);
+      if (built.error) fail(id, built.error.code, built.error.message);
+      else ok(id, built.result);
+    };
+    const delayEnv =
+      method === 'economy.observe'
+        ? 'FAKE_GEGENSCHLAG_OBSERVE_DELAY_MS'
+        : method === 'economy.estimate'
+          ? 'FAKE_GEGENSCHLAG_ESTIMATE_DELAY_MS'
+          : 'FAKE_GEGENSCHLAG_FORECAST_DELAY_MS';
+    const delay = envNumber(delayEnv, 0);
+    if (delay > 0) setTimeout(run, delay);
+    else run();
+    return;
+  }
+  if (method === 'economy.smooth') {
+    if (!hasFeature('economy-foundation')) {
+      fail(id, 'UNKNOWN_METHOD', `Unknown method: ${method}`);
+      return;
+    }
+    const run = () => {
+      const built = smoothResult(params || {});
+      if (built.error) fail(id, built.error.code, built.error.message);
+      else ok(id, built.result);
+    };
+    const delay = envNumber('FAKE_GEGENSCHLAG_SMOOTH_DELAY_MS', 0);
+    if (delay > 0) setTimeout(run, delay);
+    else run();
     return;
   }
   if (method === 'vision.status') {

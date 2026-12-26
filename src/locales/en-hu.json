@@ -15820,5 +15820,607 @@
       "en": "Local OBS display capture only (no injection/HLAE/Game Capture). VAC not formally guaranteed; Windows/CS2 validation pending. Settings live in the Economy tab.",
       "hu": "Csak helyi OBS képernyőrögzítés (nincs injektálás/HLAE/Game Capture). A VAC nincs formálisan garantálva; a Windows/CS2 validáció még hátravan. A beállítások a Gazdaság fülön vannak."
     }
+  },
+  "economyFoundation": {
+    "title": {
+      "en": "Generic estimates & forecast",
+      "hu": "Általános becslések és előrejelzés"
+    },
+    "feature_ready_pill": {
+      "en": "Foundation ready",
+      "hu": "Alap kész"
+    },
+    "feature_missing_pill": {
+      "en": "Feature missing",
+      "hu": "Funkció hiányzik"
+    },
+    "feature_missing_note": {
+      "en": "This Gegenschlag sidecar does not advertise economy-foundation/economy-forecast. Update the sidecar to use generic estimates and forecasts; snapshot/manual/suggestion data above still works.",
+      "hu": "Ez a Gegenschlag sidecar nem hirdeti az economy-foundation/economy-forecast funkciót. Frissítsd a sidecart az általános becslésekhez és előrejelzésekhez; a fenti pillanatkép/kézi/javaslat adatok továbbra is működnek."
+    },
+    "refresh_strategy": {
+      "en": "Refresh strategy",
+      "hu": "Stratégia frissítése"
+    },
+    "description": {
+      "en": "Generic own/enemy/player estimates and causal scenario forecasts from the sidecar. Exact deterministic rules, direct observations, calibrated priors and speculative guesswork are labelled separately; intervals stay explicit.",
+      "hu": "Általános saját/ellenséges/játékos becslések és kauzális forgatókönyv-előrejelzések a sidecartól. A pontos determinisztikus szabályok, közvetlen megfigyelések, kalibrált priorok és spekulatív találgatások külön címkét kapnak; az intervallumok explicit módon látszanak."
+    },
+    "basis_explainer": {
+      "en": "Basis labels: Deterministic rules = exact versioned CS2 rules; Direct observation = GSI/manual/vision fact; Calibrated prior = transparent statistical prior (not ground truth); Speculative = uncalibrated guess/example probability.",
+      "hu": "Alapcímkék: Determinista szabályok = pontos verziózott CS2 szabályok; Közvetlen megfigyelés = GSI/kézi/vision tény; Kalibrált prior = átlátható statisztikai prior (nem ground truth); Spekulatív = kalibrálatlan tipp/példa valószínűség."
+    },
+    "basis_deterministic_rules": {
+      "en": "Deterministic rules",
+      "hu": "Determinista szabályok"
+    },
+    "basis_direct_observation": {
+      "en": "Direct observation",
+      "hu": "Közvetlen megfigyelés"
+    },
+    "basis_calibrated_prior": {
+      "en": "Calibrated prior",
+      "hu": "Kalibrált prior"
+    },
+    "basis_speculative": {
+      "en": "Speculative",
+      "hu": "Spekulatív"
+    },
+    "basis_unknown": {
+      "en": "Unknown baseline",
+      "hu": "Ismeretlen alap"
+    },
+    "source_gsi": {
+      "en": "GSI",
+      "hu": "GSI"
+    },
+    "source_manual": {
+      "en": "Manual",
+      "hu": "Kézi"
+    },
+    "source_inferred": {
+      "en": "Estimated",
+      "hu": "Becsült"
+    },
+    "source_rules": {
+      "en": "Rules",
+      "hu": "Szabályok"
+    },
+    "source_vision": {
+      "en": "Vision",
+      "hu": "Vision"
+    },
+    "source_unknown": {
+      "en": "Unknown source",
+      "hu": "Ismeretlen forrás"
+    },
+    "confidence_high": {
+      "en": "High",
+      "hu": "Magas"
+    },
+    "confidence_medium": {
+      "en": "Medium",
+      "hu": "Közepes"
+    },
+    "confidence_low": {
+      "en": "Low",
+      "hu": "Alacsony"
+    },
+    "confidence_unknown": {
+      "en": "Unknown confidence",
+      "hu": "Ismeretlen megbízhatóság"
+    },
+    "subject_label": {
+      "en": "Subject",
+      "hu": "Alany"
+    },
+    "subject_both": {
+      "en": "Own + enemy teams",
+      "hu": "Saját + ellenséges csapat"
+    },
+    "subject_own_team": {
+      "en": "Own team",
+      "hu": "Saját csapat"
+    },
+    "subject_enemy_team": {
+      "en": "Enemy team",
+      "hu": "Ellenséges csapat"
+    },
+    "subject_local_player": {
+      "en": "Local player",
+      "hu": "Helyi játékos"
+    },
+    "subject_team": {
+      "en": "Team",
+      "hu": "Csapat"
+    },
+    "subject_player": {
+      "en": "Player",
+      "hu": "Játékos"
+    },
+    "subject_unknown": {
+      "en": "Unknown subject",
+      "hu": "Ismeretlen alany"
+    },
+    "strategy_label": {
+      "en": "Strategy",
+      "hu": "Stratégia"
+    },
+    "strategy_adaptive_default": {
+      "en": "Adaptive default",
+      "hu": "Adaptív alapértelmezés"
+    },
+    "estimate_now": {
+      "en": "Estimate now",
+      "hu": "Becslés most"
+    },
+    "snapshot_estimates": {
+      "en": "Snapshot estimates",
+      "hu": "Pillanatkép-becslések"
+    },
+    "no_snapshot_estimates": {
+      "en": "No generic estimates in the current snapshot yet. Use Estimate now or wait for the sidecar foundation cache.",
+      "hu": "Még nincs általános becslés a pillanatképben. Használd a Becslés most gombot, vagy várj a sidecar foundation cache-ére."
+    },
+    "requested_estimate": {
+      "en": "Requested estimate",
+      "hu": "Kért becslés"
+    },
+    "no_estimate_rows": {
+      "en": "The sidecar returned no estimate rows for the selected subject.",
+      "hu": "A sidecar nem adott vissza becslési sort a kiválasztott alanyra."
+    },
+    "metric_pre_buy_money": {
+      "en": "Pre-buy money",
+      "hu": "Vásárlás előtti pénz"
+    },
+    "metric_post_buy_money": {
+      "en": "Post-buy money",
+      "hu": "Vásárlás utáni pénz"
+    },
+    "metric_spent": {
+      "en": "Spent",
+      "hu": "Elköltve"
+    },
+    "metric_equip_value": {
+      "en": "Equipment value",
+      "hu": "Felszerelés értéke"
+    },
+    "metric_next_pre_buy_money": {
+      "en": "Next pre-buy money",
+      "hu": "Következő vásárlás előtti pénz"
+    },
+    "metric_next_post_buy_money": {
+      "en": "Next post-buy money",
+      "hu": "Következő vásárlás utáni pénz"
+    },
+    "metric_next_spent": {
+      "en": "Next spent",
+      "hu": "Következő költés"
+    },
+    "metric_next_equipment": {
+      "en": "Next equipment",
+      "hu": "Következő felszerelés"
+    },
+    "metric_round_end_cash": {
+      "en": "Round-end cash",
+      "hu": "Round végi készpénz"
+    },
+    "tag_team_buy": {
+      "en": "Team buy tag",
+      "hu": "Csapat vásárlási címke"
+    },
+    "tag_player_buy": {
+      "en": "Player buy tag",
+      "hu": "Játékos vásárlási címke"
+    },
+    "interval_range": {
+      "en": "{low} – {high}",
+      "hu": "{low} – {high}"
+    },
+    "interval_exact": {
+      "en": "exact",
+      "hu": "pontos"
+    },
+    "interval_unavailable": {
+      "en": "interval unavailable",
+      "hu": "intervallum nem elérhető"
+    },
+    "unknown": {
+      "en": "Unknown",
+      "hu": "Ismeretlen"
+    },
+    "unknown_line": {
+      "en": "Unknown: {text}",
+      "hu": "Ismeretlen: {text}"
+    },
+    "assumption_line": {
+      "en": "Assumption: {text}",
+      "hu": "Feltételezés: {text}"
+    },
+    "players_breakdown": {
+      "en": "Per-player breakdown",
+      "hu": "Játékosonkénti bontás"
+    },
+    "evidence_line": {
+      "en": "Evidence: {accepted} accepted / {rejected} rejected / {conflicts} conflicts / {rounds} rounds / {kills} kills / {rows} scoreboard rows",
+      "hu": "Bizonyíték: {accepted} elfogadva / {rejected} elutasítva / {conflicts} konfliktus / {rounds} round / {kills} kill / {rows} scoreboard sor"
+    },
+    "forecast_title": {
+      "en": "Causal forecasts & scenarios",
+      "hu": "Kauzális előrejelzések és forgatókönyvek"
+    },
+    "forecast_explainer": {
+      "en": "Scenario branches for upcoming rounds. Observed outcomes use one exact branch; unobserved rounds use explicit speculative default probabilities or caller scenarios. Horizon > 1 recursively propagates rules and marks later steps speculative.",
+      "hu": "Forgatókönyv-ágak a következő roundokra. A megfigyelt kimenet egy pontos ágat használ; a nem megfigyelt roundok explicit spekulatív alapvalószínűséget vagy hívói forgatókönyveket használnak. A 1-nél nagyobb horizont rekurzívan továbbítja a szabályokat, és a későbbi lépéseket spekulatívként jelöli."
+    },
+    "horizon_label": {
+      "en": "Horizon",
+      "hu": "Horizont"
+    },
+    "win_probability_label": {
+      "en": "Default win probability",
+      "hu": "Alapértelmezett győzelmi valószínűség"
+    },
+    "objective_probability_label": {
+      "en": "Objective-win share",
+      "hu": "Célpontos győzelem aránya"
+    },
+    "forecast_now": {
+      "en": "Forecast now",
+      "hu": "Előrejelzés most"
+    },
+    "horizon_note": {
+      "en": "Horizon 2–4 always includes next-round purchases (includeNextBuy) and expands future unobserved rounds with transparent speculative branches. These default probabilities are not a learned win-probability model.",
+      "hu": "A 2–4 horizont mindig tartalmazza a következő round vásárlásait (includeNextBuy), és a jövőbeli nem megfigyelt roundokat átlátható spekulatív ágakkal bontja ki. Ezek az alapvalószínűségek nem tanult győzelmi modellből származnak."
+    },
+    "error_feature_foundation": {
+      "en": "This sidecar does not advertise economy-foundation (economy.estimate unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-foundation funkciót (az economy.estimate nem elérhető)."
+    },
+    "error_feature_forecast": {
+      "en": "This sidecar does not advertise economy-forecast (economy.forecast unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-forecast funkciót (az economy.forecast nem elérhető)."
+    },
+    "error_feature_observations": {
+      "en": "This sidecar does not advertise economy-observations (economy.observe unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-observations funkciót (az economy.observe nem elérhető)."
+    },
+    "error_feature_smooth": {
+      "en": "This sidecar does not support post-match smoothing (economy.smooth unavailable).",
+      "hu": "Ez a sidecar nem támogatja a meccs utáni simítást (az economy.smooth nem elérhető)."
+    },
+    "error_unavailable": {
+      "en": "The requested economy foundation method is not exposed by this build.",
+      "hu": "A kért gazdasági alap metódus nem érhető el ebben a buildben."
+    },
+    "error_horizon": {
+      "en": "Horizon must be an integer between 1 and 4.",
+      "hu": "A horizontnak 1 és 4 közötti egész számnak kell lennie."
+    },
+    "error_probability": {
+      "en": "Default probabilities must be numbers between 0 and 1.",
+      "hu": "Az alapvalószínűségeknek 0 és 1 közötti számnak kell lenniük."
+    },
+    "error_observe_round": {
+      "en": "Observation round must be an integer between 1 and 10000.",
+      "hu": "A megfigyelés roundjának 1 és 10000 közötti egész számnak kell lennie."
+    },
+    "error_observe_json_empty": {
+      "en": "Enter an observation batch JSON payload first.",
+      "hu": "Először adj meg egy megfigyelés-köteg JSON payloadot."
+    },
+    "error_observe_json_invalid": {
+      "en": "The observation payload is not valid JSON.",
+      "hu": "A megfigyelés payload nem érvényes JSON."
+    },
+    "error_observe_json_object": {
+      "en": "The observation payload must be a JSON object with batches or visionBatches.",
+      "hu": "A megfigyelés payloadnak olyan JSON objektumnak kell lennie, amely batches vagy visionBatches mezőt tartalmaz."
+    },
+    "requested_forecast": {
+      "en": "Requested forecast",
+      "hu": "Kért előrejelzés"
+    },
+    "snapshot_forecasts": {
+      "en": "Snapshot forecasts",
+      "hu": "Pillanatkép-előrejelzések"
+    },
+    "no_snapshot_forecasts": {
+      "en": "No cached generic forecasts in this snapshot yet. Use Forecast now to request branches and horizon steps.",
+      "hu": "Még nincs gyorsítótárazott általános előrejelzés ebben a pillanatképben. Használd az Előrejelzés most gombot ágak és horizont lépések kéréséhez."
+    },
+    "speculative_chip": {
+      "en": "Speculative",
+      "hu": "Spekulatív"
+    },
+    "observed_outcome_chip": {
+      "en": "Observed outcome",
+      "hu": "Megfigyelt kimenet"
+    },
+    "probability_unknown": {
+      "en": "probability unknown",
+      "hu": "valószínűség ismeretlen"
+    },
+    "forecast_range": {
+      "en": "R{from} → R{target} · horizon {horizon}",
+      "hu": "R{from} → R{target} · horizont {horizon}"
+    },
+    "expected_mixture": {
+      "en": "Expected (probability-weighted mixture)",
+      "hu": "Várható (valószínűséggel súlyozott keverék)"
+    },
+    "horizon_steps": {
+      "en": "Horizon steps",
+      "hu": "Horizont lépések"
+    },
+    "step_heading": {
+      "en": "Step {step} → Round {round}",
+      "hu": "{step}. lépés → {round}. round"
+    },
+    "step_branch_count": {
+      "en": "{count} branch(es)",
+      "hu": "{count} ág"
+    },
+    "scenario_branches": {
+      "en": "Scenario branches",
+      "hu": "Forgatókönyv-ágak"
+    },
+    "flag_planted": {
+      "en": "Planted",
+      "hu": "Bomba lerakva"
+    },
+    "flag_defused": {
+      "en": "Defused",
+      "hu": "Hatástalanítva"
+    },
+    "flag_exploded": {
+      "en": "Exploded",
+      "hu": "Felrobbant"
+    },
+    "smooth_title": {
+      "en": "Post-match smoothing (non-causal)",
+      "hu": "Meccs utáni simítás (nem kauzális)"
+    },
+    "smooth_non_causal_warning": {
+      "en": "Non-causal offline refinement preview: economy.smooth runs over supplied/saved rounds and never feeds live causal estimates or suggestions automatically.",
+      "hu": "Nem kauzális offline finomítás előnézet: az economy.smooth megadott/mentett roundokon fut, és soha nem táplálja automatikusan az élő kauzális becsléseket vagy javaslatokat."
+    },
+    "smooth_sample_button": {
+      "en": "Run sample smoothing preview",
+      "hu": "Minta simítás futtatása"
+    },
+    "smooth_result_title": {
+      "en": "Smoothed sample bands",
+      "hu": "Simított minta sávok"
+    },
+    "smooth_non_causal_chip": {
+      "en": "postMatch · causal=false",
+      "hu": "postMatch · causal=false"
+    },
+    "smooth_has_observation": {
+      "en": "has snapshot observation",
+      "hu": "van pillanatkép-megfigyelés"
+    },
+    "smooth_sample_label": {
+      "en": "sample preview inputs",
+      "hu": "minta előnézeti bemenetek"
+    },
+    "adaptive_title": {
+      "en": "Adaptive strategy, overlay & observations",
+      "hu": "Adaptív stratégia, overlay és megfigyelések"
+    },
+    "adaptive_description": {
+      "en": "Deterministic contextual bandit + bounded online behavior overlay summaries, observation ledger status and vision bridge info. Calibrated priors are transparent and not a guarantee; policy quality remains limited by available evidence.",
+      "hu": "Determinisztikus kontextuális bandit + korlátozott online viselkedés overlay összegzések, megfigyelés-napló állapot és vision híd információ. A kalibrált priorok átláthatók és nem garanciák; a szabályzat minőségét a rendelkezésre álló bizonyítékok korlátozzák."
+    },
+    "adaptive_feature_missing": {
+      "en": "This sidecar does not advertise economy-adaptive (economy.strategy unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-adaptive funkciót (az economy.strategy nem elérhető)."
+    },
+    "default_estimator": {
+      "en": "Default estimator",
+      "hu": "Alapértelmezett becslő"
+    },
+    "default_forecaster": {
+      "en": "Default forecaster",
+      "hu": "Alapértelmezett előrejelző"
+    },
+    "estimators_title": {
+      "en": "Registered estimators",
+      "hu": "Regisztrált becslők"
+    },
+    "forecasters_title": {
+      "en": "Registered forecasters",
+      "hu": "Regisztrált előrejelzők"
+    },
+    "adaptive_policy_title": {
+      "en": "Adaptive policy",
+      "hu": "Adaptív szabályzat"
+    },
+    "policy_version": {
+      "en": "Policy version",
+      "hu": "Szabályzat verziója"
+    },
+    "policy_updates": {
+      "en": "Online updates",
+      "hu": "Online frissítések"
+    },
+    "policy_contexts": {
+      "en": "Context buckets",
+      "hu": "Kontextus kosarak"
+    },
+    "policy_arms": {
+      "en": "Arms",
+      "hu": "Karok"
+    },
+    "arm_stats": {
+      "en": "count {count} · mean reward {reward}",
+      "hu": "darab {count} · átlag jutalom {reward}"
+    },
+    "adaptive_limitations": {
+      "en": "The adaptive bandit/overlay is deterministic and bounded; live default GSI feedback is sparse for enemy state and the policy is not a guarantee.",
+      "hu": "Az adaptív bandit/overlay determinisztikus és korlátozott; az élő alap GSI visszajelzés szűkös az ellenséges állapotra, és a szabályzat nem garancia."
+    },
+    "no_adaptive_policy": {
+      "en": "No adaptive policy summary yet; refresh strategy after the sidecar is running.",
+      "hu": "Még nincs adaptív szabályzat összegzés; frissítsd a stratégiát, miután a sidecar fut."
+    },
+    "overlay_title": {
+      "en": "Online behavior overlay",
+      "hu": "Online viselkedés overlay"
+    },
+    "overlay_inactive": {
+      "en": "Overlay inactive: it activates only from trusted observations exposing explicit pre-buy/spent fields (observer/vision/offline feed); live default GSI does not expose opponent spend.",
+      "hu": "Az overlay inaktív: csak olyan megbízható megfigyelésekből aktiválódik, amelyek explicit pre-buy/spent mezőket tartalmaznak (observer/vision/offline feed); az élő alap GSI nem fedi fel az ellenfél költését."
+    },
+    "overlay_observations": {
+      "en": "{count} accepted observation(s)",
+      "hu": "{count} elfogadott megfigyelés"
+    },
+    "overlay_bucket_stats": {
+      "en": "{observations} obs · spend ratio {spend} · equip ratio {equip}",
+      "hu": "{observations} megfigy. · költési arány {spend} · felszerelési arány {equip}"
+    },
+    "overlay_limitations": {
+      "en": "Overlay adaptation is bounded shrinkage toward observed ratios/local priors; it does not observe hidden purchases or guarantee accuracy.",
+      "hu": "Az overlay adaptáció korlátozott zsugorítás a megfigyelt arányok/felhasználói priorok felé; nem látja a rejtett vásárlásokat és nem garantál pontosságot."
+    },
+    "observations_title": {
+      "en": "Observation ledger status",
+      "hu": "Megfigyelés-napló állapota"
+    },
+    "obs_rounds": {
+      "en": "Rounds",
+      "hu": "Roundok"
+    },
+    "obs_batches": {
+      "en": "Batches",
+      "hu": "Kötegek"
+    },
+    "obs_conflicts": {
+      "en": "Conflicts",
+      "hu": "Konfliktusok"
+    },
+    "obs_rejections": {
+      "en": "Rejections",
+      "hu": "Elutasítások"
+    },
+    "obs_revision": {
+      "en": "Ledger revision",
+      "hu": "Napló revízió"
+    },
+    "obs_latest_round": {
+      "en": "Latest round",
+      "hu": "Legutóbbi round"
+    },
+    "obs_evidence_line": {
+      "en": "Evidence sources: {sources} · {ingested} ingested / {accepted} accepted / {rejected} rejected / {duplicates} duplicates / {conflicts} conflicts",
+      "hu": "Bizonyíték források: {sources} · {ingested} beérkezett / {accepted} elfogadva / {rejected} elutasítva / {duplicates} duplikátum / {conflicts} konfliktus"
+    },
+    "no_observations": {
+      "en": "No observation batches ingested for this session yet.",
+      "hu": "Ehhez a sessionhöz még nincs megfigyelés-köteg bevive."
+    },
+    "last_observation_event": {
+      "en": "Last observation event",
+      "hu": "Utolsó megfigyelés esemény"
+    },
+    "report_line": {
+      "en": "{accepted} accepted, {rejected} rejected, {duplicates} duplicate(s), {conflicts} conflict(s)",
+      "hu": "{accepted} elfogadva, {rejected} elutasítva, {duplicates} duplikátum, {conflicts} konfliktus"
+    },
+    "updates_scored_line": {
+      "en": "{count} online feedback update(s) scored",
+      "hu": "{count} online visszajelzés pontozva"
+    },
+    "vision_title": {
+      "en": "Vision bridge",
+      "hu": "Vision híd"
+    },
+    "vision_available": {
+      "en": "Available",
+      "hu": "Elérhető"
+    },
+    "vision_available_yes": {
+      "en": "Yes",
+      "hu": "Igen"
+    },
+    "vision_available_no": {
+      "en": "No (stub)",
+      "hu": "Nem (stub)"
+    },
+    "vision_provider": {
+      "en": "Provider",
+      "hu": "Szolgáltató"
+    },
+    "vision_capabilities": {
+      "en": "Capabilities",
+      "hu": "Képességek"
+    },
+    "vision_note": {
+      "en": "Vision/OCR runtime is not wired: this is the disabled stub. Observation ingestion accepts validated vision/killfeed/scoreboard batches locally (fixtures/offline bridge), with no hidden capture or network.",
+      "hu": "A Vision/OCR runtime nincs bekötve: ez a letiltott stub. A megfigyelés-bevitel helyben fogad érvényes vision/killfeed/scoreboard kötegeket (fixture/offline híd), rejtett rögzítés vagy hálózat nélkül."
+    },
+    "ingest_title": {
+      "en": "Observation ingestion (local vision / scoreboard / killfeed seam)",
+      "hu": "Megfigyelés-bevitel (helyi vision / scoreboard / killfeed réteg)"
+    },
+    "ingest_description": {
+      "en": "Submit bounded observation batches over IPC to the active sidecar session. Duplicates/conflicts are surfaced by the sidecar ledger; nothing leaves this machine.",
+      "hu": "Korlátozott megfigyelés-kötegek küldése IPC-n az aktív sidecar sessionnek. A duplikátumokat/konfliktusokat a sidecar napló felszínre hozza; semmi nem hagyja el a gépet."
+    },
+    "observe_round_label": {
+      "en": "Observation round",
+      "hu": "Megfigyelés roundja"
+    },
+    "observe_sample_scoreboard": {
+      "en": "Ingest sample scoreboard row",
+      "hu": "Minta scoreboard sor bevitele"
+    },
+    "observe_sample_vision": {
+      "en": "Ingest sample vision batch",
+      "hu": "Minta vision köteg bevitele"
+    },
+    "observations_feature_missing": {
+      "en": "This sidecar does not advertise economy-observations (economy.observe unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-observations funkciót (az economy.observe nem elérhető)."
+    },
+    "observe_json_label": {
+      "en": "Custom observation batch JSON",
+      "hu": "Egyedi megfigyelés-köteg JSON"
+    },
+    "observe_json_placeholder": {
+      "en": "{\"batches\":[{\"batchId\":\"...\",\"round\":5,\"moment\":\"freeze_end\",\"source\":\"vision\",\"channel\":\"gsi_scoreboard\",\"confidence\":0.9,\"observations\":[...]}]}",
+      "hu": "{\"batches\":[{\"batchId\":\"...\",\"round\":5,\"moment\":\"freeze_end\",\"source\":\"vision\",\"channel\":\"gsi_scoreboard\",\"confidence\":0.9,\"observations\":[...]}]}"
+    },
+    "observe_send_json": {
+      "en": "Send observation JSON",
+      "hu": "Megfigyelés JSON küldése"
+    },
+    "observe_custom_label": {
+      "en": "Custom observation payload",
+      "hu": "Egyedi megfigyelés payload"
+    },
+    "observe_notice_parts": {
+      "en": "{accepted} accepted, {rejected} rejected, {duplicates} duplicate(s), {updates} feedback update(s)",
+      "hu": "{accepted} elfogadva, {rejected} elutasítva, {duplicates} duplikátum, {updates} visszajelzés"
+    },
+    "local_only_note": {
+      "en": "Local-only sidecar methods: estimates/forecasts/observations/smoothing use the local stdio protocol; no hidden network calls or fake precision.",
+      "hu": "Csak helyi sidecar metódusok: a becslések/előrejelzések/megfigyelések/simítás a helyi stdio protokollt használják; nincs rejtett hálózati hívás vagy hamis pontosság."
+    },
+    "popout_speculative_note": {
+      "en": "Default scenario probabilities are speculative, not a learned win-probability model.",
+      "hu": "Az alapértelmezett forgatókönyv-valószínűségek spekulatívak, nem tanult győzelmi modellből származnak."
+    },
+    "popout_adaptive_note": {
+      "en": "Calibrated priors are transparent, not a guarantee.",
+      "hu": "A kalibrált priorok átláthatók, nem garanciák."
+    },
+    "popout_overlay_inactive": {
+      "en": "Overlay inactive: no trusted pre-buy/spent observations yet.",
+      "hu": "Az overlay inaktív: még nincs megbízható pre-buy/spent megfigyelés."
+    }
   }
 }
