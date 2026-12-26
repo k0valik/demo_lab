@@ -3,6 +3,7 @@
 // It only checks local files through `exists`; it never downloads, probes PATH or mutates state.
 const fs = require('fs');
 const path = require('path');
+const { helperCandidates } = require('./runtimePaths');
 
 const PARSER_PACKAGE = '@laihoe/demoparser2';
 const PARSER_TARGETS = {
@@ -33,19 +34,9 @@ function helperRequirements(platform = process.platform) {
   ];
 }
 
-function candidateDirs({ settings = {}, resourcesPath = process.resourcesPath, repoRoot = path.join(__dirname, '..', '..'), env = process.env } = {}) {
-  const candidates = [];
-  const add = (dir, source) => {
-    if (!dir) return;
-    const resolved = path.resolve(String(dir));
-    if (!candidates.some(candidate => candidate.dir === resolved)) candidates.push({ dir: resolved, source });
-  };
-  add(settings?.recordingHelperPath, 'settings.recordingHelperPath');
-  add(env?.DEMOLAB_RECORDING_HELPER_DIR, 'DEMOLAB_RECORDING_HELPER_DIR');
-  if (env !== process.env) add(process.env.DEMOLAB_RECORDING_HELPER_DIR, 'DEMOLAB_RECORDING_HELPER_DIR');
-  if (resourcesPath) add(path.join(resourcesPath, 'recording-helper'), 'packaged resources');
-  if (repoRoot) add(path.join(repoRoot, 'build', 'recording-helper'), 'dev build');
-  return candidates;
+function candidateDirs({ settings = {}, resourcesPath = process.resourcesPath, repoRoot = path.join(__dirname, '..', '..'), env = process.env, userData = '' } = {}) {
+  const resolved = helperCandidates({ settings, resourcesPath, repoRoot, env, userData });
+  return resolved.candidates.map(candidate => ({ dir: candidate.path, source: candidate.source }));
 }
 
 function resolveRecordingHelperInfo({
@@ -54,30 +45,39 @@ function resolveRecordingHelperInfo({
   repoRoot = path.join(__dirname, '..', '..'),
   platform = process.platform,
   env = process.env,
-  exists = fs.existsSync
+  exists = fs.existsSync,
+  userData = ''
 } = {}) {
   const requirements = helperRequirements(platform);
   const checked = [];
-  for (const candidate of candidateDirs({ settings, resourcesPath, repoRoot, env })) {
+  const { candidates: resolvedCandidates, warnings } = helperCandidates({
+    settings,
+    resourcesPath,
+    repoRoot,
+    env,
+    userData
+  });
+  for (const candidate of resolvedCandidates) {
+    const dir = candidate.path;
     const missing = [];
     for (const requirement of requirements) {
-      const file = path.join(candidate.dir, ...requirement.rel.split('/'));
+      const file = path.join(dir, ...requirement.rel.split('/'));
       let present = false;
       try {
         present = !!exists(file);
       } catch {}
       if (!present) missing.push({ rel: requirement.rel, label: requirement.label, path: file });
     }
-    const entry = { dir: candidate.dir, source: candidate.source, missing };
+    const entry = { dir, source: candidate.source, missing };
     checked.push(entry);
     if (!missing.length) {
       const helper = {
-        nodePath: path.join(candidate.dir, nodeExecutableName(platform)),
-        parserDir: candidate.dir,
+        nodePath: path.join(dir, nodeExecutableName(platform)),
+        parserDir: dir,
         source: candidate.source,
         checked
       };
-      return { helper, checked, error: null };
+      return { helper, checked, error: null, warnings };
     }
   }
   const checkedText = checked
@@ -86,7 +86,8 @@ function resolveRecordingHelperInfo({
   return {
     helper: null,
     checked,
-    error: `Recording helper was not found. Checked: ${checkedText || '(no candidates)'}. Stage it with node scripts/recording-helper.js --stage or set settings.recordingHelperPath / DEMOLAB_RECORDING_HELPER_DIR.`
+    error: `Recording helper was not found. Checked: ${checkedText || '(no candidates)'}. Stage it with node scripts/recording-helper.js --stage or set settings.recordingHelperPath / DEMOLAB_RECORDING_HELPER_DIR.`,
+    warnings
   };
 }
 

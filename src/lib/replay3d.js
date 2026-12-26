@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { resolveRuntimePath } = require('./runtimePaths');
 
 const MAPS = [
   'ar_baggage',
@@ -37,10 +38,15 @@ const UNSUPPORTED = 'The 3D replay is only supported on Windows and Linux.';
 
 class Replay3d {
   // root: the project folder (replay/ lives there in a checkout); resources: process.resourcesPath.
-  constructor({ root, resources, log = () => {}, platform = process.platform, spawn: spawnProcess = spawn }) {
+  constructor({ root, resources, userData = '', env = process.env, settings = {}, log = () => {}, platform = process.platform, spawn: spawnProcess = spawn }) {
     this.platform = platform;
     this.spawn = spawnProcess;
     this.src = path.join(root, 'replay');
+    this.root = root;
+    this.resources = resources || '';
+    this.userData = userData;
+    this.env = env;
+    this.settings = settings;
     const exe = binaryName(platform);
     this.paths = [resources && path.join(resources, 'replay', exe), path.join(this.src, 'target', 'release', exe)].filter(
       Boolean
@@ -50,8 +56,20 @@ class Replay3d {
     this.building = null;
   }
 
+  resolution() {
+    return resolveRuntimePath('replay3d', {
+      repoRoot: this.root,
+      resourcesPath: this.resources,
+      userData: this.userData,
+      env: this.env,
+      settings: this.settings,
+      platform: this.platform
+    });
+  }
+
   exe() {
-    return this.paths.find(p => fs.existsSync(p)) || null;
+    const info = this.resolution();
+    return info.path && info.exists ? info.path : null;
   }
 
   status(map) {

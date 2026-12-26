@@ -1,5 +1,6 @@
 'use strict';
 
+const { geometryDirFor } = require('./runtimePaths');
 // Recording start/cancel + preset catalog IPC handlers (extracted from main.js). CS2 ownership guard
 // ordering, awaited viewer-session stop and recording helper plumbing are preserved verbatim.
 
@@ -91,7 +92,7 @@ function registerRecordingIpc(ctx) {
       const clipTiming = ClipTiming.normalize(opts.clipTiming ?? s().clipTiming);
       log(`record: clip timing ${clipTiming.beforeSec}s before / ${clipTiming.afterSec}s after`);
       const customPresets = readCustomPresets({ dir: app.getPath('userData') });
-      const cachedGeometryDir = path.join(app.getPath('userData'), 'geometry');
+      const cachedGeometryDir = geometryDirFor({ userData: app.getPath('userData') });
       const jobs = [];
       for (const it of items) {
         const preset =

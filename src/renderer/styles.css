@@ -20801,6 +20801,16 @@ table.sb {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.dep-warn {
+  display: grid;
+  grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
+  gap: 4px 8px;
+  margin-top: 5px;
+  color: #ffe4a3;
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 .dep-actions {
   display: flex;
   flex-wrap: wrap;

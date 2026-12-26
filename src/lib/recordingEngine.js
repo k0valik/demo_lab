@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { resolveRuntimePath } = require('./runtimePaths');
 const { StringDecoder } = require('string_decoder');
 const { normalizeSlot, safeConsoleName, accountIdOf, accountIdNumber } = require('./playerIdentity');
 const { resolveJobPreset, cameraOfPreset, CAMERA_SPEED_DEFAULT } = require('./recordingPresets');
@@ -148,32 +149,41 @@ function resolveEnginePathInfo({
   resourcesPath = process.resourcesPath,
   platform = process.platform,
   repoRoot = path.join(__dirname, '..', '..'),
-  exists = fs.existsSync
+  exists = fs.existsSync,
+  userData = ''
 } = {}) {
-  const name = engineName(platform);
-  const candidates = [];
-  const add = (candidate, source) => {
-    if (!candidate) return;
-    const resolved = path.resolve(String(candidate));
-    if (!candidates.some(c => c.path === resolved)) candidates.push({ path: resolved, source });
-  };
-  add(settings?.recordingEnginePath, 'settings.recordingEnginePath');
-  add(env?.DEMOLAB_RECORDING_ENGINE, 'DEMOLAB_RECORDING_ENGINE');
-  if (env !== process.env) add(process.env.DEMOLAB_RECORDING_ENGINE, 'DEMOLAB_RECORDING_ENGINE');
-  add(resourcesPath && path.join(resourcesPath, 'recording-engine', name), 'packaged resources');
-  add(path.join(repoRoot, 'build', 'recording-engine', name), 'dev build');
-  add(path.join(repoRoot, 'tools', 'recording-engine', name), 'dev tools');
-  for (const candidate of candidates) {
-    try {
-      if (exists(candidate.path)) return { path: candidate.path, source: candidate.source, checked: candidates };
-    } catch {}
+  const info = resolveRuntimePath('fraglight', {
+    settings,
+    env,
+    resourcesPath,
+    platform,
+    repoRoot,
+    userData,
+    exists: file => {
+      try {
+        return !!exists(file);
+      } catch {
+        return false;
+      }
+    }
+  });
+  const checked = (info.checked || []).map(item => ({ path: item.path, source: item.source }));
+  if (info.path) {
+    return {
+      path: info.path,
+      source: info.source,
+      checked,
+      warning: info.warning || '',
+      warnings: info.warnings || []
+    };
   }
-  const checkedText = candidates.map(c => c.path).join(', ');
   return {
     path: null,
     source: null,
-    checked: candidates,
-    error: `Recording engine (${name}) was not found. Checked: ${checkedText || '(no candidates)'}. Build/stage the FragLight sidecar or set settings.recordingEnginePath / DEMOLAB_RECORDING_ENGINE.`
+    checked,
+    warning: info.warning || '',
+    warnings: info.warnings || [],
+    error: info.error || `Recording engine (${engineName(platform)}) was not found.`
   };
 }
 

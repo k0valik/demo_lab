@@ -129,6 +129,7 @@ function baseResult(effective) {
     blockedReason: '',
     reason: '',
     error: '',
+    warnings: [],
     underlyingState: null,
     operation: null,
     probe: null
@@ -164,6 +165,10 @@ function missingFiles(probe) {
 function withInstalledAndProbe(result, installed, probe) {
   result.installed = installed ? { ...installed } : null;
   result.probe = probe ? { ...probe } : null;
+  if (probe) {
+    const list = Array.isArray(probe.warnings) ? probe.warnings : probe.warning ? [probe.warning] : [];
+    result.warnings = [...new Set(list.filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))];
+  }
   return result;
 }
 

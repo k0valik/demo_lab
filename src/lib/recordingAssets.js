@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { RecordingEngineClient, resolveEnginePathInfo } = require('./recordingEngine');
+const { resolveRuntimePath } = require('./runtimePaths');
 
 const SIDECAR_MISSING = 'SIDECAR_MISSING';
 const ASSETS_UNSUPPORTED = 'ASSETS_UNSUPPORTED';
@@ -114,6 +115,10 @@ function runAssetUpdate(params = {}, options = {}) {
 // no longer bundles resources/hlae. A developer override via env DEMOLAB_HLAE_DIR is explicit;
 // saved legacy settings.hlae.path values are ignored (never silently shadow managed updates) and
 // surfaced as a warning.
+// Centralized via `runtimePaths.js` (see precedence there). Kept as a named wrapper for existing
+// callers/tests: env override -> managed <userData>/hlae -> dev tools/hlae -> dev build/hlae, with
+// the managed folder returned as the install target when nothing usable exists yet. Legacy
+// settings.hlae.path is never a candidate and only produces a warning.
 function resolveHlaeDir({
   userData,
   settings = {},
@@ -122,23 +127,21 @@ function resolveHlaeDir({
   repoRoot = path.join(__dirname, '..', '..'),
   isInstalled = defaultHlaeInstalled
 } = {}) {
-  const devOverride = String(env?.DEMOLAB_HLAE_DIR || '').trim();
-  if (devOverride) return path.resolve(devOverride);
-  const candidates = [];
-  const add = dir => {
-    if (!dir) return;
-    const resolved = path.resolve(String(dir));
-    if (!candidates.includes(resolved)) candidates.push(resolved);
-  };
-  if (userData) add(path.join(userData, 'hlae'));
-  add(path.join(repoRoot, 'tools', 'hlae'));
-  add(path.join(repoRoot, 'build', 'hlae'));
-  for (const dir of candidates) {
-    try {
-      if (isInstalled(dir)) return dir;
-    } catch {}
-  }
-  return (userData ? path.resolve(path.join(userData, 'hlae')) : '') || candidates[0] || '';
+  const info = resolveRuntimePath('hlae', {
+    userData,
+    settings,
+    env,
+    resourcesPath,
+    repoRoot,
+    isValid: dir => {
+      try {
+        return !!isInstalled(dir);
+      } catch {
+        return false;
+      }
+    }
+  });
+  return info.path || '';
 }
 
 function defaultHlaeInstalled(dir) {
@@ -153,14 +156,8 @@ function defaultHlaeInstalled(dir) {
 }
 
 function overrideWarning({ settings = {}, env = {}, userData } = {}) {
-  const dev = String(env?.DEMOLAB_HLAE_DIR || '').trim();
-  if (dev) return `Developer HLAE override in use: ${path.resolve(dev)}`;
-  const legacy = String(settings?.hlae?.path || '').trim();
-  if (legacy) {
-    const managed = userData ? path.join(path.resolve(userData), 'hlae') : 'the managed app-data folder';
-    return `Saved HLAE folder setting is ignored; using ${managed}.`;
-  }
-  return '';
+  const info = resolveRuntimePath('hlae', { settings, env, userData });
+  return info.warning || '';
 }
 
 module.exports = {

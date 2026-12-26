@@ -281,6 +281,39 @@ test('probes surface missing files, hash/size drift and hello failures locally',
   }
 });
 
+test('probes use the centralized resolver and surface developer override warnings', async () => {
+  const fixture = makeProbeFixture();
+  try {
+    const envEngineDir = path.join(fixture.temp, 'env-engine');
+    const envEngine = writeFile(path.join(envEngineDir, 'fraglight-engine.exe'), 'fake env engine');
+    writeFile(path.join(envEngineDir, 'LICENSE'), 'MIT');
+    writeFile(path.join(envEngineDir, 'pov', 'AfxHookSource2.dll'), 'pov');
+    writeFile(path.join(envEngineDir, 'manifest.json'), JSON.stringify({ version: '0.28.0', sha256: sha(Buffer.from('fake env engine')) }));
+    const probe = createRuntimeDependencyProbe({
+      root: fixture.appRoot,
+      resourcesPath: fixture.resourcesPath,
+      userData: fixture.userData,
+      platform: 'win32',
+      arch: 'x64',
+      env: { DEMOLAB_RECORDING_ENGINE: envEngine },
+      getSettings: () => ({}),
+      getEnv: () => ({ cs2Dir: fixture.cs2Dir }),
+      getAssetsStatus: () => ({
+        hlae: { installed: true, version: 'v2.193.2', path: path.join(fixture.userData, 'hlae', 'HLAE.exe'), source: 'managed' },
+        ffmpeg: { installed: true, version: 'N-130505-g065ec55e1d', path: path.join(fixture.userData, 'ffmpeg', 'bin', 'ffmpeg.exe'), source: 'managed' }
+      }),
+      fraglightHello: async () => ({ protocol: 1, version: '0.28.0', features: ['record', 'autoStart', 'pov-target', 'assets', 'effects.v2', 'camera.v2', 'hud.none'] }),
+      gegenschlagHello: async () => ({ engineVersion: '0.1.0', protocol: 0, features: ['gsi', 'sessions', 'economy-ledger'] })
+    });
+    const result = await probe.probeDependency(fixture.manifest, 'fraglight-engine', 'win32-x64', { includeHello: true });
+    assert.equal(result.ok, true);
+    assert.equal(result.path, path.resolve(envEngine));
+    assert(result.warnings.some(line => /Developer FragLight engine override in use/.test(line)));
+  } finally {
+    fs.rmSync(fixture.temp, { recursive: true, force: true });
+  }
+});
+
 test('geometry probe accepts both legacy local caches and managed install markers, rejecting drift', async () => {
   const fixture = makeProbeFixture();
   try {

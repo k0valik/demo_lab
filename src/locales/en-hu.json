@@ -14168,6 +14168,10 @@
       "en": "Error",
       "hu": "Hiba"
     },
+    "warning_label": {
+      "en": "Override",
+      "hu": "Felülírás"
+    },
     "settings_title": {
       "en": "Dependencies",
       "hu": "Függőségek"

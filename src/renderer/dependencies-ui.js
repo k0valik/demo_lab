@@ -103,6 +103,17 @@ const DependencyUI = (() => {
         )
       );
     }
+    const warnings = Array.isArray(state.probe?.warnings) ? state.probe.warnings : Array.isArray(state.warnings) ? state.warnings : [];
+    for (const warning of warnings) {
+      nodes.push(
+        hL(
+          'div',
+          { class: 'dep-warn' },
+          hL('span', { class: 'dep-k' }, locValue('dependencies.warning_label')),
+          hL('span', {}, String(warning))
+        )
+      );
+    }
     const errors = mergedErrors(model);
     const error = DependencyModel.errorFor(state, errors);
     if (error && state.state !== 'updating') {

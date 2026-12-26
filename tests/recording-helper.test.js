@@ -523,7 +523,7 @@ function writeHelperDir(dir, { platform = 'win32', node = 'node.exe' } = {}) {
   return dir;
 }
 
-test('resolveRecordingHelper checks explicit settings/env, packaged resources and dev build in order', () => {
+test('resolveRecordingHelper checks env override, settings, packaged resources and dev build in order', () => {
   const temp = tempDir('demolab-helper-resolver-');
   try {
     const resourcesPath = path.join(temp, 'resources');
@@ -547,6 +547,22 @@ test('resolveRecordingHelper checks explicit settings/env, packaged resources an
     assert.deepEqual(
       { nodePath: first.nodePath, parserDir: first.parserDir, source: first.source },
       {
+        nodePath: path.join(envDir, 'node.exe'),
+        parserDir: envDir,
+        source: 'DEMOLAB_RECORDING_HELPER_DIR'
+      },
+      'explicit env override wins over legacy settings'
+    );
+    const fromSettings = resolveRecordingHelper({
+      settings: { recordingHelperPath: settingsDir },
+      env: {},
+      resourcesPath,
+      repoRoot,
+      platform: 'win32'
+    });
+    assert.deepEqual(
+      { nodePath: fromSettings.nodePath, parserDir: fromSettings.parserDir, source: fromSettings.source },
+      {
         nodePath: path.join(settingsDir, 'node.exe'),
         parserDir: settingsDir,
         source: 'settings.recordingHelperPath'
@@ -567,7 +583,15 @@ test('resolveRecordingHelper checks explicit settings/env, packaged resources an
     });
     assert.equal(info.helper.source, 'DEMOLAB_RECORDING_HELPER_DIR');
     assert.equal(info.helper.parserDir, envDir);
-    assert(info.checked[0].missing.some(item => item.rel.includes('demoparser2')));
+    const brokenOnly = resolveRecordingHelperInfo({
+      settings: { recordingHelperPath: broken },
+      env: {},
+      resourcesPath: path.join(temp, 'no-resources'),
+      repoRoot: path.join(temp, 'no-repo'),
+      platform: 'win32'
+    });
+    assert.equal(brokenOnly.helper, null);
+    assert(brokenOnly.checked[0].missing.some(item => item.rel.includes('demoparser2')));
 
     const fromResources = resolveRecordingHelper({
       settings: {},

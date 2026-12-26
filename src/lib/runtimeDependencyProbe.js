@@ -9,9 +9,7 @@ const { execFileSync } = require('child_process');
 const { resolveAll, safeRelative, isObject } = require('./runtimeDependencyManifest');
 const hlae = require('./hlae');
 const ffmpeg = require('./ffmpeg');
-const { resolveHlaeDir } = require('./recordingAssets');
-const { resolveEnginePathInfo: resolveFraglightPath } = require('./recordingEngine');
-const { resolveEnginePathInfo: resolveGegenschlagPath } = require('./gegenschlagEngine');
+const { resolveRuntimePath, resolveParser, geometryDirFor } = require('./runtimePaths');
 const { resolveRecordingHelperInfo } = require('./recordingHelper');
 const { INSTALL_MARKER } = require('./runtimeDependencyDownload');
 
@@ -117,28 +115,6 @@ function parseSteamInfVersion(file, fsImpl) {
   } catch {
     return '';
   }
-}
-
-function occPathCandidates(obsName, env) {
-  const out = [];
-  const add = value => {
-    if (value && !out.includes(value)) out.push(value);
-  };
-  if (env?.GEGENSCHLAG_OBS_EXE) add(path.resolve(String(env.GEGENSCHLAG_OBS_EXE)));
-  if (obsName === 'obs64.exe') {
-    const programFiles = env?.ProgramFiles || 'C:\\Program Files';
-    const programFilesX86 = env?.['ProgramFiles(x86)'] || env?.ProgramFilesX86 || 'C:\\Program Files (x86)';
-    add(path.join(programFiles, 'obs-studio', 'bin', '64bit', obsName));
-    add(path.join(programFilesX86, 'obs-studio', 'bin', '64bit', obsName));
-  } else {
-    add('/usr/bin/obs');
-    add('/usr/local/bin/obs');
-    add('/snap/bin/obs');
-    for (const dir of String(env?.PATH || process.env.PATH || '').split(path.delimiter)) {
-      if (dir) add(path.join(dir, 'obs'));
-    }
-  }
-  return out;
 }
 
 async function closeEngineClient(client, timeoutMs = DEFAULT_TIMEOUT_MS) {
@@ -280,6 +256,8 @@ function createRuntimeDependencyProbe(options = {}) {
   }
 
   async function probeDemoparser2(effective, manifest) {
+    const parserInfo = resolveParser({ repoRoot: root, platform, arch, env });
+    const parserWarnings = parserInfo.warnings || [];
     const targetPath = effective.bundled?.path || '';
     const resolved = resolveBundledPath(targetPath, fsOptions);
     const raw = rawEntry(manifest, 'demoparser2');
@@ -290,7 +268,8 @@ function createRuntimeDependencyProbe(options = {}) {
         ok: false,
         missingFiles: [path.basename(targetPath) || targetPath, ...missing],
         error: `Demo parser binary is not present (${targetPath})`,
-        path: resolved
+        path: resolved,
+        ...(parserWarnings.length ? { warnings: parserWarnings } : {})
       };
     }
     if (missing.length) {
@@ -298,23 +277,33 @@ function createRuntimeDependencyProbe(options = {}) {
         ok: false,
         missingFiles: missing,
         error: `Demo parser metadata is incomplete (missing ${missing.join(', ')})`,
-        path: resolved
+        path: resolved,
+        ...(parserWarnings.length ? { warnings: parserWarnings } : {})
       };
-    }
-    const sha256 = hashOf(resolved);
-    const size = fileSize(resolved);
-    if (effective.bundled?.sha256 && sha256 && sha256 !== effective.bundled.sha256.toLowerCase()) {
-      return { ok: true, sha256, size, path: resolved };
-    }
-    if (effective.bundled?.size && size !== effective.bundled.size) {
-      return { ok: true, incompatible: true, reason: 'size-mismatch', sha256, size, path: resolved };
     }
     let version = '';
     try {
       const pkg = JSON.parse(fsImpl.readFileSync(path.join(root, 'package.json'), 'utf8'));
       version = pkg?.dependencies?.['@laihoe/demoparser2'] || '';
     } catch {}
-    return { ok: true, sha256, size, path: resolved, ...(version ? { version } : {}) };
+    if (parserInfo.tier === 'env' && parserInfo.source === 'npm') {
+      return {
+        ok: true,
+        source: 'npm',
+        path: parserInfo.path || resolved,
+        ...(version ? { version, versionUnverified: true } : {}),
+        ...(parserWarnings.length ? { warnings: parserWarnings } : {})
+      };
+    }
+    const sha256 = hashOf(resolved);
+    const size = fileSize(resolved);
+    if (effective.bundled?.sha256 && sha256 && sha256 !== effective.bundled.sha256.toLowerCase()) {
+      return { ok: true, sha256, size, path: resolved, ...(parserWarnings.length ? { warnings: parserWarnings } : {}) };
+    }
+    if (effective.bundled?.size && size !== effective.bundled.size) {
+      return { ok: true, incompatible: true, reason: 'size-mismatch', sha256, size, path: resolved, ...(parserWarnings.length ? { warnings: parserWarnings } : {}) };
+    }
+    return { ok: true, sha256, size, path: resolved, ...(version ? { version } : {}), ...(parserWarnings.length ? { warnings: parserWarnings } : {}) };
   }
 
   async function probePovHook(effective) {
@@ -323,16 +312,23 @@ function createRuntimeDependencyProbe(options = {}) {
 
   async function probeFraglightEngine(effective, { includeHello }) {
     const platformExe = platform === 'win32' ? 'fraglight-engine.exe' : 'fraglight-engine';
-    const info = resolveFraglightPath({
+    const info = resolveRuntimePath('fraglight', {
       settings: getSettings(),
       env,
       resourcesPath,
       platform,
       repoRoot: root,
+      userData,
       exists: file => fileExists(file, fsImpl)
     });
+    const probeWarnings = info.warnings || [];
     if (!info.path) {
-      return { ok: false, error: info.error || 'FragLight sidecar was not found', missingFiles: [platformExe] };
+      return {
+        ok: false,
+        error: info.error || 'FragLight sidecar was not found',
+        missingFiles: [platformExe],
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
+      };
     }
     const baseDir = path.dirname(info.path);
     const required = requiredFilesCheck(baseDir, effective.probe?.requiredFiles, fsImpl);
@@ -341,17 +337,24 @@ function createRuntimeDependencyProbe(options = {}) {
         ok: false,
         error: `FragLight sidecar is incomplete (missing ${required.join(', ')})`,
         missingFiles: required,
-        path: info.path
+        path: info.path,
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
     const sha256 = hashOf(info.path);
     const staged = readJsonFile(path.join(baseDir, 'manifest.json'), fsImpl);
     if (staged?.sha256 && sha256 && String(staged.sha256).toLowerCase() !== sha256) {
-      return { ok: true, incompatible: true, reason: 'staged-sha256-mismatch', path: info.path, sha256 };
+      return { ok: true, incompatible: true, reason: 'staged-sha256-mismatch', path: info.path, sha256, ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
     }
-    const base = { ok: true, path: info.path, source: info.source, ...(sha256 ? { sha256 } : {}) };
+    const base = { ok: true, path: info.path, source: info.source, ...(sha256 ? { sha256 } : {}), ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
     const stagedVersion = staged?.version || '';
-    if (!includeHello) return { ...base, ...(stagedVersion ? { version: String(stagedVersion) } : {}) };
+    if (!includeHello) {
+      return {
+        ...base,
+        ...(stagedVersion ? { version: String(stagedVersion) } : {}),
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
+      };
+    }
     try {
       const hook = options.fraglightHello || defaultFraglightHello;
       const hello = await hook(info.path, { env, timeoutMs, spawnImpl: options.spawnImpl });
@@ -378,19 +381,21 @@ function createRuntimeDependencyProbe(options = {}) {
   }
 
   function localHlaeProbe() {
-    const dir = resolveHlaeDir({
+    const info = resolveRuntimePath('hlae', {
       userData,
       settings: getSettings(),
       env,
       resourcesPath,
       repoRoot: root,
-      isInstalled: platform === 'win32' ? candidate => hlae.isInstalled(candidate, platform) : () => false
+      isValid: dir => (platform === 'win32' ? hlae.isInstalled(dir, platform) : false)
     });
+    const dir = info.path || '';
+    const probeWarnings = info.warnings || [];
     const installed = platform === 'win32' && hlae.isInstalled(dir, platform);
     if (!installed) {
-      return { ok: false, error: 'HLAE is not installed', missingFiles: hlae.missingFiles(dir, platform), path: dir };
+      return { ok: false, error: 'HLAE is not installed', missingFiles: hlae.missingFiles(dir, platform), path: dir, ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
     }
-    return { ok: true, version: hlae.hlaeVersion(dir) || '', path: path.join(dir, 'HLAE.exe'), source: 'managed' };
+    return { ok: true, version: hlae.hlaeVersion(dir) || '', path: path.join(dir, 'HLAE.exe'), source: 'managed', ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
   }
 
   async function probeHlae(effective) {
@@ -417,32 +422,40 @@ function createRuntimeDependencyProbe(options = {}) {
 
   async function probeFfmpeg(effective) {
     const assets = getAssetsStatus();
-    const info = assets && isObject(assets.ffmpeg) ? assets.ffmpeg : null;
-    if (info) {
-      if (info.installed && info.usable !== false) {
+    const assetsInfo = assets && isObject(assets.ffmpeg) ? assets.ffmpeg : null;
+    const pathInfo = ffmpeg.resolveInfo(String(env?.DEMOLAB_FFMPEG_PATH || '').trim(), {
+      userData,
+      platform,
+      repoRoot: root,
+      resourcesPath,
+      settings: getSettings(),
+      env,
+      pathEnv: env?.PATH || ''
+    });
+    const probeWarnings = pathInfo.warnings || [];
+    if (assetsInfo) {
+      if (assetsInfo.installed && assetsInfo.usable !== false) {
         return {
           ok: true,
-          version: info.version || '',
-          path: info.path || '',
-          source: info.source || 'managed'
+          version: assetsInfo.version || '',
+          path: assetsInfo.path || '',
+          source: assetsInfo.source || 'managed',
+          ...(probeWarnings.length ? { warnings: probeWarnings } : {})
         };
       }
       return {
         ok: false,
-        error: info.error || (info.installed ? 'FFmpeg is not usable' : 'FFmpeg is not installed'),
-        missingFiles: info.installed ? [] : ['ffmpeg'],
-        path: info.path || ''
+        error: assetsInfo.error || (assetsInfo.installed ? 'FFmpeg is not usable' : 'FFmpeg is not installed'),
+        missingFiles: assetsInfo.installed ? [] : ['ffmpeg'],
+        path: assetsInfo.path || '',
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
-    const exe = ffmpeg.resolve(String(env?.DEMOLAB_FFMPEG_PATH || '').trim(), {
-      userData,
-      platform,
-      repoRoot: root,
-      pathEnv: env?.PATH || ''
-    });
-    if (!exe) return { ok: false, error: 'FFmpeg is not installed', missingFiles: ['ffmpeg'] };
-    const resolvedExe = path.resolve(exe);
-    let source = 'system';
+    if (!pathInfo.path || !pathInfo.exists) {
+      return { ok: false, error: 'FFmpeg is not installed', missingFiles: ['ffmpeg'], ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
+    }
+    const resolvedExe = path.resolve(pathInfo.path);
+    let source = pathInfo.tier === 'system' ? 'system' : pathInfo.tier === 'env' ? 'env' : pathInfo.tier === 'managed' ? 'managed' : pathInfo.tier === 'dev' || pathInfo.tier === 'dev-settings' ? 'dev' : 'system';
     if (userData) {
       const managed = path.resolve(userData, 'ffmpeg');
       if (resolvedExe === managed || resolvedExe.startsWith(`${managed}${path.sep}`)) source = 'managed';
@@ -464,7 +477,7 @@ function createRuntimeDependencyProbe(options = {}) {
         }
       } catch {}
     }
-    return { ok: true, path: resolvedExe, version, source };
+    return { ok: true, path: resolvedExe, version, source, ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
   }
 
   async function probeRecordingHelper(effective, manifest) {
@@ -474,10 +487,12 @@ function createRuntimeDependencyProbe(options = {}) {
       repoRoot: root,
       platform,
       env,
+      userData,
       exists: file => fileExists(file, fsImpl)
     });
+    const probeWarnings = resolved.warnings || [];
     if (!resolved.helper) {
-      return { ok: false, error: resolved.error, missingFiles: ['scripts/hud.cjs'] };
+      return { ok: false, error: resolved.error, missingFiles: ['scripts/hud.cjs'], ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
     }
     const helper = resolved.helper;
     const raw = rawEntry(manifest, 'recording-helper');
@@ -492,7 +507,8 @@ function createRuntimeDependencyProbe(options = {}) {
           reason: 'hud-sha256-mismatch',
           error: 'Recording helper hud.cjs does not match the pinned hash',
           path: helper.parserDir,
-          source: helper.source
+          source: helper.source,
+          ...(probeWarnings.length ? { warnings: probeWarnings } : {})
         };
       }
     }
@@ -505,33 +521,45 @@ function createRuntimeDependencyProbe(options = {}) {
         reason: 'size-mismatch',
         error: 'Recording helper Node runtime size does not match the pinned build',
         path: helper.parserDir,
-        source: helper.source
+        source: helper.source,
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
     return {
       ok: true,
       path: helper.parserDir,
       source: helper.source,
-      ...(expectedHud ? { sha256: expectedHud } : {})
+      ...(expectedHud ? { sha256: expectedHud } : {}),
+      ...(probeWarnings.length ? { warnings: probeWarnings } : {})
     };
   }
 
   async function probeReplay3d(effective) {
     const targetPath = effective.bundled?.path || '';
-    const resolved = resolveBundledPath(targetPath, fsOptions);
-    if (!resolved || !fileExists(resolved, fsImpl)) {
+    const info = resolveRuntimePath('replay3d', {
+      repoRoot: root,
+      resourcesPath,
+      userData,
+      platform,
+      env,
+      settings: getSettings(),
+      exists: file => fileExists(file, fsImpl)
+    });
+    const probeWarnings = info.warnings || [];
+    if (!info.path || !fileExists(info.path, fsImpl)) {
       return {
         ok: false,
         error: `${effective.title} is not present (${targetPath})`,
         missingFiles: [path.basename(targetPath) || targetPath],
-        path: resolved
+        path: info.path || resolveBundledPath(targetPath, fsOptions),
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
-    return { ok: true, path: resolved };
+    return { ok: true, path: info.path, source: info.source, ...(probeWarnings.length ? { warnings: probeWarnings } : {}) };
   }
 
   async function probeGeometry(effective) {
-    const dir = userData ? path.join(userData, effective.managedDir || 'geometry') : '';
+    const dir = userData ? geometryDirFor({ userData }) : '';
     if (!dir) return { ok: false, error: 'No app-data directory for map geometry', missingFiles: ['manifest.json'] };
     const expectedRelease = effective.version;
     const required = Array.isArray(effective.download?.files) ? effective.download.files : [];
@@ -618,27 +646,31 @@ function createRuntimeDependencyProbe(options = {}) {
 
   async function probeGegenschlag(effective, { includeHello }) {
     const cached = getGegenschlagStatus?.();
-    let pathInfo = resolveGegenschlagPath({
+    const pathInfo = resolveRuntimePath('gegenschlag', {
       settings: getSettings(),
       env,
       resourcesPath,
       platform,
       repoRoot: root,
+      userData,
       exists: file => fileExists(file, fsImpl)
     });
+    const probeWarnings = pathInfo.warnings || [];
     let pathResolved = pathInfo.path || '';
     let source = pathInfo.source || '';
+    let info = pathInfo;
     let hello = cached && isObject(cached.hello) ? cached.hello : null;
     if (!pathResolved && cached?.enginePath) {
       pathResolved = cached.enginePath;
       source = cached.engineSource || 'external';
-      pathInfo = { ...pathInfo, path: pathResolved, source };
+      info = { ...pathInfo, path: pathResolved, source };
     }
     if (!pathResolved) {
       return {
         ok: false,
-        error: pathInfo.error || 'Gegenschlag engine was not found',
-        missingFiles: [platform === 'win32' ? 'gegenschlag-engine.exe' : 'gegenschlag-engine']
+        error: info.error || 'Gegenschlag engine was not found',
+        missingFiles: [platform === 'win32' ? 'gegenschlag-engine.exe' : 'gegenschlag-engine'],
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
     const session =
@@ -657,7 +689,8 @@ function createRuntimeDependencyProbe(options = {}) {
       path: pathResolved,
       source,
       ...(session ? { detail: { session } } : {}),
-      ...(hello ? {} : { versionUnverified: true })
+      ...(hello ? {} : { versionUnverified: true }),
+      ...(probeWarnings.length ? { warnings: probeWarnings } : {})
     };
     if (hello) {
       return {
@@ -692,33 +725,34 @@ function createRuntimeDependencyProbe(options = {}) {
 
   async function probeObs() {
     const obsName = platform === 'win32' ? 'obs64.exe' : 'obs';
-    const managed = userData
-      ? [
-          path.join(userData, 'dependencies', 'obs', 'obs-studio', 'bin', platform === 'win32' ? '64bit' : '', obsName),
-          path.join(userData, 'dependencies', 'obs', 'bin', platform === 'win32' ? '64bit' : '', obsName),
-          path.join(userData, 'dependencies', 'obs', obsName)
-        ]
-      : [];
-    const candidates = [...managed, ...occPathCandidates(obsName, env)];
-    for (const candidate of candidates) {
-      if (!fileExists(candidate, fsImpl)) continue;
+    const info = resolveRuntimePath('obs', {
+      userData,
+      platform,
+      env,
+      settings: getSettings(),
+      exists: file => fileExists(file, fsImpl)
+    });
+    const probeWarnings = info.warnings || [];
+    if (info.path && fileExists(info.path, fsImpl)) {
       let version = '';
       try {
         // OBS is never launched just for probing by default; only an injected version hook may read it.
-        if (typeof options.obsVersion === 'function') version = options.obsVersion(candidate) || '';
+        if (typeof options.obsVersion === 'function') version = options.obsVersion(info.path) || '';
       } catch {}
       return {
         ok: true,
-        path: candidate,
+        path: info.path,
         ...(version ? { version } : {}),
         versionUnverified: !version,
-        source: managed.includes(candidate) ? 'managed' : 'external'
+        source: info.tier === 'managed' ? 'managed' : 'external',
+        ...(probeWarnings.length ? { warnings: probeWarnings } : {})
       };
     }
     return {
       ok: false,
       error: 'OBS Studio was not found in managed or system locations',
-      missingFiles: [obsName]
+      missingFiles: [obsName],
+      ...(probeWarnings.length ? { warnings: probeWarnings } : {})
     };
   }
 

@@ -54,6 +54,7 @@ const { registerUtilityIpc } = require('./lib/utilityIpc');
 const { registerClipsIpc } = require('./lib/clipsIpc');
 const { registerAppIpc } = require('./lib/appIpc');
 const { createRuntimeDependencyManager } = require('./lib/runtimeDependencyManager');
+const { geometryDirFor } = require('./lib/runtimePaths');
 const { registerRuntimeDependencyIpc } = require('./lib/runtimeDependencyIpc');
 const { registerRecordingIpc } = require('./lib/recordingIpc');
 const { registerPreviewIpc } = require('./lib/previewIpc');
@@ -259,14 +260,13 @@ function refreshEnv() {
   if (custom) Object.assign(env, custom);
 }
 function parserSource() {
-  if (process.env.DEMOLAB_PARSER === 'npm') return 'npm';
-  const name =
-    process.platform === 'win32' && process.arch === 'x64'
-      ? 'demoparser2.win32-x64-msvc.node'
-      : process.platform === 'linux' && process.arch === 'x64'
-        ? 'demoparser2.linux-x64-gnu.node'
-        : null;
-  return name && fs.existsSync(path.join(__dirname, '..', 'vendor', 'demoparser2', name)) ? 'vendored' : 'npm';
+  const { resolveParser } = require('./lib/runtimePaths');
+  return resolveParser({
+    repoRoot: path.join(__dirname, '..'),
+    platform: process.platform,
+    arch: process.arch,
+    env: process.env
+  }).parserSource;
 }
 function currentCapabilities() {
   return capabilities({ parserSource: parserSource(), ffmpeg: !!ffmpegFound });
@@ -954,7 +954,7 @@ async function finishTraining(plan, res) {
   const file = trainingDir('demos', `${id}.dem`);
   await fs.promises.copyFile(src, file);
   for (const f of files) fs.rm(f, { force: true }, () => {});
-  const geoDir = path.join(app.getPath('userData'), 'geometry');
+  const geoDir = geometryDirFor({ userData: app.getPath('userData') });
   const data = await new Promise((resolve, reject) => {
     const w = new Worker(path.join(__dirname, 'lib', 'parseWorker.js'), {
       workerData: {
@@ -1171,9 +1171,9 @@ function registerIpc() {
   // Scenarios made on the 2D map (lib/scenarios.js)
   handle('scenario:list', () => ({
     items: scenarios().list(),
-    meshes: fs.existsSync(path.join(app.getPath('userData'), 'geometry'))
+    meshes: fs.existsSync(geometryDirFor({ userData: app.getPath('userData') }))
       ? fs
-          .readdirSync(path.join(app.getPath('userData'), 'geometry'))
+          .readdirSync(geometryDirFor({ userData: app.getPath('userData') }))
           .filter(f => f.endsWith('.mesh'))
           .map(f => f.slice(0, -5))
       : []
@@ -1450,7 +1450,14 @@ app.whenReady().then(() => {
   matchStacks = new MatchStacks(app.getPath('userData'));
   utility = new UtilityStore(app.getPath('userData'));
   hltv = new Hltv(path.join(app.getPath('userData'), 'hltv.json'));
-  replay3d = new Replay3d({ root: path.join(__dirname, '..'), resources: app.isPackaged ? process.resourcesPath : null, log });
+  replay3d = new Replay3d({
+    root: path.join(__dirname, '..'),
+    resources: app.isPackaged ? process.resourcesPath : null,
+    userData: app.getPath('userData'),
+    env: process.env,
+    settings: s(),
+    log
+  });
   avatars = new AvatarStore(app.getPath('userData'), {
     fetch: net.fetch,
     steamPath: () => env?.steamPath,

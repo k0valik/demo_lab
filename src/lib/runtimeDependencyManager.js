@@ -59,6 +59,7 @@ function compactSummary(summary) {
           reason: state.reason,
           version: state.version,
           installedVersion: state.installed?.version || '',
+          warnings: Array.isArray(state.warnings) ? [...state.warnings] : [],
           action: state.action ? { ...state.action } : null
         }
       ])

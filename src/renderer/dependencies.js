@@ -452,6 +452,9 @@ const DependencyModel = (() => {
       if (state.installed?.version || state.installed?.path) {
         lines.push(`  installed: ${state.installed?.version || '?'}${state.installed?.path ? ` · ${state.installed.path}` : ''}`);
       }
+      for (const warning of Array.isArray(state.probe?.warnings) ? state.probe.warnings : state.warnings || []) {
+        lines.push(`  warning: ${warning}`);
+      }
       if (state.reason) lines.push(`  reason: ${state.reason}`);
       if (state.error) lines.push(`  error: ${state.error}`);
       if (state.operation?.phase) lines.push(`  operation: ${state.operation.phase}${state.operation.error ? ` (${state.operation.error})` : ''}`);

@@ -1,5 +1,6 @@
 'use strict';
 
+const { geometryDirFor } = require('./runtimePaths');
 // Local read-only preview plan IPC handler (extracted from main.js). Never launches CS2/HLAE/recording.
 
 function registerPreviewIpc(ctx) {
@@ -55,7 +56,7 @@ function registerPreviewIpc(ctx) {
       demoId,
       demoDate: matchDate(demoPath, fs.statSync(demoPath)),
       customPresets,
-      geometryDir: path.join(app.getPath('userData'), 'geometry')
+      geometryDir: geometryDirFor({ userData: app.getPath('userData') })
     });
     const replay = await replayPayload(demoPath);
     const mapLoad = ClipPreviewMap.loadLocalMapBlockout({

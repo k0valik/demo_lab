@@ -9,6 +9,7 @@ const {
   resolveEnginePathInfo,
   DEFAULT_REQUEST_TIMEOUTS
 } = require('./gegenschlagEngine');
+const { resolveRuntimePath } = require('./runtimePaths');
 const {
   captureSupportedFromHello,
   captureGuardState,
@@ -890,12 +891,30 @@ class GegenschlagService {
     this.snapshot = null;
     this._emitUpdate('state');
     let client;
+    let obsEnv;
+    try {
+      const obs = resolveRuntimePath('obs', {
+        userData: this.getUserData(),
+        platform: this.getPlatform(),
+        env,
+        settings,
+        exists: file => {
+          try {
+            return !!this.fsImpl.statSync(file);
+          } catch {
+            return false;
+          }
+        }
+      });
+      if (obs.path && obs.exists) obsEnv = { GEGENSCHLAG_OBS_EXE: obs.path };
+    } catch {}
     try {
       client = this.createClient(pathInfo.path, {
         args,
         log: message => this._log(message),
         clientVersion: this.getAppVersion(),
         requestTimeouts: DEFAULT_REQUEST_TIMEOUTS,
+        ...(obsEnv ? { env: obsEnv } : {}),
         ...this.clientOptions
       });
     } catch (error) {

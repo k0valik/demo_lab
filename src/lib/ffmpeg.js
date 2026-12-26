@@ -1,7 +1,8 @@
 // Thin wrappers around ffmpeg: muxing HLAE recordings, joining segments, montages.
-const { spawn, execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { resolveRuntimePath } = require('./runtimePaths');
 
 let ffmpegPath = 'ffmpeg';
 
@@ -10,46 +11,32 @@ let ffmpegPath = 'ffmpeg';
 // <userData>/ffmpeg/bin/ffmpeg(.exe) folder (with legacy flattened managed path as fallback), then
 // local dev build/ffmpeg and PATH/known locations. The packaged app never bundles FFmpeg; it is
 // installed/updated into the managed folder on explicit user action and used immediately.
+function resolveInfo(custom, opts = {}) {
+  return resolveRuntimePath('ffmpeg', {
+    platform: opts.platform || process.platform,
+    userData: opts.userData,
+    repoRoot: opts.repoRoot || path.join(__dirname, '..', '..'),
+    resourcesPath: opts.resourcesPath,
+    settings: opts.settings,
+    env: opts.env || process.env,
+    envOverride: custom === undefined || custom === null ? undefined : String(custom).trim(),
+    pathEnv: opts.pathEnv,
+    skipPath: opts.skipPath,
+    extraSystemCandidates: opts.systemCandidates,
+    arch: opts.arch,
+    exists: opts.exists,
+    isFile: opts.isFile,
+    isDir: opts.isDir,
+    isExecutable: opts.isExecutable,
+    isValid: opts.isValid
+  });
+}
+
 function resolve(custom, opts = {}) {
-  const windows = (opts.platform || process.platform) === 'win32';
-  const candidates = [];
-  if (custom) candidates.push(custom);
-  if (opts.userData) {
-    // Sidecar-managed FFmpeg uses the upstream FFmpeg-Builds layout (<root>/ffmpeg/bin/ffmpeg.exe);
-    // keep the legacy flattened managed path as a fallback for older installs.
-    candidates.push(path.join(opts.userData, 'ffmpeg', 'bin', windows ? 'ffmpeg.exe' : 'ffmpeg'));
-    candidates.push(path.join(opts.userData, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
-  }
-  const repoRoot = opts.repoRoot || path.join(__dirname, '..', '..');
-  // Source runs can use a local build/ffmpeg extraction without installing ffmpeg globally.
-  candidates.push(path.join(repoRoot, 'build', 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
-  if (windows) {
-    if (!opts.skipPath) {
-      try {
-        const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
-        candidates.push(...out.split(/\r?\n/).filter(Boolean));
-      } catch {}
-    }
-    candidates.push('C:\\ffmpeg\\ffmpeg.exe', 'C:\\ffmpeg\\bin\\ffmpeg.exe');
-  } else {
-    const names = ['ffmpeg'];
-    const envPath = opts.pathEnv !== undefined ? opts.pathEnv : process.env.PATH || '';
-    for (const dir of String(envPath).split(path.delimiter)) {
-      if (!dir) continue;
-      for (const name of names) candidates.push(path.join(dir, name));
-    }
-    candidates.push('/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg');
-  }
-  for (const c of candidates) {
-    if (!c) continue;
-    try {
-      const p = path.resolve(c);
-      fs.accessSync(p, windows ? fs.constants.F_OK : fs.constants.X_OK);
-      if (fs.statSync(p).isFile()) {
-        ffmpegPath = p;
-        return p;
-      }
-    } catch {}
+  const info = resolveInfo(custom, opts);
+  if (info.path) {
+    ffmpegPath = info.path;
+    return info.path;
   }
   return null;
 }
@@ -482,20 +469,12 @@ function thumbnail(input, output, at = 1) {
 // override: only DEMOLAB_FFMPEG_PATH is honored by resolve() (main passes it as `custom`); a saved
 // settings.ffmpegPath from older builds is ignored and reported as a warning.
 function overrideWarning({ settings = {}, env = {}, userData, platform = process.platform } = {}) {
-  const dev = String(env.DEMOLAB_FFMPEG_PATH || '').trim();
-  if (dev) return `Developer FFmpeg override in use: ${path.resolve(dev)}`;
-  const legacy = String(settings?.ffmpegPath || '').trim();
-  if (legacy) {
-    const managed = userData
-      ? path.join(userData, 'ffmpeg', 'bin', platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg')
-      : 'the managed app-data folder';
-    return `Saved FFmpeg path setting is ignored; using ${managed}.`;
-  }
-  return '';
+  return resolveRuntimePath('ffmpeg', { settings, env, userData, platform }).warning || '';
 }
 
 module.exports = {
   resolve,
+  resolveInfo,
   overrideWarning,
   probe,
   pickEncoder,

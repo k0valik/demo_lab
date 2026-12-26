@@ -4,6 +4,8 @@
 // service (extracted from main.js). Pure/injectable: main constructs one instance once DemoStore and
 // Electron primitives exist; no Electron import here. Async jobs and caches live inside the factory.
 
+const { geometryDirFor } = require('./runtimePaths');
+
 function createDemoService(ctx) {
   const {
     fs,
@@ -245,8 +247,12 @@ async function demoTrack(file) {
 // only an existing local cache (<userData>/geometry/<map>.mesh, including caches installed from the
 // pinned awpy-data release through the Dependency Center) is used. Without it (not installed,
 // declined, offline, unknown map) the check falls back on radar spotting.
+function localGeometryDir() {
+  return geometryDirFor({ userData: app.getPath('userData') });
+}
+
 async function geometryDir(map) {
-  const dir = path.join(app.getPath('userData'), 'geometry');
+  const dir = localGeometryDir();
   return meshFor(dir, map) ? dir : null;
 }
 const meshFor = (dir, map) => { try { return !!(dir && fs.existsSync(path.join(dir, `${map}.mesh`))); } catch { return false; } };
@@ -264,7 +270,7 @@ async function demoIntegrity(file, { gentle = false } = {}) {
   if (cached?.los && cachedAim) return { core, facts: cached, aim: cachedAim };
   if (!checking.has(id)) {
     const job = (async () => {
-      if (!meshFor(path.join(app.getPath('userData'), 'geometry'), core.map))
+      if (!meshFor(localGeometryDir(), core.map))
         send('integrity:progress', { id, progress: 0, phase: 'radar' });
       const dir = await geometryDir(core.map);
       if (cached && cachedAim && !meshFor(dir, core.map)) return { facts: cached, aim: cachedAim };

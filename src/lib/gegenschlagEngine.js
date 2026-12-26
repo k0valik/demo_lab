@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { StringDecoder } = require('string_decoder');
+const { resolveRuntimePath } = require('./runtimePaths');
 
 const ENGINE_NAME = 'gegenschlag-engine';
 const PROTOCOL_VERSION = 0;
@@ -54,34 +55,41 @@ function resolveEnginePathInfo({
   resourcesPath = process.resourcesPath,
   platform = process.platform,
   repoRoot = path.join(__dirname, '..', '..'),
-  exists = fs.existsSync
+  exists = fs.existsSync,
+  userData = ''
 } = {}) {
-  const name = engineName(platform);
-  const candidates = [];
-  const add = (candidate, source) => {
-    if (!candidate) return;
-    const resolved = path.resolve(String(candidate));
-    if (!candidates.some(c => c.path === resolved)) candidates.push({ path: resolved, source });
-  };
-  add(env?.DEMOLAB_GEGENSCHLAG_ENGINE, 'DEMOLAB_GEGENSCHLAG_ENGINE');
-  if (env !== process.env) add(process.env.DEMOLAB_GEGENSCHLAG_ENGINE, 'DEMOLAB_GEGENSCHLAG_ENGINE');
-  add(settings?.gegenschlagEnginePath, 'settings.gegenschlagEnginePath');
-  add(resourcesPath && path.join(resourcesPath, 'gegenschlag-engine', name), 'packaged resources');
-  add(path.join(repoRoot, 'build', 'gegenschlag-engine', name), 'dev build');
-  add(path.join(repoRoot, 'tools', 'gegenschlag-engine', name), 'dev tools');
-  add(path.join(repoRoot, '..', 'Gegenschlag', 'target', 'release', name), 'sibling repo release');
-  add(path.join(repoRoot, '..', 'Gegenschlag', 'target', 'debug', name), 'sibling repo debug');
-  for (const candidate of candidates) {
-    try {
-      if (exists(candidate.path)) return { path: candidate.path, source: candidate.source, checked: candidates };
-    } catch {}
+  const info = resolveRuntimePath('gegenschlag', {
+    settings,
+    env,
+    resourcesPath,
+    platform,
+    repoRoot,
+    userData,
+    exists: file => {
+      try {
+        return !!exists(file);
+      } catch {
+        return false;
+      }
+    }
+  });
+  const checked = (info.checked || []).map(item => ({ path: item.path, source: item.source }));
+  if (info.path) {
+    return {
+      path: info.path,
+      source: info.source,
+      checked,
+      warning: info.warning || '',
+      warnings: info.warnings || []
+    };
   }
-  const checkedText = candidates.map(c => c.path).join(', ');
   return {
     path: null,
     source: null,
-    checked: candidates,
-    error: `Gegenschlag engine (${name}) was not found. Checked: ${checkedText || '(no candidates)'}. Build/stage the sidecar or set DEMOLAB_GEGENSCHLAG_ENGINE / settings.gegenschlagEnginePath.`
+    checked,
+    warning: info.warning || '',
+    warnings: info.warnings || [],
+    error: info.error || `Gegenschlag engine (${engineName(platform)}) was not found.`
   };
 }
 

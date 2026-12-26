@@ -3,6 +3,7 @@
 // Shell-adjacent app IPC handlers (extracted from main.js): env/i18n/settings, inventory/storage,
 // investments, avatars, recording asset bridge, updater, downloads/community sign-in. Thin registrar
 // with injected services and mutable-state accessors; capability gates and error texts unchanged.
+const { resolveAllRuntimePaths, overrideWarnings } = require('./runtimePaths');
 
 function registerAppIpc(ctx) {
   const {
@@ -79,6 +80,23 @@ function registerAppIpc(ctx) {
       platform: process.platform
     });
     const hlaeOverride = hlaeOverrideWarning({ settings: s(), env: process.env, userData: app.getPath('userData') });
+    const pathOptions = {
+      repoRoot,
+      resourcesPath: process.resourcesPath,
+      userData: app.getPath('userData'),
+      platform: process.platform,
+      arch: process.arch,
+      env: process.env,
+      settings: s()
+    };
+    const allPaths = resolveAllRuntimePaths(pathOptions);
+    const effectivePaths = Object.fromEntries(
+      Object.entries(allPaths).map(([kind, info]) => [
+        kind,
+        { path: info.path || '', tier: info.tier || 'missing', source: info.source || '', warnings: info.warnings || [] }
+      ])
+    );
+    const overrideList = [...new Set([hlaeOverride, encoderOverride, ...overrideWarnings(pathOptions)].filter(Boolean))];
     return {
       ...env,
       ffmpeg: getFfmpegFound(),
@@ -88,7 +106,8 @@ function registerAppIpc(ctx) {
       cs2Running: isCs2Running(),
       hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
       assetPins: pinsSummary(loadManifest()),
-      assetOverrideWarning: [hlaeOverride, encoderOverride].filter(Boolean).join(' '),
+      assetOverrideWarning: overrideList.join(' '),
+      effectivePaths,
       assets: assetsBridge?.getCachedStatus() || null,
       dependencies: getDependenciesSummary(),
       recordingHelper: recordingHelper.helper

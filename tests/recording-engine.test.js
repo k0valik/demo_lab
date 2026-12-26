@@ -630,6 +630,7 @@ test('resolveEnginePath checks settings, env, packaged resources and dev fallbac
 
     const explicit = path.join(root, 'custom-engine');
     fs.writeFileSync(explicit, 'bin');
+    // Explicit env override wins over legacy settings/packaged resources (and is warned in the probe).
     assert.equal(
       resolveEnginePath({
         settings: { recordingEnginePath: explicit },
@@ -638,7 +639,18 @@ test('resolveEnginePath checks settings, env, packaged resources and dev fallbac
         repoRoot: repo,
         platform: 'linux'
       }),
-      explicit
+      packaged
+    );
+    assert.equal(
+      resolveEnginePath({
+        settings: { recordingEnginePath: explicit },
+        env: {},
+        resourcesPath: path.join(root, 'resources'),
+        repoRoot: repo,
+        platform: 'linux'
+      }),
+      explicit,
+      'legacy settings dev override applies when no env override exists'
     );
     assert.equal(
       resolveEnginePath({
