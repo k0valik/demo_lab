@@ -44,7 +44,7 @@ work. Active work follows `AGENTS.md`, `fork_docs/architecture.md`, `fork_docs/r
 | `src/renderer/app.js` | 11044 | 388,899 | was 11438 lines before foundation; 337 top-level declarations |
 | `src/renderer/ui-kit.js` | 273 | 12,459 | new shared renderer UI kit (this iteration) |
 | `src/renderer/format.js` | 140 | 6,259 | new shared renderer formatting (this iteration) |
-| `src/lib/shellIpc.js` | 79 | — | new OS shell/dialog/window IPC registrar (this iteration) |
+| `src/lib/shellIpc.js` | 58 | — | new OS shell/dialog/window IPC registrar (this iteration) |
 | `src/preload.js` | 211 | — | single explicit allowlist: 148 invoke methods, 26 event subscriptions |
 | Other renderer modules | 35,570 total incl. app | — | 39 JS files; `review.js` 1884, `insights.js` 1735, `scenarios.js` 1734, `recording-director.js` 1642, `highlights.js` 1503, `inventory.js` 1478, `investments.js` 1302, `training.js` 943, `profile.js` 881, `weapons.js` 870 |
 
