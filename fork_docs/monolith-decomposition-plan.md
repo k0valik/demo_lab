@@ -1163,3 +1163,35 @@ Harness: `scripts/perf-bench.js` (opt-in `DEMOLAB_PERF=1`; silent otherwise). Ne
   - Remaining handoff: M3 training service/training+scenario IPC, M5 auto-process/downloads extraction,
     optional composition-root cleanup; page render invalidation only with explicit per-page tests;
     Windows/GPU paint + real-machine startup/RSS validation deferred.
+- 2026-12-26 (remaining M3/M5 decomposition + composition cleanup, branch `feature/recording-engine-handoff`):
+  - `65c1704` M3 — extracted `src/lib/trainingService.js` (training dirs/history/scenarios, angle/mesh
+    caches, GSI server, `startTraining`/`startRecorder`/`finishTraining`), `src/lib/trainingIpc.js`
+    (17 training/scenario channels) and `src/lib/finishKey.js` (`finishNow`/`syncFinishKey`/F3
+    registration). Preserved CS2 ownership claim/release ordering (claim synchronously after
+    `canClaim`, before GSI start/install; release on sync errors), awaited session stop, status event
+    payloads, capability gates, localized errors and timers. Migrated `scenario-recording.test.js`
+    to module APIs (`createTrainingService` + `createFinishKey`), `cs2-ownership.test.js` guard
+    slices to the new modules, `recording-preset-catalog.test.js` handle-wrapper marker and
+    `economy-live-ipc.test.js` GSI assertion; added `tests/finish-key.test.js`,
+    `tests/training-service.test.js`, `tests/training-ipc.test.js`. Full suite 787 tests / 780 pass /
+    7 skipped; headless Electron smoke green.
+  - `4c45214` M5 — extracted `src/lib/autoProcess.js` (folder watchers, size-stable candidate
+    polling, serialized queue, priority/measure/notify), `src/lib/downloadsService.js`
+    (`checkMatches`/`scheduleAutoCheck`/`normMap`/`findExisting` cache) and
+    `src/lib/downloadsIpc.js` (`downloads:*`/`community:*`/`auto:status`); removed those handlers
+    from `appIpc.js`. Preserved timers (15 s update, 6 h update interval, 20 s download poll, 10 min
+    lastScan write), `auto:update`/`auto:done`/`auto:open`/`downloads:update` payloads, community
+    state and preferences. Added `tests/auto-process.test.js`, `tests/downloads-service.test.js`,
+    `tests/downloads-ipc.test.js`. Full suite 801 tests / 794 pass / 7 skipped; headless Electron
+    smoke green.
+  - `74db994` composition cleanup — moved `warmColdAggregates` startup warmup into
+    `demoService.warmColdAggregates({ perf })` with a characterization test; `src/main.js` 4002 →
+    796 lines (1657 at handoff start). Startup perf sanity on the 12-demo seeded corpus
+    (`scripts/perf-bench.js --scenarios startup --xvfb --runs 2`): wall-to-page ~1.32–1.37 s,
+    boot-ready ~3.42–3.46 s, summaries settle ~454–476 ms, main module require ~229–233 ms, RSS
+    ~0.97 GB (comparable to the prior baseline within host variance). Full suite 802 tests / 795
+    pass / 7 skipped; headless Electron smoke green.
+  - Remaining: optional further composition-root cleanup (registrar wiring/service factory split)
+    only if safe; page render-skip only with explicit invalidation tests; Windows/GPU paint +
+    real-machine startup/RSS validation deferred. Local `oxlint`/`oxfmt` still crash (`SIGILL`);
+    CI `pnpm check` remains the lint/format gate.

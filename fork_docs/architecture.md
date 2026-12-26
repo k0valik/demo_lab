@@ -5,7 +5,7 @@ Upstream baseline `0e860b4`: Electron desktop app for CS2 demo analysis, highlig
 ## Runtime shape (current)
 
 ```
-Electron main process (src/main.js, ~1.5k-line composition root; IPC registrars in src/lib/*Ipc.js, demoService.js, appWindow.js; decomposition plan in monolith-decomposition-plan.md; training/scenario + auto-process/download helpers still pending M3/M5)
+Electron main process (src/main.js, ~0.8k-line composition root; IPC registrars in src/lib/*Ipc.js, demoService.js, appWindow.js, trainingService.js, finishKey.js, autoProcess.js, downloadsService.js; decomposition plan in monolith-decomposition-plan.md; M3/M5 complete, remaining optional composition-root/perf/Windows validation)
   ├─ preload (src/preload.js) — contextBridge `window.api`
   ├─ renderer (src/renderer/index.html + app.js shell/boot + page modules) — contextIsolation, no nodeIntegration, strict CSP
   ├─ worker threads (src/lib/parseWorker.js, sight.js, integrity.js) — demo parsing/analysis off the UI thread
@@ -44,8 +44,8 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 ### Ingestion / downloads (retained; CS.Money/FACEIT removal only)
 
-- Main IPC handlers live in injectable registrars: `shellIpc.js` (`window:icon`/`dialog:*`/`shell:*`), `appIpc.js` (env/i18n/settings/inventory/storage/investments/avatars/assets/updater/downloads/community), `demoIpc.js` (demos/analysis/queue/art/Replay3D/HLTV/baseline), `recordingIpc.js` (record/presets), `previewIpc.js` (`preview:plan`), `sessionIpc.js` (`demo:watch`/`practice:goto`), `clipsIpc.js` (clips/share/gallery/montage/video size), `utilityIpc.js` (lineups/backup), and existing `economyLiveIpc.js`. `main.js` keeps the `handle` wrapper, boot/quit lifecycle, training/scenario lifecycle+handlers (M3 remaining), auto-processing/download match helpers (M5 remaining), and registers the registrars. `demoService.js` owns discovery/parsing/worker queues/candidate pools; `appWindow.js` owns BrowserWindow + `DEMOLAB_*` dev aids.
-- `main.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
+- Main IPC handlers live in injectable registrars: `shellIpc.js` (`window:icon`/`dialog:*`/`shell:*`), `appIpc.js` (env/i18n/settings/inventory/storage/investments/avatars/updater), `downloadsIpc.js` (downloads/community/auto status), `demoIpc.js` (demos/analysis/queue/art/Replay3D/HLTV/baseline), `recordingIpc.js` (record/presets), `previewIpc.js` (`preview:plan`), `sessionIpc.js` (`demo:watch`/`practice:goto`), `trainingIpc.js` (training/scenario), `clipsIpc.js` (clips/share/gallery/montage/video size), `utilityIpc.js` (lineups/backup), and existing `economyLiveIpc.js`/`economyCaptureIpc.js`/`economyFoundationIpc.js`. `main.js` keeps the `handle` wrapper, boot/quit lifecycle, service construction and registrar wiring. `demoService.js` owns discovery/parsing/worker queues/candidate pools/startup warmup; `trainingService.js` owns training/scenario lifecycle, dirs/history/scenarios, angle/mesh caches and GSI; `finishKey.js` owns the F3 global shortcut; `autoProcess.js` owns new-match watchers/queue/notifications; `downloadsService.js` owns match checks/existing-demo matching/scheduled update+download timers; `appWindow.js` owns BrowserWindow + `DEMOLAB_*` dev aids.
+- `demoService.js` local scanning: `demoFolders()` uses CS2's `replays` folder + `settings.demoFolders`; `scanDemos()` lists `.dem` files; `parseDemo()` parses each demo at most once via worker queue; `store.js` fingerprints by content.
 - `matches.js` + `gcWorker.js` — Steam GC recent matches via `koffi` + CS2 `steam_api64.dll`; downloads `.dem` (+ `.info`) into CS2 replays folder; also Steam Community links. **Retained** inherited feature (local folder scanning is the friend workflow path; app-managed demo archive is out of scope).
 - `community.js` — hidden BrowserWindow on persistent Steam partition; match history, market history, store purchase history; persists Steam cookies 60 days. **Retained**; remove only FACEIT/CS.Money capture paths.
 
@@ -59,7 +59,7 @@ Persistent data lives under `%APPDATA%\cs2-demolab` (override with `DEMOLAB_USER
 
 ### Training / utility / scenarios (retained inherited features; frozen)
 
-- `training.js`, `botBrains.js`, `drills.js`, `drillStats.js`, `scenarios.js`, `utility.js`, `lineupImages.js`.
+- `training.js`, `botBrains.js`, `drills.js`, `drillStats.js`, `scenarios.js`, `utility.js`, `lineupImages.js`; main-process lifecycle/IPC in `trainingService.js`/`trainingIpc.js`/`finishKey.js`.
 - Local GSI HTTP server on `127.0.0.1` with random token; writes CS2 `cfg/gamestate_integration_demolab.cfg` and `scripts/ai/demolab/*.kv3`; records training demos. **Retained; not active development.**
 
 ### UI / social / misc
