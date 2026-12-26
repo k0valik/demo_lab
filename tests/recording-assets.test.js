@@ -937,9 +937,10 @@ test('asset bridge preserves and logs partial "all" asset update failures from t
 
 test('all recording-assets locale keys used by the UI exist with EN/HU text and matching placeholders', () => {
   const moduleSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-assets.js'), 'utf8');
-  const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
+  const settingsUiSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'settings-ui.js'), 'utf8');
+  const recordingUiSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'recording-ui.js'), 'utf8');
   const keys = new Set();
-  for (const source of [moduleSource, appSource]) {
+  for (const source of [moduleSource, settingsUiSource, recordingUiSource]) {
     for (const match of source.matchAll(/['"](recordingAssets\.[A-Za-z0-9_]+)['"]/g)) keys.add(match[1]);
   }
   assert(keys.size >= 30);

@@ -8,7 +8,7 @@ const { Settings } = require('../src/lib/settings');
 const ClipTiming = require('../src/lib/clipTiming');
 
 const root = path.join(__dirname, '..');
-const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
+const settingsUiSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'settings-ui.js'), 'utf8');
 
 function renderSettingsFor(capabilities) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-settings-render-'));
@@ -72,11 +72,10 @@ function renderSettingsFor(capabilities) {
     console
   };
   try {
-    const start = appSource.indexOf('function renderSettings() {');
-    const end = appSource.indexOf('// ---------- Downloads ----------', start);
-    assert.ok(start >= 0 && end > start, 'renderSettings is present');
+    const start = settingsUiSource.indexOf('function renderSettings() {');
+    assert.ok(start >= 0, 'renderSettings is present');
     vm.createContext(context);
-    vm.runInContext(appSource.slice(start, end), context);
+    vm.runInContext(settingsUiSource.slice(start), context);
     context.renderSettings();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
