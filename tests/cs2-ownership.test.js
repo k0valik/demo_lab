@@ -153,6 +153,7 @@ test('asset update claim/release uses the same ownership state and keeps CS2 pid
 
 test('main wires the single-owner guard, awaited viewer stop and consistent CS2-running checks', () => {
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+  const appIpc = fs.readFileSync(path.join(__dirname, '../src/lib/appIpc.js'), 'utf8');
   const record = main.slice(main.indexOf("handle('record:start'"), main.indexOf("handle('record:cancel'"));
   assert.match(record, /cs2Ownership\.is\('training'\)/);
   assert.match(record, /cs2Ownership\.is\('scenarioRecord'\)/);
@@ -206,7 +207,7 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   assert.match(recorder, /catch \(error\) \{[\s\S]*?cs2Ownership\.release\('scenarioRecord'\);[\s\S]*?throw error;/);
 
   assert.match(main, /function isCs2Running\(\) \{\s*return cs2Ownership\.isBusy\(\) \|\| sessions\.isActive\(\) \|\| hlae\.cs2Pids\(\)\.length > 0;/);
-  assert.match(main, /cs2Running: isCs2Running\(\)/);
+  assert.match(appIpc, /cs2Running: isCs2Running\(\)/);
   assert.match(main, /isGameRunning: \(\) => isCs2Running\(\)/);
   assert.match(main, /getCs2Running: \(\) => isCs2Running\(\)/);
   assert.match(main, /claimUpdate: \(\) => \{/);

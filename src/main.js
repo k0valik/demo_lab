@@ -50,6 +50,7 @@ const { createDemoService } = require('./lib/demoService');
 const { registerDemoIpc } = require('./lib/demoIpc');
 const { registerUtilityIpc } = require('./lib/utilityIpc');
 const { registerClipsIpc } = require('./lib/clipsIpc');
+const { registerAppIpc } = require('./lib/appIpc');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
 const ClipTiming = require('./lib/clipTiming');
@@ -1141,67 +1142,19 @@ function registerIpc() {
       auto.icon = img;
     }
   });
-  handle('env:get', async () => {
-    await encoderReady;
-    const recordingHelper = resolveRecordingHelperInfo({
-      settings: s(),
-      resourcesPath: process.resourcesPath,
-      repoRoot: path.join(__dirname, '..'),
-      env,
-      platform: process.platform
-    });
-    const encoderOverride = ffmpeg.overrideWarning({
-      settings: s(),
-      env: process.env,
-      userData: app.getPath('userData'),
-      platform: process.platform
-    });
-    const hlaeOverride = hlaeOverrideWarning({ settings: s(), env: process.env, userData: app.getPath('userData') });
-    return {
-      ...env,
-      ffmpeg: ffmpegFound,
-      encoder: ffmpeg.encoder,
-      outputDir: outputDir(),
-      mySteamId: mySteamId(),
-      cs2Running: isCs2Running(),
-      hlae: { dir: hlaeDir(), installed: hlae.isInstalled(hlaeDir()), version: hlae.hlaeVersion(hlaeDir()) },
-      assetPins: pinsSummary(loadManifest()),
-      assetOverrideWarning: [hlaeOverride, encoderOverride].filter(Boolean).join(' '),
-      assets: assetsBridge?.getCachedStatus() || null,
-      recordingHelper: recordingHelper.helper
-        ? {
-            available: true,
-            source: recordingHelper.helper.source,
-            nodePath: recordingHelper.helper.nodePath,
-            parserDir: recordingHelper.helper.parserDir
-          }
-        : { available: false, error: recordingHelper.error },
-      capabilities: currentCapabilities()
-    };
+  registerAppIpc({
+    handle, fs, path, app, shell, s, settings, env, log, send, localeCatalog, systemLocale, syncMainLanguage,
+    resolveRecordingHelperInfo, ffmpeg, hlae, hlaeDir, hlaeOverrideWarning, pinsSummary, loadManifest,
+    repoRoot: path.join(__dirname, '..'), outputDir, mySteamId, isCs2Running, currentCapabilities,
+    requireCapability, parserThreads, refreshEnv, watchDemoFolders, inventory, steamClient, investments,
+    community, localCurrency, signIn, signOut, downloader, checkMatches, updater, assetsBridge,
+    normalizeAssetInput, captureSite, avatars, autoStatus,
+    getEncoderReady: () => encoderReady, setEncoderReady: v => { encoderReady = v; },
+    getFfmpegFound: () => ffmpegFound, getCommunityState: () => communityState,
+    setCommunityState: v => { communityState = v; }, getMarketImportRunning: () => marketImportRunning,
+    setMarketImportRunning: v => { marketImportRunning = v; }, getRecorder: () => recorder,
+    getAutoRunning: () => auto.running, setUpdating: v => { updating = v; }
   });
-
-  handle('i18n:get', () => ({
-    catalog: localeCatalog,
-    systemLocale: systemLocale(),
-    forcedLanguage: ['en', 'hu'].includes(process.env.DEMOLAB_LANG) ? process.env.DEMOLAB_LANG : ''
-  }));
-  handle('settings:get', () => s());
-  handle('settings:set', patch => {
-    const old = s();
-    const next = settings.update(patch);
-    if (patch.language !== undefined) syncMainLanguage();
-    // Legacy path overrides are ignored for managed resolution; refresh env/status warnings only.
-    if (patch.ffmpegPath !== undefined || patch.hlae?.path !== undefined) {
-      assetsBridge?.refreshStatusCache().catch(e => log('assets refresh:', e.message));
-      refreshEnv();
-    }
-    if (patch.cs2Dir !== undefined) refreshEnv();
-    if (patch.encoder !== undefined && patch.encoder !== old.encoder) encoderReady = ffmpeg.pickEncoder(next.encoder);
-    if (patch.lowEnd !== undefined) parserThreads(next.lowEnd);
-    if (patch.demoFolders !== undefined || patch.cs2Dir !== undefined) watchDemoFolders();
-    return next;
-  });
-
   registerDemoIpc({
     handle, fs, path, s, log, send, mySteamId, requireCapability, env, store, matchStacks, hltv, replay3d, themeArt,
     ClipTiming, gameMode, AIM_VERSION, INTEGRITY_VERSION, effectiveStack, rankForStack, toHighlightView, matchScore,
@@ -1216,149 +1169,6 @@ function registerIpc() {
     aimFactsOf, coreNameOf, baselineSync, candidatePoolCached, candidatePoolOf, analysisFromPool, analysis,
     parserHealthState, emitParserHealth
   });
-  // A player's inventory (me unless another SteamID is given) with prices from the chosen source.
-  handle('inventory:get', (steamid, refresh) =>
-    inventory.get(steamid || mySteamId(), {
-      source: s().inventory.source,
-      stickerShare: s().inventory.stickerShare,
-      refresh: !!refresh,
-      storageAccount: steamClient.status()
-    })
-  );
-  handle('storage:status', () => ({ ...steamClient.status(), cs2Running: isCs2Running() }));
-  handle('storage:login', credentials => {
-    requireCapability('steamStorage', 'Reading Steam storage units is only supported on Windows.');
-    return steamClient.login(credentials);
-  });
-  handle('storage:guard', code => steamClient.guardCode(code));
-  handle('storage:cancel', () => steamClient.cancel());
-  handle('storage:logout', () => steamClient.logout());
-  handle('storage:read', async () => {
-    requireCapability('steamStorage', 'Reading Steam storage units is only supported on Windows.');
-    const { steamid, t, units } = await steamClient.readStorage();
-    return { steamid, t, units: units.map(({ id, name, count }) => ({ id, name, count })) };
-  });
-  handle('inventory:market', name => inventory.market(name));
-  handle('inventory:defaults', () => ({ currency: localCurrency(app.getLocaleCountryCode()) }));
-  handle('investments:get', () => investments.get({ source: s().inventory.source }));
-  handle('investments:add', entry => investments.add(entry, { source: s().inventory.source }));
-  handle('investments:update', (id, patch) => investments.update(id, patch, { source: s().inventory.source }));
-  handle('investments:remove', id => investments.remove(id));
-  handle('investments:search', q => investments.search(q, { source: s().inventory.source }));
-  handle('investments:importMarket', async ({ full = false } = {}) => {
-    if (marketImportRunning) throw new Error('A market import is already running.');
-    marketImportRunning = true;
-    try {
-      const r = await community.marketHistory({
-        stopBefore: full ? 0 : investments.marketSyncedAt,
-        onProgress: p => send('investments:importProgress', p)
-      });
-      const counts = await investments.importMarket(r.entries, { source: s().inventory.source }, { complete: r.complete });
-      communityState = 'ok';
-      log(
-        `market import: read=${r.entries.length}, added=${counts.added}, sold=${counts.sold}, unmatched=${counts.unmatched}, skipped=${counts.skipped}`
-      );
-      return { ...counts, read: r.entries.length, complete: r.complete, note: r.note };
-    } catch (err) {
-      if (err.signedOut) communityState = 'signedOut';
-      throw err;
-    } finally {
-      marketImportRunning = false;
-    }
-  });
-  // CS2 in-game store (Major capsules, passes…): read the Steam purchase history, hand the receipts back
-  // for review, and save only what the review sends.
-  handle('investments:storePreview', async () => {
-    if (marketImportRunning) throw new Error('An import is already running.');
-    marketImportRunning = true;
-    try {
-      const r = await community.storeHistory({ onProgress: p => send('investments:importProgress', { ...p, store: true }) });
-      const preview = await investments.previewStore(r.receipts, { source: s().inventory.source });
-      log(
-        `store import: rows=${r.rows}, receipts=${r.receipts.length}, new=${preview.receipts.length}, refunded=${r.skipped.refunded}, unidentified=${r.skipped.unidentified}, complete=${r.complete}`
-      );
-      return { ...preview, read: r.receipts.length, rows: r.rows, skipped: r.skipped, complete: r.complete, note: r.note };
-    } finally {
-      marketImportRunning = false;
-    }
-  });
-  handle('investments:storeImport', async selection => {
-    const counts = await investments.importStore(selection);
-    log(`store import: added=${counts.added}, receipts=${counts.receipts}, skipped=${counts.skipped}`);
-    return counts;
-  });
-  handle('investments:storeReceipt', url => {
-    if (typeof url === 'string' && url.startsWith('https://help.steampowered.com/')) shell.openExternal(url);
-    return true;
-  });
-
-  handle('investments:captureSite', async key => {
-    const result = await captureSite(key, { dir: path.join(app.getPath('userData'), 'site-captures'), log });
-    if (result.file) shell.showItemInFolder(result.file);
-    return result;
-  });
-  handle('avatars:get', ids => avatars.get(Array.isArray(ids) ? ids : []));
-  handle('auto:status', () => autoStatus());
-  handle('assets:status', () => assetsBridge.status());
-  handle('assets:check', params => assetsBridge.check(normalizeAssetInput(params)));
-  handle('assets:update', params => assetsBridge.update(normalizeAssetInput(params, { allowForce: true })));
-  // Legacy HLAE channels stay; the bridge delegates to the pinned sidecar asset path only (no
-  // bundled archive fallback).
-  handle('hlae:check', () => {
-    requireCapability('hlae', 'HLAE is only supported on Windows.');
-    return assetsBridge.hlaeCheck();
-  });
-  handle('hlae:update', () => {
-    requireCapability('hlae', 'HLAE is only supported on Windows.');
-    return assetsBridge.hlaeUpdate();
-  });
-
-  handle('update:state', () => updater.state());
-  handle('update:check', async () => {
-    requireCapability('updater', 'DemoLab updates are only supported on Windows.');
-    const r = await updater.check();
-    if (r.status === 'error') throw new Error(r.error);
-    if (r.status === 'available' && r.installed && s().updates.auto) updater.download().catch(() => {});
-    return updater.state();
-  });
-  handle('update:download', () => {
-    requireCapability('updater', 'DemoLab updates are only supported on Windows.');
-    return updater.download();
-  });
-  handle('update:page', () => {
-    const p = updater.state().page;
-    if (p?.startsWith('https://github.com/')) shell.openExternal(p);
-    return true;
-  });
-  handle('update:install', () => {
-    requireCapability('updater', 'DemoLab updates are only supported on Windows.');
-    if (recorder) throw new Error('Wait until the recording is finished.');
-    if (auto.running) throw new Error('DemoLab is still reading a new match. Try again in a moment.');
-    updater.install({ relaunch: true });
-    updating = true;
-    setTimeout(() => app.quit(), 300);
-    return true;
-  });
-
-  handle('downloads:list', () => ({ ...downloader.list(), community: communityState }));
-  handle('downloads:check', () => checkMatches(true));
-  handle('downloads:get', id => {
-    downloader.enqueue(id);
-    return downloader.list();
-  });
-  handle('community:signIn', async () => {
-    const ok = await signIn(log);
-    if (ok) communityState = 'ok';
-    return ok;
-  });
-  handle('community:signInStore', () => signIn(log, { store: true }));
-  handle('community:signOut', async () => {
-    await signOut();
-    communityState = 'signedOut';
-    log('signed out of Steam Community (button)');
-    return true;
-  });
-
   handle('record:start', async (items, steamid, opts = {}) => {
     requireCapability('recording', 'Recording with HLAE is only supported on Windows.');
     if (recorder) throw new Error('A recording is already running.');

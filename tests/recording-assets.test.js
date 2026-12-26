@@ -450,7 +450,7 @@ test('asset bridge whitelists renderer input to asset/force and never accepts pa
       target: ffmpegTargetWin
     }
   });
-  const main = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'src/lib/appIpc.js'), 'utf8');
   assert.match(main, /handle\('assets:check', params => assetsBridge\.check\(normalizeAssetInput\(params\)\)\)/);
   assert.match(main, /handle\('assets:update', params => assetsBridge\.update\(normalizeAssetInput\(params, \{ allowForce: true \}\)\)\)/);
   assert.doesNotMatch(main, /assetsBridge\.(check|update)\(params \|\| \{\}\)/);
