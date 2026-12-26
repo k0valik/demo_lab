@@ -50,6 +50,7 @@ function registerDemoIpc(ctx) {
     heatOf,
     summaryOf,
     positionsOf,
+    readCache,
     aimSummaryOf,
     deathsOf,
     lobbyOf,
