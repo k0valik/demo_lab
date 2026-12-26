@@ -155,6 +155,8 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   const appIpc = fs.readFileSync(path.join(__dirname, '../src/lib/appIpc.js'), 'utf8');
   const recIpc = fs.readFileSync(path.join(__dirname, '../src/lib/recordingIpc.js'), 'utf8');
   const sessionIpc = fs.readFileSync(path.join(__dirname, '../src/lib/sessionIpc.js'), 'utf8');
+  const trainingService = fs.readFileSync(path.join(__dirname, '../src/lib/trainingService.js'), 'utf8');
+  const finishKey = fs.readFileSync(path.join(__dirname, '../src/lib/finishKey.js'), 'utf8');
   const record = recIpc.slice(recIpc.indexOf("handle('record:start'"), recIpc.indexOf("handle('record:cancel'"));
   assert.match(record, /cs2Ownership\.is\('training'\)/);
   assert.match(record, /cs2Ownership\.is\('scenarioRecord'\)/);
@@ -180,7 +182,10 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   assert.match(practice, /preparePracticeServerCommands\(side\)/);
   assert.match(practice, /preparePracticeGotoCommands\(/);
 
-  const training = main.slice(main.indexOf('async function startTraining('), main.indexOf('async function startRecorder('));
+  const training = trainingService.slice(
+    trainingService.indexOf('async function startTraining('),
+    trainingService.indexOf('async function startRecorder(')
+  );
   assert.match(training, /cs2Ownership\.canClaim\('training'\)/);
   assert.match(training, /cs2Ownership\.claim\('training'\)/);
   assert.match(training, /sessions\.session\(\)/);
@@ -195,7 +200,10 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   assert(trainingClaim < training.indexOf('g.install('), 'training claims before GSI install');
   assert.match(training, /catch \(error\) \{[\s\S]*?cs2Ownership\.release\('training'\);[\s\S]*?throw error;/);
 
-  const recorder = main.slice(main.indexOf('async function startRecorder('), main.indexOf('// Moves the session'));
+  const recorder = trainingService.slice(
+    trainingService.indexOf('async function startRecorder('),
+    trainingService.indexOf('// Moves the session')
+  );
   assert.match(recorder, /cs2Ownership\.canClaim\('scenarioRecord'\)/);
   assert.match(recorder, /cs2Ownership\.claim\('scenarioRecord'\)/);
   assert.match(recorder, /await sessions\.stop\(\{ timeoutMs: 1000 \}\)/);
@@ -215,7 +223,9 @@ test('main wires the single-owner guard, awaited viewer stop and consistent CS2-
   assert.match(main, /getCs2Running: \(\) => isCs2Running\(\)/);
   assert.match(main, /claimUpdate: \(\) => \{/);
   assert.match(main, /app\.on\('window-all-closed', async \(\) => \{[\s\S]*?await sessions\.stop\(\{ timeoutMs: 1500 \}\)/);
-  const finish = main.slice(main.indexOf('async function finishNow('), main.indexOf('function syncFinishKey('));
+  const finish = finishKey.slice(finishKey.indexOf('async function finishNow('), finishKey.indexOf('function sync('));
   assert.match(finish, /await sessions\.stop\(\)/);
   assert.match(finish, /sessions\.isActive\(\)/);
+  assert.match(main, /createTrainingService\(/);
+  assert.match(main, /createFinishKey\(/);
 });

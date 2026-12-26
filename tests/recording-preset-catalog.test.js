@@ -207,7 +207,7 @@ async function loadMainPresetHandlers(dir) {
     console
   });
   const handleStart = mainSource.indexOf('function handle(name, fn) {');
-  const handleEnd = mainSource.indexOf('// F3, from CS2');
+  const handleEnd = mainSource.indexOf('function registerIpc()');
   assert.ok(handleStart >= 0 && handleEnd > handleStart, 'main handle wrapper is present');
   vm.runInContext(mainSource.slice(handleStart, handleEnd), context);
 

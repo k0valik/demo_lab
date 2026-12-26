@@ -326,7 +326,8 @@ test('main.js wires the service/popout lazily, adds thin IPC and stops/cleans up
   const willQuit = mainSource.slice(mainSource.indexOf("app.on('will-quit'"));
   assert.match(willQuit, /economyLive\?\.stop\(\{ timeoutMs: 1000 \}\)/);
   // Existing training GSI listener/ownership seams are untouched by the live economy wiring.
-  assert.match(mainSource, /new Gsi\(/);
+  const trainingServiceSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'trainingService.js'), 'utf8');
+  assert.match(trainingServiceSource, /new GsiClass\(/);
   assert.match(mainSource, /createCs2Ownership\(\)/);
   assert.doesNotMatch(mainSource, /gegenschlag.*training|training.*gegenschlag/i);
 });

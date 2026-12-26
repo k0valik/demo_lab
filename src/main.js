@@ -54,11 +54,13 @@ const { registerUtilityIpc } = require('./lib/utilityIpc');
 const { registerClipsIpc } = require('./lib/clipsIpc');
 const { registerAppIpc } = require('./lib/appIpc');
 const { createRuntimeDependencyManager } = require('./lib/runtimeDependencyManager');
-const { geometryDirFor } = require('./lib/runtimePaths');
 const { registerRuntimeDependencyIpc } = require('./lib/runtimeDependencyIpc');
 const { registerRecordingIpc } = require('./lib/recordingIpc');
 const { registerPreviewIpc } = require('./lib/previewIpc');
 const { registerSessionIpc } = require('./lib/sessionIpc');
+const { createFinishKey } = require('./lib/finishKey');
+const { createTrainingService, TRAINING_DEMO } = require('./lib/trainingService');
+const { registerTrainingIpc } = require('./lib/trainingIpc');
 const { createMainWindow } = require('./lib/appWindow');
 const { DATA_VERSION } = require('./lib/demo');
 const { resolvePlayerIdentity, normalizeSlot, safeConsoleName } = require('./lib/playerIdentity');
@@ -128,12 +130,6 @@ const { InventoryStore, localCurrency } = require('./lib/inventory');
 const { InvestmentStore } = require('./lib/investments');
 const { captureSite } = require('./lib/siteCapture');
 const { SteamClient } = require('./lib/steamClient');
-const { DRILLS, WARMUP, anglePairs, angles, buildReps } = require('./lib/drills');
-const { Gsi, runTraining, runRecorder, newToken } = require('./lib/training');
-const { scoreOf, SCORE_HOW } = require('./lib/drillStats');
-const scenarioCodes = require('./lib/scenarios');
-const { Scenarios, pickFloor, jigglePoints, aimPoint } = require('./lib/scenarios');
-const { loadGeometry } = require('./lib/geometry');
 
 let win;
 let settings;
@@ -158,6 +154,7 @@ function trMain(text, vars) {
   return mainI18n.tr(text, vars);
 }
 let recorder = null;
+let trainingService = null;
 let economyLive = null; // lazy Gegenschlag live-economy sidecar service (starts on first Economy open)
 let economyPopout = null; // compact always-on-top Economy companion window (singleton)
 let watching = null; // the "Watch in CS2" / "Practice in CS2" request being opened
@@ -167,6 +164,7 @@ function resolveFfmpegPath() {
 }
 // Single-owner CS2 lifecycle guard and the shared Watch/Practice/training/scenario session manager.
 const cs2Ownership = createCs2Ownership();
+let finishKey = null;
 const sessions = new Cs2SessionManager({
   createSession: () =>
     new HlaeSession({
@@ -177,12 +175,20 @@ const sessions = new Cs2SessionManager({
       height: s().hlae.height,
       ffmpegPath: ffmpegFound || 'ffmpeg',
       log: m => log('watch:', m),
-      onChange: () => syncFinishKey()
+      onChange: () => finishKey?.sync()
     }),
   startupWaitMs: () => s().timing.startupWait * 1000,
   log: m => log('watch:', m),
-  onChange: () => syncFinishKey()
+  onChange: () => finishKey?.sync()
 });
+finishKey = createFinishKey({
+  globalShortcut,
+  sessions,
+  getTraining: () => trainingService?.getTraining() || null,
+  getWatching: () => watching,
+  log
+});
+const syncFinishKey = () => finishKey.sync();
 function isCs2Running() {
   return cs2Ownership.isBusy() || sessions.isActive() || hlae.cs2Pids().length > 0;
 }
@@ -567,456 +573,6 @@ function notifyMatch(r) {
 
 // Local-corpus baseline/candidate analysis lives in lib/demoService.js.
 
-// ---------- Training ----------
-// A session runs in the HLAE CS2 (lib/training.js) while a demo records it; once it ends the demo is
-// moved to <userData>/training/demos and read (lib/drillStats.js), and the result joins history.json
-// (the full engagement and death lists go to sessions/<id>.json).
-let training = null; // the running session: { plan, cancelled, status }
-let gsi = null;
-const TRAINING_DEMOS_KEPT = 30;
-// CS2 writes the sessions' demos next to the user's own (csgo/): never list or auto-read them as matches.
-const TRAINING_DEMO = /^demolab_training_/i;
-const DRILL_PAIRS_VERSION = 1;
-
-function trainingDir(...parts) {
-  const dir = path.join(app.getPath('userData'), 'training');
-  for (const d of ['sessions', 'demos']) fs.mkdirSync(path.join(dir, d), { recursive: true });
-  return path.join(dir, ...parts);
-}
-let scenariosStore = null;
-const scenarios = () => scenariosStore || (scenariosStore = new Scenarios(trainingDir()));
-// Where players stand on a map in the user's demos ([x, y, z]): which floor a spot of the editor is on.
-function standPoints(map) {
-  const out = [];
-  for (const a of anglesOf(map).list) out.push(a.bot, a.me);
-  return out;
-}
-function trainingHistory() {
-  try {
-    return JSON.parse(fs.readFileSync(trainingDir('history.json'), 'utf8'));
-  } catch {
-    return [];
-  }
-}
-function saveHistory(list) {
-  fs.writeFileSync(trainingDir('history.json'), JSON.stringify(list));
-}
-function workshopDir(id) {
-  const dir = env.cs2Dir && path.join(env.cs2Dir, '..', '..', 'workshop', 'content', '730', id);
-  return dir && fs.existsSync(dir) && fs.readdirSync(dir).some(f => /\.vpk$/i.test(f)) ? dir : null;
-}
-function gsiServer() {
-  if (!gsi) {
-    let t = s().training;
-    if (!t.gsiToken) t = settings.update({ training: { gsiToken: newToken() } }).training;
-    gsi = new Gsi({ port: t.gsiPort, token: t.gsiToken, log });
-  }
-  return gsi;
-}
-
-// The kills of every demo usable as training angles (drills.js), per map. Read once per demo and
-// kept in derived.json; the grouped angles stay in memory until a new demo appears.
-let anglesCache = null;
-function anglePairsAll() {
-  const me = mySteamId();
-  const demos = scanDemos();
-  const key = `${me}|${demos.length}|${demos[0]?.id || ''}`;
-  if (anglesCache?.key === key) return anglesCache;
-  const byMap = new Map();
-  const seen = new Set();
-  for (const d of demos) {
-    if (seen.has(d.id)) continue;
-    seen.add(d.id);
-    const k = `drill|${d.id}|${me}`;
-    let v = store.derived(k, DRILL_PAIRS_VERSION);
-    if (v === undefined) {
-      const core = store.readCore(d.id);
-      if (!core) continue;
-      v = { map: core.map, pairs: anglePairs(core, me) };
-      store.setDerived(k, DRILL_PAIRS_VERSION, v);
-    }
-    const e = byMap.get(v.map) || byMap.set(v.map, { demos: 0, pairs: [] }).get(v.map);
-    e.demos++;
-    for (const p of v.pairs) e.pairs.push(p);
-  }
-  anglesCache = { key, byMap, grouped: new Map() };
-  return anglesCache;
-}
-function anglesOf(map) {
-  const all = anglePairsAll();
-  const e = all.byMap.get(map);
-  if (!e) return { demos: 0, list: [] };
-  if (!all.grouped.has(map)) all.grouped.set(map, angles(e.pairs));
-  return { demos: e.demos, list: all.grouped.get(map) };
-}
-function trainingMaps() {
-  const out = [];
-  for (const [map, e] of anglePairsAll().byMap) {
-    if (!/^(de|cs)_/.test(map)) continue;
-    out.push({ map, demos: e.demos, kills: e.pairs.length, mine: e.pairs.reduce((n, p) => n + p[6], 0) });
-  }
-  return out.sort((a, b) => b.demos - a.demos);
-}
-// The map's collision mesh when it's already on disk (Integrity downloads them): hides the start spots.
-let meshCache = null;
-function meshOf(map) {
-  if (meshCache?.map !== map || !meshCache.geo) {
-    let geo = null;
-    try {
-      geo = loadGeometry(path.join(app.getPath('userData'), 'geometry'), map);
-    } catch (e) {
-      log('training: mesh', e.message);
-    }
-    meshCache = { map, geo };
-  }
-  return meshCache.geo;
-}
-
-async function startTraining(req) {
-  if (training) throw new Error('A training session is already running.');
-  if (recorder) throw new Error('A recording is running. Wait until it has finished.');
-  if (watching) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
-  if (!cs2Ownership.canClaim('training')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
-  cs2Ownership.claim('training');
-  let handedOff = false;
-  try {
-  if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
-  const missing = hlae.missingFiles(hlaeDir());
-  if (missing.length)
-    throw new Error(
-      `HLAE_MISSING: Training in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Dependencies (Install / update recording components).`
-    );
-  const drill = req.drill;
-  const def = DRILLS[drill];
-  if (!def) throw new Error('Unknown drill.');
-  const cfg = s().training;
-  const options = {
-    weapon: req.weapon || cfg.weapon,
-    botWeapon: req.botWeapon || cfg.botWeapon,
-    difficulty: req.difficulty ?? cfg.difficulty,
-    hsOnly: !!req.hsOnly,
-    pistol: req.pistol || cfg.pistol,
-    nades: Array.isArray(req.nades) ? req.nades : cfg.nades || [],
-    armor: req.armor ?? cfg.armor
-  };
-  settings.update({
-    training: {
-      weapon: options.weapon,
-      botWeapon: options.botWeapon,
-      difficulty: options.difficulty,
-      pistol: options.pistol,
-      nades: options.nades,
-      armor: options.armor,
-      source: req.source || cfg.source
-    }
-  });
-  let map = req.map,
-    parts = [],
-    scenario = null,
-    list = null,
-    mix = null;
-  if (drill === 'scenario' && req.mixMap) {
-    // a map's mix: every scenario of the map, a random one each rep
-    map = req.mixMap;
-    list = scenarios()
-      .list()
-      .filter(x => x.map === map);
-    if (!list.length) throw new Error(`No scenario on ${map} yet.`);
-    mix = {
-      reps: Math.max(1, Math.min(50, Math.round(req.reps || 10))),
-      firstTo: Math.max(0, Math.min(16, Math.round(req.firstTo || 0))),
-      seconds: 45
-    };
-    scenario = { id: `mix_${map}`, name: `${map.replace(/^de_/, '').replace(/^./, c => c.toUpperCase())} mix` };
-  } else if (drill === 'scenario') {
-    scenario = scenarios().get(req.scenarioId);
-    if (!scenario) throw new Error('This scenario is gone.');
-    map = scenario.map;
-    if (req.reps) scenario.options.reps = Math.max(1, Math.min(50, Math.round(req.reps)));
-  }
-  if (drill === 'scenario') {
-    const geo = meshOf(map);
-    for (const x of list || [scenario]) for (const b of x.bots) b.jiggleAt = jigglePoints(geo, b);
-    // one rep per scenario for the demo's reading (a rep is found by the start spot I land on)
-    // Mix subsets vary at the same start spot: omit targets rather than score bots that weren't there.
-    parts = [
-      {
-        drill,
-        reps: (list || [scenario]).map(x => ({ me: x.me.pos, bots: list?.length > 1 ? [] : x.bots.map(b => b.pos), smokes: x.smokes }))
-      }
-    ];
-  } else if (def.free) {
-    map = def.map;
-    if (!workshopDir(def.workshop))
-      throw new Error(`WORKSHOP_MISSING: Subscribe to ${def.mapTitle} on the Steam Workshop first (Steam downloads it), then try again.`);
-  } else {
-    if (!/^[a-z0-9_]+$/i.test(map || '')) throw new Error('Pick a map.');
-    const { list } = anglesOf(map);
-    const geo = meshOf(map);
-    const source = req.source || 'both';
-    parts = [{ drill, reps: buildReps(drill, list, { source, geo, max: Math.max(3, Math.min(30, req.count || 12)) }) }];
-    if (!parts.length || !parts.some(p => p.reps.length))
-      throw new Error(`Not enough kills on ${map} in your demos yet for this drill. Play or download a few matches on it.`);
-  }
-  const plan = { drill, map, source: req.source || 'both', options, parts, scenario, ...(list ? { scenarios: list, mix } : {}) };
-  const g = gsiServer();
-  try {
-    await g.start();
-  } catch (e) {
-    log('training: game state server', e.message);
-  }
-  let gsiNew = false;
-  try {
-    gsiNew = g.install(env.csgoDir);
-  } catch (e) {
-    log('training: could not install the game state config', e.message);
-  }
-  const run = { plan, cancelled: false, status: { drill, map, phase: 'starting', gsiNew } };
-  training = run;
-  syncFinishKey();
-  const status = st => {
-    run.status = { ...run.status, ...st, drill, map };
-    send('training:update', run.status);
-  };
-  status({});
-  (async () => {
-    try {
-      const session = await sessions.session();
-      const res = await runTraining(plan, {
-        session,
-        gsi: g,
-        csgoDir: env.csgoDir,
-        log,
-        status,
-        cancelled: () => run.cancelled,
-        loadMap: (m, cmd) => loadMap(session, m, cmd, () => run.cancelled)
-      });
-      // the practice server setup (lineups) has to be applied again after this
-      sessions.viewer.map = null;
-      sessions.viewer.demo = null;
-      syncFinishKey();
-      if (!res) return status({ phase: 'cancelled' });
-      status({ phase: 'analyzing', message: 'Reading the training demo…' });
-      status({ phase: 'done', result: await finishTraining(plan, res) });
-    } catch (e) {
-      log('training: failed', e.message);
-      status({ phase: 'error', error: e.message });
-    } finally {
-      training = null;
-      syncFinishKey();
-      cs2Ownership.release('training');
-      send('training:update', run.status);
-    }
-  })();
-  handedOff = true;
-  return true;
-  } catch (error) {
-    if (!handedOff) cs2Ownership.release('training');
-    throw error;
-  }
-}
-
-// Recording a scenario in CS2 (runRecorder): keys mark the bots and my start, the result is saved as a
-// scenario (or handed to the editor unsaved when it misses something) to fine-tune on the 2D map.
-async function startRecorder(map) {
-  if (training) throw new Error('A training session is already running.');
-  if (recorder) throw new Error('A recording is running. Wait until it has finished.');
-  if (watching) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
-  if (!cs2Ownership.canClaim('scenarioRecord')) throw new Error('CS2 is still busy with the previous request. Wait a moment.');
-  cs2Ownership.claim('scenarioRecord');
-  let handedOff = false;
-  try {
-  if (!env.csgoDir) throw new Error('CS2 installation not found. Set it in Settings.');
-  if (!/^[a-z0-9_]+$/i.test(map || '')) throw new Error('Pick a map.');
-  const missing = hlae.missingFiles(hlaeDir());
-  if (missing.length)
-    throw new Error(
-      `HLAE_MISSING: Recording in CS2 needs HLAE, which is not installed or incomplete in ${hlaeDir()} (missing: ${missing.join(', ')}). Install it from Settings → Dependencies (Install / update recording components).`
-    );
-  const g = gsiServer();
-  try {
-    await g.start();
-  } catch (e) {
-    log('recorder: game state server', e.message);
-  }
-  let gsiNew = false;
-  try {
-    gsiNew = g.install(env.csgoDir);
-  } catch (e) {
-    log('recorder: could not install the game state config', e.message);
-  }
-  const drill = 'record';
-  const run = {
-    plan: { drill, map },
-    cancelled: false,
-    discard: false,
-    rec: { bots: [], me: null },
-    status: { drill, map, phase: 'starting', gsiNew }
-  };
-  training = run;
-  syncFinishKey();
-  run.update = st => {
-    run.status = { ...run.status, ...st, drill, map, list: run.rec.bots.map(b => ({ crouch: b.crouch, weapon: b.weapon })) };
-    send('training:update', run.status);
-  };
-  run.update({});
-  const bindsFile = trainingDir('binds.json');
-  (async () => {
-    let session;
-    try {
-      session = await sessions.session();
-      const res = await runRecorder(run.plan, {
-        session,
-        gsi: g,
-        log,
-        status: run.update,
-        cancelled: () => run.cancelled,
-        rec: run.rec,
-        loadMap: (m, cmd) => loadMap(session, m, cmd, () => run.cancelled),
-        aim: (eye, pitch, yaw) => aimPoint(meshOf(map), eye, pitch, yaw),
-        binds: {
-          pending: () => {
-            try {
-              return JSON.parse(fs.readFileSync(bindsFile, 'utf8'));
-            } catch {
-              return null;
-            }
-          },
-          save: b => (b ? fs.writeFileSync(bindsFile, JSON.stringify(b)) : fs.rm(bindsFile, { force: true }, () => {}))
-        }
-      });
-      sessions.viewer.map = null;
-      sessions.viewer.demo = null;
-      syncFinishKey();
-      if (!res || run.discard) return run.update({ phase: 'cancelled' });
-      if (!res.bots.length) return run.update({ phase: 'recorded', scenario: null });
-      const draft = {
-        map,
-        name: `Recorded ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
-        me: res.me,
-        bots: res.bots,
-        smokes: [],
-        options: { reps: 10, seconds: 45 }
-      };
-      let scenario = draft,
-        saved = false;
-      if (res.me) {
-        try {
-          scenario = scenarios().save(draft);
-          saved = true;
-        } catch (e) {
-          log('recorder: not saved', e.message);
-        }
-      }
-      log(`recorder: ${res.bots.length} bots on ${map}${res.me ? '' : ', no start spot'}${saved ? ', saved' : ''}`);
-      run.update({ phase: 'recorded', scenario, saved });
-    } catch (e) {
-      log('recorder: failed', e.message);
-      run.update({ phase: 'error', error: e.message });
-    } finally {
-      // runRecorder restores the binds first; save the scenario before closing its CS2 session.
-      if (session) {
-        try {
-          await sessions.stop({ timeoutMs: 1000 });
-        } catch (e) {
-          log('recorder: closing CS2 failed', e.message);
-        }
-      }
-      training = null;
-      syncFinishKey();
-      cs2Ownership.release('scenarioRecord');
-      // The terminal update was already sent above. Replaying it would reopen the editor.
-    }
-  })();
-  handedOff = true;
-  return true;
-  } catch (error) {
-    if (!handedOff) cs2Ownership.release('scenarioRecord');
-    throw error;
-  }
-}
-
-// Moves the session's demo out of csgo/, reads it and adds the result to the history.
-async function finishTraining(plan, res) {
-  // GOTV's demo, else the client one; CS2 writes the end of a demo after it stops recording
-  const files = [res.demo, res.demoPov].filter(Boolean).map(f => path.join(env.csgoDir, f));
-  let size = -1;
-  for (let i = 0; i < 40; i++) {
-    await new Promise(r => setTimeout(r, 500));
-    const now = files.map(f => (fs.existsSync(f) ? fs.statSync(f).size : -1)).join('|');
-    if (now !== files.map(() => -1).join('|') && now === size) break;
-    size = now;
-  }
-  const src = files.find(f => fs.existsSync(f) && fs.statSync(f).size > 0);
-  if (!src) throw new Error(`CS2 did not save the training demo (${res.demo}). Nothing to read.`);
-  log(`training: reading ${path.basename(src)}`);
-  const id = Date.now().toString(36);
-  const file = trainingDir('demos', `${id}.dem`);
-  await fs.promises.copyFile(src, file);
-  for (const f of files) fs.rm(f, { force: true }, () => {});
-  const geoDir = geometryDirFor({ userData: app.getPath('userData') });
-  const data = await new Promise((resolve, reject) => {
-    const w = new Worker(path.join(__dirname, 'lib', 'parseWorker.js'), {
-      workerData: {
-        mode: 'drill',
-        file,
-        me: mySteamId(),
-        geometryDir: fs.existsSync(geoDir) ? geoDir : null,
-        parts: plan.parts.length
-          ? res.parts.map((p, i) => ({
-              drill: p.drill,
-              from: p.from,
-              to: p.to,
-              reps: plan.parts[i].reps.map(r => ({ me: r.me, bots: r.bots }))
-            }))
-          : null
-      }
-    });
-    w.once('message', msg => {
-      w.terminate();
-      msg.ok ? resolve(msg.data) : reject(new Error(`Could not read the training demo: ${msg.error}`));
-    });
-    w.once('error', reject);
-  });
-  const strip = ({ engagements, deathList, ...m }) => m;
-  const parts = (data.segments || []).map((m, i) => ({ ...res.parts[i], score: scoreOf(m.drill, m), metrics: strip(m) }));
-  log(`training: ${data.repsFound} reps found in the demo`);
-  const mapScore = res.runs.at(-1)?.score ?? (res.highscore ? Number(res.highscore.last_score) || null : null);
-  const entry = {
-    id,
-    drill: plan.drill,
-    map: plan.map,
-    date: res.started,
-    scenario: plan.scenario ? { id: plan.scenario.id, name: plan.scenario.name } : undefined,
-    reps: res.reps?.length ? res.reps : undefined,
-    seconds: data.seconds,
-    source: plan.source,
-    options: plan.options,
-    score: scoreOf(plan.drill, data.total),
-    metrics: strip(data.total),
-    parts,
-    runs: res.runs,
-    mapScore,
-    highscore: res.highscore?.scores?.slice(0, 10) || null,
-    measured: data.measured
-  };
-  fs.writeFileSync(
-    trainingDir('sessions', `${id}.json`),
-    JSON.stringify({ ...entry, engagements: data.total.engagements, deaths: data.total.deathList })
-  );
-  const list = [...trainingHistory(), entry];
-  saveHistory(list);
-  // old demos go, their results stay
-  const demos = fs
-    .readdirSync(trainingDir('demos'))
-    .filter(f => f.endsWith('.dem'))
-    .sort();
-  for (const f of demos.slice(0, Math.max(0, demos.length - TRAINING_DEMOS_KEPT)))
-    fs.rm(trainingDir('demos', f), { force: true }, () => {});
-  log(`training: ${plan.drill} on ${plan.map} done, score ${entry.score}`);
-  return entry;
-}
-
 // ---------- IPC ----------
 
 function handle(name, fn) {
@@ -1034,34 +590,6 @@ function handle(name, fn) {
       return response;
     }
   });
-}
-
-// F3, from CS2 (no switching to DemoLab): finishes what runs there. A training session ends like its
-// Finish / Stop button, a scenario recording like "Finish and edit", the lineup practice closes its CS2.
-// A Windows hotkey, held only while one of them runs (F3 stays free for everything else meanwhile).
-const FINISH_KEY = 'F3';
-async function finishNow() {
-  if (training?.rec) {
-    training.discard = false;
-    training.cancelled = true;
-    log('F3: recording finished');
-  } else if (training) {
-    training.cancelled = true;
-    log('F3: training finished');
-  } else if (sessions.viewer.map && sessions.isActive() && !watching) {
-    log('F3: practice closed');
-    try {
-      await sessions.stop();
-    } catch (e) {
-      log('F3: closing CS2 failed', e.message);
-    }
-  }
-}
-function syncFinishKey() {
-  const want = !!training || !!(sessions.viewer.map && sessions.isActive());
-  const has = globalShortcut.isRegistered(FINISH_KEY);
-  if (want && !has && !globalShortcut.register(FINISH_KEY, finishNow)) log(`F3: could not take ${FINISH_KEY} (another app holds it)`);
-  else if (!want && has) globalShortcut.unregister(FINISH_KEY);
 }
 
 function registerIpc() {
@@ -1115,7 +643,7 @@ function registerIpc() {
     candidatePoolOf, outputDir, requireCapability, cs2Ownership, sessions, downloader, trMain, Cancelled,
     repoRoot: path.join(__dirname, '..'),
     getRecorder: () => recorder, setRecorder: v => { recorder = v; }, getEnv: () => env,
-    getTraining: () => training, getWatching: () => watching, getFfmpegFound: () => ffmpegFound
+    getTraining: () => trainingService?.getTraining() || null, getWatching: () => watching, getFfmpegFound: () => ffmpegFound
   });
   registerPreviewIpc({
     handle, fs, path, app, s, store, ClipTiming, ClipPreviewMap, buildRecordingJob, readCustomPresets,
@@ -1126,128 +654,12 @@ function registerIpc() {
     resolvePlayerIdentity, normalizeSlot, safeConsoleName, prepareWatchCommands, preparePracticeLoadCommands,
     preparePracticeServerCommands, preparePracticeGotoCommands, loadMap, syncFinishKey,
     getRecorder: () => recorder, getWatching: () => watching, setWatching: v => { watching = v; },
-    getTraining: () => training, getEnv: () => env
+    getTraining: () => trainingService?.getTraining() || null, getEnv: () => env
   });
-  // ---- Training (lib/drills.js, lib/training.js, lib/drillStats.js)
-  handle('training:info', () => ({
-    drills: DRILLS,
-    warmup: WARMUP,
-    how: SCORE_HOW,
-    maps: trainingMaps(),
-    history: trainingHistory(),
-    workshop: Object.fromEntries(
-      Object.entries(DRILLS)
-        .filter(([, d]) => d.workshop)
-        .map(([id, d]) => [id, !!workshopDir(d.workshop)])
-    ),
-    status: training?.status || null
-  }));
-  handle('training:preview', ({ drill, map, source }) => {
-    const { list, demos } = anglesOf(map);
-    const reps = buildReps(drill, list, { source });
-    return { demos, reps: reps.length, mine: reps.filter(r => r.tag === 'mine').length, bots: reps.reduce((n, r) => n + r.bots.length, 0) };
+  registerTrainingIpc({
+    handle, fs, path, net, shell, log, requireCapability, trainingService, gallery, utility,
+    getUserData: () => app.getPath('userData')
   });
-  handle('training:start', plan => {
-    requireCapability('recording', 'Training in CS2 is only supported on Windows.');
-    return startTraining(plan);
-  });
-  handle('training:stop', () => {
-    if (training) training.cancelled = true;
-    return !!training;
-  });
-  handle('training:session', id => {
-    if (!/^[a-z0-9]+$/.test(id)) throw new Error('Unknown training session.');
-    try {
-      return JSON.parse(fs.readFileSync(trainingDir('sessions', `${id}.json`), 'utf8'));
-    } catch {
-      throw new Error("This training session's details are gone.");
-    }
-  });
-  handle('training:delete', id => {
-    saveHistory(trainingHistory().filter(e => e.id !== id));
-    for (const f of [trainingDir('sessions', `${id}.json`), trainingDir('demos', `${id}.dem`)]) fs.rm(f, { force: true }, () => {});
-    return true;
-  });
-  // Scenarios made on the 2D map (lib/scenarios.js)
-  handle('scenario:list', () => ({
-    items: scenarios().list(),
-    meshes: fs.existsSync(geometryDirFor({ userData: app.getPath('userData') }))
-      ? fs
-          .readdirSync(geometryDirFor({ userData: app.getPath('userData') }))
-          .filter(f => f.endsWith('.mesh'))
-          .map(f => f.slice(0, -5))
-      : []
-  }));
-  const scenarioKey = s => JSON.stringify(scenarioCodes.pack([s])[0]);
-  handle('scenario:code', async ids => {
-    const list = scenarios()
-      .list()
-      .filter(s => ids.includes(s.id))
-      .slice(0, 100);
-    if (!list.length) throw new Error('No scenario to share.');
-    try {
-      return await scenarioCodes.shortCode(list, {
-        upload: file => gallery.upload(file, {}),
-        cacheFile: path.join(utility.dir, 'scenario-codes.json')
-      });
-    } catch (e) {
-      log('scenario: short code failed', e.message);
-      return scenarioCodes.shareCode(list);
-    }
-  });
-  handle('scenario:readCode', async text => {
-    const keys = new Set(scenarios().list().map(scenarioKey));
-    return (
-      await scenarioCodes.readCodes(text, {
-        fetchShort: async id => {
-          const res = await net.fetch(`https://files.catbox.moe/${id}.json`, { signal: AbortSignal.timeout(20000) });
-          if (!res.ok) throw new Error(`catbox.moe returned HTTP ${res.status}.`);
-          const text = await res.text();
-          if (text.length > 4 * 1048576) throw new Error('Scenario code is too big.');
-          return JSON.parse(text);
-        }
-      })
-    ).map(s => ({ ...s, dupe: keys.has(scenarioKey(s)) }));
-  });
-  handle('scenario:import', list => {
-    const store = scenarios(),
-      keys = new Set(store.list().map(scenarioKey));
-    let n = 0;
-    for (const input of (Array.isArray(list) ? list : []).slice(0, 100)) {
-      const s = scenarioCodes.clean({ ...input, id: require('crypto').randomBytes(16).toString('hex'), created: Date.now() });
-      const key = scenarioKey(s);
-      if (keys.has(key)) continue;
-      store.save(s);
-      keys.add(key);
-      n++;
-    }
-    return n;
-  });
-  handle('scenario:save', sc => scenarios().save(sc));
-  handle('scenario:delete', id => scenarios().remove(id));
-  handle('scenario:record', map => {
-    requireCapability('recording', 'Recording a scenario in CS2 is only supported on Windows.');
-    return startRecorder(map);
-  });
-  handle('scenario:recordStop', save => {
-    if (training?.rec) {
-      training.discard = !save;
-      training.cancelled = true;
-    }
-    return !!training;
-  });
-  handle('scenario:recordRemove', i => {
-    if (training?.rec) {
-      training.rec.bots.splice(i, 1);
-      training.update({});
-    }
-    return !!training;
-  }); // The floor height at a point of the radar: { z, floors } (z null when neither the mesh nor the demos know).
-  handle('scenario:floor', ({ map, x, y, near = null, lower = false, lowerBelow }) => {
-    if (!/^[a-z0-9_]+$/i.test(map || '')) throw new Error('Unknown map.');
-    return pickFloor(meshOf(map), x, y, { near, lower, lowerBelow, points: near == null ? standPoints(map) : [] });
-  });
-  handle('training:workshop', id => shell.openExternal(`steam://url/CommunityFilePage/${(DRILLS[id] || DRILLS.procedural).workshop}`));
 
   registerUtilityIpc({
     handle, fs, path, net, nativeImage, log, env, mySteamId, utility, gallery, quaxUpload, imageBackup,
@@ -1447,6 +859,26 @@ app.whenReady().then(() => {
     getNotificationIcon: () => auto.icon
   });
   perf.mark('main:core-ready');
+  trainingService = createTrainingService({
+    getUserData: () => app.getPath('userData'),
+    getSettings: s,
+    updateSettings: patch => settings.update(patch),
+    getEnv: () => env,
+    getStore: () => store,
+    log,
+    send,
+    mySteamId,
+    sessions,
+    cs2Ownership,
+    hlae,
+    hlaeDir,
+    syncFinishKey,
+    getRecorder: () => recorder,
+    getWatching: () => watching,
+    scanDemos,
+    parseWorkerPath: path.join(__dirname, 'lib', 'parseWorker.js'),
+    loadMap
+  });
   matchStacks = new MatchStacks(app.getPath('userData'));
   utility = new UtilityStore(app.getPath('userData'));
   hltv = new Hltv(path.join(app.getPath('userData'), 'hltv.json'));
