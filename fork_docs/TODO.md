@@ -97,7 +97,8 @@ Live status and router for the fork. Check items off as they land; keep it short
   - [ ] Follow [`monolith-decomposition-plan.md`](monolith-decomposition-plan.md) (staged R0–R8 renderer, M0–M7 main, P1–P3 perf/UX; zero behavior change, characterization tests migrated from source slices, perf gates).
   - [x] R0 foundation (`142987f`): extracted shared renderer UI kit (`src/renderer/ui-kit.js`) and formatting/locale helpers (`src/renderer/format.js`, `setFormatLanguage`) from `app.js`; `tests/renderer-kit.test.js`; runtime-perf/i18n tests updated.
   - [x] M0 foundation (`adbdad3`): extracted OS shell/dialog/window-icon IPC into `src/lib/shellIpc.js` (injectable primitives); `tests/shell-ipc.test.js` incl. preload parity. Full suite 577 tests / 573 pass / 4 skipped; headless Electron smoke passed.
-  - [ ] Next: R1 renderer state + page registry, R2 recording-ui extraction, R3 clips-ui, R4 themes/settings, then M1 IPC contract test + demo service split (see plan §10 handoff).
+  - [x] Renderer R1–R8 complete (`33c3f9e`..`e5c1b19`): `state.js`/`pages.js`, `recording-ui.js`, `clips-ui.js`, `themes.js`, `settings-ui.js`, `downloads-ui.js`, `topbar.js`, `demos-ui.js`, `overview-stats.js`/`overview.js`, `map-art.js`/`radar-images.js`/`zoom-pan.js`, `heatmap.js`, `replay.js`/`replay-draw.js`, `match-stats.js`/`integrity-ui.js`, `maps-ui.js`, `player-search.js`, `match-detail.js`, `highlights-match.js`, `utility-ui.js`, `navigation.js`. `src/renderer/app.js` 11044 → 167 lines (shell/boot only); 612 tests / 608 pass / 4 skipped; headless smoke green; CI ubuntu check green. Shared pre-app foundations (`map-art`/`radar-images`/`zoom-pan`) load before `app.js` (state initializers need `newView`); other page modules load after app.js before `perf.js`.
+  - [ ] Next: main M1 IPC contract test + demo service split, M2–M7 IPCs/composition root, then perf P1–P3/UX (see plan §11 log).
 
 ## Phase 5 — parser, CI, web investigation
 
