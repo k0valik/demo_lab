@@ -1062,3 +1062,42 @@ Harness: `scripts/perf-bench.js` (opt-in `DEMOLAB_PERF=1`; silent otherwise). Ne
     initializers need `newView` at load); all other page modules load after app.js before `perf.js`
     (perf wrapping preserved). No new source-slicing tests added; existing slices migrated to module
     contracts/vm loaders. Remaining: main M1–M7 and perf P1–P3/UX.
+- 2026-12-26 (main M1–M7 partial complete, each committed/pushed + full suite + headless smoke):
+  - `7c1fbe5` M1a — added `tests/ipc-contract.test.js`: static preload invoke vs main/*Ipc handler
+    parity (148 channels, one handler each, no unexposed handlers), pushed-event sender coverage,
+    Electron-free IPC registrar checks.
+  - `9870ab8` M1b — extracted demo discovery/parsing/lazy worker passes/derived digest caches and
+    candidate/analysis pools into `src/lib/demoService.js` (`createDemoService(ctx)` factory;
+    main creates it once DemoStore exists and keeps thin forwards). Added `tests/demo-service.test.js`
+    (scan/dedupe/date ordering, concurrent parse sharing/failure cache, summary cache hit, candidate
+    pool snapshot-key invalidation and no-baseline-without-aim behavior). Fixed internal accessors
+    (`getAimBatch`, `roundsFailed`, `needsMoves`, `needsMeta`) via explicit exports.
+  - `5503c43` M2 — extracted demo/analysis/art/lobby/Replay3D/HLTV/aim/baseline IPC handlers into
+    `src/lib/demoIpc.js`; migrated `community-baseline.test.js` handler/baseline source checks;
+    contract test sender scan now includes registrar `send('...')` calls.
+  - `0a42194` M4/M5 — extracted `src/lib/utilityIpc.js` (lineups + image backup/download helpers) and
+    `src/lib/clipsIpc.js` (clips list/delete/exportHandoff, gallery/share helpers, `video:sizePlan`,
+    `montage:make`); migrated `editor-handoff.test.js`, `per-clip-video.test.js`, `size-floor.test.js`
+    source slices to `clipsIpc.js`.
+  - `b7040da` M6 — extracted `src/lib/appIpc.js` (env/i18n/settings, inventory/storage, investments,
+    avatars, asset bridge/HLAE legacy, updater, downloads/community); mutable main flags wired through
+    explicit getters/setters; migrated `recording-assets.test.js` asset handler source and
+    `cs2-ownership.test.js` env status check.
+  - `5105ace` M3 — extracted `src/lib/recordingIpc.js` (record:start/cancel, presets), `previewIpc.js`
+    (preview:plan) and `sessionIpc.js` (demo:watch/practice:goto) preserving ownership guard order,
+    awaited session stop and helper plumbing; migrated recording-run/metadata/camera-anchors/
+    preset-catalog/cs2-ownership/clip-preview/clip-preview-map source-slice tests to the new modules.
+  - `1e1e5d3` M7 — extracted main window + `DEMOLAB_*` dev aids into `src/lib/appWindow.js`
+    (`createMainWindow(ctx)`); main wrapper passes Electron primitives and preserves `onClosed`
+    economy popout cleanup; updated `economy-live-ipc.test.js`.
+  - Result: `src/main.js` 4002 → 1534 lines (composition root/boot/quit + remaining inline
+    auto-processing, training service and training/scenario handlers). Full local suite (excluding
+    `gegenschlag-contract.test.js`, which transiently fails only because the sibling Gegenschlag repo
+    gained `slice5.jsonl` during this iteration — CI checks the pinned mirror without sibling drift):
+    616 tests / 612 pass / 4 skipped. Headless Electron smoke green. Startup perf check on 12-demo
+    seeded corpus: wallToBootReady ~3.44 s, summaries settle ~564 ms, boot marks normal (comparable to
+    baseline; no structural regression observed).
+  - Remaining for next iteration: M5 remaining `autoProcess`/downloads service extraction; M3
+    training service + training/scenario IPC registrars; main composition-root service factory split
+    (optional further M7); perf phase P1–P3 (boot/render scheduling, lazy main services, page render
+    skip, UX passes) — all require their own before/after evidence per §6.
