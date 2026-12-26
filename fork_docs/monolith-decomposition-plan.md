@@ -1023,3 +1023,42 @@ Harness: `scripts/perf-bench.js` (opt-in `DEMOLAB_PERF=1`; silent otherwise). Ne
     screenshot smoke passed after both commits. Full suite: 577 tests / 573 pass / 4 skipped.
   - Not done yet: renderer R1–R8, main M1–M7, perf P1–P3.
 - Planned page extents referenced above are current ranges; re-run section map before editing.
+- 2026-12-26 (renderer R1–R8 complete, each committed/pushed + full suite + headless smoke):
+  - R1 `33c3f9e` — `state.js` + `pages.js` registry; `applyPageView`/`rerender` dispatch via `Pages`;
+    `tests/pages.test.js`; migrated `economy-live-renderer.test.js` dispatch assertions. `app.js` 11044 → 9885.
+  - R2 `08c34a4` — `recording-ui.js` (size dialog, confirmation/timing/overlap preflight, start/status);
+    migrated `highlights-recording.test.js` off app.js slices; `i18n.test.js` covers module.
+  - R3 `c4389e0` — `clips-ui.js`; migrated `editor-handoff.test.js`; added `tests/clips-ui.test.js`.
+  - R4a `04b1aed` — `themes.js` (theme defs/apply/pageBackdrop/windowIcon/gallery/Theme page);
+    added `tests/themes.test.js`.
+  - R4b `aff3837` — `settings-ui.js` (`save` + Settings page); migrated `settings-render.test.js`;
+    recording-assets key test now scans settings/recording modules.
+  - R4c `661bda6` — `downloads-ui.js`; added `tests/downloads-ui.test.js`.
+  - R5a `0f7e18f` — `topbar.js`; added `tests/topbar.test.js`.
+  - R5b `281450c` — `demos-ui.js` (demo/profile/player/filter/list/openDemo); added `tests/demos-ui.test.js`
+    (also committed the requested `.gitignore` `.pi/` entry).
+  - R6 `a9266a9` — `overview-stats.js` (pure stat helpers + `module.exports`) and `overview.js`
+    (cards/dashboard/popup); migrated overview-layout/presentation/timing/aim-metrics/stats-rating
+    tests to module exports/vm loaders (no app.js overview slices).
+  - R7a `a3500b3` — `map-art.js` + `radar-images.js` + `zoom-pan.js`; these load **before** `app.js`
+    because app.js top-level state initializers call `newView()`/`mapThumb`; added `tests/map-geometry-ui.test.js`.
+  - R7b `ebe8447` — `heatmap.js` + `tests/heatmap.test.js`.
+  - R7c `b6d462d` — `replay.js` + `replay-draw.js`; migrated `runtime-perf.test.js` radar loop slice
+    to `replay.js`; added `tests/replay-modules.test.js`. `app.js` 4001.
+  - R7d `6ce8d1f` — `match-stats.js` + `integrity-ui.js`; migrated `match-warnings.test.js`
+    (vm loader for `WARN_LABEL`), `stats-rating.test.js` `ratingClass`, `community-baseline.test.js`
+    matchSection source.
+  - R7e `176ffa7` — `maps-ui.js`; migrated `ui-polish.test.js` map record check.
+  - R7f1 `98a43fa` — `player-search.js` + `tests/player-search.test.js`.
+  - R7f2 `68feb26` — `match-detail.js` (renderDetail, MATCH_TABS, highlightsView, PENCIL);
+    added `tests/match-detail.test.js`; updated economy-live-renderer tab/Economy assertions.
+  - R7g `e3ec1d9` — `highlights-match.js` (clipsOf/highlightCard/estimateSeconds/actionBar);
+    migrated highlights-recording/community-baseline source checks.
+  - R7h `1004b2a` — `utility-ui.js` (frozen lineups page moved mechanically); added `tests/utility-ui.test.js`.
+  - R8 `e5c1b19` — `navigation.js` (top-bar wiring, markNav/openHighlightStudio, route/history stack);
+    added `tests/navigation.test.js`. Result: `app.js` 167 lines (was 11044); full suite 612 tests /
+    608 pass / 4 skipped; headless Electron smoke boots screenshot; CI ubuntu check (lint + tests) green.
+  - Renderer end-state notes: map-art/radar-images/zoom-pan are shared pre-app foundations (state
+    initializers need `newView` at load); all other page modules load after app.js before `perf.js`
+    (perf wrapping preserved). No new source-slicing tests added; existing slices migrated to module
+    contracts/vm loaders. Remaining: main M1–M7 and perf P1–P3/UX.
