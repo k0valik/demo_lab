@@ -558,11 +558,11 @@ test('community baseline UI module renders comparison cards and flag evidence wi
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
   assert(html.includes('community-baseline.js'));
   assert(html.indexOf('community-baseline.js') > html.indexOf('src="app.js"'));
-  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8');
+  const highlightsMatch = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'highlights-match.js'), 'utf8');
   const matchStats = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'match-stats.js'), 'utf8');
   assert.match(matchStats, /CommunityBaselineUI\.matchSection\(\)/);
-  assert.match(app, /CommunityBaselineUI\.flagBadge\(hl\)/);
-  assert.match(app, /CommunityBaselineUI\.flagEvidence\(hl\)/);
+  assert.match(highlightsMatch, /CommunityBaselineUI\.flagBadge\(hl\)/);
+  assert.match(highlightsMatch, /CommunityBaselineUI\.flagEvidence\(hl\)/);
   const review = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'review.js'), 'utf8');
   assert.match(review, /CommunityBaselineUI\.compareSection\(/);
   const highlights = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'highlights.js'), 'utf8');

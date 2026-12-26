@@ -8,6 +8,7 @@ const ClipTiming = require('../src/lib/clipTiming');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 const app = read('src/renderer/app.js');
+const highlightsMatch = read('src/renderer/highlights-match.js');
 const recordingUi = read('src/renderer/recording-ui.js');
 const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat().filter(x => x != null) });
 const nodes = el => [el, ...(el.children || []).filter(x => typeof x === 'object').flatMap(nodes)];
@@ -44,7 +45,10 @@ function setup() {
     clipsOf: () => [],
     ICONS: {}
   });
-  vm.runInContext(app.slice(app.indexOf('function estimateSeconds('), app.indexOf('function actionBar(')), ctx);
+  vm.runInContext(
+    highlightsMatch.slice(highlightsMatch.indexOf('function estimateSeconds('), highlightsMatch.indexOf('function actionBar(')),
+    ctx
+  );
   vm.runInContext(
     recordingUi.slice(recordingUi.indexOf('function confirmRecord('), recordingUi.indexOf('async function startRecord(')),
     ctx
@@ -146,7 +150,10 @@ test('clipsOf matches candidate ids so multiple moments in one round stay distin
       ]
     }
   });
-  vm.runInContext(app.slice(app.indexOf('function clipsOf('), app.indexOf('\nfunction highlightCard(')), ctx);
+  vm.runInContext(
+    highlightsMatch.slice(highlightsMatch.indexOf('function clipsOf('), highlightsMatch.indexOf('\nfunction highlightCard(')),
+    ctx
+  );
   assert.equal(ctx.clipsOf({ id: 'cand-1', round: 1 }).length, 1);
   assert.equal(ctx.clipsOf({ id: 'cand-2', round: 1 }).length, 1);
   assert.equal(ctx.clipsOf({ id: 'cand-3', round: 1 }).length, 0);
