@@ -106,8 +106,8 @@
         "tests/dependencies-ui.test.js"
       ]
     },
-    "manifestValidation": "node scripts/runtime-dependencies.js --validate => OK (14 dependencies, 3 download, 5 bundled; supplemental Gegenschlag pin at pass time cb6eb3ec; current pin eadd4793; derivation metadata 6 authoring sub-pin sources)",
-    "crossRepo": "scripts/check-cross-repo-contracts.js --fraglight ../FragLight --gegenschlag ../Gegenschlag at pass time the local sibling checkout was ahead of the then-pin; no pins were changed. Current pin eadd4793 matches the sibling checkout and cross-repo checks pass (FragLight 8de9990; CI checks out pinned commits).",
+    "manifestValidation": "node scripts/runtime-dependencies.js --validate => OK (14 dependencies, 3 download, 5 bundled; supplemental Gegenschlag pin at pass time cb6eb3ec; current pin 9b0f9253; derivation metadata 6 authoring sub-pin sources)",
+    "crossRepo": "scripts/check-cross-repo-contracts.js --fraglight ../FragLight --gegenschlag ../Gegenschlag at pass time the local sibling checkout was ahead of the then-pin; no pins were changed. Current pin 9b0f9253 matches the sibling checkout and cross-repo checks pass (FragLight 8de9990; CI checks out pinned commits).",
     "electronSmoke": {
       "script": "scripts/smoke-dependencies-electron.js",
       "outDir": "screenshots/dependencies-phase3-smoke (gitignored local artifacts)",
