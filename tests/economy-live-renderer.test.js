@@ -1436,10 +1436,10 @@ test('index.html and app.js register the top-level Economy view without touching
   const shapeIndex = htmlSource.indexOf('<script src="economy-shape.js"></script>');
   const liveIndex = htmlSource.indexOf('<script src="economy-live.js"></script>');
   assert.ok(appIndex > 0 && shapeIndex > appIndex && liveIndex > shapeIndex, 'economy scripts load after app.js');
-  const applyView = appSource.slice(appSource.indexOf('function applyPageView'), appSource.indexOf('// Repaints whatever page'));
-  assert.match(applyView, /if \(v === 'economy'\) renderEconomyLive\(\);/);
-  const rerender = appSource.slice(appSource.indexOf('function rerender()'), appSource.indexOf('// ---------- UI scale'));
-  assert.match(rerender, /if \(state\.view === 'economy'\) renderEconomyLive\(\);/);
+  assert.match(appSource, /Pages\.render\(v\);/);
+  assert.match(appSource, /Pages\.repaint\(state\.view\);/);
+  const economyPage = appSource.slice(appSource.indexOf("Pages.define('economy'"), appSource.indexOf('// ---------- Boot ----------'));
+  assert.match(economyPage, /render: \(\) => renderEconomyLive\(\), repaint: \(\) => renderEconomyLive\(\)/);
   assert.match(appSource, /\['economy', 'Economy'\]/, 'match-tab Economy stays untouched');
   assert.match(appSource, /state\.tab = 'scoreboard'/);
 });

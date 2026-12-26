@@ -1,27 +1,11 @@
 /* global api, Perf, OverviewLayout, OverviewEditor, OverviewModules, customizeOverview, HighlightRating, PlayerRank, hlQueueMatchHighlights, CommunityBaselineUI */
 'use strict';
 
-// Shared UI/format helpers live in ui-kit.js and format.js (loaded before this file).
+// Shared UI/format helpers live in ui-kit.js and format.js, the root state object in state.js and
+// the page registry in pages.js (all loaded before this file).
 
 // ---------- State ----------
-const state = {
-  env: null,
-  settings: null,
-  demos: [],
-  search: '',
-  demo: null,
-  analysis: null,
-  analyzing: false,
-  player: null,
-  selected: new Set(),
-  clips: [],
-  clipFilter: 'all',
-  montageSel: [],
-  recording: null,
-  view: 'overview',
-  nav: { stack: [], index: -1, applying: false, suppress: 0, pendingScroll: null },
-  i18n: null
-};
+// `state` (state.js) is a classic-script global shared with every page/feature module.
 
 // ---------- Language ----------
 function applyLanguage() {
@@ -377,24 +361,7 @@ function applyPageView(v) {
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === `view-${v}`));
   state.view = v;
   document.documentElement.dataset.view = v; // lets a page tone down the backdrop behind it (Clips)
-  if (v === 'overview') renderOverview();
-  if (v === 'aim') renderAimPage();
-  if (v === 'maps') renderMaps();
-  if (v === 'utility') renderUtility();
-  if (v === 'training') renderTraining();
-  if (v === 'matches') {
-    renderDemoList();
-    renderDetail();
-  }
-  if (v === 'clips') loadClips();
-  if (v === 'downloads') loadDownloads();
-  if (v === 'themes') renderThemes();
-  if (v === 'settings') renderSettings();
-  if (v === 'compare') renderCompare();
-  if (v === 'inventory') renderInventory();
-  if (v === 'investments') renderInvestments();
-  if (v === 'highlights') renderHighlights();
-  if (v === 'economy') renderEconomyLive();
+  Pages.render(v);
   pageBackdrop();
   Scene.follow($(`#view-${v}`));
   navConsumePendingScroll();
@@ -402,20 +369,7 @@ function applyPageView(v) {
 
 // Repaints whatever page is showing (e.g. once the radar images' positions are known).
 function rerender() {
-  if (state.view === 'overview') renderOverview();
-  if (state.view === 'aim') renderAimPage();
-  if (state.view === 'maps') renderMaps();
-  if (state.view === 'utility') renderUtility();
-  if (state.view === 'training') renderTraining();
-  if (state.view === 'compare') renderCompare();
-  if (state.view === 'inventory') renderInventory();
-  if (state.view === 'investments') renderInvestments();
-  if (state.view === 'highlights') renderHighlights(false);
-  if (state.view === 'economy') renderEconomyLive();
-  if (state.view === 'matches') {
-    renderDemoList();
-    renderDetail();
-  }
+  Pages.repaint(state.view);
 }
 
 // ---------- UI scale ----------
@@ -11006,6 +10960,34 @@ function renderDownloads() {
     )
   );
 }
+
+// ---------- Pages ----------
+// Each page registers its render pair with the shared registry; arrows resolve the global
+// entrypoints at call time so perf.js wrapping and later page-module definitions keep working.
+Pages.define('overview', { render: () => renderOverview(), repaint: () => renderOverview() });
+Pages.define('aim', { render: () => renderAimPage(), repaint: () => renderAimPage() });
+Pages.define('maps', { render: () => renderMaps(), repaint: () => renderMaps() });
+Pages.define('utility', { render: () => renderUtility(), repaint: () => renderUtility() });
+Pages.define('training', { render: () => renderTraining(), repaint: () => renderTraining() });
+Pages.define('matches', {
+  render: () => {
+    renderDemoList();
+    renderDetail();
+  },
+  repaint: () => {
+    renderDemoList();
+    renderDetail();
+  }
+});
+Pages.define('clips', { render: () => loadClips() });
+Pages.define('downloads', { render: () => loadDownloads() });
+Pages.define('themes', { render: () => renderThemes() });
+Pages.define('settings', { render: () => renderSettings() });
+Pages.define('compare', { render: () => renderCompare(), repaint: () => renderCompare() });
+Pages.define('inventory', { render: () => renderInventory(), repaint: () => renderInventory() });
+Pages.define('investments', { render: () => renderInvestments(), repaint: () => renderInvestments() });
+Pages.define('highlights', { render: () => renderHighlights(), repaint: () => renderHighlights(false) });
+Pages.define('economy', { render: () => renderEconomyLive(), repaint: () => renderEconomyLive() });
 
 // ---------- Boot ----------
 (async () => {
