@@ -9,6 +9,7 @@ const { checkParseHealth } = require('./parseHealth');
 const { normalizeUserId } = require('./playerIdentity');
 
 const DATA_VERSION = 5;
+const ROSTER_TICK_PROPS = ['team_num', 'is_alive', 'user_id'];
 const TEAM_LETTER = { 2: 'T', 3: 'CT' };
 const GRENADES = {
   smokegrenade_detonate: 'smoke',
@@ -84,10 +85,13 @@ function extractDemo(file) {
 
   // Who is on which team and alive when each round goes live. user_id is the 0..63 userinfo slot;
   // playerIdentity.js maps it to the 1-based controller slot that spec_player expects.
+  // parseTicks silently ignores unknown property names, so remember the observed columns and let
+  // parseHealth flag a renamed/missing roster property instead of degrading silently.
+  let tickProbe = null;
   if (rounds.length) {
     const ticks = parser.parseTicks(
       file,
-      ['team_num', 'is_alive', 'user_id'],
+      ROSTER_TICK_PROPS,
       rounds.map(r => r.freezeEndTick)
     );
     const byTick = new Map();
@@ -102,6 +106,11 @@ function extractDemo(file) {
       };
     }
     for (const r of rounds) r.roster = byTick.get(r.freezeEndTick) || {};
+    tickProbe = {
+      props: ROSTER_TICK_PROPS,
+      observed: ticks.length && ticks[0] && typeof ticks[0] === 'object' ? Object.keys(ticks[0]) : [],
+      rows: ticks.length
+    };
   }
 
   // Player manifest raw facts: SteamID64 plus every observed display name and per-round user_id.
@@ -320,7 +329,7 @@ function extractDemo(file) {
     kills
   };
   const eventData = { version: DATA_VERSION, damage, shots, throws, blinds, grenades, bomb, bulletDamage, fireBullets };
-  return { core, events: eventData, health: checkParseHealth({ header, rawEvents: live, core, events: eventData }) };
+  return { core, events: eventData, health: checkParseHealth({ header, rawEvents: live, core, events: eventData, tickProbe }) };
 }
 
 module.exports = { extractDemo, DATA_VERSION };

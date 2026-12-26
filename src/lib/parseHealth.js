@@ -1,7 +1,7 @@
 // Detects demos that parsed without throwing but look incomplete. A CS2 update can change event
 // names, field names or payload shapes without making the parser crash; these checks turn that
 // silent/partial breakage into a visible warning (see the parser health UI and diagnostics).
-function checkParseHealth({ header, rawEvents, core, events } = {}) {
+function checkParseHealth({ header, rawEvents, core, events, tickProbe } = {}) {
   const issues = [];
   const issueKey = issue => [issue.code, issue.event || '', (issue.fields || []).join(','), (issue.events || []).join(',')].join('|');
   const add = issue => {
@@ -86,6 +86,14 @@ function checkParseHealth({ header, rawEvents, core, events } = {}) {
   missingEventFields('round_start', ['tick'], absent);
   missingEventFields('round_freeze_end', ['tick'], absent);
   missingEventFields('round_end', ['tick', 'winner'], absent);
+
+  // parseTicks drops unknown property names silently; if the parser stops exposing a property the
+  // demo extraction relies on, report it even though the parse call itself succeeded.
+  if (tickProbe && Array.isArray(tickProbe.props) && Array.isArray(tickProbe.observed) && tickProbe.observed.length) {
+    const observed = new Set(tickProbe.observed);
+    const missingProps = tickProbe.props.filter(prop => !observed.has(prop));
+    if (missingProps.length) add({ code: 'missing_tick_props', fields: missingProps });
+  }
 
   if (rawOf('player_hurt').length && Array.isArray(extracted.damage) && !extracted.damage.length) add({ code: 'no_damage' });
   if (rawOf('weapon_fire').length && kills.length && Array.isArray(extracted.shots) && !extracted.shots.length) add({ code: 'no_shots' });

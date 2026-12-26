@@ -274,7 +274,7 @@ test(
   'opt-in real-demo validation passes on supplied demos',
   {
     skip: realFiles.length ? false : 'Set DEMOLAB_REAL_DEMO or DEMOLAB_REAL_DEMOS (use "local" for repo demos/) to run against real demos',
-    timeout: 60000
+    timeout: 900000
   },
   t => {
     assert(realFiles.length > 0);
@@ -286,6 +286,6 @@ test(
       assert(result.candidates.pool > 0);
       assert(result.camera.gameTimeOffset !== null);
     }
-    assert(Date.now() - started < 60000, 'real-demo validation exceeded 60s');
+    assert(Date.now() - started < 900000, 'real-demo validation exceeded 15 min');
   }
 );

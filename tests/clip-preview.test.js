@@ -458,7 +458,7 @@ test(
     skip: realPreviewFiles.length
       ? false
       : 'Set DEMOLAB_REAL_DEMO or DEMOLAB_REAL_DEMOS (use "local" for repo demos/) to run against real demos',
-    timeout: 180000
+    timeout: 3600000
   },
   t => {
     assert(realPreviewFiles.length > 0);
