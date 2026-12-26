@@ -16410,6 +16410,274 @@
     "popout_overlay_inactive": {
       "en": "Overlay inactive: no trusted pre-buy/spent observations yet.",
       "hu": "Az overlay inaktív: még nincs megbízható pre-buy/spent megfigyelés."
+    },
+    "forecast_model_label": {
+      "en": "Outcome probability model",
+      "hu": "Kimenet-valószínűségi modell"
+    },
+    "forecast_model_calibrated": {
+      "en": "Calibrated model (causal context)",
+      "hu": "Kalibrált modell (kauzális kontextus)"
+    },
+    "forecast_model_speculative": {
+      "en": "Speculative defaults",
+      "hu": "Spekulatív alapértékek"
+    },
+    "forecast_calibrated_hint": {
+      "en": "Calibrated mode computes unobserved future-round probabilities from the versioned outcome model using causal public context plus estimated target/opponent economy; it sends no default win/objective probabilities. These are corpus diagnostics, not match odds.",
+      "hu": "A kalibrált mód a verziózott kimeneti modellből számítja a nem megfigyelt jövőbeli roundok valószínűségeit kauzális nyilvános kontextus, valamint becsült saját/ellenséges gazdaság alapján; alapértelmezett győzelmi/célpontos valószínűségeket nem küld. Ezek korpusz-diagnosztikák, nem meccsoddsok."
+    },
+    "interval_mode_label": {
+      "en": "Expected interval mode",
+      "hu": "Várható intervallum mód"
+    },
+    "interval_mode_quantile_mixture": {
+      "en": "Quantile mixture",
+      "hu": "Kvantilis keverék"
+    },
+    "interval_mode_envelope": {
+      "en": "Conservative envelope",
+      "hu": "Konzervatív burkoló"
+    },
+    "forecast_interval_calibration_label": {
+      "en": "Apply forecast interval calibration",
+      "hu": "Előrejelzési intervallum kalibráció alkalmazása"
+    },
+    "outcome_model_chip": {
+      "en": "Outcome model {version}",
+      "hu": "Kimeneti modell {version}"
+    },
+    "interval_calibrated_chip": {
+      "en": "Interval calibration {version}",
+      "hu": "Intervallum kalibráció {version}"
+    },
+    "interval_uncalibrated_chip": {
+      "en": "Interval calibration off",
+      "hu": "Intervallum kalibráció kikapcsolva"
+    },
+    "mode_calibrated_chip": {
+      "en": "Calibrated probability mode",
+      "hu": "Kalibrált valószínűségi mód"
+    },
+    "mode_deterministic_chip": {
+      "en": "Deterministic rule mode",
+      "hu": "Determinista szabály mód"
+    },
+    "mode_observed_chip": {
+      "en": "Observed outcome mode",
+      "hu": "Megfigyelt kimenet mód"
+    },
+    "six_class_title": {
+      "en": "6-class outcome distribution",
+      "hu": "6 osztályú kimenet-eloszlás"
+    },
+    "six_class_partial": {
+      "en": "partial probabilities",
+      "hu": "részleges valószínűségek"
+    },
+    "six_class_observed_note": {
+      "en": "Observed outcome highlighted; class probabilities come from the observed branch.",
+      "hu": "A megfigyelt kimenet kiemelve; az osztályvalószínűségek a megfigyelt ágból származnak."
+    },
+    "six_win_objective": {
+      "en": "Win · objective",
+      "hu": "Győzelem · célpont"
+    },
+    "six_win_elim_planted": {
+      "en": "Win · elimination (planted)",
+      "hu": "Győzelem · elimináció (bomba lerakva)"
+    },
+    "six_win_elim_no_plant": {
+      "en": "Win · elimination (no plant)",
+      "hu": "Győzelem · elimináció (bomba nélkül)"
+    },
+    "six_loss_objective": {
+      "en": "Loss · objective",
+      "hu": "Vereség · célpont"
+    },
+    "six_loss_elim_planted": {
+      "en": "Loss · elimination (planted)",
+      "hu": "Vereség · elimináció (bomba lerakva)"
+    },
+    "six_loss_elim_no_plant": {
+      "en": "Loss · elimination (no plant)",
+      "hu": "Vereség · elimináció (bomba nélkül)"
+    },
+    "flag_no_plant": {
+      "en": "No plant",
+      "hu": "Bomba nélkül"
+    },
+    "step_expected_summary": {
+      "en": "{label}: {point} ({interval})",
+      "hu": "{label}: {point} ({interval})"
+    },
+    "evidence_prior_only": {
+      "en": "Evidence: prior only",
+      "hu": "Bizonyíték: csak prior"
+    },
+    "evidence_observed": {
+      "en": "Evidence: observed",
+      "hu": "Bizonyíték: megfigyelt"
+    },
+    "evidence_interpolated": {
+      "en": "Evidence: interpolated",
+      "hu": "Bizonyíték: interpolált"
+    },
+    "smooth_tradeoff_note": {
+      "en": "Per-player snapshots improve individual accuracy but can worsen team-total accuracy versus a single team snapshot; team bands are aggregate envelopes, per-player bands are clamped to exact $16k caps, and no fake precision is claimed.",
+      "hu": "A játékosonkénti pillanatképek javítják az egyéni pontosságot, de ronthatják a csapatössz pontosságát egyetlen csapat-snapshothez képest; a csapatsávok aggregált burkolók, a játékossávok pontos $16k plafonhoz vágva, hamis pontosság nélkül."
+    },
+    "smooth_mode_label": {
+      "en": "Smoothing input channel",
+      "hu": "Simítási bemeneti csatorna"
+    },
+    "smooth_mode_team": {
+      "en": "Team-level grid DP",
+      "hu": "Csapatszintű grid DP"
+    },
+    "smooth_mode_player_particle": {
+      "en": "Player-aware joint particle",
+      "hu": "Játékos-tudatos közös részecske"
+    },
+    "smooth_mode_player_factored": {
+      "en": "Player-aware factored grid (per-player snapshots)",
+      "hu": "Játékos-tudatos faktorált grid (játékosonkénti pillanatképek)"
+    },
+    "smooth_causal_priors_label": {
+      "en": "Include causal pre/post priors in sample",
+      "hu": "Kauzális pre/post priorok a mintában"
+    },
+    "smooth_interval_calibration_label": {
+      "en": "Apply smoothing interval calibration",
+      "hu": "Simítási intervallum kalibráció alkalmazása"
+    },
+    "smooth_particles_label": {
+      "en": "Player particles (16–4096)",
+      "hu": "Játékos részecskék (16–4096)"
+    },
+    "smooth_trajectories_label": {
+      "en": "Player trajectories (16–4096)",
+      "hu": "Játékos trajektóriák (16–4096)"
+    },
+    "smooth_cash_cap_label": {
+      "en": "Per-player cash cap ($)",
+      "hu": "Játékosonkénti készpénz plafon ($)"
+    },
+    "smooth_seed_label": {
+      "en": "Player seed (optional)",
+      "hu": "Játékos seed (opcionális)"
+    },
+    "smooth_seed_placeholder": {
+      "en": "deterministic default",
+      "hu": "determinisztikus alapértelmezés"
+    },
+    "smooth_json_label": {
+      "en": "Custom smoothing JSON (rounds + optional config)",
+      "hu": "Egyedi simítás JSON (rounds + opcionális config)"
+    },
+    "smooth_json_placeholder": {
+      "en": "{\"rounds\":[...],\"config\":{\"useIntervalCalibration\":true}}",
+      "hu": "{\"rounds\":[...],\"config\":{\"useIntervalCalibration\":true}}"
+    },
+    "smooth_send_json": {
+      "en": "Send custom smoothing JSON",
+      "hu": "Egyedi simítás JSON küldése"
+    },
+    "smooth_limits_note": {
+      "en": "Post-match only: smoothing never mutates live estimates/suggestions or feeds causal calculations; saved-session replay input remains caller-driven, and factored team bands are approximations.",
+      "hu": "Csak meccs utáni: a simítás soha nem módosít élő becsléseket/javaslatokat és nem táplál kauzális számításokat; a mentett session visszajátszás bemenete hívó-vezérelt, a faktorált csapatsávok pedig közelítések."
+    },
+    "smooth_custom_label": {
+      "en": "custom smoothing payload",
+      "hu": "egyedi simítási payload"
+    },
+    "smooth_mode_chip_player": {
+      "en": "Player-aware",
+      "hu": "Játékos-tudatos"
+    },
+    "smooth_mode_chip_team": {
+      "en": "Team grid",
+      "hu": "Csapat grid"
+    },
+    "smooth_exact_caps_chip": {
+      "en": "Exact $16k player caps",
+      "hu": "Pontos $16k játékos plafon"
+    },
+    "smooth_calibration_chip": {
+      "en": "Smoothing calibration {version}",
+      "hu": "Simítási kalibráció {version}"
+    },
+    "smooth_player_fallback_note": {
+      "en": "Player inputs were requested but the sidecar returned team-only bands; per-player rows are unavailable in this response.",
+      "hu": "Játékos-bemeneteket kértünk, de a sidecar csak csapatsávokat adott vissza; ebben a válaszban nincsenek játékosonkénti sorok."
+    },
+    "smooth_team_channel": {
+      "en": "Team total channel",
+      "hu": "Csapatössz csatorna"
+    },
+    "smooth_player_channel": {
+      "en": "Per-player channel",
+      "hu": "Játékosonkénti csatorna"
+    },
+    "smooth_player_observation_chip": {
+      "en": "player snapshot",
+      "hu": "játékos pillanatkép"
+    },
+    "smooth_player_income": {
+      "en": "income {amount}",
+      "hu": "jövedelem {amount}"
+    },
+    "smooth_state_prior_chip": {
+      "en": "state prior",
+      "hu": "állapot prior"
+    },
+    "error_smooth_particles": {
+      "en": "Player particles must be an integer between 16 and 4096.",
+      "hu": "A játékos részecskék száma 16 és 4096 közötti egész szám legyen."
+    },
+    "error_smooth_trajectories": {
+      "en": "Player trajectories must be an integer between 16 and 4096.",
+      "hu": "A játékos trajektóriák száma 16 és 4096 közötti egész szám legyen."
+    },
+    "error_smooth_cash_cap": {
+      "en": "Per-player cash cap must be greater than 0 and at most 5000000.",
+      "hu": "A játékosonkénti készpénz plafon nagyobb legyen 0-nál és legfeljebb 5000000."
+    },
+    "error_smooth_seed": {
+      "en": "Player seed must be a non-negative integer.",
+      "hu": "A játékos seed nemnegatív egész szám legyen."
+    },
+    "error_smooth_json_empty": {
+      "en": "Enter a smoothing request JSON payload first.",
+      "hu": "Először adj meg egy simítási kérés JSON payloadot."
+    },
+    "error_smooth_json_invalid": {
+      "en": "The smoothing payload is not valid JSON.",
+      "hu": "A simítási payload nem érvényes JSON."
+    },
+    "error_smooth_json_object": {
+      "en": "The smoothing payload must be a JSON object with a rounds array.",
+      "hu": "A simítási payloadnak olyan JSON objektumnak kell lennie, amely rounds tömböt tartalmaz."
+    },
+    "popout_outcome_model": {
+      "en": "Outcome model",
+      "hu": "Kimeneti modell"
+    },
+    "popout_expected_interval": {
+      "en": "Expected interval",
+      "hu": "Várt intervallum"
+    },
+    "popout_forecast_calibration": {
+      "en": "Forecast interval calibration",
+      "hu": "Előrejelzési intervallum kalibráció"
+    },
+    "popout_outcome_classes": {
+      "en": "Outcome class probabilities",
+      "hu": "Kimenet-osztály valószínűségek"
+    },
+    "popout_calibrated_note": {
+      "en": "Calibrated outcome model probabilities are causal corpus-calibrated estimates, not match odds or observed future outcomes.",
+      "hu": "A kalibrált kimeneti modell valószínűségei kauzális, korpuszon kalibrált becslések, nem meccsoddsok és nem megfigyelt jövőbeli kimenetek."
     }
   }
 }

@@ -136,6 +136,9 @@ test('foundation normalizers whitelist and validate protocol slice-5 inputs', ()
     options: {
       horizon: 2,
       includeNextBuy: true,
+      futureOutcomeModel: 'calibrated',
+      expectedIntervalMode: 'quantile_mixture',
+      useForecastIntervalCalibration: false,
       defaultWinProbability: 0.5,
       defaultObjectiveProbability: 0.3,
       scenarios: [{ label: 'win', winner: 'ct', probability: 0.6, basis: 'speculative', assumptions: 'guess' }],
@@ -143,10 +146,16 @@ test('foundation normalizers whitelist and validate protocol slice-5 inputs', ()
     }
   });
   assert.equal(forecast.options.horizon, 2);
+  assert.equal(forecast.options.futureOutcomeModel, 'calibrated');
+  assert.equal(forecast.options.expectedIntervalMode, 'quantile_mixture');
+  assert.equal(forecast.options.useForecastIntervalCalibration, false);
   assert.equal(forecast.options.scenarios[0].winner, 'CT');
   assert.deepEqual(forecast.options.scenarios[0].assumptions, ['guess']);
   assert.equal(forecast.options.futureStepScenarios[0][0].winner, 'T');
   assert.throws(() => normalizeForecastInput({ options: { horizon: 5 } }), /horizon must be between 1 and 4/);
+  assert.throws(() => normalizeForecastInput({ options: { futureOutcomeModel: 'magic' } }), /futureOutcomeModel must be calibrated or speculative/);
+  assert.throws(() => normalizeForecastInput({ options: { expectedIntervalMode: 'wide' } }), /expectedIntervalMode must be quantile_mixture or envelope/);
+  assert.throws(() => normalizeForecastInput({ options: { useForecastIntervalCalibration: 'yes' } }), /useForecastIntervalCalibration must be true or false/);
   assert.throws(() => normalizeForecastInput({ options: { horizon: 2, includeNextBuy: false } }), /includeNextBuy=true/);
   assert.throws(() => normalizeForecastInput({ options: { scenarios: [{ label: 'x', probability: 1.5 }] } }), /probability must be between 0 and 1/);
   assert.throws(() => normalizeForecastInput({ options: { scenarios: [{ label: 'x', basis: 'guess' }] } }), /basis is invalid/);
@@ -217,6 +226,107 @@ test('foundation normalizers whitelist and validate protocol slice-5 inputs', ()
 
   assert.deepEqual(normalizeStrategyInput({}), {});
   assert.throws(() => normalizeStrategyInput({ extra: true }), /Unknown economy.strategy/);
+
+  const smoothPlayers = normalizeSmoothInput({
+    rounds: [
+      {
+        round: 5,
+        teamIncome: 4000,
+        spendRatioMean: 0.5,
+        spendRatioSigma: 0.2,
+        preReset: 4000,
+        postBuyPrior: 2100,
+        postBuyPriorSigma: 550,
+        players: [
+          {
+            playerId: 'p1',
+            name: 'Alice',
+            income: 800,
+            preReset: 800,
+            observedPostBuy: 420,
+            observationSigma: 180,
+            spendRatioMean: 0.5,
+            spendRatioSigma: 0.2,
+            spendSigmaFloor: 50,
+            preBuyPrior: 1500,
+            preBuyPriorSigma: 260
+          }
+        ]
+      },
+      {
+        round: 6,
+        teamIncome: 4000,
+        spendRatioMean: 0.52,
+        spendRatioSigma: 0.22,
+        preBuyPrior: 1600,
+        preBuyPriorSigma: 250,
+        players: [{ playerId: 'p1', name: 'Alice', income: 800, spendRatioMean: 0.52, spendRatioSigma: 0.22 }]
+      }
+    ],
+    config: {
+      useIntervalCalibration: false,
+      playerParticles: 64,
+      playerTrajectories: 32,
+      playerCashCap: 16000,
+      playerSeed: 7
+    }
+  });
+  assert.equal(smoothPlayers.rounds[0].players[0].playerId, 'p1');
+  assert.equal(smoothPlayers.rounds[0].players[0].observedPostBuy, 420);
+  assert.equal(smoothPlayers.rounds[0].postBuyPrior, 2100);
+  assert.equal(smoothPlayers.rounds[1].preBuyPrior, 1600);
+  assert.deepEqual(smoothPlayers.config, {
+    useIntervalCalibration: false,
+    playerParticles: 64,
+    playerTrajectories: 32,
+    playerCashCap: 16000,
+    playerSeed: 7
+  });
+  assert.throws(
+    () => normalizeSmoothInput({ rounds: [{ round: 1, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2, preBuyPrior: 500 }] }),
+    /preBuyPriorSigma must be greater than 0/
+  );
+  assert.throws(
+    () =>
+      normalizeSmoothInput({
+        rounds: [
+          { round: 1, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2, players: [{ income: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 1 }] }
+        ]
+      }),
+    /observationSigma must be greater than 0/
+  );
+  assert.throws(
+    () =>
+      normalizeSmoothInput({
+        rounds: [
+          { round: 1, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2, players: [{ income: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }] },
+          { round: 2, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }
+        ]
+      }),
+    /per-player inputs on every round/
+  );
+  assert.throws(
+    () =>
+      normalizeSmoothInput({
+        rounds: [
+          { round: 1, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2, players: [{ playerId: 'a', income: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }] },
+          { round: 2, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2, players: [{ playerId: 'b', income: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }] }
+        ]
+      }),
+    /identity differs from the first round/
+  );
+  assert.throws(
+    () => normalizeSmoothInput({ rounds: [{ round: 1, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }], config: { playerParticles: 8 } }),
+    /playerParticles must be between 16 and 4096/
+  );
+  assert.throws(
+    () =>
+      normalizeSmoothInput({
+        rounds: [{ round: 1, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }],
+        config: { intervalCalibration: { password: 'x' } }
+      }),
+    /credential-like/
+  );
 
   assert.deepEqual(
     normalizeSmoothInput({
@@ -305,12 +415,21 @@ test('engine client foundation methods, five-minute timeouts and economy.observa
 
     const forecast = await client.economyForecast({
       subjects: ['ownTeam'],
-      options: { horizon: 2, includeNextBuy: true, defaultWinProbability: 0.5, defaultObjectiveProbability: 0.3 }
+      options: {
+        horizon: 2,
+        includeNextBuy: true,
+        futureOutcomeModel: 'calibrated',
+        expectedIntervalMode: 'quantile_mixture',
+        useForecastIntervalCalibration: true
+      }
     });
     const shapedForecast = EconomyShape.shapeForecastResult(forecast);
     assert.equal(shapedForecast.forecasts[0].horizon, 2);
     assert.equal(shapedForecast.forecasts[0].horizonSteps.length, 2);
     assert.ok(shapedForecast.forecasts[0].branches.length >= 2);
+    assert.equal(shapedForecast.forecasts[0].outcomeModelVersion, 'future-outcome-2025.12.2');
+    assert.equal(shapedForecast.forecasts[0].sixClassOutcome.classes.length, 6);
+    assert.equal(shapedForecast.forecasts[0].calibrationMetadata.forecastIntervalCalibrationVersion, 'forecast-interval-conformal-2025.12.2');
 
     const observed = await client.economyObserve(sampleScoreboardBatch);
     assert.equal(observed.updatesScored, 1);
@@ -325,11 +444,40 @@ test('engine client foundation methods, five-minute timeouts and economy.observa
     assert.equal(duplicate.summary.batches, 1);
 
     const smooth = await client.economySmooth({
-      rounds: [{ round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 8000, observationSigma: 400 }]
+      rounds: [
+        {
+          round: 5,
+          teamIncome: 16000,
+          spendRatioMean: 0.5,
+          spendRatioSigma: 0.2,
+          preReset: 4000,
+          observedPostBuy: 8000,
+          observationSigma: 400
+        }
+      ]
     });
     assert.equal(smooth.postMatch, true);
     assert.equal(smooth.causal, false);
+    assert.equal(smooth.playerMode, false);
     assert.equal(EconomyShape.shapeSmoothResult(smooth).nonCausal, true);
+    const playerSmooth = await client.economySmooth({
+      rounds: [
+        {
+          round: 5,
+          teamIncome: 800,
+          spendRatioMean: 0.5,
+          spendRatioSigma: 0.2,
+          preReset: 800,
+          players: [{ playerId: 'p1', name: 'Alice', income: 800, preReset: 800, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 420, observationSigma: 180 }]
+        }
+      ],
+      config: { useIntervalCalibration: false, playerParticles: 32, playerTrajectories: 32 }
+    });
+    assert.equal(playerSmooth.playerMode, true);
+    assert.equal(playerSmooth.exactPlayerCaps, true);
+    assert.equal(playerSmooth.method, 'player_factored_grid_smoother_v1');
+    assert.equal(playerSmooth.rounds[0].players[0].playerId, 'p1');
+    assert.equal(EconomyShape.shapeSmoothResult(playerSmooth).intervalCalibrationVersion, '');
     await assert.rejects(
       () => client.economySmooth({ rounds: [{ round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2 }, { round: 5, teamIncome: 1, spendRatioMean: 0.5, spendRatioSigma: 0.2 }] }),
       error => error.code === 'INVALID_REQUEST' && /strictly increasing/.test(error.message)
@@ -396,10 +544,11 @@ test('service exposes foundation methods, caches observation events, dedupes in-
 
   const forecast = await svc.economyForecast({
     subjects: ['ownTeam'],
-    options: { horizon: 2, includeNextBuy: true, defaultWinProbability: 0.5, defaultObjectiveProbability: 0.3 }
+    options: { horizon: 2, includeNextBuy: true, futureOutcomeModel: 'calibrated', useForecastIntervalCalibration: false }
   });
   assert.equal(forecast.forecasts[0].horizon, 2);
   assert.equal(forecast.forecasts[0].horizonSteps.length, 2);
+  assert.equal(forecast.forecasts[0].outcomeModelVersion, 'future-outcome-2025.12.2');
 
   const observed = await svc.economyObserve(sampleScoreboardBatch);
   assert.equal(observed.summary.batches, 1);
@@ -411,10 +560,27 @@ test('service exposes foundation methods, caches observation events, dedupes in-
   assert.ok(events.some(event => event.channel === 'economyLive:observation' && event.payload.reports[0].accepted === 1));
 
   const smoothed = await svc.economySmooth({
-    rounds: [{ round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 8000, observationSigma: 400 }]
+    rounds: [{ round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, preReset: 4000, observedPostBuy: 8000, observationSigma: 400 }]
   });
   assert.equal(smoothed.postMatch, true);
   assert.equal(smoothed.causal, false);
+  assert.equal(smoothed.playerMode, false);
+  const playerSmoothed = await svc.economySmooth({
+    rounds: [
+      {
+        round: 5,
+        teamIncome: 800,
+        spendRatioMean: 0.5,
+        spendRatioSigma: 0.2,
+        preReset: 800,
+        players: [{ playerId: 'p1', income: 800, preReset: 800, spendRatioMean: 0.5, spendRatioSigma: 0.2 }]
+      }
+    ],
+    config: { playerParticles: 32, playerTrajectories: 32 }
+  });
+  assert.equal(playerSmoothed.playerMode, true);
+  assert.equal(playerSmoothed.method, 'player_particle_smoother_v1');
+  assert.equal(playerSmoothed.rounds[0].players[0].playerId, 'p1');
   assert.equal((await svc.visionStatus()).provider, 'stub');
   assert.equal(svc.getStatus().vision.provider, 'stub');
 

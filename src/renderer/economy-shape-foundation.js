@@ -69,6 +69,16 @@ const EconomyShapeFoundation = (() => {
     'roundEndCash'
   ];
   const SUBJECT_SHORTCUTS = new Set(['ownTeam', 'enemyTeam', 'localPlayer']);
+  const SIX_CLASS_DEFINITIONS = [
+    { key: 'win_objective', side: 'win', objective: true, planted: null, label: 'Win · objective' },
+    { key: 'win_elimination_planted', side: 'win', objective: false, planted: true, label: 'Win · elimination (planted)' },
+    { key: 'win_elimination_no_plant', side: 'win', objective: false, planted: false, label: 'Win · elimination (no plant)' },
+    { key: 'loss_objective', side: 'loss', objective: true, planted: null, label: 'Loss · objective' },
+    { key: 'loss_elimination_planted', side: 'loss', objective: false, planted: true, label: 'Loss · elimination (planted)' },
+    { key: 'loss_elimination_no_plant', side: 'loss', objective: false, planted: false, label: 'Loss · elimination (no plant)' }
+  ];
+  const FORECAST_CALIBRATION_RE = /forecast interval calibrated by\s+([A-Za-z0-9_.-]+)/i;
+  const SMOOTHING_CALIBRATION_RE = /smoothing interval calibrated by\s+([A-Za-z0-9_.-]+)/i;
 
   function normalizeBasis(value) {
     const key = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -353,20 +363,26 @@ const EconomyShapeFoundation = (() => {
     const label = cleanString(src.label, 80) || 'scenario';
     const assumptions = normalizeAssumptions(src.assumptions, 8);
     const info = withBasis(buildInfo('inferred', basis === 'speculative' ? 'low' : 'medium', assumptions), basis);
+    const planted = typeof src.planted === 'boolean' ? src.planted : null;
+    const defused = typeof src.defused === 'boolean' ? src.defused : null;
+    const exploded = typeof src.exploded === 'boolean' ? src.exploded : null;
     return {
       label,
       probability: pickNumber(src.probability),
       winner: normalizeSide(src.winner) || cleanString(src.winner, 6),
-      planted: typeof src.planted === 'boolean' ? src.planted : null,
-      defused: typeof src.defused === 'boolean' ? src.defused : null,
-      exploded: typeof src.exploded === 'boolean' ? src.exploded : null,
+      planted,
+      defused,
+      exploded,
       basis,
       basisLabel: info.basisLabel,
       basisDescription: info.basisDescription,
       assumptions,
       info,
       isObservedOutcome: label === 'observed_outcome' || basis === 'direct_observation',
-      isSpeculative: basis === 'speculative'
+      isSpeculative: basis === 'speculative',
+      isPlanted: planted === true,
+      isNoPlant: planted === false,
+      isObjective: defused === true || exploded === true
     };
   }
 
@@ -398,14 +414,151 @@ const EconomyShapeFoundation = (() => {
     };
   }
 
-  function shapeForecastStep(raw) {
+  function classifyForecastBranch(branch, targetSide) {
+    const scenario = branch?.scenario || branch || {};
+    const label = typeof scenario.label === 'string' ? scenario.label : '';
+    const resolvedSide = normalizeSide(targetSide);
+    const winner = normalizeSide(scenario.winner);
+    const objective = scenario.defused === true || scenario.exploded === true;
+    let side = '';
+    if (resolvedSide && winner) side = winner === resolvedSide ? 'win' : 'loss';
+    else if (label.startsWith('target_win')) side = 'win';
+    else if (label.startsWith('target_loss')) side = 'loss';
+    if (!side) return '';
+    if (label.includes('objective') || objective) return `${side}_objective`;
+    if (label.endsWith('_planted') || label.includes('elimination_planted')) return `${side}_elimination_planted`;
+    if (label.endsWith('_no_plant') || label.includes('no_plant')) return `${side}_elimination_no_plant`;
+    return scenario.planted === true ? `${side}_elimination_planted` : `${side}_elimination_no_plant`;
+  }
+
+  function decorateForecastBranch(branch, targetSide) {
+    const outcomeClass = classifyForecastBranch(branch, targetSide);
+    return {
+      ...branch,
+      outcomeClass,
+      isObjective: outcomeClass.endsWith('_objective'),
+      isElimination: outcomeClass.includes('_elimination_'),
+      isPlantedElimination: outcomeClass.endsWith('_elimination_planted'),
+      isUnplantedElimination: outcomeClass.endsWith('_elimination_no_plant')
+    };
+  }
+
+  function buildSixClassOutcome(branches, targetSide) {
+    const list = Array.isArray(branches) ? branches : [];
+    const sums = Object.fromEntries(SIX_CLASS_DEFINITIONS.map(def => [def.key, 0]));
+    let scoredBranches = 0;
+    let scoredClasses = 0;
+    let allScored = list.length > 0;
+    let observedClass = '';
+    let basis = 'unknown';
+    for (const branch of list) {
+      const scenario = branch?.scenario || branch || {};
+      const outcomeClass = branch?.outcomeClass || classifyForecastBranch(branch, targetSide);
+      const probability = pickNumber(scenario.probability);
+      if (outcomeClass && Object.prototype.hasOwnProperty.call(sums, outcomeClass) && probability !== null && probability >= 0) {
+        sums[outcomeClass] += probability;
+        scoredBranches += 1;
+        scoredClasses += 1;
+      } else {
+        allScored = false;
+      }
+      if (scenario.isObservedOutcome || scenario.basis === 'direct_observation' || branch?.isObserved) {
+        observedClass = outcomeClass || observedClass;
+      }
+      if (scenario.basis) {
+        const normalized = normalizeBasis(scenario.basis);
+        if (basis === 'unknown' || normalized === 'speculative' || normalized === 'calibrated_prior') {
+          basis = basis === 'speculative' || normalized === 'speculative' ? 'speculative' : normalized;
+        }
+      }
+    }
+    const hasProbabilities = scoredBranches > 0;
+    const complete = allScored && hasProbabilities;
+    const classes = SIX_CLASS_DEFINITIONS.map(def => {
+      const probability = hasProbabilities ? sums[def.key] : null;
+      return {
+        ...def,
+        probability,
+        percent: probability === null ? null : Math.round(probability * 1000) / 10,
+        hasProbability: probability !== null
+      };
+    });
+    const totalProbability = complete ? classes.reduce((sum, item) => sum + (item.probability || 0), 0) : null;
+    const sumKeys = keys =>
+      complete ? classes.filter(item => keys.includes(item.key)).reduce((sum, item) => sum + (item.probability || 0), 0) : null;
+    return {
+      classes,
+      hasProbabilities,
+      complete,
+      totalProbability,
+      targetWinProbability: sumKeys(['win_objective', 'win_elimination_planted', 'win_elimination_no_plant']),
+      targetLossProbability: sumKeys(['loss_objective', 'loss_elimination_planted', 'loss_elimination_no_plant']),
+      objectiveProbability: sumKeys(['win_objective', 'loss_objective']),
+      plantedEliminationProbability: sumKeys(['win_elimination_planted', 'loss_elimination_planted']),
+      noPlantEliminationProbability: sumKeys(['win_elimination_no_plant', 'loss_elimination_no_plant']),
+      observedClass,
+      observed: observedClass.length > 0,
+      basis,
+      isCalibrated: list.some(branch => normalizeBasis(branch?.scenario?.basis || branch?.basis) === 'calibrated_prior'),
+      isSpeculative: list.some(branch => normalizeBasis(branch?.scenario?.basis || branch?.basis) === 'speculative')
+    };
+  }
+
+  function collectForecastAssumptions(forecast, branches, expected) {
+    const texts = [];
+    const push = list => {
+      if (!Array.isArray(list)) return;
+      for (const item of list) if (typeof item === 'string' && item.trim()) texts.push(item.trim());
+    };
+    push(forecast?.assumptions);
+    for (const branch of branches || []) {
+      push(branch?.assumptions);
+      push(branch?.scenario?.assumptions);
+      for (const metric of branch?.metrics || []) push(metric?.assumptions);
+    }
+    if (expected) {
+      push(expected.assumptions);
+      push(expected.scenario?.assumptions);
+      for (const metric of expected.metrics || []) push(metric?.assumptions);
+    }
+    return texts;
+  }
+
+  function forecastCalibrationMetadata(forecast, branches, expected, outcomeModelVersion) {
+    const texts = collectForecastAssumptions(forecast, branches, expected);
+    let calibrationVersion = '';
+    for (const text of texts) {
+      const match = text.match(FORECAST_CALIBRATION_RE);
+      if (match && match[1]) {
+        calibrationVersion = match[1];
+        break;
+      }
+    }
+    let intervalMode = '';
+    if (texts.some(text => /quantile mixture/i.test(text))) intervalMode = 'quantile_mixture';
+    else if (texts.some(text => /interval envelope/i.test(text))) intervalMode = 'envelope';
+    if (!intervalMode && typeof forecast?.expectedIntervalMode === 'string') {
+      intervalMode = forecast.expectedIntervalMode === 'envelope' ? 'envelope' : 'quantile_mixture';
+    }
+    return {
+      outcomeModelVersion,
+      forecastIntervalCalibrationVersion: calibrationVersion,
+      intervalCalibrationVersion: calibrationVersion,
+      intervalCalibrated: calibrationVersion.length > 0,
+      intervalMode
+    };
+  }
+
+  function shapeForecastStep(raw, targetSide = '') {
     const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    const branches = Array.isArray(src.branches) ? src.branches.map(shapeForecastBranch) : [];
+    const branches = Array.isArray(src.branches) ? src.branches.map(branch => decorateForecastBranch(shapeForecastBranch(branch), targetSide)) : [];
+    const expected = src.expected && typeof src.expected === 'object' ? decorateForecastBranch(shapeForecastBranch(src.expected), targetSide) : null;
     return {
       step: pickNumber(src.step),
       targetRound: pickNumber(src.targetRound),
       branches,
-      expected: src.expected && typeof src.expected === 'object' ? shapeForecastBranch(src.expected) : null,
+      expected,
+      sixClassOutcome: buildSixClassOutcome(branches, targetSide),
       assumptions: normalizeAssumptions(src.assumptions, 10),
       unknowns: normalizeUnknowns(src.unknowns)
     };
@@ -416,11 +569,12 @@ const EconomyShapeFoundation = (() => {
     const subject = shapeSubject(src.subject, src.resolved);
     const basis = normalizeBasis(src.basis);
     const assumptions = normalizeAssumptions(src.assumptions, 10);
-    const branches = Array.isArray(src.branches) ? src.branches.map(shapeForecastBranch) : [];
+    const targetSide = subject.side;
+    const branches = Array.isArray(src.branches) ? src.branches.map(branch => decorateForecastBranch(shapeForecastBranch(branch), targetSide)) : [];
     const horizonSteps = Array.isArray(src.horizonSteps || src.horizon_steps)
-      ? (src.horizonSteps || src.horizon_steps).map(shapeForecastStep)
+      ? (src.horizonSteps || src.horizon_steps).map(step => shapeForecastStep(step, targetSide))
       : [];
-    const expected = src.expected && typeof src.expected === 'object' ? shapeForecastBranch(src.expected) : null;
+    const expected = src.expected && typeof src.expected === 'object' ? decorateForecastBranch(shapeForecastBranch(src.expected), targetSide) : null;
     const info = withBasis(
       firstKnownInfo([buildInfo(src.source || 'inferred', src.confidence || 'low', assumptions), entryInfo(src)], buildInfo('', '', [], '')),
       basis
@@ -438,6 +592,9 @@ const EconomyShapeFoundation = (() => {
         }
       : null;
     const hasSpeculativeBranch = branches.some(branch => branch.isSpeculative);
+    const outcomeModelVersion = cleanString(src.outcomeModelVersion ?? src.outcome_model_version, 100);
+    const sixClassOutcome = buildSixClassOutcome(branches, targetSide);
+    const calibrationMetadata = forecastCalibrationMetadata(src, branches, expected, outcomeModelVersion);
     return {
       subject: subject.subject,
       resolved: subject.resolved,
@@ -452,6 +609,11 @@ const EconomyShapeFoundation = (() => {
       branches,
       expected,
       horizonSteps,
+      sixClassOutcome,
+      outcomeModelVersion,
+      calibrationMetadata,
+      hasPlantedEliminationBranch: branches.some(branch => branch.isPlantedElimination),
+      hasUnplantedEliminationBranch: branches.some(branch => branch.isUnplantedElimination),
       source: normalizeSource(src.source),
       confidence: normalizeConfidence(src.confidence),
       basis,
@@ -643,15 +805,38 @@ const EconomyShapeFoundation = (() => {
 
   function shapeSmoothingBand(raw) {
     const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const point = pickNumber(src.point);
+    const low = pickNumber(src.low);
+    const high = pickNumber(src.high);
     return {
-      point: pickNumber(src.point),
-      low: pickNumber(src.low),
-      high: pickNumber(src.high)
+      point,
+      low,
+      high,
+      hasValue: point !== null && low !== null && high !== null,
+      width: low !== null && high !== null ? Math.max(0, high - low) : null
+    };
+  }
+
+  function shapeSmoothedPlayer(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const playerId = cleanString(src.playerId ?? src.player_id, 64);
+    const name = cleanString(src.name, 80);
+    return {
+      playerId,
+      name,
+      label: name || playerId || 'Player',
+      preBuyMoney: shapeSmoothingBand(src.preBuyMoney),
+      postBuyMoney: shapeSmoothingBand(src.postBuyMoney),
+      spent: shapeSmoothingBand(src.spent),
+      endCash: shapeSmoothingBand(src.endCash),
+      income: pickNumber(src.income),
+      hasObservation: src.hasObservation === true
     };
   }
 
   function shapeSmoothRound(raw) {
     const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const players = Array.isArray(src.players) ? src.players.map(shapeSmoothedPlayer) : [];
     return {
       round: pickNumber(src.round),
       preBuyMoney: shapeSmoothingBand(src.preBuyMoney),
@@ -665,6 +850,11 @@ const EconomyShapeFoundation = (() => {
       method: cleanString(src.method, 80),
       version: cleanString(src.version, 100),
       intervalNominalCoverage: pickNumber(src.intervalNominalCoverage),
+      evidenceClass: cleanString(src.evidenceClass ?? src.evidence_class, 32),
+      statePrior: src.statePrior === true || src.state_prior === true,
+      exactPlayerCaps: src.exactPlayerCaps === true || src.exact_player_caps === true,
+      players,
+      hasPlayers: players.length > 0,
       assumptions: normalizeAssumptions(src.assumptions, 10)
     };
   }
@@ -672,11 +862,29 @@ const EconomyShapeFoundation = (() => {
   function shapeSmoothResult(raw) {
     const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const rounds = Array.isArray(src.rounds) ? src.rounds.map(shapeSmoothRound) : [];
+    let calibrationVersion = '';
+    for (const round of rounds) {
+      for (const assumption of round.assumptions || []) {
+        const match = assumption.match(SMOOTHING_CALIBRATION_RE);
+        if (match && match[1]) {
+          calibrationVersion = match[1];
+          break;
+        }
+      }
+      if (calibrationVersion) break;
+    }
+    const playerMode = src.playerMode === true || rounds.some(round => round.hasPlayers);
+    const exactPlayerCaps = src.exactPlayerCaps === true || rounds.some(round => round.exactPlayerCaps);
     return {
       postMatch: src.postMatch !== false,
       causal: src.causal === true,
       method: cleanString(src.method, 80),
       version: cleanString(src.version, 100),
+      playerMode,
+      exactPlayerCaps,
+      hasPlayers: rounds.some(round => round.hasPlayers),
+      evidenceClasses: [...new Set(rounds.map(round => round.evidenceClass).filter(Boolean))],
+      intervalCalibrationVersion: calibrationVersion,
       rounds,
       nonCausal: src.causal !== true
     };
@@ -789,6 +997,8 @@ const EconomyShapeFoundation = (() => {
     shapeForecastStep,
     shapeForecast,
     shapeForecastResult,
+    classifyForecastBranch,
+    buildSixClassOutcome,
     shapeEconomicsList,
     shapeForecastsList,
     shapeObservationSummary,
@@ -799,6 +1009,7 @@ const EconomyShapeFoundation = (() => {
     shapeObserveReport,
     shapeObserveResult,
     shapeSmoothingBand,
+    shapeSmoothedPlayer,
     shapeSmoothRound,
     shapeSmoothResult,
     shapeVisionStatus,

@@ -63,9 +63,38 @@ const EconomyFoundation = (() => {
     player: 'economyFoundation.subject_player',
     unknown: 'economyFoundation.subject_unknown'
   };
+  const SIX_CLASS_KEYS = {
+    win_objective: 'economyFoundation.six_win_objective',
+    win_elimination_planted: 'economyFoundation.six_win_elim_planted',
+    win_elimination_no_plant: 'economyFoundation.six_win_elim_no_plant',
+    loss_objective: 'economyFoundation.six_loss_objective',
+    loss_elimination_planted: 'economyFoundation.six_loss_elim_planted',
+    loss_elimination_no_plant: 'economyFoundation.six_loss_elim_no_plant'
+  };
+  const EVIDENCE_CLASS_KEYS = {
+    prior_only: 'economyFoundation.evidence_prior_only',
+    observed: 'economyFoundation.evidence_observed',
+    interpolated: 'economyFoundation.evidence_interpolated'
+  };
+  const INTERVAL_MODE_KEYS = {
+    quantile_mixture: 'economyFoundation.interval_mode_quantile_mixture',
+    envelope: 'economyFoundation.interval_mode_envelope'
+  };
+  const SMOOTH_MODE_KEYS = {
+    team: 'economyFoundation.smooth_mode_team',
+    player_particle: 'economyFoundation.smooth_mode_player_particle',
+    player_factored: 'economyFoundation.smooth_mode_player_factored'
+  };
+  const SMOOTH_SAMPLE_PLAYERS = [
+    { playerId: 'sample-p1', name: 'Sample P1', income: 800, spendRatioMean: 0.5, spendRatioSigma: 0.2 },
+    { playerId: 'sample-p2', name: 'Sample P2', income: 840, spendRatioMean: 0.55, spendRatioSigma: 0.22 },
+    { playerId: 'sample-p3', name: 'Sample P3', income: 760, spendRatioMean: 0.6, spendRatioSigma: 0.25 },
+    { playerId: 'sample-p4', name: 'Sample P4', income: 820, spendRatioMean: 0.45, spendRatioSigma: 0.2 },
+    { playerId: 'sample-p5', name: 'Sample P5', income: 780, spendRatioMean: 0.52, spendRatioSigma: 0.23 }
+  ];
   const SMOOTH_SAMPLE_ROUNDS = [
     { round: 1, teamIncome: 4000, spendRatioMean: 0.5, spendRatioSigma: 0.2, preReset: 4000, observedPostBuy: 2000, observationSigma: 400 },
-    { round: 2, teamIncome: 4200, spendRatioMean: 0.55, spendRatioSigma: 0.22, observedPostBuy: 3400, observationSigma: 450 },
+    { round: 2, teamIncome: 4200, spendRatioMean: 0.55, spendRatioSigma: 0.22 },
     { round: 3, teamIncome: 3800, spendRatioMean: 0.6, spendRatioSigma: 0.25, observedPostBuy: 2500, observationSigma: 450 }
   ];
   let observeSeq = 0;
@@ -76,6 +105,9 @@ const EconomyFoundation = (() => {
       strategyId: '',
       horizon: 1,
       includeNextBuy: true,
+      outcomeModel: 'calibrated',
+      expectedIntervalMode: 'quantile_mixture',
+      useForecastIntervalCalibration: true,
       winProbability: 0.5,
       objectiveProbability: 0.3,
       strategy: null,
@@ -98,9 +130,19 @@ const EconomyFoundation = (() => {
       observeNotice: '',
       observeResult: null,
       observeLast: null,
+      smoothMode: 'team',
+      smoothCausalPriors: false,
+      smoothUseCalibration: true,
+      smoothParticles: '256',
+      smoothTrajectories: '256',
+      smoothCashCap: '16000',
+      smoothSeed: '',
+      smoothJson: '',
       smoothLoading: false,
       smoothError: '',
-      smoothResult: null
+      smoothResult: null,
+      smoothSource: 'sample',
+      lastSmoothPlayerRequested: false
     };
   }
 
@@ -155,6 +197,110 @@ const EconomyFoundation = (() => {
     if (!error) return 'Economy foundation request failed.';
     const code = error.code ? `${error.code}: ` : '';
     return `${code}${error.message || String(error)}`;
+  }
+
+  function smoothPlayerSample(index, roundIndex, mode) {
+    const base = SMOOTH_SAMPLE_PLAYERS[index];
+    const player = {
+      playerId: base.playerId,
+      name: base.name,
+      income: base.income,
+      incomeSigma: 120,
+      spendRatioMean: base.spendRatioMean,
+      spendRatioSigma: base.spendRatioSigma,
+      spendSigmaFloor: 50
+    };
+    if (roundIndex === 0) player.preReset = 800;
+    if (mode === 'player_factored') {
+      if (roundIndex === 0) {
+        player.observedPostBuy = 420 - index * 30;
+        player.observationSigma = 180;
+      } else if (roundIndex === 2) {
+        player.observedPostBuy = 980 - index * 40;
+        player.observationSigma = 220;
+      }
+    }
+    return player;
+  }
+
+  function buildSmoothSamplePayload(f) {
+    const mode = SMOOTH_MODE_KEYS[f.smoothMode] ? f.smoothMode : 'team';
+    const priors = f.smoothCausalPriors === true;
+    const useCalibration = f.smoothUseCalibration !== false;
+    const payload = { rounds: [] };
+    if (mode === 'team') {
+      payload.rounds = SMOOTH_SAMPLE_ROUNDS.map((input, index) => {
+        const round = { ...input };
+        if (priors && index > 0) {
+          round.preBuyPrior = 4200;
+          round.preBuyPriorSigma = 900;
+          round.postBuyPrior = 2100;
+          round.postBuyPriorSigma = 550;
+        }
+        return round;
+      });
+      payload.config = { useIntervalCalibration: useCalibration };
+      return payload;
+    }
+    const config = { useIntervalCalibration: useCalibration };
+    const particles = Number(f.smoothParticles);
+    if (!Number.isInteger(particles) || particles < 16 || particles > 4096) {
+      return { error: 'economyFoundation.error_smooth_particles' };
+    }
+    const trajectories = Number(f.smoothTrajectories);
+    if (!Number.isInteger(trajectories) || trajectories < 16 || trajectories > 4096) {
+      return { error: 'economyFoundation.error_smooth_trajectories' };
+    }
+    const cashCap = Number(f.smoothCashCap);
+    if (!Number.isFinite(cashCap) || cashCap <= 0 || cashCap > 5000000) {
+      return { error: 'economyFoundation.error_smooth_cash_cap' };
+    }
+    config.playerParticles = particles;
+    config.playerTrajectories = trajectories;
+    config.playerCashCap = cashCap;
+    const seedText = String(f.smoothSeed ?? '').trim();
+    if (seedText !== '') {
+      const seed = Number(seedText);
+      if (!Number.isInteger(seed) || seed < 0 || seed > Number.MAX_SAFE_INTEGER) {
+        return { error: 'economyFoundation.error_smooth_seed' };
+      }
+      config.playerSeed = seed;
+    }
+    payload.config = config;
+    const roundTemplate = [
+      { round: 1, teamIncome: 4000, spendRatioMean: 0.5, spendRatioSigma: 0.2, preReset: 4000, observedPostBuy: mode === 'player_particle' ? 2000 : undefined, observationSigma: mode === 'player_particle' ? 400 : undefined },
+      { round: 2, teamIncome: 4200, spendRatioMean: 0.55, spendRatioSigma: 0.22 },
+      { round: 3, teamIncome: 3800, spendRatioMean: 0.6, spendRatioSigma: 0.25, observedPostBuy: mode === 'player_particle' ? 2500 : undefined, observationSigma: mode === 'player_particle' ? 450 : undefined }
+    ];
+    payload.rounds = roundTemplate.map((round, roundIndex) => {
+      const players = SMOOTH_SAMPLE_PLAYERS.map((_, index) => smoothPlayerSample(index, roundIndex, mode));
+      const out = {
+        round: round.round,
+        teamIncome: players.reduce((sum, player) => sum + player.income, 0),
+        spendRatioMean: round.spendRatioMean,
+        spendRatioSigma: round.spendRatioSigma,
+        players
+      };
+      if (round.preReset !== undefined) out.preReset = round.preReset;
+      if (round.observedPostBuy !== undefined) {
+        out.observedPostBuy = round.observedPostBuy;
+        out.observationSigma = round.observationSigma;
+      }
+      if (priors && roundIndex > 0) {
+        out.preBuyPrior = 4300;
+        out.preBuyPriorSigma = 900;
+        out.postBuyPrior = 2100;
+        out.postBuyPriorSigma = 550;
+        for (const [playerIndex, player] of out.players.entries()) {
+          player.preBuyPrior = player.income + 780 + playerIndex * 20;
+          player.preBuyPriorSigma = 260;
+          player.postBuyPrior = 420 + playerIndex * 15;
+          player.postBuyPriorSigma = 160;
+        }
+      }
+      return out;
+    });
+    return payload;
   }
 
   function createController(ctx) {
@@ -265,28 +411,36 @@ const EconomyFoundation = (() => {
         callPaint();
         return null;
       }
-      const winProbability = Number(f.winProbability);
-      const objectiveProbability = Number(f.objectiveProbability);
-      if (
-        !Number.isFinite(winProbability) ||
-        winProbability < 0 ||
-        winProbability > 1 ||
-        !Number.isFinite(objectiveProbability) ||
-        objectiveProbability < 0 ||
-        objectiveProbability > 1
-      ) {
-        f.forecastError = keyStr('economyFoundation.error_probability');
-        callPaint();
-        return null;
+      const outcomeModel = f.outcomeModel === 'speculative' ? 'speculative' : 'calibrated';
+      const expectedIntervalMode = f.expectedIntervalMode === 'envelope' ? 'envelope' : 'quantile_mixture';
+      const options = {
+        horizon,
+        includeNextBuy: true,
+        futureOutcomeModel: outcomeModel,
+        expectedIntervalMode,
+        useForecastIntervalCalibration: f.useForecastIntervalCalibration !== false
+      };
+      if (outcomeModel === 'speculative') {
+        const winProbability = Number(f.winProbability);
+        const objectiveProbability = Number(f.objectiveProbability);
+        if (
+          !Number.isFinite(winProbability) ||
+          winProbability < 0 ||
+          winProbability > 1 ||
+          !Number.isFinite(objectiveProbability) ||
+          objectiveProbability < 0 ||
+          objectiveProbability > 1
+        ) {
+          f.forecastError = keyStr('economyFoundation.error_probability');
+          callPaint();
+          return null;
+        }
+        options.defaultWinProbability = winProbability;
+        options.defaultObjectiveProbability = objectiveProbability;
       }
       const input = {
         subjects: selectedSubjects(f).filter(subject => subject !== 'localPlayer'),
-        options: {
-          horizon,
-          includeNextBuy: true,
-          defaultWinProbability: winProbability,
-          defaultObjectiveProbability: objectiveProbability
-        }
+        options
       };
       if (!input.subjects.length) input.subjects = ['ownTeam', 'enemyTeam'];
       if (f.strategyId) input.strategy = f.strategyId;
@@ -478,7 +632,7 @@ const EconomyFoundation = (() => {
       return observePayload(parsed, keyStr('economyFoundation.observe_custom_label'));
     }
 
-    async function smoothSample() {
+    async function runSmooth(payload, { source = 'sample', playerRequested = false } = {}) {
       const st = getState();
       const f = ensure(st);
       const features = featuresOf(st);
@@ -494,9 +648,11 @@ const EconomyFoundation = (() => {
       }
       f.smoothLoading = true;
       f.smoothError = '';
+      f.smoothSource = source;
+      f.lastSmoothPlayerRequested = playerRequested;
       callPaint();
       try {
-        const raw = await api.economyLiveSmooth({ rounds: SMOOTH_SAMPLE_ROUNDS });
+        const raw = await api.economyLiveSmooth(payload);
         f.smoothResult = Shape?.shapeSmoothResult ? Shape.shapeSmoothResult(raw) : raw;
         return f.smoothResult;
       } catch (error) {
@@ -508,6 +664,58 @@ const EconomyFoundation = (() => {
       }
     }
 
+    async function smoothSample() {
+      const st = getState();
+      const f = ensure(st);
+      const features = featuresOf(st);
+      if (!features.smooth) {
+        f.smoothError = keyStr('economyFoundation.error_feature_smooth');
+        callPaint();
+        return null;
+      }
+      const payload = buildSmoothSamplePayload(f);
+      if (payload.error) {
+        f.smoothError = keyStr(payload.error);
+        callPaint();
+        return null;
+      }
+      const playerRequested = (f.smoothMode || 'team') !== 'team';
+      return runSmooth(payload, { source: 'sample', playerRequested });
+    }
+
+    async function smoothFromJson() {
+      const st = getState();
+      const f = ensure(st);
+      const features = featuresOf(st);
+      if (!features.smooth) {
+        f.smoothError = keyStr('economyFoundation.error_feature_smooth');
+        callPaint();
+        return null;
+      }
+      const text = String(f.smoothJson || '').trim();
+      if (!text) {
+        f.smoothError = keyStr('economyFoundation.error_smooth_json_empty');
+        callPaint();
+        return null;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        f.smoothError = keyStr('economyFoundation.error_smooth_json_invalid');
+        callPaint();
+        return null;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        f.smoothError = keyStr('economyFoundation.error_smooth_json_object');
+        callPaint();
+        return null;
+      }
+      const playerRequested =
+        Array.isArray(parsed.rounds) && parsed.rounds.some(round => Array.isArray(round?.players) && round.players.length > 0);
+      return runSmooth(parsed, { source: 'custom', playerRequested });
+    }
+
     return {
       refresh,
       estimate,
@@ -515,7 +723,8 @@ const EconomyFoundation = (() => {
       observeSample,
       observePayload,
       observePayloadFromJson,
-      smoothSample
+      smoothSample,
+      smoothFromJson
     };
   }
 
@@ -738,15 +947,121 @@ const EconomyFoundation = (() => {
       );
     }
 
+    function outcomeClassNode(branch) {
+      const key = branch?.outcomeClass ? SIX_CLASS_KEYS[branch.outcomeClass] : null;
+      return key ? el('span', { class: 'econ-round-tag' }, L(key)) : null;
+    }
+
+    function sixClassBlock(outcome, { compact = false } = {}) {
+      if (!outcome) return null;
+      const classes = outcome.classes || [];
+      if (!classes.length) return null;
+      const rows = classes.map(item => {
+        const key = SIX_CLASS_KEYS[item.key];
+        const label = key ? L(key) : item.label || item.key;
+        const value = item.probability === null || item.probability === undefined ? keyStr('economyFoundation.unknown') : fmtPercent(item.probability, 1);
+        const observed = outcome.observedClass === item.key;
+        if (compact) {
+          return el(
+            'span',
+            { class: `econ-foundation-sixclass-chip${observed ? ' is-observed' : ''}${item.key.includes('planted') ? ' is-planted' : ''}` },
+            `${label} ${value}`
+          );
+        }
+        return el(
+          'div',
+          { class: `econ-foundation-sixclass-row${observed ? ' is-observed' : ''}${item.key.includes('planted') ? ' is-planted' : ''}` },
+          el('span', { class: 'econ-kv-label' }, label),
+          el('b', { class: 'econ-kv-value' }, value)
+        );
+      });
+      const heading = el(
+        'div',
+        { class: 'econ-suggestion-head' },
+        el('b', {}, L('economyFoundation.six_class_title')),
+        outcome.complete
+          ? null
+          : el('span', { class: 'hint' }, L('economyFoundation.six_class_partial')),
+        outcome.isSpeculative ? el('span', { class: 'econ-basis basis-speculative' }, L('economyFoundation.speculative_chip')) : null,
+        outcome.isCalibrated ? el('span', { class: 'econ-basis basis-calibrated_prior' }, L('economyFoundation.basis_calibrated_prior')) : null
+      );
+      if (compact) {
+        return el('div', { class: 'econ-foundation-sixclass is-compact' }, heading, el('div', { class: 'econ-foundation-sixclass-chips' }, ...rows));
+      }
+      return el(
+        'div',
+        { class: 'econ-foundation-sixclass' },
+        heading,
+        el('div', { class: 'econ-foundation-sixclass-grid' }, ...rows),
+        outcome.observed ? el('div', { class: 'hint' }, L('economyFoundation.six_class_observed_note')) : null
+      );
+    }
+
+    function calibrationNodes(forecast) {
+      const meta = forecast?.calibrationMetadata || {};
+      const nodes = [];
+      if (forecast?.outcomeModelVersion) {
+        nodes.push(
+          el(
+            'span',
+            { class: 'econ-basis basis-calibrated_prior' },
+            keyStr('economyFoundation.outcome_model_chip', { version: forecast.outcomeModelVersion })
+          )
+        );
+      }
+      const modeKey = meta.intervalMode ? INTERVAL_MODE_KEYS[meta.intervalMode] : null;
+      if (modeKey) nodes.push(el('span', { class: 'econ-round-tag' }, L(modeKey)));
+      if (meta.forecastIntervalCalibrationVersion) {
+        nodes.push(
+          el(
+            'span',
+            { class: 'econ-basis basis-calibrated_prior' },
+            keyStr('economyFoundation.interval_calibrated_chip', { version: meta.forecastIntervalCalibrationVersion })
+          )
+        );
+      } else if (forecast?.isPrior && modeKey) {
+        nodes.push(el('span', { class: 'econ-round-tag' }, L('economyFoundation.interval_uncalibrated_chip')));
+      }
+      return nodes.filter(Boolean);
+    }
+
+    function forecastModeNode(forecast) {
+      if (forecast.isDirect) return el('span', { class: 'econ-basis basis-direct_observation' }, L('economyFoundation.mode_observed_chip'));
+      if (forecast.isDeterministic) return el('span', { class: 'econ-basis basis-deterministic_rules' }, L('economyFoundation.mode_deterministic_chip'));
+      if (forecast.isSpeculative) return el('span', { class: 'econ-basis basis-speculative' }, L('economyFoundation.speculative_chip'));
+      if (forecast.isPrior) return el('span', { class: 'econ-basis basis-calibrated_prior' }, L('economyFoundation.mode_calibrated_chip'));
+      return null;
+    }
+
+    function stepExpectedSummary(step) {
+      const expected = step?.expected;
+      if (!expected?.metrics?.length) return null;
+      const metric =
+        expected.metrics.find(item => item.key === 'nextRoundPreBuyMoney' || item.key === 'nextPreBuyMoney') || expected.metrics[0];
+      if (!metric) return null;
+      const labelKey = METRIC_KEYS[metric.key];
+      const label = labelKey ? keyStr(labelKey) : metric.label || metric.key;
+      const interval =
+        metric.low !== null && metric.high !== null ? `${fmtMoney(metric.low)} – ${fmtMoney(metric.high)}` : keyStr('economyFoundation.interval_unavailable');
+      return keyStr('economyFoundation.step_expected_summary', {
+        label,
+        point: fmtMoney(metric.point),
+        interval
+      });
+    }
+
     function branchCard(branch) {
       const scenario = branch.scenario || {};
       const objectiveFlags = [];
-      if (scenario.planted === true) objectiveFlags.push(L('economyFoundation.flag_planted'));
+      if (scenario.planted === true && !branch.isObjective) objectiveFlags.push(L('economyFoundation.flag_planted'));
+      if (scenario.planted === false && !branch.isObjective && (branch.isUnplantedElimination || branch.isElimination)) {
+        objectiveFlags.push(L('economyFoundation.flag_no_plant'));
+      }
       if (scenario.defused === true) objectiveFlags.push(L('economyFoundation.flag_defused'));
       if (scenario.exploded === true) objectiveFlags.push(L('economyFoundation.flag_exploded'));
       return el(
         'div',
-        { class: `econ-foundation-branch${branch.isSpeculative ? ' is-speculative' : ''}` },
+        { class: `econ-foundation-branch${branch.isSpeculative ? ' is-speculative' : ''}${branch.isPlantedElimination ? ' is-planted' : ''}` },
         el(
           'div',
           { class: 'econ-suggestion-head' },
@@ -755,6 +1070,7 @@ const EconomyFoundation = (() => {
           scenario.probability !== null && scenario.probability !== undefined
             ? el('span', { class: 'econ-round-tag' }, fmtPercent(scenario.probability, 1))
             : el('span', { class: 'hint' }, L('economyFoundation.probability_unknown')),
+          outcomeClassNode(branch),
           objectiveFlags.map(flag => el('span', { class: 'econ-round-tag' }, flag)),
           basisNode(scenario.info),
           branch.isObserved ? el('span', { class: 'econ-feed-badge' }, L('economyFoundation.observed_outcome_chip')) : null,
@@ -783,9 +1099,12 @@ const EconomyFoundation = (() => {
               horizon: forecast.horizon ?? 1
             })
           ),
+          forecastModeNode(forecast),
+          ...calibrationNodes(forecast),
           infoBadges(forecast.info),
           forecast.isSpeculative ? el('span', { class: 'econ-basis basis-speculative' }, L('economyFoundation.speculative_chip')) : null
         ),
+        sixClassBlock(forecast.sixClassOutcome),
         forecast.expected
           ? el(
               'div',
@@ -819,11 +1138,13 @@ const EconomyFoundation = (() => {
                       'span',
                       { class: 'hint' },
                       keyStr('economyFoundation.step_branch_count', { count: step.branches?.length ?? 0 })
-                    )
+                    ),
+                    step.expected ? el('span', { class: 'hint' }, L('economyFoundation.expected_mixture')) : null
                   ),
-                  ...(step.expected
-                    ? [el('div', { class: 'hint' }, L('economyFoundation.expected_mixture'))]
-                    : []),
+                  stepExpectedSummary(step)
+                    ? el('div', { class: 'hint' }, stepExpectedSummary(step))
+                    : null,
+                  step.sixClassOutcome ? sixClassBlock(step.sixClassOutcome, { compact: true }) : null,
                   step.assumptions?.length
                     ? assumptionsBlock(step.assumptions, step.unknowns)
                     : null
@@ -976,6 +1297,58 @@ const EconomyFoundation = (() => {
           el(
             'label',
             { class: 'econ-field' },
+            el('span', {}, L('economyFoundation.forecast_model_label')),
+            el(
+              'select',
+              {
+                'aria-label': keyStr('economyFoundation.forecast_model_label'),
+                onchange: event => {
+                  const current = store();
+                  ensure(current).outcomeModel = event.target.value === 'speculative' ? 'speculative' : 'calibrated';
+                  if (typeof paint === 'function') paint();
+                }
+              },
+              el(
+                'option',
+                { value: 'calibrated', selected: (f.outcomeModel || 'calibrated') === 'calibrated' ? true : undefined },
+                L('economyFoundation.forecast_model_calibrated')
+              ),
+              el(
+                'option',
+                { value: 'speculative', selected: f.outcomeModel === 'speculative' ? true : undefined },
+                L('economyFoundation.forecast_model_speculative')
+              )
+            )
+          ),
+          el(
+            'label',
+            { class: 'econ-field' },
+            el('span', {}, L('economyFoundation.interval_mode_label')),
+            el(
+              'select',
+              {
+                'aria-label': keyStr('economyFoundation.interval_mode_label'),
+                onchange: event => {
+                  const current = store();
+                  ensure(current).expectedIntervalMode = event.target.value === 'envelope' ? 'envelope' : 'quantile_mixture';
+                  if (typeof paint === 'function') paint();
+                }
+              },
+              el(
+                'option',
+                { value: 'quantile_mixture', selected: (f.expectedIntervalMode || 'quantile_mixture') !== 'envelope' ? true : undefined },
+                L('economyFoundation.interval_mode_quantile_mixture')
+              ),
+              el(
+                'option',
+                { value: 'envelope', selected: f.expectedIntervalMode === 'envelope' ? true : undefined },
+                L('economyFoundation.interval_mode_envelope')
+              )
+            )
+          ),
+          el(
+            'label',
+            { class: 'econ-field' },
             el('span', {}, L('economyFoundation.horizon_label')),
             el(
               'select',
@@ -991,39 +1364,58 @@ const EconomyFoundation = (() => {
               ...horizonOptions
             )
           ),
+          (f.outcomeModel || 'calibrated') === 'speculative'
+            ? el(
+                'label',
+                { class: 'econ-field' },
+                el('span', {}, L('economyFoundation.win_probability_label')),
+                el('input', {
+                  type: 'number',
+                  min: '0',
+                  max: '1',
+                  step: '0.05',
+                  value: String(f.winProbability ?? 0.5),
+                  disabled: !!f.forecastLoading,
+                  oninput: event => {
+                    const current = store();
+                    ensure(current).winProbability = event.target.value;
+                  }
+                })
+              )
+            : null,
+          (f.outcomeModel || 'calibrated') === 'speculative'
+            ? el(
+                'label',
+                { class: 'econ-field' },
+                el('span', {}, L('economyFoundation.objective_probability_label')),
+                el('input', {
+                  type: 'number',
+                  min: '0',
+                  max: '1',
+                  step: '0.05',
+                  value: String(f.objectiveProbability ?? 0.3),
+                  disabled: !!f.forecastLoading,
+                  oninput: event => {
+                    const current = store();
+                    ensure(current).objectiveProbability = event.target.value;
+                  }
+                })
+              )
+            : null,
           el(
             'label',
-            { class: 'econ-field' },
-            el('span', {}, L('economyFoundation.win_probability_label')),
+            { class: 'econ-field econ-foundation-check' },
             el('input', {
-              type: 'number',
-              min: '0',
-              max: '1',
-              step: '0.05',
-              value: String(f.winProbability ?? 0.5),
-              disabled: !!f.forecastLoading,
-              oninput: event => {
+              type: 'checkbox',
+              checked: f.useForecastIntervalCalibration !== false ? true : undefined,
+              disabled: !!f.forecastLoading || f.expectedIntervalMode === 'envelope',
+              onchange: event => {
                 const current = store();
-                ensure(current).winProbability = event.target.value;
+                ensure(current).useForecastIntervalCalibration = event.target.checked;
+                if (typeof paint === 'function') paint();
               }
-            })
-          ),
-          el(
-            'label',
-            { class: 'econ-field' },
-            el('span', {}, L('economyFoundation.objective_probability_label')),
-            el('input', {
-              type: 'number',
-              min: '0',
-              max: '1',
-              step: '0.05',
-              value: String(f.objectiveProbability ?? 0.3),
-              disabled: !!f.forecastLoading,
-              oninput: event => {
-                const current = store();
-                ensure(current).objectiveProbability = event.target.value;
-              }
-            })
+            }),
+            el('span', {}, L('economyFoundation.forecast_interval_calibration_label'))
           ),
           el(
             'button',
@@ -1037,7 +1429,13 @@ const EconomyFoundation = (() => {
             L('economyFoundation.forecast_now')
           )
         ),
-        el('div', { class: 'hint' }, L('economyFoundation.horizon_note')),
+        el(
+          'div',
+          { class: 'hint' },
+          (f.outcomeModel || 'calibrated') === 'speculative'
+            ? L('economyFoundation.horizon_note')
+            : L('economyFoundation.forecast_calibrated_hint')
+        ),
         f.forecastError ? el('div', { class: 'err-box' }, f.forecastError) : null,
         forecastResult?.forecasts?.length
           ? el(
@@ -1059,6 +1457,134 @@ const EconomyFoundation = (() => {
           : el('div', { class: 'econ-empty' }, L('economyFoundation.no_snapshot_forecasts')),
         el('h4', {}, L('economyFoundation.smooth_title')),
         el('div', { class: 'warn-box' }, L('economyFoundation.smooth_non_causal_warning')),
+        el('div', { class: 'info-box econ-foundation-smooth-note' }, L('economyFoundation.smooth_tradeoff_note')),
+        el(
+          'div',
+          { class: 'econ-foundation-controls' },
+          el(
+            'label',
+            { class: 'econ-field' },
+            el('span', {}, L('economyFoundation.smooth_mode_label')),
+            el(
+              'select',
+              {
+                'aria-label': keyStr('economyFoundation.smooth_mode_label'),
+                onchange: event => {
+                  const current = store();
+                  ensure(current).smoothMode = SMOOTH_MODE_KEYS[event.target.value] ? event.target.value : 'team';
+                  if (typeof paint === 'function') paint();
+                }
+              },
+              ...Object.entries(SMOOTH_MODE_KEYS).map(([value, key]) =>
+                el('option', { value, selected: (f.smoothMode || 'team') === value ? true : undefined }, L(key))
+              )
+            )
+          ),
+          el(
+            'label',
+            { class: 'econ-field econ-foundation-check' },
+            el('input', {
+              type: 'checkbox',
+              checked: f.smoothCausalPriors === true ? true : undefined,
+              disabled: !!f.smoothLoading,
+              onchange: event => {
+                const current = store();
+                ensure(current).smoothCausalPriors = event.target.checked;
+                if (typeof paint === 'function') paint();
+              }
+            }),
+            el('span', {}, L('economyFoundation.smooth_causal_priors_label'))
+          ),
+          el(
+            'label',
+            { class: 'econ-field econ-foundation-check' },
+            el('input', {
+              type: 'checkbox',
+              checked: f.smoothUseCalibration !== false ? true : undefined,
+              disabled: !!f.smoothLoading,
+              onchange: event => {
+                const current = store();
+                ensure(current).smoothUseCalibration = event.target.checked;
+                if (typeof paint === 'function') paint();
+              }
+            }),
+            el('span', {}, L('economyFoundation.smooth_interval_calibration_label'))
+          )
+        ),
+        (f.smoothMode || 'team') !== 'team'
+          ? el(
+              'div',
+              { class: 'econ-foundation-controls' },
+              el(
+                'label',
+                { class: 'econ-field' },
+                el('span', {}, L('economyFoundation.smooth_particles_label')),
+                el('input', {
+                  type: 'number',
+                  min: '16',
+                  max: '4096',
+                  step: '1',
+                  value: String(f.smoothParticles ?? '256'),
+                  disabled: !!f.smoothLoading,
+                  oninput: event => {
+                    const current = store();
+                    ensure(current).smoothParticles = event.target.value;
+                  }
+                })
+              ),
+              el(
+                'label',
+                { class: 'econ-field' },
+                el('span', {}, L('economyFoundation.smooth_trajectories_label')),
+                el('input', {
+                  type: 'number',
+                  min: '16',
+                  max: '4096',
+                  step: '1',
+                  value: String(f.smoothTrajectories ?? '256'),
+                  disabled: !!f.smoothLoading,
+                  oninput: event => {
+                    const current = store();
+                    ensure(current).smoothTrajectories = event.target.value;
+                  }
+                })
+              ),
+              el(
+                'label',
+                { class: 'econ-field' },
+                el('span', {}, L('economyFoundation.smooth_cash_cap_label')),
+                el('input', {
+                  type: 'number',
+                  min: '1',
+                  max: '5000000',
+                  step: '100',
+                  value: String(f.smoothCashCap ?? '16000'),
+                  disabled: !!f.smoothLoading,
+                  oninput: event => {
+                    const current = store();
+                    ensure(current).smoothCashCap = event.target.value;
+                  }
+                })
+              ),
+              el(
+                'label',
+                { class: 'econ-field' },
+                el('span', {}, L('economyFoundation.smooth_seed_label')),
+                el('input', {
+                  type: 'number',
+                  min: '0',
+                  step: '1',
+                  placeholder: keyStr('economyFoundation.smooth_seed_placeholder'),
+                  value: String(f.smoothSeed ?? ''),
+                  disabled: !!f.smoothLoading,
+                  oninput: event => {
+                    const current = store();
+                    ensure(current).smoothSeed = event.target.value;
+                  }
+                })
+              )
+            )
+          : null,
         el(
           'div',
           { class: 'econ-card-actions' },
@@ -1074,6 +1600,37 @@ const EconomyFoundation = (() => {
             L('economyFoundation.smooth_sample_button')
           )
         ),
+        el(
+          'label',
+          { class: 'econ-field econ-foundation-json-field' },
+          el('span', {}, L('economyFoundation.smooth_json_label')),
+          el('textarea', {
+            rows: '3',
+            placeholder: keyStr('economyFoundation.smooth_json_placeholder'),
+            'aria-label': keyStr('economyFoundation.smooth_json_label'),
+            disabled: !!f.smoothLoading,
+            oninput: event => {
+              const current = store();
+              ensure(current).smoothJson = event.target.value;
+            }
+          }, f.smoothJson || '')
+        ),
+        el(
+          'div',
+          { class: 'econ-card-actions' },
+          el(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              disabled: f.smoothLoading || !features.smooth,
+              onclick: () => controller.smoothFromJson()
+            },
+            f.smoothLoading ? el('span', { class: 'spinner' }) : null,
+            L('economyFoundation.smooth_send_json')
+          )
+        ),
+        el('div', { class: 'hint' }, L('economyFoundation.smooth_limits_note')),
         f.smoothError ? el('div', { class: 'err-box' }, f.smoothError) : null,
         f.smoothResult
           ? el(
@@ -1084,8 +1641,27 @@ const EconomyFoundation = (() => {
                 { class: 'econ-suggestion-head' },
                 el('b', {}, L('economyFoundation.smooth_result_title')),
                 el('span', { class: 'econ-basis basis-speculative' }, L('economyFoundation.smooth_non_causal_chip')),
-                el('span', { class: 'hint' }, `${f.smoothResult.method || ''}${f.smoothResult.version ? ` · ${f.smoothResult.version}` : ''}`)
+                el(
+                  'span',
+                  { class: 'econ-round-tag' },
+                  f.smoothResult.playerMode ? L('economyFoundation.smooth_mode_chip_player') : L('economyFoundation.smooth_mode_chip_team')
+                ),
+                f.smoothResult.exactPlayerCaps
+                  ? el('span', { class: 'econ-round-tag' }, L('economyFoundation.smooth_exact_caps_chip'))
+                  : null,
+                f.smoothResult.intervalCalibrationVersion
+                  ? el(
+                      'span',
+                      { class: 'econ-basis basis-calibrated_prior' },
+                      keyStr('economyFoundation.smooth_calibration_chip', { version: f.smoothResult.intervalCalibrationVersion })
+                    )
+                  : null,
+                el('span', { class: 'hint' }, `${f.smoothResult.method || ''}${f.smoothResult.version ? ` · ${f.smoothResult.version}` : ''}`),
+                el('span', { class: 'hint' }, L(f.smoothSource === 'custom' ? 'economyFoundation.smooth_custom_label' : 'economyFoundation.smooth_sample_label'))
               ),
+              f.lastSmoothPlayerRequested && !f.smoothResult.playerMode
+                ? el('div', { class: 'warn-box' }, L('economyFoundation.smooth_player_fallback_note'))
+                : null,
               ...(f.smoothResult.rounds || []).map(round =>
                 el(
                   'div',
@@ -1094,18 +1670,31 @@ const EconomyFoundation = (() => {
                     'div',
                     { class: 'econ-suggestion-head' },
                     el('b', {}, `Round ${round.round ?? '?'}`),
+                    round.evidenceClass && EVIDENCE_CLASS_KEYS[round.evidenceClass]
+                      ? el('span', { class: 'econ-round-tag' }, L(EVIDENCE_CLASS_KEYS[round.evidenceClass]))
+                      : null,
+                    round.statePrior ? el('span', { class: 'econ-round-tag' }, L('economyFoundation.smooth_state_prior_chip')) : null,
                     round.hasObservation ? el('span', { class: 'econ-round-tag' }, L('economyFoundation.smooth_has_observation')) : null,
-                    el('span', { class: 'hint' }, L('economyFoundation.smooth_sample_label'))
+                    round.exactPlayerCaps ? el('span', { class: 'econ-round-tag' }, L('economyFoundation.smooth_exact_caps_chip')) : null
                   ),
+                  el('h4', {}, L('economyFoundation.smooth_team_channel')),
                   el(
                     'div',
                     { class: 'econ-kv-grid' },
                     ...['preBuyMoney', 'postBuyMoney', 'spent', 'endCash'].map(field => {
                       const band = round[field];
+                      const labelKey =
+                        field === 'preBuyMoney'
+                          ? 'economyFoundation.metric_pre_buy_money'
+                          : field === 'postBuyMoney'
+                            ? 'economyFoundation.metric_post_buy_money'
+                            : field === 'spent'
+                              ? 'economyFoundation.metric_spent'
+                              : 'economyFoundation.metric_round_end_cash';
                       return el(
                         'div',
                         { class: 'econ-kv-row' },
-                        el('span', { class: 'econ-kv-label' }, L(`economyFoundation.metric_${field === 'preBuyMoney' ? 'pre_buy_money' : field === 'postBuyMoney' ? 'post_buy_money' : field === 'spent' ? 'spent' : 'round_end_cash'}`)),
+                        el('span', { class: 'econ-kv-label' }, L(labelKey)),
                         el(
                           'span',
                           { class: 'econ-kv-value' },
@@ -1114,6 +1703,53 @@ const EconomyFoundation = (() => {
                       );
                     })
                   ),
+                  round.players?.length
+                    ? el(
+                        'div',
+                        { class: 'econ-foundation-smooth-players' },
+                        el('h4', {}, L('economyFoundation.smooth_player_channel')),
+                        el(
+                          'div',
+                          { class: 'econ-foundation-smooth-player-grid' },
+                          ...round.players.map(player =>
+                            el(
+                              'div',
+                              { class: 'econ-foundation-smooth-player' },
+                              el(
+                                'div',
+                                { class: 'econ-suggestion-head' },
+                                el('b', {}, player.label),
+                                player.hasObservation
+                                  ? el('span', { class: 'econ-round-tag' }, L('economyFoundation.smooth_player_observation_chip'))
+                                  : null,
+                                el('span', { class: 'hint' }, keyStr('economyFoundation.smooth_player_income', { amount: fmtMoney(player.income) }))
+                              ),
+                              ...['preBuyMoney', 'postBuyMoney', 'spent', 'endCash'].map(field => {
+                                const band = player[field];
+                                const labelKey =
+                                  field === 'preBuyMoney'
+                                    ? 'economyFoundation.metric_pre_buy_money'
+                                    : field === 'postBuyMoney'
+                                      ? 'economyFoundation.metric_post_buy_money'
+                                      : field === 'spent'
+                                        ? 'economyFoundation.metric_spent'
+                                        : 'economyFoundation.metric_round_end_cash';
+                                return el(
+                                  'div',
+                                  { class: 'econ-kv-row' },
+                                  el('span', { class: 'econ-kv-label econ-foundation-smooth-player-label' }, L(labelKey)),
+                                  el(
+                                    'span',
+                                    { class: 'econ-kv-value' },
+                                    `${fmtMoney(band.point)} (${fmtMoney(band.low)} – ${fmtMoney(band.high)})`
+                                  )
+                                );
+                              })
+                            )
+                          )
+                        )
+                      )
+                    : null,
                   round.assumptions?.length ? assumptionsBlock(round.assumptions, []) : null
                 )
               )

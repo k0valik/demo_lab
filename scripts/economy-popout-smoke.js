@@ -79,6 +79,11 @@ function loadFixture() {
     if (observe?.adaptivePolicy) snapshot.economyAdaptive = observe.adaptivePolicy;
     if (observe?.behaviorOverlay) snapshot.behaviorOverlay = observe.behaviorOverlay;
   }
+  const iteration4Path = path.join(root, 'tests', 'fixtures', 'gegenschlag-iteration4', 'fixtures.json');
+  if (fs.existsSync(iteration4Path)) {
+    const iteration4 = JSON.parse(fs.readFileSync(iteration4Path, 'utf8'));
+    if (iteration4.calibratedForecastResult?.forecasts) snapshot.economyForecasts = iteration4.calibratedForecastResult.forecasts;
+  }
   const status = {
     phase: 'running',
     running: true,
@@ -262,6 +267,10 @@ async function main() {
       'Inferred/manual feeds calculations',
       'Generic estimates & forecast',
       'Causal forecasts & scenarios',
+      'Outcome model',
+      'future-outcome-2025.12.2',
+      'Outcome class probabilities',
+      'Calibrated outcome model probabilities',
       'Adaptive policy',
       'Unknowns & warnings',
       'exclusive fullscreen'
@@ -326,7 +335,7 @@ async function main() {
       if (!win2.webContents.isLoading()) resolve();
       else win2.webContents.once('did-finish-load', resolve);
     });
-    await waitForText(win2, ['Live local state', 'OBS capture', 'GSI corr.', 'Team force / save guidance', 'Generic estimates & forecast']);
+    await waitForText(win2, ['Live local state', 'OBS capture', 'GSI corr.', 'Team force / save guidance', 'Generic estimates & forecast', 'Outcome model']);
     const reopenedBounds = win2.getBounds();
     if (reopenedBounds.width !== 480 || reopenedBounds.height !== 620) {
       throw new Error(`reopened pop-out did not restore bounds: ${JSON.stringify(reopenedBounds)}`);
@@ -414,6 +423,10 @@ async function main() {
         'Inferred/manual feeds calculations',
         'Generic estimates & forecast',
         'Causal forecasts & scenarios',
+        'Outcome model',
+        'future-outcome-2025.12.2',
+        'Outcome class probabilities',
+        'Calibrated outcome model probabilities',
         'Adaptive policy',
         'Unknowns & warnings',
         'exclusive fullscreen'

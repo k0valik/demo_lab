@@ -209,12 +209,17 @@ const ESTIMATE_OPTION_FIELDS = new Set([
   'useScoreboardMoney',
   'useDirectPlayers'
 ]);
+const FORECAST_OUTCOME_MODELS = new Set(['calibrated', 'speculative']);
+const FORECAST_INTERVAL_MODES = new Set(['quantile_mixture', 'envelope']);
 const FORECAST_OPTION_FIELDS = new Set([
   'horizon',
   'scenarios',
   'futureStepScenarios',
   'defaultWinProbability',
   'defaultObjectiveProbability',
+  'futureOutcomeModel',
+  'expectedIntervalMode',
+  'useForecastIntervalCalibration',
   'includeNextBuy',
   'intervalLowQuantile',
   'intervalHighQuantile'
@@ -238,7 +243,28 @@ const SMOOTH_ROUND_FIELDS = new Set([
   'observationSigma',
   'spendRatioMean',
   'spendRatioSigma',
-  'spendSigmaFloor'
+  'spendSigmaFloor',
+  'preBuyPrior',
+  'preBuyPriorSigma',
+  'postBuyPrior',
+  'postBuyPriorSigma',
+  'players'
+]);
+const SMOOTH_PLAYER_FIELDS = new Set([
+  'playerId',
+  'name',
+  'income',
+  'incomeSigma',
+  'preReset',
+  'observedPostBuy',
+  'observationSigma',
+  'spendRatioMean',
+  'spendRatioSigma',
+  'spendSigmaFloor',
+  'preBuyPrior',
+  'preBuyPriorSigma',
+  'postBuyPrior',
+  'postBuyPriorSigma'
 ]);
 const SMOOTH_CONFIG_FIELDS = new Set([
   'gridStep',
@@ -246,8 +272,15 @@ const SMOOTH_CONFIG_FIELDS = new Set([
   'intervalLowQuantile',
   'intervalHighQuantile',
   'initialPreMean',
-  'initialPreSigma'
+  'initialPreSigma',
+  'useIntervalCalibration',
+  'intervalCalibration',
+  'playerParticles',
+  'playerTrajectories',
+  'playerCashCap',
+  'playerSeed'
 ]);
+const MAX_SMOOTH_PLAYERS = 5;
 
 function codedError(message, code = 'INVALID_REQUEST') {
   const error = new Error(message);
@@ -502,6 +535,22 @@ function normalizeForecastOptions(raw) {
     max: 1
   });
   if (objectiveProb !== undefined) out.defaultObjectiveProbability = objectiveProb;
+  if (src.futureOutcomeModel !== undefined && src.futureOutcomeModel !== null) {
+    const model = cleanString(src.futureOutcomeModel, 'options.futureOutcomeModel', { max: 32 });
+    if (!model || !FORECAST_OUTCOME_MODELS.has(model)) {
+      throw codedError('options.futureOutcomeModel must be calibrated or speculative');
+    }
+    out.futureOutcomeModel = model;
+  }
+  if (src.expectedIntervalMode !== undefined && src.expectedIntervalMode !== null) {
+    const mode = cleanString(src.expectedIntervalMode, 'options.expectedIntervalMode', { max: 32 });
+    if (!mode || !FORECAST_INTERVAL_MODES.has(mode)) {
+      throw codedError('options.expectedIntervalMode must be quantile_mixture or envelope');
+    }
+    out.expectedIntervalMode = mode;
+  }
+  const useForecastCalibration = boolValue(src.useForecastIntervalCalibration, 'options.useForecastIntervalCalibration');
+  if (useForecastCalibration !== undefined) out.useForecastIntervalCalibration = useForecastCalibration;
   const includeNextBuy = boolValue(src.includeNextBuy, 'options.includeNextBuy');
   if (includeNextBuy !== undefined) out.includeNextBuy = includeNextBuy;
   const low = finiteNumber(src.intervalLowQuantile, 'options.intervalLowQuantile', { min: 0, max: 1 });
@@ -791,6 +840,54 @@ function normalizeStrategyInput(raw) {
   return {};
 }
 
+function smoothPriorFields(src, out, name) {
+  for (const [priorKey, sigmaKey, label] of [
+    ['preBuyPrior', 'preBuyPriorSigma', 'preBuyPrior'],
+    ['postBuyPrior', 'postBuyPriorSigma', 'postBuyPrior']
+  ]) {
+    const prior = finiteNumber(src[priorKey], `${name}.${priorKey}`, { min: 0, max: 1000000 });
+    const sigma = finiteNumber(src[sigmaKey], `${name}.${sigmaKey}`, { min: 0, max: 1000000 });
+    if (prior !== undefined) {
+      if (sigma === undefined || sigma <= 0) {
+        throw codedError(`${name}.${sigmaKey} must be greater than 0 when ${label} is set`);
+      }
+      out[priorKey] = prior;
+      out[sigmaKey] = sigma;
+    } else if (sigma !== undefined) {
+      out[sigmaKey] = sigma;
+    }
+  }
+}
+
+function normalizeSmoothPlayer(raw, name) {
+  if (!isPlainObject(raw)) throw codedError(`${name} must be an object`);
+  assertAllowedKeys(raw, SMOOTH_PLAYER_FIELDS, name);
+  const out = {
+    income: finiteNumber(raw.income, `${name}.income`, { required: true, min: -1000000, max: 1000000 }),
+    spendRatioMean: finiteNumber(raw.spendRatioMean, `${name}.spendRatioMean`, { required: true, min: 0, max: 1 }),
+    spendRatioSigma: finiteNumber(raw.spendRatioSigma, `${name}.spendRatioSigma`, { required: true, min: 0.0001, max: 10 })
+  };
+  const playerId = cleanString(raw.playerId, `${name}.playerId`, { max: 64 });
+  if (playerId !== undefined) out.playerId = playerId;
+  const playerName = cleanString(raw.name, `${name}.name`, { max: 80 });
+  if (playerName !== undefined) out.name = playerName;
+  const incomeSigma = finiteNumber(raw.incomeSigma, `${name}.incomeSigma`, { min: 0, max: 1000000 });
+  if (incomeSigma !== undefined) out.incomeSigma = incomeSigma;
+  const preReset = finiteNumber(raw.preReset, `${name}.preReset`, { min: 0, max: 1000000 });
+  if (preReset !== undefined) out.preReset = preReset;
+  const observedPostBuy = finiteNumber(raw.observedPostBuy, `${name}.observedPostBuy`, { min: 0, max: 1000000 });
+  if (observedPostBuy !== undefined) out.observedPostBuy = observedPostBuy;
+  const observationSigma = finiteNumber(raw.observationSigma, `${name}.observationSigma`, { min: 0, max: 1000000 });
+  if (observationSigma !== undefined) out.observationSigma = observationSigma;
+  if (observedPostBuy !== undefined && (observationSigma === undefined || observationSigma <= 0)) {
+    throw codedError(`${name}.observationSigma must be greater than 0 when observedPostBuy is set`);
+  }
+  const spendSigmaFloor = finiteNumber(raw.spendSigmaFloor, `${name}.spendSigmaFloor`, { min: 0, max: 1000000 });
+  if (spendSigmaFloor !== undefined) out.spendSigmaFloor = spendSigmaFloor;
+  smoothPriorFields(raw, out, name);
+  return out;
+}
+
 function normalizeSmoothInput(raw) {
   const src = requireObject(raw, 'economy.smooth request');
   assertAllowedKeys(src, new Set(['rounds', 'config']), 'economy.smooth request');
@@ -798,6 +895,8 @@ function normalizeSmoothInput(raw) {
   if (src.rounds.length === 0) throw codedError('rounds must supply at least one smoothing round input');
   if (src.rounds.length > MAX_SMOOTH_ROUNDS) throw codedError(`too many smoothing rounds (max ${MAX_SMOOTH_ROUNDS})`);
   let lastRound = 0;
+  let firstPlayerKeys = null;
+  let playerMode = false;
   const rounds = src.rounds.map((item, index) => {
     const name = `rounds[${index}]`;
     if (!isPlainObject(item)) throw codedError(`${name} must be an object`);
@@ -819,10 +918,48 @@ function normalizeSmoothInput(raw) {
     if (observedPostBuy !== undefined) out.observedPostBuy = observedPostBuy;
     const observationSigma = finiteNumber(item.observationSigma, `${name}.observationSigma`, { min: 0, max: 1000000 });
     if (observationSigma !== undefined) out.observationSigma = observationSigma;
+    if (observedPostBuy !== undefined && (observationSigma === undefined || observationSigma <= 0)) {
+      throw codedError(`${name}.observationSigma must be greater than 0 when observedPostBuy is set`);
+    }
     const spendSigmaFloor = finiteNumber(item.spendSigmaFloor, `${name}.spendSigmaFloor`, { min: 0, max: 1000000 });
     if (spendSigmaFloor !== undefined) out.spendSigmaFloor = spendSigmaFloor;
+    smoothPriorFields(item, out, name);
+    if (item.players !== undefined && item.players !== null) {
+      if (!Array.isArray(item.players)) throw codedError(`${name}.players must be an array`);
+      if (item.players.length > MAX_SMOOTH_PLAYERS) {
+        throw codedError(`${name}.players has too many entries (max ${MAX_SMOOTH_PLAYERS})`);
+      }
+      if (item.players.length > 0) {
+        playerMode = true;
+        const players = item.players.map((player, playerIndex) =>
+          normalizeSmoothPlayer(player, `${name}.players[${playerIndex}]`)
+        );
+        if (index === 0) {
+          firstPlayerKeys = players.map(player => player.playerId || player.name || null);
+        } else if (firstPlayerKeys !== null) {
+          if (players.length !== firstPlayerKeys.length) {
+            throw codedError(`${name}.players count differs from the first round`);
+          }
+          players.forEach((player, playerIndex) => {
+            const key = player.playerId || player.name || null;
+            if (key && firstPlayerKeys[playerIndex] && key !== firstPlayerKeys[playerIndex]) {
+              throw codedError(
+                `${name}.players[${playerIndex}] identity differs from the first round (keep player order consistent)`
+              );
+            }
+          });
+        }
+        out.players = players;
+      }
+    }
     return out;
   });
+  if (playerMode) {
+    const missing = rounds.findIndex(round => !Array.isArray(round.players) || round.players.length === 0);
+    if (missing !== -1) {
+      throw codedError('player-aware smoothing requires per-player inputs on every round');
+    }
+  }
   const result = { rounds };
   if (src.config !== undefined && src.config !== null) {
     if (!isPlainObject(src.config)) throw codedError('config must be an object');
@@ -843,6 +980,34 @@ function normalizeSmoothInput(raw) {
     if (initialPreMean !== undefined) config.initialPreMean = initialPreMean;
     const initialPreSigma = finiteNumber(src.config.initialPreSigma, 'config.initialPreSigma', { min: 0.0001, max: 1000000 });
     if (initialPreSigma !== undefined) config.initialPreSigma = initialPreSigma;
+    const useIntervalCalibration = boolValue(src.config.useIntervalCalibration, 'config.useIntervalCalibration');
+    if (useIntervalCalibration !== undefined) config.useIntervalCalibration = useIntervalCalibration;
+    if (src.config.intervalCalibration !== undefined && src.config.intervalCalibration !== null) {
+      if (!isPlainObject(src.config.intervalCalibration)) {
+        throw codedError('config.intervalCalibration must be an object');
+      }
+      config.intervalCalibration = cleanBoundedValue(src.config.intervalCalibration, 'config.intervalCalibration');
+    }
+    const playerParticles = finiteNumber(src.config.playerParticles, 'config.playerParticles', {
+      integer: true,
+      min: 16,
+      max: 4096
+    });
+    if (playerParticles !== undefined) config.playerParticles = playerParticles;
+    const playerTrajectories = finiteNumber(src.config.playerTrajectories, 'config.playerTrajectories', {
+      integer: true,
+      min: 16,
+      max: 4096
+    });
+    if (playerTrajectories !== undefined) config.playerTrajectories = playerTrajectories;
+    const playerCashCap = finiteNumber(src.config.playerCashCap, 'config.playerCashCap', { min: 1, max: 5000000 });
+    if (playerCashCap !== undefined) config.playerCashCap = playerCashCap;
+    const playerSeed = finiteNumber(src.config.playerSeed, 'config.playerSeed', {
+      integer: true,
+      min: 0,
+      max: Number.MAX_SAFE_INTEGER
+    });
+    if (playerSeed !== undefined) config.playerSeed = playerSeed;
     if (Object.keys(config).length) result.config = config;
   }
   return result;

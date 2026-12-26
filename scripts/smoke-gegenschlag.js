@@ -392,13 +392,52 @@ async function main() {
     try {
       forecast = await svc.economyForecast({
         subjects: ['ownTeam', 'enemyTeam'],
-        options: { horizon: 2, includeNextBuy: true, defaultWinProbability: 0.5, defaultObjectiveProbability: 0.3 }
+        options: {
+          horizon: 2,
+          includeNextBuy: true,
+          futureOutcomeModel: 'calibrated',
+          expectedIntervalMode: 'quantile_mixture',
+          useForecastIntervalCalibration: true
+        }
       });
       assert.equal(forecast.forecasts[0].horizon, 2);
       assert.ok(Array.isArray(forecast.forecasts[0].horizonSteps) && forecast.forecasts[0].horizonSteps.length === 2);
+      const calibratedForecast = EconomyShape.shapeForecastResult(forecast).forecasts[0];
+      assert.equal(calibratedForecast.outcomeModelVersion, 'future-outcome-2025.12.2');
+      assert.equal(calibratedForecast.calibrationMetadata.intervalMode, 'quantile_mixture');
+      assert.ok(calibratedForecast.sixClassOutcome.classes.length === 6);
+      assert.ok(calibratedForecast.sixClassOutcome.isCalibrated, 'calibrated branches marked calibrated_prior');
+      assert.ok(calibratedForecast.hasPlantedEliminationBranch || calibratedForecast.hasUnplantedEliminationBranch, 'planted/unplanted elimination branch present');
+      assert.ok(calibratedForecast.horizonSteps.every(step => step.sixClassOutcome.classes.length === 6));
+      const speculativeForecast = await svc.economyForecast({
+        subjects: ['enemyTeam'],
+        options: {
+          horizon: 1,
+          includeNextBuy: true,
+          futureOutcomeModel: 'speculative',
+          defaultWinProbability: 0.55,
+          defaultObjectiveProbability: 0.3
+        }
+      });
+      const shapedSpeculative = EconomyShape.shapeForecastResult(speculativeForecast).forecasts[0];
+      assert.equal(shapedSpeculative.outcomeModelVersion, '');
+      assert.ok(shapedSpeculative.isSpeculative, 'speculative default mode stays explicitly speculative');
+      const envelopeForecast = await svc.economyForecast({
+        subjects: ['enemyTeam'],
+        options: {
+          horizon: 1,
+          includeNextBuy: true,
+          futureOutcomeModel: 'calibrated',
+          expectedIntervalMode: 'envelope',
+          useForecastIntervalCalibration: false
+        }
+      });
+      const shapedEnvelope = EconomyShape.shapeForecastResult(envelopeForecast).forecasts[0];
+      assert.equal(shapedEnvelope.calibrationMetadata.intervalMode, 'envelope');
+      assert.equal(shapedEnvelope.calibrationMetadata.intervalCalibrated, false);
     } catch (error) {
       if (!allowPreIter2) throw error;
-      console.log(`SKIP multi-round horizon on pre-iteration2 binary: ${error.message}`);
+      console.log(`SKIP iteration3/4 calibrated forecast checks on pre-iteration4 binary: ${error.message}`);
       forecast = await svc.economyForecast({
         subjects: ['ownTeam', 'enemyTeam'],
         options: { horizon: 1, defaultWinProbability: 0.5, defaultObjectiveProbability: 0.3 }
@@ -442,19 +481,110 @@ async function main() {
     assert.ok(strategyAfterObserve.behaviorOverlay, 'behavior overlay active after observation');
     assert.ok(strategyAfterObserve.observationSummary.batches >= 1);
     let smooth = null;
+    let playerSmooth = null;
     try {
       smooth = await svc.economySmooth({
         rounds: [
-          { round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 8000, observationSigma: 400 },
-          { round: 6, teamIncome: 15500, spendRatioMean: 0.55, spendRatioSigma: 0.22 }
+          { round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, preReset: 4000, observedPostBuy: 8000, observationSigma: 400, postBuyPrior: 8200, postBuyPriorSigma: 900 },
+          { round: 6, teamIncome: 15500, spendRatioMean: 0.55, spendRatioSigma: 0.22, preBuyPrior: 16000, preBuyPriorSigma: 2500 }
         ]
       });
       assert.equal(smooth.postMatch, true);
       assert.equal(smooth.causal, false);
-      assert.equal(EconomyShape.shapeSmoothResult(smooth).nonCausal, true);
+      assert.equal(smooth.method, 'team_grid_map_smoother_v1');
+      assert.equal(smooth.playerMode, false);
+      assert.equal(smooth.exactPlayerCaps, false);
+      for (const round of smooth.rounds) {
+        assert.ok(['prior_only', 'observed', 'interpolated'].includes(round.evidenceClass));
+        assert.equal(typeof round.statePrior, 'boolean');
+        assert.equal(round.exactPlayerCaps, false);
+      }
+      const shapedTeamSmooth = EconomyShape.shapeSmoothResult(smooth);
+      assert.equal(shapedTeamSmooth.nonCausal, true);
+      assert.equal(shapedTeamSmooth.playerMode, false);
+      assert.equal(shapedTeamSmooth.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+
+      const playerRounds = [
+        {
+          round: 5,
+          teamIncome: 4000,
+          spendRatioMean: 0.5,
+          spendRatioSigma: 0.2,
+          preReset: 4000,
+          players: [0, 1, 2, 3, 4].map(i => ({
+            playerId: `smoke-p${i + 1}`,
+            name: `Smoke P${i + 1}`,
+            income: 800,
+            preReset: 800,
+            spendRatioMean: 0.5 + i * 0.02,
+            spendRatioSigma: 0.2,
+            observedPostBuy: 420 - i * 20,
+            observationSigma: 180,
+            spendSigmaFloor: 50
+          }))
+        },
+        {
+          round: 6,
+          teamIncome: 4000,
+          spendRatioMean: 0.52,
+          spendRatioSigma: 0.22,
+          preBuyPrior: 1580,
+          preBuyPriorSigma: 260,
+          players: [0, 1, 2, 3, 4].map(i => ({
+            playerId: `smoke-p${i + 1}`,
+            name: `Smoke P${i + 1}`,
+            income: 800,
+            spendRatioMean: 0.52 + i * 0.02,
+            spendRatioSigma: 0.22,
+            preBuyPrior: 1500 + i * 20,
+            preBuyPriorSigma: 260,
+            spendSigmaFloor: 50
+          }))
+        }
+      ];
+      playerSmooth = await svc.economySmooth({
+        rounds: playerRounds,
+        config: { useIntervalCalibration: true, playerParticles: 32, playerTrajectories: 32, playerCashCap: 16000 }
+      });
+      assert.equal(playerSmooth.playerMode, true);
+      assert.equal(playerSmooth.exactPlayerCaps, true);
+      assert.equal(playerSmooth.method, 'player_factored_grid_smoother_v1');
+      for (const round of playerSmooth.rounds) {
+        assert.equal(round.players.length, 5);
+        assert.equal(round.exactPlayerCaps, true);
+        assert.ok(['prior_only', 'observed', 'interpolated'].includes(round.evidenceClass));
+        for (const player of round.players) {
+          for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
+            assert.ok(player[field].low >= 0 && player[field].high <= 16000, 'player band clamped to exact cap');
+          }
+        }
+      }
+      const shapedPlayerSmooth = EconomyShape.shapeSmoothResult(playerSmooth);
+      assert.equal(shapedPlayerSmooth.playerMode, true);
+      assert.equal(shapedPlayerSmooth.exactPlayerCaps, true);
+      assert.equal(shapedPlayerSmooth.rounds[0].players.length, 5);
+      assert.equal(shapedPlayerSmooth.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+
+      const particleRounds = playerRounds.map((round, index) => ({
+        ...round,
+        preBuyPrior: round.preBuyPrior,
+        players: round.players.map(({ observedPostBuy, observationSigma, ...player }) => player)
+      }));
+      const particleSmooth = await svc.economySmooth({
+        rounds: particleRounds,
+        config: { useIntervalCalibration: false, playerParticles: 32, playerTrajectories: 32 }
+      });
+      assert.equal(particleSmooth.playerMode, true);
+      assert.equal(particleSmooth.method, 'player_particle_smoother_v1');
+      assert.equal(particleSmooth.rounds[0].players.length, 5);
+      assert.equal(
+        EconomyShape.shapeSmoothResult(particleSmooth).intervalCalibrationVersion,
+        '',
+        'useIntervalCalibration=false emits no smoothing calibration note'
+      );
     } catch (error) {
       if (!allowPreIter2) throw error;
-      console.log(`SKIP economy.smooth on pre-iteration2 binary: ${error.message}`);
+      console.log(`SKIP iteration3/4 economy.smooth checks on pre-iteration4 binary: ${error.message}`);
     }
     assert.equal((await svc.visionStatus()).available, false);
     const shapedObserved = EconomyShape.shapeSnapshot(await svc.getState({}));
@@ -466,7 +596,7 @@ async function main() {
     assert.ok(shapedObserved.behaviorOverlay && shapedObserved.behaviorOverlay.observations >= 1);
     assert.ok(fs.existsSync(path.join(sessionDir, 'observations.ndjson')), 'observations persisted');
     assertNoTokenIn(await svc.getState({}), token, 'foundation live snapshot');
-    console.log('PASS generic economy foundation strategy/estimate/forecast/observe/smooth');
+    console.log('PASS generic economy foundation strategy/estimate/forecast/observe/smooth (iteration3/4 calibrated forecast + player-aware smoothing)');
 
     // 4b) OBS display-capture protocol/service surface without launching OBS.
     assert.equal(started.captureSupported, true, 'pinned engine advertises obs-capture');

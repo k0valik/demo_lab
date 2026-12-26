@@ -124,6 +124,10 @@
     "Inferred/manual feeds calculations",
     "Generic estimates & forecast",
     "Causal forecasts & scenarios",
+    "Outcome model",
+    "future-outcome-2025.12.2",
+    "Outcome class probabilities",
+    "Calibrated outcome model probabilities",
     "Adaptive policy",
     "Unknowns & warnings",
     "exclusive fullscreen"
@@ -150,8 +154,8 @@
     "startConfirmed": true,
     "screenshotConfirmed": true
   },
-  "screenshot": "../../../../tmp/econ-smoke-final2/popout/popout.png",
-  "foundationScreenshot": "../../../../tmp/econ-smoke-final2/popout/popout-foundation.png",
+  "screenshot": "../../../../tmp/econ-smoke-final/popout/popout.png",
+  "foundationScreenshot": "../../../../tmp/econ-smoke-final/popout/popout-foundation.png",
   "foundationRendered": true,
   "logs": [],
   "emits": 5

@@ -124,6 +124,22 @@ const PAGE_DEFS = [
     wait: 1800
   },
   {
+    name: 'economy-foundation-forecast',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-foundation-card .econ-foundation-forecast')?.scrollIntoView({ block: 'start' }), 700)",
+    waitFor:
+      'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-foundation-card .econ-foundation-forecast")',
+    timeout: 30000,
+    wait: 1800
+  },
+  {
+    name: 'economy-foundation-smooth',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-foundation-card .econ-foundation-smooth')?.scrollIntoView({ block: 'start' }), 800)",
+    waitFor:
+      'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-foundation-card .econ-foundation-smooth")',
+    timeout: 30000,
+    wait: 1800
+  },
+  {
     name: 'economy-adaptive',
     eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-adaptive-card')?.scrollIntoView({ block: 'start' }), 600)",
     waitFor:
@@ -399,6 +415,8 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   let foundationEstimate = null;
   let foundationForecast = null;
   let foundationObserve = null;
+  let foundationSmooth = null;
+  const iteration4Path = path.join(root, 'tests', 'fixtures', 'gegenschlag-iteration4', 'fixtures.json');
   if (fs.existsSync(slice5Path)) {
     const lines5 = fs
       .readFileSync(slice5Path, 'utf8')
@@ -415,6 +433,14 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
     if (foundationObserve?.summary) snapshot.economyObservations = foundationObserve.summary;
     if (foundationObserve?.adaptivePolicy) snapshot.economyAdaptive = foundationObserve.adaptivePolicy;
     if (foundationObserve?.behaviorOverlay) snapshot.behaviorOverlay = foundationObserve.behaviorOverlay;
+  }
+  if (fs.existsSync(iteration4Path)) {
+    const iteration4 = JSON.parse(fs.readFileSync(iteration4Path, 'utf8'));
+    if (iteration4.calibratedForecastResult) {
+      foundationForecast = iteration4.calibratedForecastResult;
+      if (iteration4.calibratedForecastResult.forecasts) snapshot.economyForecasts = iteration4.calibratedForecastResult.forecasts;
+    }
+    if (iteration4.playerSmoothingResult) foundationSmooth = iteration4.playerSmoothingResult;
   }
   const slice4Path = path.join(path.dirname(fixturePath), 'slice4.jsonl');
   if (fs.existsSync(slice4Path)) {
@@ -532,6 +558,7 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   const __foundationEstimate = ${JSON.stringify(foundationEstimate)};
   const __foundationForecast = ${JSON.stringify(foundationForecast)};
   const __foundationObserve = ${JSON.stringify(foundationObserve)};
+  const __foundationSmooth = ${JSON.stringify(foundationSmooth)};
   state.economyLive = {
     active: false,
     started: true,
@@ -577,29 +604,37 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
         updatesScored: f.observeResult.updatesScored || 0
       };
     }
-    f.smoothResult = EconomyShape.shapeSmoothResult({
-      postMatch: true,
-      causal: false,
-      method: 'team_grid_map_smoother_v1',
-      version: 'economy-postmatch-smoothing-2025.12.1',
-      rounds: [
-        {
-          round: 1,
-          preBuyMoney: { point: 20000, low: 17000, high: 23000 },
-          postBuyMoney: { point: 10000, low: 9000, high: 11000 },
-          spent: { point: 10000, low: 8000, high: 12000 },
-          endCash: { point: 14000, low: 13000, high: 15000 },
-          teamIncome: 4000,
-          hasObservation: true,
-          postMatch: true,
-          causal: false,
-          method: 'team_grid_map_smoother_v1',
-          version: 'economy-postmatch-smoothing-2025.12.1',
-          intervalNominalCoverage: 0.8,
-          assumptions: ['post-match non-causal team-level smoother; never feeds live causal estimates automatically']
-        }
-      ]
-    });
+    if (__foundationSmooth) {
+      f.smoothResult = EconomyShape.shapeSmoothResult(__foundationSmooth);
+      f.smoothMode = 'player_factored';
+      f.smoothCausalPriors = true;
+      f.lastSmoothPlayerRequested = true;
+      f.smoothSource = 'sample';
+    } else {
+      f.smoothResult = EconomyShape.shapeSmoothResult({
+        postMatch: true,
+        causal: false,
+        method: 'team_grid_map_smoother_v1',
+        version: 'economy-postmatch-smoothing-2025.12.1',
+        rounds: [
+          {
+            round: 1,
+            preBuyMoney: { point: 20000, low: 17000, high: 23000 },
+            postBuyMoney: { point: 10000, low: 9000, high: 11000 },
+            spent: { point: 10000, low: 8000, high: 12000 },
+            endCash: { point: 14000, low: 13000, high: 15000 },
+            teamIncome: 4000,
+            hasObservation: true,
+            postMatch: true,
+            causal: false,
+            method: 'team_grid_map_smoother_v1',
+            version: 'economy-postmatch-smoothing-2025.12.1',
+            intervalNominalCoverage: 0.8,
+            assumptions: ['post-match non-causal team-level smoother; never feeds live causal estimates automatically']
+          }
+        ]
+      });
+    }
     state.economyLive.foundation = f;
   }
   showView('economy');

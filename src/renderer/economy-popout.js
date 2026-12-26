@@ -789,7 +789,9 @@ const EconomyPopoutUI = (() => {
     if (forecasts.length) {
       children.push(el('h4', { class: 'pop-section-title' }, 'Causal forecasts & scenarios'));
       for (const forecast of forecasts.slice(0, 2)) {
-        const branches = (forecast.branches || []).slice(0, 4);
+        const branches = (forecast.branches || []).slice(0, 5);
+        const six = forecast.sixClassOutcome || null;
+        const meta = forecast.calibrationMetadata || {};
         children.push(
           el(
             'div',
@@ -802,6 +804,34 @@ const EconomyPopoutUI = (() => {
               badge(forecast.info),
               basisBadge(forecast.info)
             ),
+            forecast.outcomeModelVersion
+              ? el('div', { class: 'pop-note' }, 'Outcome model', ` ${forecast.outcomeModelVersion}`)
+              : null,
+            meta.intervalMode
+              ? el(
+                  'div',
+                  { class: 'pop-note' },
+                  'Expected interval',
+                  ` ${meta.intervalMode.replace('_', ' ')}`,
+                  meta.forecastIntervalCalibrationVersion ? ` · ${meta.forecastIntervalCalibrationVersion}` : ''
+                )
+              : meta.forecastIntervalCalibrationVersion
+                ? el('div', { class: 'pop-note' }, 'Forecast interval calibration', ` ${meta.forecastIntervalCalibrationVersion}`)
+                : null,
+            six && six.hasProbabilities
+              ? el(
+                  'div',
+                  { class: 'pop-kv-list' },
+                  el('div', { class: 'pop-note' }, 'Outcome class probabilities'),
+                  ...(six.classes || []).map(item =>
+                    kvRow(
+                      item.label || item.key,
+                      item.probability === null || item.probability === undefined ? '' : `${Math.round(item.probability * 1000) / 10}%`,
+                      null
+                    )
+                  )
+                )
+              : null,
             forecast.expected
               ? el(
                   'div',
@@ -818,7 +848,9 @@ const EconomyPopoutUI = (() => {
                   branch.scenario?.probability !== null && branch.scenario?.probability !== undefined
                     ? ` · ${Math.round(branch.scenario.probability * 100)}%`
                     : ''
-                } · ${branch.basisLabel || branch.basis || 'unknown'}${
+                }${branch.isPlantedElimination ? ' · planted' : branch.isUnplantedElimination ? ' · no plant' : ''} · ${
+                  branch.basisLabel || branch.basis || 'unknown'
+                }${
                   branch.metrics?.find(metric => metric.key === 'nextRoundPreBuyMoney' || metric.key === 'nextPreBuyMoney')
                     ? ` · ${Shape.formatMoney(
                         (branch.metrics.find(metric => metric.key === 'nextRoundPreBuyMoney' || metric.key === 'nextPreBuyMoney') || {}).point
@@ -827,7 +859,15 @@ const EconomyPopoutUI = (() => {
                 }`
               )
             ),
-            forecast.isSpeculative ? el('div', { class: 'pop-warn' }, 'Default scenario probabilities are speculative, not a learned win-probability model.') : null
+            forecast.isSpeculative
+              ? el('div', { class: 'pop-warn' }, 'Default scenario probabilities are speculative, not a learned win-probability model.')
+              : forecast.outcomeModelVersion || forecast.isPrior
+                ? el(
+                    'div',
+                    { class: 'pop-note' },
+                    'Calibrated outcome model probabilities are causal corpus-calibrated estimates, not match odds or observed future outcomes.'
+                  )
+                : null
           )
         );
       }

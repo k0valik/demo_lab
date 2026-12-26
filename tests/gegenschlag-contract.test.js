@@ -603,23 +603,90 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     assert.ok(shapedSnapshot.suggestions.length >= 1, 'legacy suggestions still shape after slice5 fields');
     assert.ok(shapedSnapshot.ledger.length >= 1, 'legacy ledger still shapes after slice5 fields');
 
-    // Stateless post-match smoothing contract (economy.smooth, non-causal).
+    // Iteration 3/4 calibrated future-outcome forecast contract (additive optional fields).
+    const calibratedForecastResult = await client.economyForecast({
+      subjects: ['ownTeam', 'enemyTeam'],
+      options: {
+        horizon: 1,
+        includeNextBuy: true,
+        futureOutcomeModel: 'calibrated',
+        expectedIntervalMode: 'quantile_mixture',
+        useForecastIntervalCalibration: true
+      }
+    });
+    assert.equal(calibratedForecastResult.forecasts.length, 2);
+    for (const forecast of calibratedForecastResult.forecasts) {
+      assert.equal(forecast.outcomeModelVersion, 'future-outcome-2025.12.2');
+      assert.equal(forecast.basis, 'calibrated_prior');
+      assert.ok(forecast.branches.length >= 4);
+      assert.ok(forecast.branches.every(branch => branch.basis === 'calibrated_prior'));
+      assert.ok(
+        forecast.branches.some(branch => branch.scenario.label.endsWith('_planted') || branch.scenario.label.includes('elimination_planted')) ||
+          forecast.branches.some(branch => branch.scenario.label.endsWith('_no_plant') || branch.scenario.label.includes('elimination_no_plant')),
+        'planted/unplanted elimination branches present'
+      );
+      assert.ok(forecast.expected.metrics.nextRoundPreBuyMoney.nominalCoverage === 0.8);
+      assert.ok(forecast.expected.assumptions.some(item => /quantile mixture/i.test(item)));
+      assert.ok(forecast.expected.assumptions.some(item => /forecast-interval-conformal-2025\.12\.2/.test(item)));
+    }
+    const shapedCalibrated = EconomyShape.shapeForecastResult(calibratedForecastResult);
+    const calibratedEnemy = shapedCalibrated.forecasts.find(forecast => forecast.subjectKind === 'enemyTeam');
+    assert.equal(calibratedEnemy.outcomeModelVersion, 'future-outcome-2025.12.2');
+    assert.equal(calibratedEnemy.sixClassOutcome.classes.length, 6);
+    assert.equal(calibratedEnemy.sixClassOutcome.complete, true);
+    assert.ok(Math.abs(calibratedEnemy.sixClassOutcome.totalProbability - 1) < 0.001);
+    assert.equal(calibratedEnemy.calibrationMetadata.intervalCalibrated, true);
+    assert.equal(calibratedEnemy.calibrationMetadata.forecastIntervalCalibrationVersion, 'forecast-interval-conformal-2025.12.2');
+    assert.ok(calibratedEnemy.hasPlantedEliminationBranch);
+    assert.ok(calibratedEnemy.hasUnplantedEliminationBranch);
+    assert.ok(calibratedEnemy.branches.some(branch => branch.isPlantedElimination && branch.isObjective === false));
+    assert.ok(calibratedEnemy.branches.some(branch => branch.isUnplantedElimination));
+    const speculativeForecastResult = await client.economyForecast({
+      subjects: ['enemyTeam'],
+      options: { horizon: 1, futureOutcomeModel: 'speculative', defaultWinProbability: 0.55, defaultObjectiveProbability: 0.3 }
+    });
+    assert.equal(speculativeForecastResult.forecasts[0].outcomeModelVersion, undefined);
+    assert.ok(EconomyShape.shapeForecastResult(speculativeForecastResult).forecasts[0].isSpeculative);
+    const envelopeForecastResult = await client.economyForecast({
+      subjects: ['enemyTeam'],
+      options: { horizon: 1, futureOutcomeModel: 'calibrated', expectedIntervalMode: 'envelope', useForecastIntervalCalibration: false }
+    });
+    const shapedEnvelope = EconomyShape.shapeForecastResult(envelopeForecastResult).forecasts[0];
+    assert.equal(shapedEnvelope.calibrationMetadata.intervalMode, 'envelope');
+    assert.equal(shapedEnvelope.calibrationMetadata.intervalCalibrated, false);
+
+    // Stateless post-match smoothing contract (economy.smooth, non-causal) + iteration 3/4
+    // causal priors, evidence classes, interval calibration and player-aware outputs.
     const smoothResult = await client.economySmooth({
       rounds: [
-        { round: 5, teamIncome: 16000, spendRatioMean: 0.5, spendRatioSigma: 0.2, observedPostBuy: 8000, observationSigma: 400 },
-        { round: 6, teamIncome: 15500, spendRatioMean: 0.55, spendRatioSigma: 0.22 }
+        {
+          round: 5,
+          teamIncome: 16000,
+          spendRatioMean: 0.5,
+          spendRatioSigma: 0.2,
+          preReset: 4000,
+          observedPostBuy: 8000,
+          observationSigma: 400,
+          postBuyPrior: 8200,
+          postBuyPriorSigma: 900
+        },
+        { round: 6, teamIncome: 15500, spendRatioMean: 0.55, spendRatioSigma: 0.22, preBuyPrior: 16000, preBuyPriorSigma: 2500 }
       ]
     });
     assert.equal(smoothResult.postMatch, true);
     assert.equal(smoothResult.causal, false);
     assert.equal(smoothResult.method, 'team_grid_map_smoother_v1');
     assert.equal(smoothResult.version, 'economy-postmatch-smoothing-2025.12.1');
+    assert.equal(smoothResult.playerMode, false);
+    assert.equal(smoothResult.exactPlayerCaps, false);
     assert.equal(smoothResult.rounds.length, 2);
     for (const round of smoothResult.rounds) {
       assert.deepEqual(Object.keys(round).sort(), [
         'assumptions',
         'causal',
         'endCash',
+        'evidenceClass',
+        'exactPlayerCaps',
         'hasObservation',
         'intervalNominalCoverage',
         'method',
@@ -628,11 +695,16 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
         'preBuyMoney',
         'round',
         'spent',
+        'statePrior',
         'teamIncome',
         'version'
       ]);
       assert.equal(round.postMatch, true);
       assert.equal(round.causal, false);
+      assert.equal(round.exactPlayerCaps, false);
+      assert.ok(['prior_only', 'observed', 'interpolated'].includes(round.evidenceClass));
+      assert.equal(round.statePrior, true);
+      assert.ok(round.assumptions.some(item => /smoothing-interval-conformal-2025\.12\.2/.test(item)));
       for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
         assert.deepEqual(Object.keys(round[field]).sort(), ['high', 'low', 'point']);
         assert.ok(round[field].low <= round[field].point && round[field].point <= round[field].high);
@@ -640,7 +712,92 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     }
     const shapedSmooth = EconomyShape.shapeSmoothResult(smoothResult);
     assert.equal(shapedSmooth.nonCausal, true);
+    assert.equal(shapedSmooth.playerMode, false);
     assert.equal(shapedSmooth.rounds[0].causal, false);
+    assert.equal(shapedSmooth.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+    const playerRounds = [
+      {
+        round: 5,
+        teamIncome: 4000,
+        spendRatioMean: 0.5,
+        spendRatioSigma: 0.2,
+        preReset: 4000,
+        players: [0, 1, 2, 3, 4].map(i => ({
+          playerId: `contract-p${i + 1}`,
+          name: `Contract P${i + 1}`,
+          income: 800,
+          preReset: 800,
+          spendRatioMean: 0.5 + i * 0.02,
+          spendRatioSigma: 0.2,
+          observedPostBuy: 420 - i * 20,
+          observationSigma: 180,
+          spendSigmaFloor: 50
+        }))
+      },
+      {
+        round: 6,
+        teamIncome: 4000,
+        spendRatioMean: 0.52,
+        spendRatioSigma: 0.22,
+        preBuyPrior: 1580,
+        preBuyPriorSigma: 260,
+        players: [0, 1, 2, 3, 4].map(i => ({
+          playerId: `contract-p${i + 1}`,
+          name: `Contract P${i + 1}`,
+          income: 800,
+          spendRatioMean: 0.52 + i * 0.02,
+          spendRatioSigma: 0.22,
+          preBuyPrior: 1500 + i * 20,
+          preBuyPriorSigma: 260,
+          spendSigmaFloor: 50
+        }))
+      }
+    ];
+    const playerSmooth = await client.economySmooth({
+      rounds: playerRounds,
+      config: { useIntervalCalibration: true, playerParticles: 32, playerTrajectories: 32, playerCashCap: 16000 }
+    });
+    assert.equal(playerSmooth.playerMode, true);
+    assert.equal(playerSmooth.exactPlayerCaps, true);
+    assert.equal(playerSmooth.method, 'player_factored_grid_smoother_v1');
+    assert.equal(playerSmooth.version, 'economy-postmatch-player-factored-2025.12.1');
+    for (const round of playerSmooth.rounds) {
+      assert.equal(round.players.length, 5);
+      assert.equal(round.exactPlayerCaps, true);
+      assert.equal(round.postMatch, true);
+      assert.equal(round.causal, false);
+      assert.ok(['prior_only', 'observed', 'interpolated'].includes(round.evidenceClass));
+      for (const player of round.players) {
+        assert.deepEqual(Object.keys(player).sort(), [
+          'endCash',
+          'hasObservation',
+          'income',
+          'name',
+          'playerId',
+          'postBuyMoney',
+          'preBuyMoney',
+          'spent'
+        ]);
+        for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
+          assert.ok(player[field].low >= 0 && player[field].high <= 16000);
+        }
+      }
+    }
+    const shapedPlayerSmooth = EconomyShape.shapeSmoothResult(playerSmooth);
+    assert.equal(shapedPlayerSmooth.playerMode, true);
+    assert.equal(shapedPlayerSmooth.exactPlayerCaps, true);
+    assert.equal(shapedPlayerSmooth.rounds[0].players.length, 5);
+    assert.equal(shapedPlayerSmooth.rounds[1].statePrior, true);
+    const particleSmooth = await client.economySmooth({
+      rounds: playerRounds.map(round => ({
+        ...round,
+        players: round.players.map(({ observedPostBuy, observationSigma, ...player }) => player)
+      })),
+      config: { useIntervalCalibration: false, playerParticles: 32, playerTrajectories: 32 }
+    });
+    assert.equal(particleSmooth.playerMode, true);
+    assert.equal(particleSmooth.method, 'player_particle_smoother_v1');
+    assert.equal(EconomyShape.shapeSmoothResult(particleSmooth).intervalCalibrationVersion, '');
 
     assert.deepEqual(diffs, [], `fake engine drifted from protocol fixture:\n${diffs.join('\n')}`);
   } finally {
@@ -650,3 +807,36 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
   }
 });
 
+test('iteration 3/4 static UI/smoke fixtures shape calibrated forecasts and player-aware smoothing', () => {
+  const fixture = JSON.parse(
+    fs.readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-iteration4', 'fixtures.json'), 'utf8')
+  );
+  const shapedCalibrated = EconomyShape.shapeForecastResult(fixture.calibratedForecastResult);
+  assert.equal(shapedCalibrated.forecasts.length, 2);
+  for (const forecast of shapedCalibrated.forecasts) {
+    assert.equal(forecast.outcomeModelVersion, 'future-outcome-2025.12.2');
+    assert.equal(forecast.calibrationMetadata.forecastIntervalCalibrationVersion, 'forecast-interval-conformal-2025.12.2');
+    assert.equal(forecast.sixClassOutcome.classes.length, 6);
+    assert.equal(forecast.sixClassOutcome.complete, true);
+    assert.ok(Math.abs(forecast.sixClassOutcome.totalProbability - 1) < 0.001);
+    assert.ok(forecast.branches.some(branch => branch.isPlantedElimination || branch.isUnplantedElimination));
+  }
+  const shapedSpeculative = EconomyShape.shapeForecastResult(fixture.speculativeForecastResult);
+  assert.equal(shapedSpeculative.forecasts[0].outcomeModelVersion, '');
+  assert.ok(shapedSpeculative.forecasts[0].isSpeculative);
+  const shapedPlayer = EconomyShape.shapeSmoothResult(fixture.playerSmoothingResult);
+  assert.equal(shapedPlayer.playerMode, true);
+  assert.equal(shapedPlayer.exactPlayerCaps, true);
+  assert.equal(shapedPlayer.method, 'player_factored_grid_smoother_v1');
+  assert.equal(shapedPlayer.rounds[0].players.length, 5);
+  assert.equal(shapedPlayer.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+  assert.equal(shapedPlayer.rounds.every(round => round.postMatch === true && round.causal === false), true);
+  assert.equal(shapedPlayer.rounds.every(round => ['observed', 'interpolated', 'prior_only'].includes(round.evidenceClass)), true);
+  const shapedParticle = EconomyShape.shapeSmoothResult(fixture.playerParticleSmoothingResult);
+  assert.equal(shapedParticle.method, 'player_particle_smoother_v1');
+  assert.equal(shapedParticle.rounds[0].players.length, 5);
+  const shapedTeam = EconomyShape.shapeSmoothResult(fixture.teamSmoothingResult);
+  assert.equal(shapedTeam.playerMode, false);
+  assert.equal(shapedTeam.rounds[0].players.length, 0);
+  assert.equal(shapedTeam.rounds[1].statePrior, true);
+});

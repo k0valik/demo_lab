@@ -52,6 +52,9 @@ const slice5Estimate = slice5Response(3);
 const slice5Forecast = slice5Response(4);
 const slice5Observe = slice5Response(5);
 const slice5ObservationEvent = slice5Records.find(record => record.dir === 's2c' && record.msg.event === 'economy.observation').msg.params;
+const iteration4Fixture = JSON.parse(
+  fs.readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-iteration4', 'fixtures.json'), 'utf8')
+);
 const slice3CaptureStatus = slice3Response(2);
 const slice3Preflight = slice3Response(3);
 const slice3Frame = slice3Response(6);
@@ -2369,33 +2372,48 @@ test('EconomyLive renders slice 5 foundation cards and drives estimate/forecast/
     },
     economyLiveForecast: async input => {
       calls.push(['forecast', input]);
+      const calibrated = input.options.futureOutcomeModel !== 'speculative';
+      const source = calibrated
+        ? iteration4Fixture.calibratedForecastResult.forecasts.find(forecast => forecast.subject.kind === 'enemyTeam') ||
+          iteration4Fixture.calibratedForecastResult.forecasts[0]
+        : slice5Forecast.forecasts[0];
       const forecast = {
-        ...slice5Forecast.forecasts[0],
+        ...source,
         horizon: input.options.horizon,
-        targetRound: slice5Forecast.forecasts[0].fromRound + input.options.horizon,
+        targetRound: source.fromRound + input.options.horizon,
         horizonSteps: [
           {
             step: 1,
             targetRound: 6,
-            branches: slice5Forecast.forecasts[0].branches,
-            expected: slice5Forecast.forecasts[0].expected,
+            branches: source.branches,
+            expected: source.expected,
             assumptions: ['current round outcome not observed'],
             unknowns: []
           },
           {
             step: 2,
             targetRound: 7,
-            branches: slice5Forecast.forecasts[0].branches.map(branch => ({
+            branches: source.branches.map(branch => ({
               ...branch,
-              scenario: { ...branch.scenario, label: `${branch.scenario.label}>win` }
+              scenario: { ...branch.scenario, label: `${branch.scenario.label}>step2` }
             })),
-            expected: slice5Forecast.forecasts[0].expected,
-            assumptions: ['future round outcome probabilities are speculative'],
+            expected: source.expected,
+            assumptions: [calibrated ? 'future outcome probabilities use calibrated outcome model (causal estimates)' : 'future round outcome probabilities are speculative'],
             unknowns: []
           }
         ]
       };
-      return { ...slice5Forecast, forecasts: [forecast] };
+      if (calibrated && input.options.expectedIntervalMode === 'envelope') {
+        forecast.expected = {
+          ...source.expected,
+          assumptions: ['probability-weighted mixture of scenario branch point estimates; interval envelope spans branch scenarios (nominal coverage 1.00)']
+        };
+      }
+      return {
+        ...slice5Forecast,
+        assumptions: source.assumptions || slice5Forecast.assumptions,
+        forecasts: [forecast]
+      };
     },
     economyLiveObserve: async input => {
       calls.push(['observe', input]);
@@ -2406,29 +2424,9 @@ test('EconomyLive renders slice 5 foundation cards and drives estimate/forecast/
     },
     economyLiveSmooth: async input => {
       calls.push(['smooth', input]);
-      return {
-        postMatch: true,
-        causal: false,
-        method: 'team_grid_map_smoother_v1',
-        version: 'economy-postmatch-smoothing-2025.12.1',
-        rounds: [
-          {
-            round: input.rounds[0].round,
-            preBuyMoney: { point: 24000, low: 22000, high: 26000 },
-            postBuyMoney: { point: 8000, low: 7500, high: 8500 },
-            spent: { point: 16000, low: 14500, high: 17500 },
-            endCash: { point: 24000, low: 23800, high: 24200 },
-            teamIncome: 16000,
-            hasObservation: true,
-            postMatch: true,
-            causal: false,
-            method: 'team_grid_map_smoother_v1',
-            version: 'economy-postmatch-smoothing-2025.12.1',
-            intervalNominalCoverage: 0.8,
-            assumptions: ['non-causal sample']
-          }
-        ]
-      };
+      const hasPlayers = Array.isArray(input.rounds) && input.rounds.some(round => Array.isArray(round?.players) && round.players.length > 0);
+      if (hasPlayers) return iteration4Fixture.playerSmoothingResult;
+      return iteration4Fixture.teamSmoothingResult;
     }
   };
   const { live, state, toasts } = loadLiveApi({ api });
@@ -2478,31 +2476,71 @@ test('EconomyLive renders slice 5 foundation cards and drives estimate/forecast/
   assert.ok(text.includes('Requested estimate'));
   assert.ok(text.includes('Enemy team'));
 
-  // Forecast horizon 2 sends speculative default probabilities + includeNextBuy and shows horizon steps.
+  // Forecast horizon 2 defaults to calibrated future-outcome model + quantile mixture + interval calibration.
   state.economyLive.foundation.horizon = 2;
-  state.economyLive.foundation.winProbability = 0.55;
-  state.economyLive.foundation.objectiveProbability = 0.25;
   await live.foundationForecast();
   const forecastCall = calls.find(call => call[0] === 'forecast')[1];
   assert.deepEqual(plain(forecastCall.options), {
     horizon: 2,
     includeNextBuy: true,
+    futureOutcomeModel: 'calibrated',
+    expectedIntervalMode: 'quantile_mixture',
+    useForecastIntervalCalibration: true
+  });
+  text = treeText(live.view());
+  for (const expected of [
+    'Requested forecast',
+    'Horizon steps',
+    'Step 1 → Round 6',
+    'Step 2 → Round 7',
+    'Outcome model future-outcome-2025.12.2',
+    'Quantile mixture',
+    'Interval calibration forecast-interval-conformal-2025.12.2',
+    '6-class outcome distribution',
+    'Win · objective',
+    'Win · elimination (planted)',
+    'Loss · elimination (no plant)',
+    'Calibrated prior'
+  ]) {
+    assert.ok(text.includes(expected), `calibrated forecast UI contains "${expected}"`);
+  }
+
+  // Speculative mode sends explicit default probabilities and keeps speculative branches.
+  state.economyLive.foundation.outcomeModel = 'speculative';
+  state.economyLive.foundation.winProbability = 0.55;
+  state.economyLive.foundation.objectiveProbability = 0.25;
+  await live.foundationForecast();
+  assert.deepEqual(plain(calls.filter(call => call[0] === 'forecast').at(-1)[1].options), {
+    horizon: 2,
+    includeNextBuy: true,
+    futureOutcomeModel: 'speculative',
+    expectedIntervalMode: 'quantile_mixture',
+    useForecastIntervalCalibration: true,
     defaultWinProbability: 0.55,
     defaultObjectiveProbability: 0.25
   });
   text = treeText(live.view());
-  assert.ok(text.includes('Requested forecast'));
-  assert.ok(text.includes('Horizon steps'));
-  assert.ok(text.includes('Step 1 → Round 6'));
-  assert.ok(text.includes('Step 2 → Round 7'));
+  assert.ok(text.includes('unit_win'));
+  assert.ok(text.includes('Speculative'));
 
-  // Invalid probability is rejected client-side without an engine call.
+  // Invalid probability is rejected client-side in speculative mode without an engine call.
   const forecastCallsBefore = calls.filter(call => call[0] === 'forecast').length;
   state.economyLive.foundation.winProbability = '1.5';
   await live.foundationForecast();
   assert.equal(calls.filter(call => call[0] === 'forecast').length, forecastCallsBefore);
   assert.match(state.economyLive.foundation.forecastError, /probabilities must be numbers between 0 and 1/);
   state.economyLive.foundation.winProbability = 0.5;
+  state.economyLive.foundation.outcomeModel = 'calibrated';
+
+  // Envelope interval mode disables forecast interval calibration in the request.
+  state.economyLive.foundation.expectedIntervalMode = 'envelope';
+  state.economyLive.foundation.useForecastIntervalCalibration = false;
+  await live.foundationForecast();
+  const envelopeOptions = plain(calls.filter(call => call[0] === 'forecast').at(-1)[1].options);
+  assert.equal(envelopeOptions.expectedIntervalMode, 'envelope');
+  assert.equal(envelopeOptions.useForecastIntervalCalibration, false);
+  state.economyLive.foundation.expectedIntervalMode = 'quantile_mixture';
+  state.economyLive.foundation.useForecastIntervalCalibration = true;
 
   // Observation ingestion via sample scoreboard row updates ledger/notice and snapshot.
   state.economyLive.foundation.observeRound = '5';
@@ -2547,14 +2585,75 @@ test('EconomyLive renders slice 5 foundation cards and drives estimate/forecast/
   assert.equal(state.economyLive.foundation.observeLast.summary.rounds, 1);
   assert.ok(treeText(live.view()).includes('Last observation event'));
 
-  // Smoothing preview is explicitly labelled non-causal.
+  // Smoothing preview is explicitly labelled non-causal (team channel first).
   await live.foundationSmoothSample();
   const smoothCall = calls.find(call => call[0] === 'smooth')[1];
   assert.equal(smoothCall.rounds.length, 3);
+  assert.equal(smoothCall.rounds[0].preReset, 4000);
+  assert.equal(smoothCall.config.useIntervalCalibration, true);
   text = treeText(live.view());
   assert.ok(text.includes('postMatch · causal=false'));
   assert.ok(text.includes('Smoothed sample bands'));
   assert.ok(text.includes('Round 1'));
+  assert.ok(text.includes('Team grid'));
+  assert.ok(text.includes('Team total channel'));
+  assert.ok(text.includes('Smoothing calibration smoothing-interval-conformal-2025.12.2'));
+
+  // Player-aware smoothing sample carries per-player inputs/config and renders both channels.
+  state.economyLive.foundation.smoothMode = 'player_factored';
+  state.economyLive.foundation.smoothCausalPriors = true;
+  state.economyLive.foundation.smoothParticles = '64';
+  state.economyLive.foundation.smoothTrajectories = '32';
+  state.economyLive.foundation.smoothSeed = '7';
+  await live.foundationSmoothSample();
+  const playerSmoothCall = calls.filter(call => call[0] === 'smooth').at(-1)[1];
+  assert.equal(playerSmoothCall.rounds.length, 3);
+  assert.equal(playerSmoothCall.rounds[0].players.length, 5);
+  assert.equal(playerSmoothCall.rounds[0].players[0].preReset, 800);
+  assert.equal(playerSmoothCall.rounds[0].players[0].observedPostBuy, 420);
+  assert.equal(playerSmoothCall.rounds[1].preBuyPrior, 4300);
+  assert.equal(playerSmoothCall.rounds[1].players[0].preBuyPrior, 1580);
+  assert.deepEqual(plain(playerSmoothCall.config), {
+    useIntervalCalibration: true,
+    playerParticles: 64,
+    playerTrajectories: 32,
+    playerCashCap: 16000,
+    playerSeed: 7
+  });
+  text = treeText(live.view());
+  for (const expected of [
+    'Player-aware',
+    'Exact $16k player caps',
+    'Team total channel',
+    'Per-player channel',
+    'Sample P1',
+    'income $800',
+    'player snapshot',
+    'Evidence: observed',
+    'Evidence: interpolated',
+    'state prior',
+    'Smoothing calibration smoothing-interval-conformal-2025.12.2',
+    'Per-player snapshots improve individual accuracy'
+  ]) {
+    assert.ok(text.includes(expected), `player smoothing UI contains "${expected}"`);
+  }
+
+  // Invalid player config is rejected client-side, then custom smoothing JSON is validated/sent.
+  state.economyLive.foundation.smoothParticles = '8';
+  const smoothCallsBefore = calls.filter(call => call[0] === 'smooth').length;
+  await live.foundationSmoothSample();
+  assert.equal(calls.filter(call => call[0] === 'smooth').length, smoothCallsBefore);
+  assert.match(state.economyLive.foundation.smoothError, /Player particles must be an integer between 16 and 4096/);
+  state.economyLive.foundation.smoothParticles = '256';
+  state.economyLive.foundation.smoothJson = '{not json';
+  await live.foundationSmoothFromJson();
+  assert.match(state.economyLive.foundation.smoothError, /not valid JSON/);
+  state.economyLive.foundation.smoothJson = JSON.stringify({
+    rounds: [{ round: 1, teamIncome: 4000, spendRatioMean: 0.5, spendRatioSigma: 0.2, preReset: 4000 }]
+  });
+  await live.foundationSmoothFromJson();
+  assert.equal(calls.filter(call => call[0] === 'smooth').length, smoothCallsBefore + 1);
+  assert.ok(treeText(live.view()).includes('custom smoothing payload'));
 
   // Missing feature is gated in UI/controller without calling the sidecar.
   live.handleUpdate({
@@ -2635,4 +2734,142 @@ test('economy-live compact pop-out renders slice 5 estimates/forecast/adaptive s
   ]) {
     assert.ok(text.includes(expected), `popout foundation contains "${expected}"`);
   }
+});
+
+test('EconomyShape shapes iteration 3/4 calibrated forecasts, 6-class outcomes, calibration metadata and player smoothing', () => {
+  const forecastResult = EconomyShape.shapeForecastResult(iteration4Fixture.calibratedForecastResult);
+  assert.equal(forecastResult.forecasts.length, 2);
+  const enemy = forecastResult.forecasts.find(forecast => forecast.subjectKind === 'enemyTeam');
+  assert.equal(enemy.outcomeModelVersion, 'future-outcome-2025.12.2');
+  assert.equal(enemy.basis, 'calibrated_prior');
+  assert.equal(enemy.isSpeculative, false);
+  assert.equal(enemy.sixClassOutcome.classes.length, 6);
+  assert.equal(enemy.sixClassOutcome.complete, true);
+  assert.ok(Math.abs(enemy.sixClassOutcome.totalProbability - 1) < 0.001);
+  assert.equal(enemy.sixClassOutcome.isCalibrated, true);
+  assert.equal(enemy.sixClassOutcome.classes.find(item => item.key === 'win_elimination_planted').probability > 0, true);
+  assert.equal(enemy.sixClassOutcome.classes.find(item => item.key === 'win_elimination_no_plant').probability > 0, true);
+  assert.equal(enemy.hasPlantedEliminationBranch, true);
+  assert.equal(enemy.hasUnplantedEliminationBranch, true);
+  assert.equal(enemy.branches.find(branch => branch.scenario.label === 'target_win_objective').outcomeClass, 'win_objective');
+  assert.equal(
+    enemy.branches.find(branch => branch.scenario.label === 'target_win_elimination_planted').isPlantedElimination,
+    true
+  );
+  assert.equal(
+    enemy.branches.find(branch => branch.scenario.label === 'target_win_elimination_no_plant').isUnplantedElimination,
+    true
+  );
+  assert.equal(enemy.calibrationMetadata.intervalMode, 'quantile_mixture');
+  assert.equal(enemy.calibrationMetadata.forecastIntervalCalibrationVersion, 'forecast-interval-conformal-2025.12.2');
+  assert.equal(enemy.calibrationMetadata.intervalCalibrated, true);
+
+  const speculative = EconomyShape.shapeForecastResult(iteration4Fixture.speculativeForecastResult);
+  assert.equal(speculative.forecasts[0].outcomeModelVersion, '');
+  assert.equal(speculative.forecasts[0].isSpeculative, true);
+  assert.equal(speculative.forecasts[0].sixClassOutcome.isSpeculative, true);
+
+  const playerSmooth = EconomyShape.shapeSmoothResult(iteration4Fixture.playerSmoothingResult);
+  assert.equal(playerSmooth.playerMode, true);
+  assert.equal(playerSmooth.exactPlayerCaps, true);
+  assert.equal(playerSmooth.nonCausal, true);
+  assert.equal(playerSmooth.method, 'player_factored_grid_smoother_v1');
+  assert.equal(playerSmooth.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+  assert.equal(playerSmooth.rounds[0].players.length, 5);
+  assert.equal(playerSmooth.rounds[0].players[0].label, 'Sample P1');
+  assert.equal(playerSmooth.rounds[0].players[0].preBuyMoney.point, 800);
+  assert.ok(playerSmooth.rounds[0].players[0].hasObservation);
+  assert.equal(playerSmooth.rounds[1].evidenceClass, 'interpolated');
+  assert.equal(playerSmooth.rounds[1].statePrior, true);
+  for (const round of playerSmooth.rounds) {
+    for (const player of round.players) {
+      for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
+        assert.ok(player[field].low >= 0 && player[field].high <= 16000);
+      }
+    }
+  }
+
+  const particleSmooth = EconomyShape.shapeSmoothResult(iteration4Fixture.playerParticleSmoothingResult);
+  assert.equal(particleSmooth.playerMode, true);
+  assert.equal(particleSmooth.method, 'player_particle_smoother_v1');
+  assert.equal(particleSmooth.rounds[0].players.length, 5);
+
+  const teamSmooth = EconomyShape.shapeSmoothResult(iteration4Fixture.teamSmoothingResult);
+  assert.equal(teamSmooth.playerMode, false);
+  assert.equal(teamSmooth.exactPlayerCaps, false);
+  assert.equal(teamSmooth.rounds[0].players.length, 0);
+  assert.equal(teamSmooth.rounds[0].evidenceClass, 'observed');
+  assert.equal(teamSmooth.rounds[1].evidenceClass, 'interpolated');
+  assert.equal(teamSmooth.rounds[1].statePrior, true);
+  assert.equal(teamSmooth.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+
+  const shapedSnapshot = EconomyShape.shapeSnapshot(foundationSnapshot({ economyForecasts: iteration4Fixture.calibratedForecastResult.forecasts }), { now: NOW });
+  assert.equal(shapedSnapshot.economyForecasts[0].outcomeModelVersion, 'future-outcome-2025.12.2');
+  assert.equal(shapedSnapshot.economyForecasts[0].sixClassOutcome.classes.length, 6);
+});
+
+test('economy-live compact pop-out renders calibrated iteration 3/4 forecast metadata and 6-class outcomes', async () => {
+  const rootEl = {
+    children: [],
+    replaceChildren(...nodes) {
+      this.children = nodes;
+    }
+  };
+  function makeEl(tag) {
+    return {
+      tag,
+      nodeType: 1,
+      className: '',
+      attrs: {},
+      events: {},
+      children: [],
+      disabled: false,
+      value: '',
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      addEventListener(type, fn) {
+        this.events[type] = fn;
+      },
+      setAttribute(key, value) {
+        this.attrs[key] = value;
+      }
+    };
+  }
+  const document = {
+    readyState: 'loading',
+    addEventListener: () => {},
+    createElement: makeEl,
+    createTextNode: text => ({ nodeType: 3, text: String(text) }),
+    getElementById: id => (id === 'popout-root' ? rootEl : null)
+  };
+  const snapshot = foundationSnapshot({ economyForecasts: iteration4Fixture.calibratedForecastResult.forecasts });
+  const api = {
+    status: async () => foundationStatus(),
+    start: async () => foundationStatus(),
+    getState: async () => snapshot,
+    popoutState: async () => ({ open: true, alwaysOnTop: true, bounds: null }),
+    onUpdate: () => {},
+    onPopoutState: () => {}
+  };
+  const context = vm.createContext({ document, economyApi: api, EconomyShape, console, Date, setTimeout });
+  vm.runInContext(`${popoutSource}\nthis.__popout = EconomyPopoutUI;`, context);
+  const ui = context.__popout;
+  ui.init();
+  await flushAsync(8);
+  const text = treeText({ children: rootEl.children });
+  for (const expected of [
+    'Causal forecasts & scenarios',
+    'Outcome model',
+    'future-outcome-2025.12.2',
+    'Outcome class probabilities',
+    'Win · objective',
+    'Loss · elimination (planted)',
+    'planted',
+    'no plant',
+    'Calibrated outcome model probabilities are causal corpus-calibrated estimates'
+  ]) {
+    assert.ok(text.includes(expected), `calibrated popout contains "${expected}"`);
+  }
+  assert.equal(text.includes('Default scenario probabilities are speculative'), false);
 });

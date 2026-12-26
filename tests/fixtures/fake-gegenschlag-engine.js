@@ -523,6 +523,10 @@ function foundationBranchMetrics(winner, side) {
 
 function buildForecastBranch(scenario, targetRound, resolved) {
   const side = resolved.side || localObservedValues().side;
+  const calibrated = scenario.basis === 'calibrated_prior';
+  const assumptions = calibrated
+    ? [...(scenario.assumptions || [])]
+    : [`scenario '${scenario.label}' uses speculative/transparent default assumptions`];
   return {
     scenario,
     targetRound,
@@ -533,30 +537,122 @@ function buildForecastBranch(scenario, targetRound, resolved) {
     source: 'inferred',
     confidence: 'low',
     basis: scenario.basis || 'speculative',
-    assumptions: [`scenario '${scenario.label}' uses speculative/transparent default assumptions`],
+    assumptions,
     unknowns: []
   };
 }
 
-function buildExpectedForecastBranch(branches, targetRound) {
+function calibratedObjectiveFlags(side) {
+  return side === 'T'
+    ? { planted: true, defused: false, exploded: true }
+    : { planted: true, defused: true, exploded: false };
+}
+
+function calibratedEliminationFlags(planted) {
+  return { planted, defused: false, exploded: false };
+}
+
+function calibratedScenariosForSide(side) {
+  const opponent = side === 'CT' ? 'T' : 'CT';
+  const assumption =
+    'probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)';
+  const scenarios = [];
+  const push = (label, probability, winner, flags) => {
+    if (probability <= 1e-9) return;
+    scenarios.push(
+      foundationScenarioFromInput({
+        label,
+        probability: Math.round(probability * 1e6) / 1e6,
+        winner,
+        ...flags,
+        basis: 'calibrated_prior',
+        assumptions: [assumption]
+      })
+    );
+  };
+  const pushElimination = (prefix, winner, winProbability, objectiveProbability, plantedProbability) => {
+    const elimination = winProbability * (1 - objectiveProbability);
+    if (elimination <= 1e-9) return;
+    if (plantedProbability <= 0.02) {
+      push(`${prefix}_no_plant`, elimination, winner, calibratedEliminationFlags(false));
+    } else if (plantedProbability >= 0.98) {
+      push(`${prefix}_planted`, elimination, winner, calibratedEliminationFlags(true));
+    } else {
+      push(`${prefix}_planted`, elimination * plantedProbability, winner, calibratedEliminationFlags(true));
+      push(`${prefix}_no_plant`, elimination * (1 - plantedProbability), winner, calibratedEliminationFlags(false));
+    }
+  };
+  const targetWin = 0.62;
+  const objectiveGivenWin = side === 'T' ? 0.4 : 0.3;
+  const objectiveGivenLoss = 0.25;
+  const plantedGivenWin = side === 'T' ? 0.84 : 0.0;
+  const plantedGivenLoss = opponent === 'T' ? 0.84 : 0.0;
+  push('target_win_objective', targetWin * objectiveGivenWin, side, calibratedObjectiveFlags(side));
+  pushElimination('target_win_elimination', side, targetWin, objectiveGivenWin, plantedGivenWin);
+  push('target_loss_objective', (1 - targetWin) * objectiveGivenLoss, opponent, calibratedObjectiveFlags(opponent));
+  pushElimination('target_loss_elimination', opponent, 1 - targetWin, objectiveGivenLoss, plantedGivenLoss);
+  return scenarios;
+}
+
+function buildExpectedForecastBranch(branches, targetRound, options = {}) {
   const allScored = branches.length > 0 && branches.every(branch => typeof branch.scenario.probability === 'number');
   if (!allScored) return null;
+  const calibrated = options.calibrated === true;
+  const mixture = options.expectedIntervalMode !== 'envelope';
+  const useCalibration = calibrated && mixture && options.useForecastIntervalCalibration !== false;
   const total = branches.reduce((sum, branch) => sum + branch.scenario.probability, 0) || 1;
   const weighted = field => {
     const point = branches.reduce((sum, branch) => sum + branch.metrics[field].point * branch.scenario.probability, 0) / total;
-    const low = Math.min(...branches.map(branch => branch.metrics[field].low));
-    const high = Math.max(...branches.map(branch => branch.metrics[field].high));
-    return foundationMetric(Math.round(point), low, high);
+    const envelopeLow = Math.min(...branches.map(branch => branch.metrics[field].low));
+    const envelopeHigh = Math.max(...branches.map(branch => branch.metrics[field].high));
+    let low = envelopeLow;
+    let high = envelopeHigh;
+    const nominalCoverage = mixture ? 0.8 : 1.0;
+    if (mixture) {
+      const factor = useCalibration ? 0.55 : 0.7;
+      low = Math.max(0, Math.round(point - factor * (point - envelopeLow)));
+      high = Math.round(point + factor * (envelopeHigh - point));
+    }
+    const metric = foundationMetric(Math.round(point), low, high, {
+      basis: calibrated ? 'calibrated_prior' : 'speculative'
+    });
+    if (calibrated) {
+      metric.nominalCoverage = nominalCoverage;
+      metric.assumptions = [];
+      if (useCalibration) {
+        metric.assumptions.push(
+          `forecast interval calibrated by forecast-interval-conformal-2025.12.2 step ${options.step ?? 1} regime public role ${options.role || 'enemy'} target pre width_bucket 0 (lower x0.800, upper x0.800)`
+        );
+      }
+    }
+    return metric;
   };
+  const intervalAssumption = calibrated
+    ? mixture
+      ? 'probability-weighted quantile mixture of branch metric distributions at quantiles 0.10/0.90 (nominal coverage 0.80)'
+      : 'probability-weighted mixture of scenario branch point estimates; interval envelope spans branch scenarios (nominal coverage 1.00)'
+    : 'probability-weighted mixture of scenario branch point estimates';
+  const assumptions = calibrated
+    ? [
+        intervalAssumption,
+        ...(useCalibration
+          ? [
+              `forecast interval calibrated by forecast-interval-conformal-2025.12.2 step ${options.step ?? 1} regime public role ${options.role || 'enemy'} target pre width_bucket 0 (lower x0.800, upper x0.800)`
+            ]
+          : []),
+        'scenario probabilities use calibrated future-outcome model/context probabilities (causal estimates, not observed outcomes)'
+      ]
+    : ['probability-weighted mixture of scenario branch point estimates'];
+  const basis = calibrated ? 'calibrated_prior' : 'speculative';
   return {
-    scenario: { label: 'expected', probability: 1.0, basis: 'speculative' },
+    scenario: { label: 'expected', probability: 1.0, basis },
     targetRound,
     metrics: { nextRoundPreBuyMoney: weighted('nextRoundPreBuyMoney') },
     tags: {},
     source: 'inferred',
     confidence: 'low',
-    basis: 'speculative',
-    assumptions: ['probability-weighted mixture of scenario branch point estimates'],
+    basis,
+    assumptions,
     unknowns: []
   };
 }
@@ -567,17 +663,26 @@ function buildForecastForSubject(rawSubject, fromRound, options = {}) {
   const resolved = resolveSubject(subject);
   const horizon = Number.isInteger(options.horizon) && options.horizon > 0 ? options.horizon : 1;
   const side = resolved.side || localObservedValues().side;
-  const explicit = Array.isArray(options.scenarios) && options.scenarios.length
+  const hasExplicitScenarios = Array.isArray(options.scenarios) && options.scenarios.length > 0;
+  const requestedModel = options.futureOutcomeModel === 'speculative' ? 'speculative' : 'calibrated';
+  const hasExplicitDefaults = options.defaultWinProbability !== undefined || options.defaultObjectiveProbability !== undefined;
+  const calibrated = !hasExplicitScenarios && requestedModel === 'calibrated' && !hasExplicitDefaults;
+  const expectedIntervalMode = options.expectedIntervalMode === 'envelope' ? 'envelope' : 'quantile_mixture';
+  const useForecastIntervalCalibration = options.useForecastIntervalCalibration !== false;
+  const initialScenarios = hasExplicitScenarios
     ? options.scenarios.map(item => foundationScenarioFromInput(item))
-    : [
-        foundationScenarioFromInput({ label: 'target_win_objective', probability: 0.5 * (options.defaultObjectiveProbability ?? 0.3), winner: side, planted: true, defused: side === 'CT', basis: 'speculative' }),
-        foundationScenarioFromInput({ label: 'target_win_elimination', probability: 0.5 * (1 - (options.defaultObjectiveProbability ?? 0.3)), winner: side, basis: 'speculative' }),
-        foundationScenarioFromInput({ label: 'target_loss_objective', probability: 0.5 * (options.defaultObjectiveProbability ?? 0.3), winner: side === 'CT' ? 'T' : 'CT', planted: true, exploded: side === 'T', basis: 'speculative' }),
-        foundationScenarioFromInput({ label: 'target_loss_elimination', probability: 0.5 * (1 - (options.defaultObjectiveProbability ?? 0.3)), winner: side === 'CT' ? 'T' : 'CT', basis: 'speculative' })
-      ];
-  const stepBranches = [];
+    : calibrated
+      ? calibratedScenariosForSide(side)
+      : [
+          foundationScenarioFromInput({ label: 'target_win_objective', probability: 0.5 * (options.defaultObjectiveProbability ?? 0.3), winner: side, planted: true, defused: side === 'CT', basis: 'speculative' }),
+          foundationScenarioFromInput({ label: 'target_win_elimination', probability: 0.5 * (1 - (options.defaultObjectiveProbability ?? 0.3)), winner: side, basis: 'speculative' }),
+          foundationScenarioFromInput({ label: 'target_loss_objective', probability: 0.5 * (options.defaultObjectiveProbability ?? 0.3), winner: side === 'CT' ? 'T' : 'CT', planted: true, exploded: side === 'T', basis: 'speculative' }),
+          foundationScenarioFromInput({ label: 'target_loss_elimination', probability: 0.5 * (1 - (options.defaultObjectiveProbability ?? 0.3)), winner: side === 'CT' ? 'T' : 'CT', basis: 'speculative' })
+        ];
+  const role = subject.kind === 'ownTeam' || subject.kind === 'localPlayer' ? 'own' : 'enemy';
+  const expectedOptions = { calibrated, expectedIntervalMode, useForecastIntervalCalibration, role };
   const steps = [];
-  let previousBranches = explicit.map(scenario => buildForecastBranch(scenario, fromRound + 1, resolved));
+  let previousBranches = initialScenarios.map(scenario => buildForecastBranch(scenario, fromRound + 1, resolved));
   if (horizon > 1) {
     const futureSteps = Array.isArray(options.futureStepScenarios) ? options.futureStepScenarios : [];
     for (let step = 1; step <= horizon; step++) {
@@ -589,40 +694,52 @@ function buildForecastForSubject(rawSubject, fromRound, options = {}) {
         const supplied = Array.isArray(futureSteps[step - 2]) && futureSteps[step - 2].length ? futureSteps[step - 2] : null;
         const stepScenarios = supplied
           ? supplied.map(item => foundationScenarioFromInput(item))
-          : [
-              foundationScenarioFromInput({ label: 'win', probability: 0.5, winner: side, basis: 'speculative' }),
-              foundationScenarioFromInput({ label: 'loss', probability: 0.5, winner: side === 'CT' ? 'T' : 'CT', basis: 'speculative' })
-            ];
-        const parentLabels = [...new Set(previousBranches.map(branch => branch.scenario.label))];
+          : calibrated
+            ? calibratedScenariosForSide(side)
+            : [
+                foundationScenarioFromInput({ label: 'win', probability: 0.5, winner: side, basis: 'speculative' }),
+                foundationScenarioFromInput({ label: 'loss', probability: 0.5, winner: side === 'CT' ? 'T' : 'CT', basis: 'speculative' })
+              ];
+        const parentBranches = previousBranches;
         branches = [];
-        for (const parent of parentLabels) {
+        for (const parent of parentBranches) {
           for (const child of stepScenarios) {
-            const parentBranch = previousBranches.find(branch => branch.scenario.label === parent);
             const probability =
-              typeof child.probability === 'number' && typeof parentBranch?.scenario?.probability === 'number'
-                ? child.probability * parentBranch.scenario.probability
+              typeof child.probability === 'number' && typeof parent.scenario.probability === 'number'
+                ? child.probability * parent.scenario.probability
                 : undefined;
-            const scenario = { ...child, label: `${parent}>${child.label}` };
-            if (probability !== undefined) scenario.probability = probability;
+            const scenario = {
+              ...child,
+              label: `${parent.scenario.label}>${child.label}`,
+              ...(probability !== undefined ? { probability: Math.round(probability * 1e6) / 1e6 } : {})
+            };
             branches.push(buildForecastBranch(scenario, targetRound, resolved));
           }
         }
       }
-      const expected = buildExpectedForecastBranch(branches, targetRound);
+      const expected = buildExpectedForecastBranch(branches, targetRound, { ...expectedOptions, step });
       steps.push({
         step,
         targetRound,
         branches,
         ...(expected ? { expected } : {}),
-        assumptions: step > 1 ? ['future round outcome probabilities are speculative'] : ['current round outcome not observed'],
+        assumptions:
+          step > 1
+            ? [calibrated ? 'future outcome probabilities use calibrated outcome model (causal estimates)' : 'future round outcome probabilities are speculative']
+            : ['current round outcome not observed'],
         unknowns: []
       });
       previousBranches = branches;
     }
   }
   const terminalTarget = fromRound + horizon;
-  const branches = horizon > 1 ? previousBranches : previousBranches;
-  const expected = buildExpectedForecastBranch(branches, terminalTarget);
+  const branches = previousBranches;
+  const expected = buildExpectedForecastBranch(branches, terminalTarget, expectedOptions);
+  const calibratedAssumption =
+    'probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)';
+  const forecastAssumptions = calibrated
+    ? ['current round outcome not observed', calibratedAssumption]
+    : ['current round outcome not observed'];
   const adaptiveContext = {
     side: resolved.side || localObservedValues().side,
     roundBucket: 'mid',
@@ -644,13 +761,14 @@ function buildForecastForSubject(rawSubject, fromRound, options = {}) {
       ...(horizon > 1 ? { horizonSteps: steps } : {}),
       source: 'inferred',
       confidence: 'low',
-      basis: 'speculative',
+      basis: calibrated ? 'calibrated_prior' : 'speculative',
+      ...(calibrated ? { outcomeModelVersion: 'future-outcome-2025.12.2' } : {}),
       evidence: { sources: ['forecast_scenario'] },
       method: 'rule_scenario',
       versions: strategyVersions('scenario-rules'),
-      assumptions: ['current round outcome not observed'],
+      assumptions: forecastAssumptions,
       unknowns: [],
-      intervalNominalCoverage: 0.8,
+      intervalNominalCoverage: expectedIntervalMode === 'envelope' && calibrated ? 1.0 : 0.8,
       adaptiveContext
     }
   };
@@ -666,6 +784,15 @@ function buildForecastResult(params, sessionId) {
   if (horizon > 1 && options.includeNextBuy === false) {
     return { error: { code: 'INVALID_REQUEST', message: 'horizon > 1 requires includeNextBuy=true' } };
   }
+  if (options.futureOutcomeModel !== undefined && !['calibrated', 'speculative'].includes(options.futureOutcomeModel)) {
+    return { error: { code: 'INVALID_REQUEST', message: 'options.futureOutcomeModel must be calibrated or speculative' } };
+  }
+  if (options.expectedIntervalMode !== undefined && !['quantile_mixture', 'envelope'].includes(options.expectedIntervalMode)) {
+    return { error: { code: 'INVALID_REQUEST', message: 'options.expectedIntervalMode must be quantile_mixture or envelope' } };
+  }
+  if (options.useForecastIntervalCalibration !== undefined && typeof options.useForecastIntervalCalibration !== 'boolean') {
+    return { error: { code: 'INVALID_REQUEST', message: 'options.useForecastIntervalCalibration must be boolean' } };
+  }
   const forecasts = [];
   for (const raw of rawSubjects) {
     const built = buildForecastForSubject(raw, 5, options);
@@ -679,7 +806,7 @@ function buildForecastResult(params, sessionId) {
       fromRound: 5,
       forecasts,
       evidence: { sources: ['forecast_scenario'] },
-      assumptions: ['current round outcome not observed'],
+      assumptions: primary?.assumptions || ['current round outcome not observed'],
       unknowns: [],
       versions: strategyVersions('scenario-rules')
     }
@@ -888,57 +1015,379 @@ function observeResult(params, sessionId) {
   };
 }
 
+function smoothRoundPriorFieldsValid(input, label) {
+  for (const [priorKey, sigmaKey] of [
+    ['preBuyPrior', 'preBuyPriorSigma'],
+    ['postBuyPrior', 'postBuyPriorSigma']
+  ]) {
+    if (input[priorKey] !== undefined) {
+      if (typeof input[priorKey] !== 'number' || !Number.isFinite(input[priorKey]) || input[priorKey] < 0) {
+        return `${label}.${priorKey} invalid`;
+      }
+      if (typeof input[sigmaKey] !== 'number' || !Number.isFinite(input[sigmaKey]) || input[sigmaKey] <= 0) {
+        return `${label}.${sigmaKey} must be > 0 when ${priorKey} is set`;
+      }
+    }
+  }
+  if (input.observedPostBuy !== undefined) {
+    if (typeof input.observedPostBuy !== 'number' || !Number.isFinite(input.observedPostBuy) || input.observedPostBuy < 0) {
+      return `${label}.observedPostBuy invalid`;
+    }
+    if (typeof input.observationSigma !== 'number' || !Number.isFinite(input.observationSigma) || input.observationSigma <= 0) {
+      return `${label}.observationSigma must be > 0 when observedPostBuy is set`;
+    }
+  }
+  return null;
+}
+
+function smoothPlayerInputValid(player, label) {
+  if (!player || typeof player !== 'object' || Array.isArray(player)) return `${label} must be an object`;
+  if (typeof player.income !== 'number' || !Number.isFinite(player.income)) return `${label}.income invalid`;
+  if (player.incomeSigma !== undefined && (typeof player.incomeSigma !== 'number' || !Number.isFinite(player.incomeSigma) || player.incomeSigma < 0)) {
+    return `${label}.incomeSigma invalid`;
+  }
+  if (typeof player.spendRatioMean !== 'number' || player.spendRatioMean < 0 || player.spendRatioMean > 1) {
+    return `${label}.spendRatioMean invalid`;
+  }
+  if (typeof player.spendRatioSigma !== 'number' || !Number.isFinite(player.spendRatioSigma) || player.spendRatioSigma <= 0) {
+    return `${label}.spendRatioSigma invalid`;
+  }
+  if (player.preReset !== undefined && (typeof player.preReset !== 'number' || !Number.isFinite(player.preReset) || player.preReset < 0)) {
+    return `${label}.preReset invalid`;
+  }
+  const priorProblem = smoothRoundPriorFieldsValid(player, label);
+  if (priorProblem) return priorProblem;
+  return null;
+}
+
+function clampSmoothBand(band, cap) {
+  const point = Math.min(Math.max(0, band.point), cap);
+  const low = Math.min(Math.max(0, band.low), point);
+  const high = Math.max(point, Math.min(cap, band.high));
+  return { point, low, high };
+}
+
+function widenSmoothBand(band, factor, cap) {
+  if (band.low === band.point && band.high === band.point) return clampSmoothBand(band, cap);
+  return clampSmoothBand(
+    {
+      point: band.point,
+      low: Math.round(band.point - factor * (band.point - band.low)),
+      high: Math.round(band.point + factor * (band.high - band.point))
+    },
+    cap
+  );
+}
+
 function smoothResult(params) {
   const rounds = params.rounds;
   if (!Array.isArray(rounds) || rounds.length === 0) {
     return { error: { code: 'INVALID_REQUEST', message: 'rounds must supply at least one smoothing round input' } };
   }
-  let last = 0;
-  const out = [];
+  const config = params.config && typeof params.config === 'object' && !Array.isArray(params.config) ? params.config : {};
+  const maxCash = typeof config.maxCash === 'number' && config.maxCash > 0 ? config.maxCash : 80000;
+  const gridStep = typeof config.gridStep === 'number' && config.gridStep > 0 ? config.gridStep : 250;
+  if (gridStep > maxCash) return { error: { code: 'INVALID_REQUEST', message: 'maxCash must be >= gridStep' } };
+  const useCalibration = config.useIntervalCalibration !== false;
+  const playerParticles = typeof config.playerParticles === 'number' ? config.playerParticles : 256;
+  const playerTrajectories = typeof config.playerTrajectories === 'number' ? config.playerTrajectories : 256;
+  const playerCashCap = typeof config.playerCashCap === 'number' && config.playerCashCap > 0 ? config.playerCashCap : 16000;
+  const playerSeed = typeof config.playerSeed === 'number' ? config.playerSeed : 1195856453;
+  if (!Number.isInteger(playerParticles) || playerParticles < 16 || playerParticles > 4096) {
+    return { error: { code: 'INVALID_REQUEST', message: 'playerParticles must be in 16..=4096' } };
+  }
+  if (!Number.isInteger(playerTrajectories) || playerTrajectories < 16 || playerTrajectories > 4096) {
+    return { error: { code: 'INVALID_REQUEST', message: 'playerTrajectories must be in 16..=4096' } };
+  }
+  const playerMode = rounds.some(round => Array.isArray(round?.players) && round.players.length > 0);
+  const firstPlayerKeys = [];
   for (const [index, input] of rounds.entries()) {
-    if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}] must be an object` } };
-    if (!Number.isInteger(input.round) || input.round < 1) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].round invalid` } };
-    if (input.round <= last) return { error: { code: 'INVALID_REQUEST', message: 'rounds must be strictly increasing' } };
-    last = input.round;
-    if (typeof input.teamIncome !== 'number' || !Number.isFinite(input.teamIncome)) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].teamIncome invalid` } };
-    if (typeof input.spendRatioMean !== 'number' || input.spendRatioMean < 0 || input.spendRatioMean > 1) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].spendRatioMean invalid` } };
-    if (typeof input.spendRatioSigma !== 'number' || input.spendRatioSigma <= 0) return { error: { code: 'INVALID_REQUEST', message: `rounds[${index}].spendRatioSigma invalid` } };
-    const hasObservation = typeof input.observedPostBuy === 'number' && Number.isFinite(input.observedPostBuy);
-    const pre = typeof input.preReset === 'number' && Number.isFinite(input.preReset)
-      ? input.preReset
-      : hasObservation
-        ? input.observedPostBuy + input.teamIncome
-        : Math.max(0, 4000 + input.teamIncome);
-    const post = hasObservation ? input.observedPostBuy : Math.max(0, pre * (1 - input.spendRatioMean));
+    const name = `rounds[${index}]`;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: { code: 'INVALID_REQUEST', message: `${name} must be an object` } };
+    if (!Number.isInteger(input.round) || input.round < 1) return { error: { code: 'INVALID_REQUEST', message: `${name}.round invalid` } };
+    if (index > 0 && input.round <= rounds[index - 1].round) {
+      return { error: { code: 'INVALID_REQUEST', message: 'rounds must be strictly increasing' } };
+    }
+    if (typeof input.teamIncome !== 'number' || !Number.isFinite(input.teamIncome)) return { error: { code: 'INVALID_REQUEST', message: `${name}.teamIncome invalid` } };
+    if (typeof input.spendRatioMean !== 'number' || input.spendRatioMean < 0 || input.spendRatioMean > 1) return { error: { code: 'INVALID_REQUEST', message: `${name}.spendRatioMean invalid` } };
+    if (typeof input.spendRatioSigma !== 'number' || !Number.isFinite(input.spendRatioSigma) || input.spendRatioSigma <= 0) {
+      return { error: { code: 'INVALID_REQUEST', message: `${name}.spendRatioSigma invalid` } };
+    }
+    if (input.incomeSigma !== undefined && (typeof input.incomeSigma !== 'number' || !Number.isFinite(input.incomeSigma) || input.incomeSigma < 0)) {
+      return { error: { code: 'INVALID_REQUEST', message: `${name}.incomeSigma invalid` } };
+    }
+    const priorProblem = smoothRoundPriorFieldsValid(input, name);
+    if (priorProblem) return { error: { code: 'INVALID_REQUEST', message: priorProblem } };
+    if (input.preReset !== undefined && (typeof input.preReset !== 'number' || !Number.isFinite(input.preReset) || input.preReset < 0 || input.preReset > maxCash)) {
+      return { error: { code: 'INVALID_REQUEST', message: `${name}.preReset must be in 0..=maxCash` } };
+    }
+    if (playerMode) {
+      if (!Array.isArray(input.players) || input.players.length === 0) {
+        return { error: { code: 'INVALID_REQUEST', message: `${name}: player-aware smoothing requires per-player inputs on every round` } };
+      }
+      if (input.players.length > 5) {
+        return { error: { code: 'INVALID_REQUEST', message: `${name}: at most 5 players are supported` } };
+      }
+      if (index === 0) {
+        for (const player of input.players) firstPlayerKeys.push(player?.playerId || player?.name || null);
+      } else if (input.players.length !== firstPlayerKeys.length) {
+        return { error: { code: 'INVALID_REQUEST', message: `${name}.players count differs from first round` } };
+      }
+      for (const [pIndex, player] of input.players.entries()) {
+        const problem = smoothPlayerInputValid(player, `${name}.players[${pIndex}]`);
+        if (problem) return { error: { code: 'INVALID_REQUEST', message: problem } };
+        const key = player.playerId || player.name || null;
+        if (index > 0 && key && firstPlayerKeys[pIndex] && key !== firstPlayerKeys[pIndex]) {
+          return { error: { code: 'INVALID_REQUEST', message: `${name}.players[${pIndex}] identity differs from first round` } };
+        }
+        if (player.preReset !== undefined && player.preReset > Math.max(playerCashCap, maxCash)) {
+          return { error: { code: 'INVALID_REQUEST', message: `${name}.players[${pIndex}].preReset out of range` } };
+        }
+      }
+    }
+  }
+  if (!playerMode && rounds[0].preReset === undefined && rounds[0].preBuyPrior === undefined && config.initialPreMean === undefined) {
+    return { error: { code: 'INVALID_REQUEST', message: 'first round needs preReset, preBuyPrior or config.initialPreMean' } };
+  }
+  if (playerMode && rounds[0].preReset === undefined && rounds[0].preBuyPrior === undefined && config.initialPreMean === undefined) {
+    for (const [pIndex, player] of rounds[0].players.entries()) {
+      if (player.preReset === undefined && player.preBuyPrior === undefined) {
+        return { error: { code: 'INVALID_REQUEST', message: `first round player ${pIndex} needs preReset or preBuyPrior` } };
+      }
+    }
+  }
+  const factored = playerMode && rounds.some(round => round.players.some(player => player.observedPostBuy !== undefined));
+  const method = playerMode
+    ? factored
+      ? 'player_factored_grid_smoother_v1'
+      : 'player_particle_smoother_v1'
+    : 'team_grid_map_smoother_v1';
+  const version = playerMode
+    ? factored
+      ? 'economy-postmatch-player-factored-2025.12.1'
+      : 'economy-postmatch-player-smoothing-2025.12.1'
+    : 'economy-postmatch-smoothing-2025.12.1';
+  const isResetRound = input =>
+    input.preReset !== undefined ||
+    (playerMode && input.players.every(player => player.preReset !== undefined));
+  const segments = [];
+  let current = [];
+  for (const input of rounds) {
+    if (current.length && isResetRound(input)) {
+      segments.push(current);
+      current = [];
+    }
+    current.push(input);
+  }
+  if (current.length) segments.push(current);
+  const evidenceByRound = new Map();
+  for (const segment of segments) {
+    const segmentObserved = segment.some(input =>
+      input.observedPostBuy !== undefined ||
+      (playerMode && input.players.some(player => player.observedPostBuy !== undefined))
+    );
+    for (const input of segment) {
+      const roundObserved =
+        input.observedPostBuy !== undefined ||
+        (playerMode && input.players.some(player => player.observedPostBuy !== undefined));
+      const statePrior =
+        input.preBuyPrior !== undefined ||
+        input.postBuyPrior !== undefined ||
+        (playerMode && input.players.some(player => player.preBuyPrior !== undefined || player.postBuyPrior !== undefined));
+      evidenceByRound.set(input.round, {
+        evidenceClass: !segmentObserved ? 'prior_only' : roundObserved ? 'observed' : 'interpolated',
+        statePrior
+      });
+    }
+  }
+  const bandFrom = (point, sigma, cap) =>
+    clampSmoothBand({ point: Math.round(point), low: Math.round(point - sigma), high: Math.round(point + sigma) }, cap);
+  const out = [];
+  if (playerMode) {
+    const playerCount = rounds[0].players.length;
+    const prevEnd = Array.from({ length: playerCount }, () => 800);
+    for (const [index, input] of rounds.entries()) {
+      const info = evidenceByRound.get(input.round) || { evidenceClass: 'prior_only', statePrior: false };
+      const roundPlayers = [];
+      const teamBands = { pre: [], post: [], spent: [], end: [] };
+      for (const [pIndex, player] of input.players.entries()) {
+        const preReset = player.preReset ?? (input.preReset !== undefined ? input.preReset / playerCount : undefined);
+        let pre = preReset !== undefined ? preReset : player.preBuyPrior ?? prevEnd[pIndex];
+        if (player.preBuyPrior !== undefined && preReset === undefined) pre = (pre + player.preBuyPrior) / 2;
+        const observed = player.observedPostBuy;
+        let post = observed !== undefined ? observed : Math.max(0, pre * (1 - player.spendRatioMean));
+        if (player.postBuyPrior !== undefined) post = (post + player.postBuyPrior) / 2;
+        const spent = Math.max(0, pre - post);
+        const end = Math.min(playerCashCap, Math.max(0, post + player.income));
+        prevEnd[pIndex] = end;
+        const preSigma = Math.max(80, Math.round(pre * player.spendRatioSigma * 0.7));
+        const postSigma = Math.max(
+          60,
+          observed !== undefined ? player.observationSigma : Math.max(80, post * 0.2)
+        );
+        const spentSigma = Math.max(80, Math.round(Math.hypot(preSigma, postSigma)));
+        const endSigma = Math.max(60, Math.round(Math.hypot(postSigma, Math.max(50, player.income * 0.3))));
+        let preBand = bandFrom(pre, preSigma, playerCashCap);
+        let postBand = bandFrom(post, postSigma, playerCashCap);
+        let spentBand = bandFrom(spent, spentSigma, playerCashCap);
+        let endBand = bandFrom(end, endSigma, playerCashCap);
+        if (useCalibration) {
+          const factor = factored ? 1.2 : 1.35;
+          preBand = widenSmoothBand(preBand, factor, playerCashCap);
+          postBand = widenSmoothBand(postBand, factor, playerCashCap);
+          spentBand = widenSmoothBand(spentBand, factor, playerCashCap);
+          endBand = widenSmoothBand(endBand, factor, playerCashCap);
+        }
+        const row = {
+          ...(player.playerId !== undefined ? { playerId: player.playerId } : {}),
+          ...(player.name !== undefined ? { name: player.name } : {}),
+          preBuyMoney: preBand,
+          postBuyMoney: postBand,
+          spent: spentBand,
+          endCash: endBand,
+          income: player.income,
+          hasObservation: observed !== undefined
+        };
+        roundPlayers.push(row);
+        teamBands.pre.push(preBand);
+        teamBands.post.push(postBand);
+        teamBands.spent.push(spentBand);
+        teamBands.end.push(endBand);
+      }
+      const combine = bands => {
+        const point = bands.reduce((sum, band) => sum + band.point, 0);
+        const lowerVar = bands.reduce((sum, band) => sum + (band.point - band.low) ** 2, 0);
+        const upperVar = bands.reduce((sum, band) => sum + (band.high - band.point) ** 2, 0);
+        return clampSmoothBand(
+          {
+            point,
+            low: Math.round(point - Math.sqrt(lowerVar)),
+            high: Math.round(point + Math.sqrt(upperVar))
+          },
+          maxCash
+        );
+      };
+      const assumptions = [
+        'post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment',
+        `player-aware ${factored ? 'factored independent per-player grid DP' : 'particle smoother'} (${playerCount} players, exact per-player $${Math.round(playerCashCap)} cap, player income/attribution${factored ? '; team bands aggregated by independence approximation' : `; ${playerParticles} particles, ${playerTrajectories} trajectories, seed ${playerSeed}`})`
+      ];
+      if (useCalibration) {
+        assumptions.push(
+          `smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence ${info.evidenceClass} state_prior ${info.statePrior} (targets player/team aggregates)`
+        );
+      }
+      const round = {
+        round: input.round,
+        preBuyMoney: combine(teamBands.pre),
+        postBuyMoney: combine(teamBands.post),
+        spent: combine(teamBands.spent),
+        endCash: combine(teamBands.end),
+        teamIncome: input.players.reduce((sum, player) => sum + player.income, 0),
+        hasObservation: input.observedPostBuy !== undefined || input.players.some(player => player.observedPostBuy !== undefined),
+        postMatch: true,
+        causal: false,
+        method,
+        version,
+        intervalNominalCoverage: 0.8,
+        evidenceClass: info.evidenceClass,
+        statePrior: info.statePrior,
+        assumptions,
+        players: roundPlayers,
+        exactPlayerCaps: true
+      };
+      out.push(round);
+    }
+    return {
+      result: {
+        postMatch: true,
+        causal: false,
+        method,
+        version,
+        playerMode: true,
+        exactPlayerCaps: true,
+        rounds: out
+      }
+    };
+  }
+  let prevEnd = null;
+  for (const [index, input] of rounds.entries()) {
+    const info = evidenceByRound.get(input.round) || { evidenceClass: 'prior_only', statePrior: false };
+    const hasObservation = input.observedPostBuy !== undefined;
+    const reset = input.preReset;
+    let pre;
+    if (reset !== undefined) pre = reset;
+    else if (input.preBuyPrior !== undefined && prevEnd === null) pre = input.preBuyPrior;
+    else if (input.preBuyPrior !== undefined) pre = (prevEnd + input.preBuyPrior) / 2;
+    else if (prevEnd !== null) pre = prevEnd;
+    else if (config.initialPreMean !== undefined) pre = config.initialPreMean;
+    else pre = hasObservation ? input.observedPostBuy + input.teamIncome : Math.max(0, 4000 + input.teamIncome);
+    let post = hasObservation ? input.observedPostBuy : Math.max(0, pre * (1 - input.spendRatioMean));
+    if (input.postBuyPrior !== undefined) post = (post + input.postBuyPrior) / 2;
     const spent = Math.max(0, pre - post);
-    const endCash = Math.max(0, post + input.teamIncome);
+    const endCash = Math.min(maxCash, Math.max(0, post + input.teamIncome));
     const preSigma = Math.max(100, Math.round(pre * (typeof input.spendRatioSigma === 'number' ? input.spendRatioSigma : 0.2)));
-    const postSigma = Math.max(100, Math.round((Number.isFinite(input.observationSigma) && input.observationSigma > 0 ? input.observationSigma : 400)));
+    const postSigma = Math.max(100, Math.round(input.observationSigma && input.observationSigma > 0 ? input.observationSigma : 400));
     const spentSigma = Math.max(100, Math.round(Math.hypot(preSigma, postSigma)));
     const incomeSigma = typeof input.incomeSigma === 'number' && input.incomeSigma > 0 ? input.incomeSigma : 0;
-    const band = (point, sigma) => ({ point: Math.round(point), low: Math.round(Math.max(0, point - sigma)), high: Math.round(point + sigma) });
+    const factor = useCalibration ? 1.35 : 1;
+    const preBand = widenSmoothBand(
+      clampSmoothBand({ point: Math.round(pre), low: Math.round(pre - preSigma), high: Math.round(pre + preSigma) }, maxCash),
+      factor,
+      maxCash
+    );
+    const postBand = widenSmoothBand(
+      clampSmoothBand({ point: Math.round(post), low: Math.round(post - postSigma), high: Math.round(post + postSigma) }, maxCash),
+      factor,
+      maxCash
+    );
+    const spentBand = widenSmoothBand(
+      clampSmoothBand({ point: Math.round(spent), low: Math.round(spent - spentSigma), high: Math.round(spent + spentSigma) }, maxCash),
+      factor,
+      maxCash
+    );
+    const endSigma = Math.sqrt(postSigma * postSigma + incomeSigma * incomeSigma);
+    const endBand = widenSmoothBand(
+      clampSmoothBand({ point: Math.round(endCash), low: Math.round(endCash - endSigma), high: Math.round(endCash + endSigma) }, maxCash),
+      factor,
+      maxCash
+    );
+    prevEnd = endCash;
+    const assumptions = [
+      'post-match non-causal team-level smoother; never feeds live causal estimates automatically',
+      hasObservation ? 'observed post-buy snapshot fused with supplied observation sigma' : 'no direct post-buy snapshot for this round; trajectory inferred between/prior to snapshots'
+    ];
+    if (useCalibration) {
+      assumptions.push(
+        `smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence ${info.evidenceClass} state_prior ${info.statePrior} (targets pre/post/spent/end_cash)`
+      );
+    }
     out.push({
       round: input.round,
-      preBuyMoney: band(pre, preSigma),
-      postBuyMoney: band(post, postSigma),
-      spent: band(spent, spentSigma),
-      endCash: band(endCash, Math.sqrt(postSigma * postSigma + incomeSigma * incomeSigma)),
+      preBuyMoney: preBand,
+      postBuyMoney: postBand,
+      spent: spentBand,
+      endCash: endBand,
       teamIncome: input.teamIncome,
       hasObservation,
       postMatch: true,
       causal: false,
-      method: 'team_grid_map_smoother_v1',
-      version: 'economy-postmatch-smoothing-2025.12.1',
+      method,
+      version,
       intervalNominalCoverage: 0.8,
-      assumptions: ['post-match non-causal team-level smoother; never feeds live causal estimates automatically']
+      evidenceClass: info.evidenceClass,
+      statePrior: info.statePrior,
+      assumptions,
+      exactPlayerCaps: false
     });
   }
   return {
     result: {
       postMatch: true,
       causal: false,
-      method: 'team_grid_map_smoother_v1',
-      version: 'economy-postmatch-smoothing-2025.12.1',
+      method,
+      version,
+      playerMode: false,
+      exactPlayerCaps: false,
       rounds: out
     }
   };

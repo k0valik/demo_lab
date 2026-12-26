@@ -657,6 +657,7 @@ const EconomyLive = (() => {
     foundationObserveSample: kind => foundationCtx()?.observeSample(kind),
     foundationObservePayloadFromJson: () => foundationCtx()?.observePayloadFromJson(),
     foundationSmoothSample: () => foundationCtx()?.smoothSample(),
+    foundationSmoothFromJson: () => foundationCtx()?.smoothFromJson(),
     view,
     render,
     shapeSnapshot: Shape ? Shape.shapeSnapshot : null,
