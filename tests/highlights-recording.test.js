@@ -8,6 +8,7 @@ const ClipTiming = require('../src/lib/clipTiming');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 const app = read('src/renderer/app.js');
+const recordingUi = read('src/renderer/recording-ui.js');
 const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat().filter(x => x != null) });
 const nodes = el => [el, ...(el.children || []).filter(x => typeof x === 'object').flatMap(nodes)];
 
@@ -44,7 +45,10 @@ function setup() {
     ICONS: {}
   });
   vm.runInContext(app.slice(app.indexOf('function estimateSeconds('), app.indexOf('function actionBar(')), ctx);
-  vm.runInContext(app.slice(app.indexOf('function confirmRecord('), app.indexOf('async function startRecord(')), ctx);
+  vm.runInContext(
+    recordingUi.slice(recordingUi.indexOf('function confirmRecord('), recordingUi.indexOf('async function startRecord(')),
+    ctx
+  );
   return {
     ctx,
     full,
@@ -230,8 +234,25 @@ test('highlight queue record items carry each clip preset and clear assignments 
 
   // The queued items are forwarded unchanged to api.record by startRecord.
   assert.match(highlights, /presetId: hlPresetFor\(item\)/);
-  const appSource = read('src/renderer/app.js');
-  const startRecordSource = appSource.slice(appSource.indexOf('async function startRecord('), appSource.indexOf('function renderRecording('));
+  const startRecordSource = recordingUi.slice(
+    recordingUi.indexOf('async function startRecord('),
+    recordingUi.indexOf('function renderRecording(')
+  );
   assert.match(startRecordSource, /const items = context\.itemsFor \? context\.itemsFor\(hls\)/);
   assert.match(startRecordSource, /api\.record\(items, steamid, \{ mb, clipTiming \}\)/);
+});
+
+test('recording-ui.js loads as a classic page module after app.js and wires the record stream', () => {
+  const html = read('src/renderer/index.html');
+  assert.ok(html.indexOf('<script src="recording-ui.js"></script>') > html.indexOf('<script src="app.js"></script>'));
+  let handler = null;
+  const ctx = vm.createContext({ api: { onRecord: fn => (handler = fn) } });
+  vm.runInContext(
+    `${recordingUi}\nthis.__rec = { sizeDialog, confirmRecord, pickRecordSize, startRecord, renderRecording };`,
+    ctx
+  );
+  for (const name of ['sizeDialog', 'confirmRecord', 'pickRecordSize', 'startRecord', 'renderRecording']) {
+    assert.equal(typeof ctx.__rec[name], 'function', `${name} is a global function`);
+  }
+  assert.equal(typeof handler, 'function', 'api.onRecord is subscribed at module load');
 });
