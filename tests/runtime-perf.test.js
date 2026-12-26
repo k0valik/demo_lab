@@ -9,7 +9,7 @@ const { loadCatalog, createTranslator } = require('../src/lib/i18n');
 const { createPerfLog } = require('../src/lib/perfLog');
 
 const root = path.join(__dirname, '..');
-const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
+const replaySource = fs.readFileSync(path.join(root, 'src', 'renderer', 'replay.js'), 'utf8');
 const uiKitSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'ui-kit.js'), 'utf8');
 const catalog = loadCatalog();
 
@@ -52,8 +52,8 @@ test('renderer i18n uses the same fast template lookup and cache invalidation', 
 });
 
 test('radar animation loop stops off the visible replay tab and throttles paused frames', () => {
-  const start = appSource.indexOf('function startRadarLoop() {');
-  const end = appSource.indexOf('// One player\'s state at a (fractional) tick', start);
+  const start = replaySource.indexOf('function startRadarLoop() {');
+  const end = replaySource.indexOf('// One player\'s state at a (fractional) tick', start);
   assert.ok(start >= 0 && end > start, 'startRadarLoop is present');
   const frames = [];
   let draws = 0;
@@ -84,7 +84,7 @@ test('radar animation loop stops off the visible replay tab and throttles paused
       return ++rafId;
     }
   });
-  const body = appSource.slice(start, end);
+  const body = replaySource.slice(start, end);
   vm.runInContext(`${body}\nthis.startRadarLoop = startRadarLoop;`, context);
   const step = now => {
     const cb = frames.shift();
