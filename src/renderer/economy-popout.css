@@ -324,3 +324,77 @@ select {
   color: var(--text);
   text-transform: capitalize;
 }
+
+/* Compact OBS capture card */
+.pop-capture-card .pop-kv {
+  margin-top: 4px;
+}
+.pop-capture-preview {
+  margin: 7px 0;
+}
+.pop-capture-img {
+  display: block;
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #05070a;
+  margin-bottom: 4px;
+}
+.pop-capture-noimg {
+  padding: 22px 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11.5px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  margin-bottom: 4px;
+}
+.pop-capture-thumbs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 0 5px;
+}
+.pop-capture-thumb {
+  flex: 0 0 62px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #05070a;
+  color: var(--muted);
+  cursor: pointer;
+  overflow: hidden;
+  font-size: 10px;
+  min-height: 34px;
+}
+.pop-capture-thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.pop-capture-thumb.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pop-capture-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.pop-confirm {
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel-2));
+  border-radius: 7px;
+  padding: 7px 8px;
+  margin-top: 7px;
+}
+.pop-capture-warnings {
+  margin-top: 4px;
+}
+.pop-capture-caveat {
+  margin-top: 6px;
+}

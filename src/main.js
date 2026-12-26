@@ -35,6 +35,7 @@ const { runRecording, Cancelled } = require('./lib/recordingRun');
 const { createGegenschlagService } = require('./lib/gegenschlagService');
 const { createEconomyPopout } = require('./lib/economyPopout');
 const { registerEconomyLiveIpc } = require('./lib/economyLiveIpc');
+const { registerEconomyCaptureIpc } = require('./lib/economyCaptureIpc');
 const { registerShellIpc } = require('./lib/shellIpc');
 const { resolveRecordingHelperInfo } = require('./lib/recordingHelper');
 const { createAssetBridge, normalizeAssetInput } = require('./lib/recordingAssetBridge');
@@ -1025,7 +1026,9 @@ function handle(name, fn) {
       return { ok: true, value };
     } catch (err) {
       if (tracking) perf.ipc(name, performance.now() - started, false);
-      return { ok: false, error: trMain(err.message || String(err)) };
+      const response = { ok: false, error: trMain(err.message || String(err)) };
+      if (err && typeof err.code === 'string' && err.code) response.code = err.code;
+      return response;
     }
   });
 }
@@ -1254,8 +1257,15 @@ function registerIpc() {
     updateSettings: patch => {
       settings.update({ economyLive: { ...(s().economyLive || {}), ...patch } });
     },
+    getI18n: () => ({
+      catalog: localeCatalog,
+      systemLocale: systemLocale(),
+      language: s().language || '',
+      forcedLanguage: ['en', 'hu'].includes(process.env.DEMOLAB_LANG) ? process.env.DEMOLAB_LANG : ''
+    }),
     log: (...parts) => log(...parts)
   });
+  registerEconomyCaptureIpc({ handle, service: economyLive });
 }
 
 // ---------- Match downloads ----------
@@ -1477,6 +1487,8 @@ app.whenReady().then(() => {
     log: (...parts) => log('economy popout:', ...parts)
   });
   economyLive = createGegenschlagService({
+    getRecordingActive: () => !!recorder || cs2Ownership.is('recording'),
+    getCs2Owner: () => cs2Ownership.current(),
     getSettings: () => s(),
     getEnv: () => env,
     getUserData: () => app.getPath('userData'),

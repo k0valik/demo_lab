@@ -9,6 +9,7 @@ const root = path.join(__dirname, '..');
 const liveSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live.js'), 'utf8');
 const liveSectionsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-sections.js'), 'utf8');
 const liveDetailSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-detail.js'), 'utf8');
+const captureSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-capture.js'), 'utf8');
 const popoutSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
@@ -23,6 +24,18 @@ const slice2Response = id => slice2Records.find(record => record.dir === 's2c' &
 const slice2Snapshot = slice2Response(4);
 const slice2Replay = slice2Response(5);
 const slice2SessionId = slice2Snapshot.sessionId;
+const slice3Records = fs
+  .readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol', 'slice3.jsonl'), 'utf8')
+  .trim()
+  .split('\n')
+  .map(line => JSON.parse(line));
+const slice3Response = id => slice3Records.find(record => record.dir === 's2c' && record.msg.id === id).msg.result;
+const slice3CaptureStatus = slice3Response(2);
+const slice3Preflight = slice3Response(3);
+const slice3Frame = slice3Response(6);
+const captureSampleData = `data:image/jpeg;base64,${fs
+  .readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-capture', 'frame-sample.jpg'))
+  .toString('base64')}`;
 
 function tv(value, source = 'gsi', confidence = 'high', assumptions) {
   const out = { value, source, confidence };
@@ -289,7 +302,10 @@ function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
     setTimeout,
     console
   });
-  vm.runInContext(`${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`, context);
+  vm.runInContext(
+    `${captureSource}\n${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`,
+    context
+  );
   return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered };
 }
 
@@ -1684,3 +1700,500 @@ function statusWithSlice2(uninstalled = false) {
     }
   });
 }
+
+test('EconomyShape shapes OBS capture status/preflight/frames, config forms and error messages', () => {
+  const status = EconomyShape.shapeCaptureStatus(slice3CaptureStatus);
+  assert.equal(status.state, 'running');
+  assert.equal(status.provider, 'obs-websocket-v5');
+  assert.equal(status.captureMethod, 'obs-display-capture');
+  assert.equal(status.launchMode, 'existing');
+  assert.equal(status.obsVersion, '33.0.3');
+  assert.equal(status.obsWebSocketVersion, '5.7.6');
+  assert.equal(status.displaySelected, 'Display 1');
+  assert.equal(status.sourceKind, 'xshm_input_v2');
+  assert.equal(status.maxFrames, 300);
+  assert.equal(status.guard.cleanGame, true);
+  assert.equal(status.safety.displayCaptureOnly, true);
+  assert.equal(status.safety.gameInjection, false);
+  assert.equal(status.safety.hlaeIntegration, false);
+  assert.equal(status.obsVersionUnexpected, false);
+  const warningStatus = EconomyShape.shapeCaptureStatus({
+    ...slice3CaptureStatus,
+    warnings: [{ code: 'OBS_VERSION_UNEXPECTED', message: 'OBS 32.1.0 observed' }]
+  });
+  assert.equal(warningStatus.obsVersionUnexpected, true);
+  assert.equal(warningStatus.warnings[0].text, 'OBS version differs from the pinned target (33.0.3).');
+
+  const preflight = EconomyShape.shapeCapturePreflight({
+    ...slice3Preflight,
+    config: { ...slice3Preflight.config, passwordConfigured: true }
+  });
+  assert.equal(preflight.cleanGame, true);
+  assert.equal(preflight.launchPlanError, null);
+  assert.equal(preflight.config.passwordConfigured, true);
+  assert.equal(preflight.limitations.length, 2);
+
+  const frame = EconomyShape.shapeCaptureFrame({ ...slice3Frame, imageData: captureSampleData });
+  assert.equal(frame.frameId, 1);
+  assert.equal(frame.trigger, 'timed');
+  assert.equal(frame.correlation.matchQuality, 'within_tolerance');
+  assert.equal(frame.correlation.deltaMs, 10);
+  assert.equal(frame.correlation.skewToleranceMs, 250);
+  assert.equal(frame.hasImage, true);
+  assert.equal(EconomyShape.isSafeImageDataUri(frame.imageData), true);
+  assert.equal(EconomyShape.isSafeImageDataUri('javascript:alert(1)'), false);
+  assert.equal(EconomyShape.isSafeImageDataUri('data:text/html;base64,QQ=='), false);
+  assert.equal(EconomyShape.shapeCaptureFrame({ ...slice3Frame, imageData: 'nope' }).hasImage, false);
+
+  const list = EconomyShape.shapeCaptureFrames({ sessionId: 'sess-1', count: 1, frames: [slice3Frame] });
+  assert.equal(list.count, 1);
+  assert.equal(list.frames[0].width, 1920);
+
+  const form = EconomyShape.captureFormFromStatus(status);
+  assert.equal(form.launchMode, 'existing');
+  assert.equal(form.obsWebSocketPort, '4460');
+  assert.equal(form.intervalMs, '1000');
+  assert.equal(form.sourceKind, 'xshm_input_v2');
+  assert.equal(form.imageWidth, '1280');
+  const parsed = EconomyShape.captureFormToInput({ ...form, intervalMs: '750', imageWidth: '0', maxFrames: '40' });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.input.intervalMs, 750);
+  assert.equal(parsed.input.imageWidth, 0);
+  assert.equal(parsed.input.maxFrames, 40);
+  const bad = EconomyShape.captureFormToInput({ ...form, intervalMs: '10', sourceKind: 'game_capture' });
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.some(item => /Interval \(ms\) must be between 250 and 60000/.test(item)));
+  assert.ok(bad.errors.some(item => /Source kind must be an allowed display-capture kind/.test(item)));
+  assert.match(bad.message, /Source kind|Interval/);
+
+  assert.equal(
+    EconomyShape.captureErrorMessage({ code: 'CAPTURE_HLAE_DETECTED', message: 'raw' }),
+    'HLAE was detected; close HLAE and start CS2 cleanly before using OBS display capture.'
+  );
+  assert.equal(EconomyShape.captureErrorMessage({ code: 'CAPTURE_UNSUPPORTED' }), 'OBS capture is not supported by this sidecar build (obs-capture feature missing).');
+  assert.equal(EconomyShape.captureErrorMessage({ message: 'custom failure' }), 'custom failure');
+  assert.equal(EconomyShape.captureStateLabel('running'), 'Running');
+  assert.equal(EconomyShape.captureStateLabel('blocked'), 'Blocked');
+});
+
+test('EconomyLive renders OBS capture status, settings, frames and confirmation/ownership/unsupported states', async () => {
+  const idleCapture = {
+    ...slice3CaptureStatus,
+    state: 'idle',
+    running: false,
+    connected: false,
+    obsRunning: false,
+    obsVersion: null,
+    obsWebSocketVersion: null,
+    displaySelected: null,
+    framesCaptured: 0,
+    warnings: []
+  };
+  const runningCapture = {
+    ...slice3CaptureStatus,
+    state: 'running',
+    running: true,
+    connected: true,
+    obsRunning: true,
+    framesCaptured: 1
+  };
+  const stoppedCapture = { ...idleCapture, state: 'stopped' };
+  let currentCapture = idleCapture;
+  const frames = [{ ...slice3Frame, frameId: 1, sessionId: 'sess-1' }];
+  const calls = [];
+  const liveStatus = capture => ({
+    ...runningStatus({
+      platform: 'linux',
+      captureSupported: true,
+      capture,
+      captureGuard: { recordingActive: false, cs2Owner: 'idle', startBlocked: false, reasonCode: null, reason: null },
+      hello: {
+        engine: 'geggenschlag-engine',
+        engineVersion: '0.1.0',
+        protocol: 0,
+        rulesetVersion: 'cs2-2025.12',
+        features: ['gsi', 'sessions', 'obs-capture']
+      }
+    })
+  });
+  const api = {
+    economyLiveStatus: async () => liveStatus(currentCapture),
+    economyLiveGetState: async () => sampleSnapshot({ sessionId: 'sess-1' }),
+    economyLiveManualGet: async () => ({ overrides: {}, snapshot: sampleSnapshot({ sessionId: 'sess-1' }) }),
+    economyLiveSessionList: async () => ({ sessions: [] }),
+    economyLivePopoutState: async () => ({ open: false, alwaysOnTop: true, bounds: null }),
+    economyLiveCaptureStatus: async () => {
+      calls.push(['captureStatus']);
+      return currentCapture;
+    },
+    economyLiveCapturePreflight: async () => {
+      calls.push(['preflight']);
+      return slice3Preflight;
+    },
+    economyLiveCaptureConfigure: async input => {
+      calls.push(['configure', input]);
+      currentCapture = { ...idleCapture, ...input, sourceKind: input.sourceKind || 'xshm_input_v2' };
+      return { ...currentCapture, changed: true };
+    },
+    economyLiveCaptureStart: async () => {
+      calls.push(['start']);
+      currentCapture = runningCapture;
+      return currentCapture;
+    },
+    economyLiveCaptureStop: async () => {
+      calls.push(['stop']);
+      currentCapture = stoppedCapture;
+      return currentCapture;
+    },
+    economyLiveCaptureScreenshot: async () => {
+      calls.push(['screenshot']);
+      const frame = { ...slice3Frame, frameId: 2, sessionId: 'sess-1', trigger: 'manual' };
+      frames.push(frame);
+      currentCapture = { ...runningCapture, framesCaptured: 2, lastFrame: frame };
+      return frame;
+    },
+    economyLiveCaptureFrames: async () => {
+      calls.push(['frames']);
+      return { sessionId: 'sess-1', count: frames.length, frames };
+    },
+    economyLiveCaptureFrameGet: async input => {
+      calls.push(['frameGet', input]);
+      const frame = frames.find(item => item.frameId === input.frameId) || frames[0];
+      return { ...frame, imageData: captureSampleData };
+    }
+  };
+  const { live, state, toasts } = loadLiveApi({ api });
+  live.handleUpdate({ type: 'snapshot', status: liveStatus(currentCapture), snapshot: sampleSnapshot({ sessionId: 'sess-1' }) });
+  await live.captureRefresh();
+  await flushAsync(8);
+
+  assert.equal(state.economyLive.capture.supported, true);
+  assert.equal(state.economyLive.capture.status.state, 'idle');
+  assert.equal(state.economyLive.capture.frames.length, 1);
+  assert.equal(state.economyLive.capture.selectedImage, captureSampleData);
+
+  const view = live.view();
+  const text = treeText(view);
+  for (const expected of [
+    'OBS display capture',
+    'Local-only OBS display capture through an external OBS process',
+    'Linux: managed mode uses an isolated XDG_CONFIG_HOME OBS config',
+    'Capture status',
+    'Preflight',
+    'Refresh capture',
+    'Interval (ms)',
+    'Image format',
+    'Image width (px)',
+    'Image quality',
+    'Max frames (retention)',
+    'Skew tolerance (ms)',
+    'Capture on transitions',
+    'Require clean game (HLAE guard)',
+    'Apply capture settings',
+    'Start capture',
+    'Stop capture',
+    'Take screenshot',
+    'Captured frames',
+    'Within skew tolerance',
+    'GSI delta',
+    'GSI payload',
+    'Trigger',
+    'Timed',
+    'Assumption:'
+  ]) {
+    assert.ok(text.includes(expected), `capture page contains "${expected}"`);
+  }
+  assert.match(text, /Frame\s+#1\s+·\s+Timed\s+·\s+1920×1080/);
+  const nodes = descendants(view);
+  assert.ok(nodes.some(n => n.tag === 'img' && n.attrs.class === 'econ-capture-preview-img' && n.attrs.src === captureSampleData));
+  assert.ok(nodes.some(n => n.tag === 'button' && /^Start capture$/.test(treeText(n)) && n.attrs.disabled !== true));
+  const captureConfigInputs = nodes.filter(n => n.tag === 'input' || n.tag === 'select').length;
+  assert.ok(captureConfigInputs >= 20, 'capture config form inputs exist');
+
+  // Preflight
+  await live.capturePreflight();
+  await flushAsync(2);
+  assert.equal(state.economyLive.capture.preflight.cleanGame, true);
+  const pfText = treeText(live.view());
+  assert.match(pfText, /Clean-game guard/);
+  assert.match(pfText, /Preflight complete: no known HLAE markers detected/);
+
+  // Config form
+  state.economyLive.capture.form = {
+    ...state.economyLive.capture.form,
+    intervalMs: '750',
+    imageFormat: 'png',
+    maxFrames: '40',
+    captureOnTransitions: false,
+    requireCleanGame: true
+  };
+  state.economyLive.capture.formDirty = true;
+  live.captureApplyConfig();
+  await flushAsync(4);
+  const configureCall = calls.find(call => call[0] === 'configure');
+  assert.ok(configureCall);
+  assert.equal(configureCall[1].intervalMs, 750);
+  assert.equal(configureCall[1].imageFormat, 'png');
+  assert.equal(configureCall[1].maxFrames, 40);
+  assert.equal(configureCall[1].captureOnTransitions, false);
+  assert.equal(state.economyLive.capture.formDirty, false);
+  assert.match(state.economyLive.capture.notice, /configuration saved/);
+
+  // Start with explicit confirmation
+  live.captureRequestAction('start');
+  assert.equal(state.economyLive.capture.pendingConfirm.action, 'start');
+  assert.equal(calls.some(call => call[0] === 'start'), false, 'start waits for confirmation');
+  const confirmText = treeText(live.view());
+  assert.match(confirmText, /Confirm start capture/);
+  assert.match(confirmText, /Confirm/);
+  live.captureCancelAction();
+  assert.equal(state.economyLive.capture.pendingConfirm, null);
+  live.captureRequestAction('start');
+  live.captureConfirmAction();
+  await flushAsync(6);
+  assert.ok(calls.some(call => call[0] === 'start'));
+  assert.equal(state.economyLive.capture.status.running, true);
+  assert.match(state.economyLive.capture.notice, /OBS display capture started/);
+
+  // Screenshot with confirmation + preview of new frame
+  live.captureRequestAction('screenshot');
+  assert.equal(state.economyLive.capture.pendingConfirm.action, 'screenshot');
+  assert.equal(calls.some(call => call[0] === 'screenshot'), false);
+  live.captureConfirmAction();
+  await flushAsync(8);
+  assert.ok(calls.some(call => call[0] === 'screenshot'));
+  assert.equal(state.economyLive.capture.selectedFrameId, 2);
+  assert.equal(state.economyLive.capture.selectedImage, captureSampleData);
+  assert.match(treeText(live.view()), /Frame\s+#2\s+·\s+Manual/);
+
+  // Stop with confirmation
+  live.captureRequestAction('stop');
+  live.captureConfirmAction();
+  await flushAsync(6);
+  assert.ok(calls.some(call => call[0] === 'stop'));
+  assert.equal(state.economyLive.capture.status.state, 'stopped');
+
+  // Recording/CS2 ownership guard blocks start in UI as well as service.
+  const blockedStatus = {
+    ...liveStatus(stoppedCapture),
+    captureGuard: {
+      recordingActive: true,
+      cs2Owner: 'recording',
+      startBlocked: true,
+      reasonCode: 'CAPTURE_BLOCKED_RECORDING',
+      reason: 'Recording is active'
+    }
+  };
+  live.handleUpdate({ type: 'snapshot', status: blockedStatus, snapshot: sampleSnapshot({ sessionId: 'sess-1' }) });
+  live.captureRequestAction('start');
+  assert.equal(state.economyLive.capture.pendingConfirm, null);
+  assert.match(state.economyLive.capture.error, /Recording is active/);
+  const blockedText = treeText(live.view());
+  assert.match(blockedText, /Recording is active; stop the recording before starting OBS capture/);
+  const startButton = descendants(live.view()).find(n => n.tag === 'button' && /^Start capture$/.test(treeText(n)));
+  assert.equal(startButton.attrs.disabled, true);
+
+  // Windows platform note
+  live.handleUpdate({
+    type: 'snapshot',
+    status: { ...blockedStatus, platform: 'win32', captureGuard: { startBlocked: false, cs2Owner: 'idle' } },
+    snapshot: sampleSnapshot({ sessionId: 'sess-1' })
+  });
+  assert.match(treeText(live.view()), /Windows target: use a writable portable OBS 33\.0\.3 ZIP/);
+
+  // Unsupported sidecar feature state.
+  live.handleUpdate({
+    type: 'snapshot',
+    status: { ...liveStatus(stoppedCapture), captureSupported: false },
+    snapshot: sampleSnapshot({ sessionId: 'sess-1' })
+  });
+  const unsupportedText = treeText(live.view());
+  assert.match(unsupportedText, /does not advertise the obs-capture feature/);
+  const unsupportedStart = descendants(live.view()).find(n => n.tag === 'button' && /^Start capture$/.test(treeText(n)));
+  assert.equal(unsupportedStart, undefined, 'unsupported capture card does not render start controls');
+
+  // Error mapping on failed action.
+  live.handleUpdate({ type: 'snapshot', status: liveStatus(stoppedCapture), snapshot: sampleSnapshot({ sessionId: 'sess-1' }) });
+  api.economyLiveCaptureStart = async () => {
+    throw Object.assign(new Error('raw engine failure'), { code: 'CAPTURE_OBS_NOT_FOUND' });
+  };
+  live.captureRequestAction('start');
+  live.captureConfirmAction();
+  await flushAsync(4);
+  assert.match(state.economyLive.capture.error, /OBS executable not found/);
+  assert.ok(toasts.some(t => /OBS executable not found/.test(t.message)));
+});
+
+test('economy-live compact pop-out renders capture status/latest frame and confirms quick actions', async () => {
+  const rootEl = {
+    children: [],
+    replaceChildren(...nodes) {
+      this.children = nodes;
+    }
+  };
+  function makeEl(tag) {
+    return {
+      tag,
+      nodeType: 1,
+      className: '',
+      attrs: {},
+      events: {},
+      children: [],
+      disabled: false,
+      value: '',
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      addEventListener(type, fn) {
+        this.events[type] = fn;
+      },
+      setAttribute(key, value) {
+        this.attrs[key] = value;
+      }
+    };
+  }
+  const listeners = [];
+  const document = {
+    readyState: 'loading',
+    addEventListener: (type, fn) => listeners.push([type, fn]),
+    createElement: makeEl,
+    createTextNode: text => ({ nodeType: 3, text: String(text) }),
+    getElementById: id => (id === 'popout-root' ? rootEl : null)
+  };
+  const idleCapture = {
+    ...slice3CaptureStatus,
+    state: 'idle',
+    running: false,
+    connected: false,
+    obsRunning: false,
+    obsVersion: null,
+    obsWebSocketVersion: null,
+    displaySelected: null
+  };
+  const runningCapture = { ...slice3CaptureStatus, state: 'running', running: true, connected: true, obsRunning: true };
+  let currentCapture = idleCapture;
+  const frame = { ...slice3Frame, sessionId: 'sess-1', frameId: 1 };
+  const popoutFrames = [frame];
+  const calls = [];
+  const status = {
+    ...runningStatus({
+      platform: 'linux',
+      captureSupported: true,
+      capture: idleCapture,
+      captureGuard: { startBlocked: false, recordingActive: false, cs2Owner: 'idle' }
+    }),
+    hello: { engine: 'gegenschlag-engine', engineVersion: '0.1.0', protocol: 0, rulesetVersion: 'cs2-2025.12', features: ['obs-capture'] }
+  };
+  let updateListener;
+  let captureStatusListener;
+  let captureFrameListener;
+  const api = {
+    status: async () => ({ ...status, capture: currentCapture }),
+    start: async () => ({ ...status, capture: currentCapture }),
+    getState: async () => sampleSnapshot({ sessionId: 'sess-1' }),
+    popoutState: async () => ({ open: true, alwaysOnTop: true, bounds: { x: 10, y: 10, width: 420, height: 560 } }),
+    popout: async input => ({ open: true, alwaysOnTop: true, bounds: null }),
+    captureStatus: async () => currentCapture,
+    capturePreflight: async () => {
+      calls.push(['preflight']);
+      return slice3Preflight;
+    },
+    captureFrames: async () => ({ sessionId: 'sess-1', count: popoutFrames.length, frames: popoutFrames.slice() }),
+    captureFrameGet: async input => {
+      calls.push(['frameGet', input]);
+      const found = popoutFrames.find(item => item.frameId === input.frameId) || frame;
+      return { ...found, imageData: captureSampleData };
+    },
+    captureStart: async () => {
+      calls.push(['start']);
+      currentCapture = runningCapture;
+      return currentCapture;
+    },
+    captureStop: async () => {
+      calls.push(['stop']);
+      currentCapture = { ...idleCapture, state: 'stopped' };
+      return currentCapture;
+    },
+    captureScreenshot: async () => {
+      calls.push(['screenshot']);
+      const next = { ...frame, frameId: 2, trigger: 'manual' };
+      popoutFrames.push(next);
+      return next;
+    },
+    onUpdate: fn => {
+      updateListener = fn;
+    },
+    onPopoutState: () => {},
+    onCaptureStatus: fn => {
+      captureStatusListener = fn;
+    },
+    onCaptureFrame: fn => {
+      captureFrameListener = fn;
+    }
+  };
+  const context = vm.createContext({ document, economyApi: api, EconomyShape, console, Date, setTimeout });
+  vm.runInContext(`${popoutSource}\nthis.__popout = EconomyPopoutUI;`, context);
+  const ui = context.__popout;
+  ui.init();
+  await flushAsync(10);
+  const text = treeText({ children: rootEl.children });
+  for (const expected of [
+    'OBS capture',
+    'Idle',
+    'Format / width',
+    'Frames / max',
+    'Trigger',
+    'Timed',
+    '#1',
+    'GSI corr.',
+    'Within tolerance',
+    'Local OBS display capture only',
+    'Windows/CS2 validation pending',
+    'Preflight',
+    'Start',
+    'Stop',
+    'Shot'
+  ]) {
+    assert.ok(text.includes(expected), `popout capture contains "${expected}"`);
+  }
+  const nodes = descendants({ children: rootEl.children });
+  assert.ok(nodes.some(n => n.tag === 'img' && (n.className === 'pop-capture-img' || n.attrs.class === 'pop-capture-img') && n.attrs.src === captureSampleData));
+  assert.equal(typeof updateListener, 'function');
+  assert.equal(typeof captureStatusListener, 'function');
+  assert.equal(typeof captureFrameListener, 'function');
+
+  await ui.runCapturePreflight();
+  assert.ok(calls.some(call => call[0] === 'preflight'));
+  assert.match(treeText({ children: rootEl.children }), /Preflight: clean-game guard OK/);
+
+  ui.requestCaptureAction('start');
+  assert.equal(ui.state.capture.pendingConfirm.action, 'start');
+  assert.equal(calls.some(call => call[0] === 'start'), false);
+  assert.match(treeText({ children: rootEl.children }), /Confirm/);
+  ui.confirmCaptureAction();
+  await flushAsync(8);
+  assert.ok(calls.some(call => call[0] === 'start'));
+  assert.equal(ui.state.capture.status.state, 'running');
+  assert.match(treeText({ children: rootEl.children }), /Capture started/);
+
+  ui.requestCaptureAction('screenshot');
+  ui.confirmCaptureAction();
+  await flushAsync(8);
+  assert.ok(calls.some(call => call[0] === 'screenshot'));
+  assert.equal(ui.state.capture.selectedFrameId, 2);
+
+  ui.requestCaptureAction('stop');
+  ui.confirmCaptureAction();
+  await flushAsync(8);
+  assert.ok(calls.some(call => call[0] === 'stop'));
+
+  // Live capture events update the pop-out without a refresh.
+  captureStatusListener({ ...runningCapture, framesCaptured: 5 });
+  assert.equal(ui.state.capture.status.framesCaptured, 5);
+  captureFrameListener({ ...frame, frameId: 7, trigger: 'transition' });
+  assert.equal(ui.state.capture.frames.some(item => item.frameId === 7), true);
+
+  ui.applyStatus({ ...status, captureSupported: false });
+  ui.render();
+  assert.match(treeText({ children: rootEl.children }), /Not supported by this sidecar build/);
+});

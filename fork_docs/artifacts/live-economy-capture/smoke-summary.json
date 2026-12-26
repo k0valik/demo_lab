@@ -1,0 +1,87 @@
+{
+  "generatedAt": "2026-12-26T06:56:59.271Z",
+  "platform": "linux",
+  "fixtures": [
+    "tests/fixtures/gegenschlag-protocol/slice2.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice3.jsonl",
+    "tests/fixtures/gegenschlag-capture/frame-sample.jpg"
+  ],
+  "electronXvfb": {
+    "command": "node scripts/smoke-economy-electron.js --out <tmp>",
+    "pages": [
+      "economy",
+      "economy-detail",
+      "economy-replay",
+      "economy-capture"
+    ],
+    "sizes": [
+      "1100x680",
+      "1920x1080"
+    ],
+    "output": [
+      "PASS 1100x680 Economy screenshots (economy, economy-detail, economy-replay, economy-capture)",
+      "PASS 1920x1080 Economy screenshots (economy, economy-detail, economy-replay, economy-capture)",
+      "PASS real Electron pop-out smoke (always-on-top + pin toggle + bounds persistence)",
+      "Saved Electron/Linux Economy evidence in ../../../../tmp/live-economy-capture-final"
+    ],
+    "committedScreenshots": [
+      "1920x1080/economy-capture.png",
+      "1100x680/economy-capture.png",
+      "1100x680/economy-capture-hu.png"
+    ]
+  },
+  "popout": {
+    "command": "xvfb-run -a node_modules/electron/dist/electron scripts/economy-popout-smoke.js --no-sandbox --out fork_docs/artifacts/live-economy-capture/popout",
+    "screenshot": "fork_docs/artifacts/live-economy-capture/popout/popout.png",
+    "capture": {
+      "previewLoaded": true,
+      "calls": [
+        "frameGet",
+        "status",
+        "preflight",
+        "stop",
+        "status",
+        "start",
+        "status",
+        "screenshot",
+        "frameGet",
+        "status",
+        "frameGet",
+        "status",
+        "frameGet"
+      ],
+      "preflightConfirmed": true,
+      "stopConfirmed": true,
+      "startConfirmed": true,
+      "screenshotConfirmed": true
+    },
+    "alwaysOnTop": true,
+    "boundsPersistence": {
+      "x": 470,
+      "y": 262,
+      "width": 480,
+      "height": 620
+    },
+    "fixture": "tests/fixtures/gegenschlag-protocol/slice2.jsonl"
+  },
+  "realEngineObsLinux": {
+    "command": "xvfb-run -a -s \"-screen 0 1366x768x24\" env DEMOLAB_OBS_SMOKE=1 node scripts/smoke-gegenschlag.js",
+    "engine": "vendor/gegenschlag/PIN.json (Gegenschlag f174ce9 release binary)",
+    "obs": "apt OBS Studio 32.1.0 / obs-websocket 5.7.2 (pinned target 33.0.3 not available on this host)",
+    "output": [
+      "PASS hello/status + no-payload edges",
+      "PASS gsi.configure/gsi.uninstall (observer sections, unique cfg, training cfg untouched, no BOM, loopback URI)",
+      "PASS wrong auth rejected without state pollution",
+      "PASS synthetic GSI POST -> snapshot event, provenance, session files",
+      "PASS capture status/preflight/configure/stop + session frame errors (no OBS launch)",
+      "PASS real OBS display capture (OBS 32.1.0 / obs-websocket 5.7.2, source xshm_input_v2, 1366x768, frame #2)",
+      "PASS manual override round-trip (additive fields, custom buy tag, assumptions string, notes split, conflicts)",
+      "PASS session.replay + explicit session lookup errors",
+      "PASS session boundary, historical read-only reject, historical manual.get/replay",
+      "PASS overrides clear, stop, no token leakage in renderer/log/session artifacts",
+      "PASS multi-payload round transitions (19 payloads -> 2 sessions, main 18 frames / 7 rounds / 7 round.recorded, deterministic replay + events.ndjson recomputable)",
+      "SMOKE OK"
+    ],
+    "note": "Linux X11/Xvfb only; real Windows/CS2/OBS 33.0.3/VAC validation deferred"
+  }
+}

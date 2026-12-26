@@ -1,4 +1,4 @@
-/* global economyApi, EconomyShape, document, globalThis, module */
+/* global economyApi, EconomyShape, document, globalThis, module, I18n, trText */
 'use strict';
 // Compact always-on-top Economy companion renderer. Shares EconomyShape with the main Economy page
 // and talks only through the restricted economyApi preload. Pin/close actions go through main IPC;
@@ -7,8 +7,15 @@ const EconomyPopoutUI = (() => {
   const Shape = typeof EconomyShape !== 'undefined' ? EconomyShape : null;
   const CAVEAT =
     'CS2 exclusive fullscreen on Windows may cover this always-on-top window. Use borderless/windowed fullscreen or a second monitor.';
+  const CAPTURE_CONFIRM = {
+    start: 'Start OBS display capture? The sidecar will launch or connect to OBS and capture display frames locally.',
+    stop: 'Stop OBS display capture? A managed OBS process will be closed by the sidecar.',
+    screenshot: 'Capture an OBS screenshot frame now?'
+  };
+  const T = text => (typeof trText === 'function' ? trText(text) : text);
   let listenersAttached = false;
   let refreshPromise = null;
+  let i18nReady = false;
   const state = {
     status: null,
     snapshot: null,
@@ -16,7 +23,24 @@ const EconomyPopoutUI = (() => {
     popoutState: null,
     error: '',
     loading: true,
-    busy: ''
+    busy: '',
+    capture: {
+      supported: null,
+      status: null,
+      preflight: null,
+      preflightLoading: false,
+      frames: [],
+      framesSessionId: '',
+      selectedFrameId: null,
+      selectedSessionId: '',
+      selectedImage: null,
+      thumbs: {},
+      busy: '',
+      error: '',
+      notice: '',
+      framesError: '',
+      pendingConfirm: null
+    }
   };
 
   function el(tag, attrs = {}, ...children) {
@@ -28,19 +52,71 @@ const EconomyPopoutUI = (() => {
       else if (key === 'disabled') node.disabled = !!value;
       else if (key === 'checked') node.checked = !!value;
       else if (key === 'value') node.value = value;
-      else node.setAttribute(key, value === true ? '' : String(value));
+      else if (key === 'title' || key === 'aria-label' || key === 'alt' || key === 'placeholder') {
+        node.setAttribute(key, typeof value === 'string' ? T(value) : value === true ? '' : String(value));
+      } else node.setAttribute(key, value === true ? '' : String(value));
     }
     for (const child of children.flat(Infinity)) {
       if (child === null || child === undefined || child === false) continue;
-      node.append(child && child.nodeType ? child : document.createTextNode(String(child)));
+      node.append(child && child.nodeType ? child : document.createTextNode(typeof child === 'string' ? T(child) : String(child)));
     }
     return node;
+  }
+
+  async function initI18n() {
+    if (i18nReady) return;
+    i18nReady = true;
+    try {
+      if (typeof I18n === 'undefined' || typeof economyApi?.getI18n !== 'function') return;
+      const info = await economyApi.getI18n();
+      if (!info || !info.catalog) return;
+      const lang = I18n.resolveLanguage(info.forcedLanguage || info.language || '', info.systemLocale);
+      I18n.init(info.catalog, { language: lang, locale: info.systemLocale });
+      render();
+    } catch {}
   }
 
   function applyStatus(status) {
     if (!status || typeof status !== 'object') return;
     state.status = status;
+    if (typeof status.captureSupported === 'boolean') state.capture.supported = status.captureSupported;
+    if (status.capture && typeof status.capture === 'object' && Shape?.shapeCaptureStatus) {
+      applyCaptureStatus(status.capture);
+    }
     if (state.snapshot) state.shaped = Shape ? Shape.shapeSnapshot(state.snapshot, { warnings: status.warnings }) : null;
+  }
+
+  function applyCaptureStatus(raw) {
+    if (!raw || typeof raw !== 'object' || !Shape?.shapeCaptureStatus) return;
+    const shaped = Shape.shapeCaptureStatus(raw);
+    if (!shaped) return;
+    state.capture.status = shaped;
+    if (shaped.lastFrame) handleCaptureFrame(shaped.lastFrame);
+  }
+
+  function handleCaptureFrame(raw) {
+    if (!raw || typeof raw !== 'object' || !Shape?.shapeCaptureFrame) return;
+    const frame = Shape.shapeCaptureFrame(raw);
+    if (!frame) return;
+    if (frame.imageData && Shape.isSafeImageDataUri?.(frame.imageData)) {
+      state.capture.thumbs[captureFrameKey(frame.sessionId, frame.frameId)] = frame.imageData;
+    }
+    const frames = Array.isArray(state.capture.frames) ? state.capture.frames : [];
+    const index = frames.findIndex(item => item.frameId === frame.frameId && item.sessionId === frame.sessionId);
+    const previousLatest = frames.length ? frames[frames.length - 1].frameId : null;
+    const merged = { ...(index >= 0 ? frames[index] : {}), ...frame };
+    if (index >= 0) frames[index] = merged;
+    else frames.push(merged);
+    frames.sort((a, b) => (a.frameId ?? 0) - (b.frameId ?? 0));
+    state.capture.frames = frames;
+    if (state.capture.selectedFrameId === null || state.capture.selectedFrameId === undefined || state.capture.selectedFrameId === previousLatest) {
+      state.capture.selectedFrameId = frame.frameId;
+      state.capture.selectedSessionId = frame.sessionId || '';
+      if (frame.imageData) state.capture.selectedImage = frame.imageData;
+    }
+    if (state.capture.selectedFrameId === frame.frameId && state.capture.selectedSessionId === (frame.sessionId || '') && !frame.imageData) {
+      loadCaptureImage(frame.frameId, false, frame.sessionId);
+    }
   }
 
   function applySnapshot(snapshot) {
@@ -52,6 +128,8 @@ const EconomyPopoutUI = (() => {
     if (!payload || typeof payload !== 'object') return;
     if (payload.status) applyStatus(payload.status);
     if (Object.prototype.hasOwnProperty.call(payload, 'snapshot')) applySnapshot(payload.snapshot);
+    if (payload.type === 'capture.status' && payload.capture) applyCaptureStatus(payload.capture);
+    if (payload.type === 'capture.frame' && payload.frame) handleCaptureFrame(payload.frame);
     render();
   }
 
@@ -64,6 +142,14 @@ const EconomyPopoutUI = (() => {
         state.popoutState = next;
         render();
       });
+      economyApi?.onCaptureStatus?.(status => {
+        applyCaptureStatus(status);
+        render();
+      });
+      economyApi?.onCaptureFrame?.(frame => {
+        handleCaptureFrame(frame);
+        render();
+      });
     } catch {}
   }
 
@@ -74,6 +160,7 @@ const EconomyPopoutUI = (() => {
     render();
     refreshPromise = (async () => {
       try {
+        await initI18n();
         if (typeof economyApi?.popoutState === 'function') state.popoutState = await economyApi.popoutState();
         if (typeof economyApi?.status === 'function') applyStatus(await economyApi.status());
         if (typeof economyApi?.start === 'function') {
@@ -84,6 +171,9 @@ const EconomyPopoutUI = (() => {
           if (typeof economyApi?.getState === 'function') {
             const snapshot = await economyApi.getState({});
             if (snapshot !== undefined) applySnapshot(snapshot);
+          }
+          if (typeof economyApi?.captureStatus === 'function' && state.capture.supported !== false) {
+            await refreshCapture({ quiet: true });
           }
         }
       } catch (error) {
@@ -116,6 +206,206 @@ const EconomyPopoutUI = (() => {
 
   function closePopout() {
     Promise.resolve(economyApi?.popout?.('close')).catch(() => {});
+  }
+
+  function captureError(error) {
+    if (Shape?.captureErrorMessage) return Shape.captureErrorMessage(error);
+    return error?.message || String(error);
+  }
+
+  function captureFrameKey(sessionId, frameId) {
+    return `${sessionId || ''}:${frameId}`;
+  }
+
+  function startBlockedReason() {
+    const guard = state.status?.captureGuard || null;
+    if (!guard?.startBlocked) return '';
+    return captureError({ code: guard.reasonCode, message: guard.reason });
+  }
+
+  async function loadCaptureImage(frameId, thumb, sessionId) {
+    if (typeof economyApi?.captureFrameGet !== 'function') return;
+    const key = captureFrameKey(sessionId, frameId);
+    if (thumb && state.capture.thumbs[key]) return;
+    if (
+      !thumb &&
+      state.capture.selectedImage &&
+      state.capture.selectedFrameId === frameId &&
+      state.capture.selectedSessionId === (sessionId || '')
+    ) {
+      return;
+    }
+    try {
+      const params = { frameId, includeImage: true };
+      if (sessionId) params.sessionId = sessionId;
+      const result = await economyApi.captureFrameGet(params);
+      const frame = Shape?.shapeCaptureFrame ? Shape.shapeCaptureFrame(result) : result;
+      const data = frame?.imageData;
+      if (Shape?.isSafeImageDataUri && !Shape.isSafeImageDataUri(data)) throw new Error('Captured frame image is invalid.');
+      state.capture.thumbs[key] = data;
+      if (state.capture.selectedFrameId === frameId && state.capture.selectedSessionId === (sessionId || '')) state.capture.selectedImage = data;
+      const keys = Object.keys(state.capture.thumbs);
+      if (keys.length > 8) for (const oldKey of keys.slice(0, keys.length - 8)) delete state.capture.thumbs[oldKey];
+      render();
+    } catch (error) {
+      if (!thumb) {
+        state.capture.framesError = captureError(error);
+        render();
+      }
+    }
+  }
+
+  async function refreshCaptureFrames({ quiet = true } = {}) {
+    if (typeof economyApi?.captureFrames !== 'function') return;
+    try {
+      const raw = await economyApi.captureFrames({});
+      const result = Shape?.shapeCaptureFrames ? Shape.shapeCaptureFrames(raw) : raw || { frames: [] };
+      state.capture.frames = result.frames || [];
+      state.capture.framesSessionId = result.sessionId || state.capture.framesSessionId;
+      state.capture.framesError = '';
+      const frames = state.capture.frames;
+      if (!frames.length) {
+        state.capture.selectedFrameId = null;
+        state.capture.selectedSessionId = '';
+        state.capture.selectedImage = null;
+        return;
+      }
+      if (!frames.some(frame => frame.frameId === state.capture.selectedFrameId && (!state.capture.selectedSessionId || frame.sessionId === state.capture.selectedSessionId))) {
+        const latest = frames[frames.length - 1];
+        state.capture.selectedFrameId = latest.frameId;
+        state.capture.selectedSessionId = latest.sessionId || '';
+        state.capture.selectedImage = state.capture.thumbs[captureFrameKey(latest.sessionId, latest.frameId)] || null;
+      }
+      const selected = frames.find(frame => frame.frameId === state.capture.selectedFrameId);
+      const selectedKey = selected ? captureFrameKey(selected.sessionId, selected.frameId) : '';
+      if (selected && !state.capture.thumbs[selectedKey]) await loadCaptureImage(selected.frameId, false, selected.sessionId);
+      else if (selected && state.capture.thumbs[selectedKey]) state.capture.selectedImage = state.capture.thumbs[selectedKey];
+      const recent = frames.slice(-3);
+      for (const frame of recent) {
+        if (!state.capture.thumbs[captureFrameKey(frame.sessionId, frame.frameId)]) await loadCaptureImage(frame.frameId, true, frame.sessionId);
+      }
+    } catch (error) {
+      if (!quiet) state.capture.framesError = captureError(error);
+    } finally {
+      if (!quiet) render();
+    }
+  }
+
+  async function refreshCapture({ quiet = false } = {}) {
+    const cap = state.capture;
+    if (typeof economyApi?.captureStatus !== 'function' || cap.supported === false) return;
+    try {
+      const raw = await economyApi.captureStatus();
+      if (raw) applyCaptureStatus(raw);
+      if (cap.supported !== false) await refreshCaptureFrames({ quiet: true });
+      if (!quiet) render();
+    } catch (error) {
+      cap.error = captureError(error);
+      if (!quiet) render();
+    }
+  }
+
+  function selectCaptureFrame(frameId) {
+    const id = Number(frameId);
+    const frame = state.capture.frames.find(item => item.frameId === id);
+    if (!frame) return;
+    state.capture.selectedFrameId = id;
+    state.capture.selectedSessionId = frame.sessionId || '';
+    state.capture.framesError = '';
+    const key = captureFrameKey(frame.sessionId, id);
+    if (state.capture.thumbs[key]) {
+      state.capture.selectedImage = state.capture.thumbs[key];
+      render();
+    } else {
+      state.capture.selectedImage = null;
+      loadCaptureImage(id, false, frame.sessionId);
+    }
+  }
+
+  async function runCapturePreflight() {
+    if (typeof economyApi?.capturePreflight !== 'function' || state.capture.preflightLoading) return;
+    state.capture.preflightLoading = true;
+    state.capture.error = '';
+    state.capture.notice = '';
+    render();
+    try {
+      const raw = await economyApi.capturePreflight();
+      state.capture.preflight = Shape?.shapeCapturePreflight ? Shape.shapeCapturePreflight(raw) : raw;
+      state.capture.notice = state.capture.preflight?.hlaeDetected
+        ? 'Preflight detected HLAE markers; close HLAE and start CS2 cleanly.'
+        : 'Preflight complete (best-effort guard).';
+    } catch (error) {
+      state.capture.error = captureError(error);
+    } finally {
+      state.capture.preflightLoading = false;
+      render();
+    }
+  }
+
+  function requestCaptureAction(action) {
+    if (!CAPTURE_CONFIRM[action] || state.capture.busy) return;
+    if (action === 'start' && state.status?.captureGuard?.startBlocked) {
+      state.capture.error = startBlockedReason();
+      render();
+      return;
+    }
+    state.capture.pendingConfirm = { action, message: CAPTURE_CONFIRM[action] };
+    render();
+  }
+
+  function cancelCaptureAction() {
+    state.capture.pendingConfirm = null;
+    render();
+  }
+
+  async function performCaptureAction(action) {
+    const fnName =
+      action === 'start'
+        ? 'captureStart'
+        : action === 'stop'
+          ? 'captureStop'
+          : action === 'screenshot'
+            ? 'captureScreenshot'
+            : null;
+    if (!fnName || typeof economyApi?.[fnName] !== 'function') return;
+    state.capture.busy = action;
+    state.capture.error = '';
+    state.capture.notice = '';
+    render();
+    try {
+      const result = await economyApi[fnName]();
+      if (action === 'screenshot') {
+        handleCaptureFrame(result);
+        const latest = Shape?.shapeCaptureFrame ? Shape.shapeCaptureFrame(result) : result;
+        if (latest?.frameId) {
+          state.capture.selectedFrameId = latest.frameId;
+          state.capture.selectedSessionId = latest.sessionId || '';
+          if (latest.imageData) state.capture.selectedImage = latest.imageData;
+          else loadCaptureImage(latest.frameId, false, latest.sessionId);
+        }
+        state.capture.notice = 'Screenshot captured.';
+      } else {
+        if (result) applyCaptureStatus(result);
+        state.capture.notice = action === 'start' ? 'Capture started.' : 'Capture stopped.';
+      }
+      await refreshCaptureFrames({ quiet: true });
+      if (typeof economyApi?.captureStatus === 'function') {
+        const raw = await economyApi.captureStatus();
+        if (raw) applyCaptureStatus(raw);
+      }
+    } catch (error) {
+      state.capture.error = captureError(error);
+    } finally {
+      state.capture.busy = '';
+      render();
+    }
+  }
+
+  function confirmCaptureAction() {
+    const pending = state.capture.pendingConfirm;
+    if (!pending) return;
+    state.capture.pendingConfirm = null;
+    return performCaptureAction(pending.action);
   }
 
   function badge(info) {
@@ -442,6 +732,248 @@ const EconomyPopoutUI = (() => {
     );
   }
 
+  function captureStatePill(status) {
+    if (!status) return el('span', { class: 'pop-status' }, 'Unavailable');
+    const stateName = status.state || 'unknown';
+    const cls =
+      stateName === 'running'
+        ? 'ok'
+        : stateName === 'error' || stateName === 'blocked'
+          ? 'bad'
+          : stateName === 'starting' || stateName === 'stopping'
+            ? 'warn'
+            : '';
+    return el('span', { class: `pop-status ${cls}`.trim() }, Shape?.captureStateLabel ? Shape.captureStateLabel(stateName) : stateName);
+  }
+
+  function renderCaptureCard() {
+    const cap = state.capture;
+    const status = cap.status;
+    const supported = cap.supported !== false && state.status?.captureSupported !== false;
+    const busy = !!cap.busy;
+    const online = state.status?.phase === 'running' || !!state.status;
+    const recordingBlocked = !!state.status?.captureGuard?.startBlocked;
+    const startEnabled =
+      supported &&
+      online &&
+      !busy &&
+      !recordingBlocked &&
+      !(status?.running || status?.connected || status?.state === 'starting' || status?.state === 'running');
+    const stopEnabled =
+      supported &&
+      online &&
+      !busy &&
+      !!status &&
+      (status.running || status.connected || status.obsRunning || ['starting', 'running', 'error', 'blocked'].includes(status.state));
+    const screenshotEnabled = supported && online && !busy && !!status?.running && !!status?.connected;
+    const header = el(
+      'h2',
+      {},
+      'OBS capture',
+      captureStatePill(status)
+    );
+    if (!supported) {
+      return el(
+        'section',
+        { class: 'pop-card pop-capture-card' },
+        header,
+        el('div', { class: 'pop-note' }, 'Not supported by this sidecar build (obs-capture missing).')
+      );
+    }
+    const children = [header];
+    if (cap.error) children.push(el('div', { class: 'pop-err' }, cap.error));
+    if (cap.notice) children.push(el('div', { class: 'pop-note' }, cap.notice));
+    if (recordingBlocked) children.push(el('div', { class: 'pop-warn' }, startBlockedReason()));
+    if (!status) {
+      children.push(el('div', { class: 'pop-empty' }, state.loading ? 'Connecting to the sidecar…' : 'No capture status yet.'));
+    } else {
+      children.push(
+        el(
+          'div',
+          { class: 'pop-kv' },
+          kvRow('OBS', status.obsVersion ? `${status.obsVersion}${status.obsVersionUnexpected ? ' ⚠' : ''}` : '', null),
+          kvRow(
+            'obs-websocket',
+            status.obsWebSocketVersion ? `${status.obsWebSocketVersion}${status.obsWebSocketVersionUnexpected ? ' ⚠' : ''}` : '',
+            null
+          ),
+          kvRow('Source', status.sourceKind || '', null),
+          kvRow('Display', `${status.displayIndex ?? 0}${status.displaySelected ? ` · ${status.displaySelected}` : ''}`, null),
+          kvRow('Interval', status.intervalMs !== null && status.intervalMs !== undefined ? `${status.intervalMs} ms` : '', null),
+          kvRow('Format / width', `${status.imageFormat || ''}${status.imageWidth !== null && status.imageWidth !== undefined ? ` · ${status.imageWidth} px` : ''}`, null),
+          kvRow('Frames / max', `${status.framesCaptured ?? 0} / ${status.maxFrames ?? '—'}`, null),
+          kvRow('Session', status.sessionId || '', null, 'No active session'),
+          status.lastError ? kvRow('Last error', status.lastError, null) : null
+        )
+      );
+      if (status.warnings?.length) {
+        children.push(
+          el(
+            'div',
+            { class: 'pop-capture-warnings' },
+            ...status.warnings.slice(0, 3).map(warning =>
+              el('div', { class: 'pop-warn' }, warning.code ? `${warning.code}: ${warning.text}` : warning.text)
+            )
+          )
+        );
+      }
+    }
+    const preflight = cap.preflight;
+    if (preflight) {
+      children.push(
+        el(
+          'div',
+          { class: 'pop-note' },
+          preflight.hlaeDetected
+            ? 'Preflight: HLAE markers detected — close HLAE and start CS2 cleanly.'
+            : preflight.cleanGame
+              ? 'Preflight: clean-game guard OK (best effort).'
+              : 'Preflight: review guard report in the Economy tab.'
+        )
+      );
+    }
+    const selected =
+      cap.frames.find(frame => frame.frameId === cap.selectedFrameId && (!cap.selectedSessionId || frame.sessionId === cap.selectedSessionId)) ||
+      status?.lastFrame ||
+      null;
+    if (selected) {
+      const corr = selected.correlation || {};
+      const quality = corr.matchQuality || 'no_payload';
+      const qualityLabel =
+        quality === 'within_tolerance'
+          ? 'Within tolerance'
+          : quality === 'outside_tolerance'
+            ? 'Outside tolerance (uncorrelated)'
+            : 'No GSI payload (uncorrelated)';
+      const selectedKey = selected ? captureFrameKey(selected.sessionId, selected.frameId) : '';
+      const image = cap.selectedImage || (selectedKey ? cap.thumbs[selectedKey] : null) || null;
+      children.push(
+        el(
+          'div',
+          { class: 'pop-capture-preview' },
+          image
+            ? el('img', { class: 'pop-capture-img', src: image, alt: `Captured OBS frame ${selected.frameId}` })
+            : el('div', { class: 'pop-capture-noimg' }, 'Preview loading…'),
+          el(
+            'div',
+            { class: 'pop-kv' },
+            kvRow('Frame', `#${selected.frameId}`, null),
+            kvRow('Trigger', Shape?.captureTriggerLabel ? Shape.captureTriggerLabel(selected.trigger) : selected.trigger || 'capture', null),
+            kvRow('GSI corr.', qualityLabel, null),
+            kvRow(
+              'GSI delta',
+              corr.deltaMs !== null && corr.deltaMs !== undefined
+                ? `${corr.deltaMs >= 0 ? '+' : ''}${corr.deltaMs} ms / ${corr.skewToleranceMs ?? '—'} ms`
+                : '',
+              null
+            )
+          )
+        )
+      );
+      const recent = cap.frames.slice(-4);
+      if (recent.length) {
+        children.push(
+          el(
+            'div',
+            { class: 'pop-capture-thumbs', role: 'listbox', 'aria-label': 'Captured frames' },
+            ...recent.map(frame =>
+              el(
+                'button',
+                {
+                  type: 'button',
+                  class: `pop-capture-thumb${frame.frameId === cap.selectedFrameId ? ' is-selected' : ''}`,
+                  title: `Select captured frame #${frame.frameId}`,
+                  'aria-label': `Select captured frame ${frame.frameId}`,
+                  'aria-pressed': frame.frameId === cap.selectedFrameId ? 'true' : 'false',
+                  onclick: () => selectCaptureFrame(frame.frameId)
+                },
+                cap.thumbs[captureFrameKey(frame.sessionId, frame.frameId)]
+                  ? el('img', { src: cap.thumbs[captureFrameKey(frame.sessionId, frame.frameId)], alt: `Frame ${frame.frameId} thumbnail` })
+                  : el('span', {}, `#${frame.frameId}`)
+              )
+            )
+          )
+        );
+      }
+    } else {
+      children.push(el('div', { class: 'pop-empty' }, 'No captured frames yet.'));
+    }
+    if (cap.framesError) children.push(el('div', { class: 'pop-warn' }, cap.framesError));
+    children.push(
+      el(
+        'div',
+        { class: 'pop-capture-actions' },
+        el(
+          'button',
+          {
+            class: 'pop-btn',
+            type: 'button',
+            disabled: !supported || !online || busy || cap.preflightLoading,
+            title: 'Run clean-game preflight without starting OBS.',
+            onclick: () => runCapturePreflight()
+          },
+          'Preflight'
+        ),
+        el(
+          'button',
+          {
+            class: 'pop-btn primary',
+            type: 'button',
+            disabled: !startEnabled,
+            title: recordingBlocked ? startBlockedReason() : 'Start OBS display capture (asks for confirmation).',
+            onclick: () => requestCaptureAction('start')
+          },
+          cap.busy === 'start' ? '…' : 'Start'
+        ),
+        el(
+          'button',
+          {
+            class: 'pop-btn',
+            type: 'button',
+            disabled: !stopEnabled,
+            title: 'Stop OBS display capture (asks for confirmation).',
+            onclick: () => requestCaptureAction('stop')
+          },
+          cap.busy === 'stop' ? '…' : 'Stop'
+        ),
+        el(
+          'button',
+          {
+            class: 'pop-btn',
+            type: 'button',
+            disabled: !screenshotEnabled,
+            title: 'Capture an on-demand OBS screenshot (asks for confirmation).',
+            onclick: () => requestCaptureAction('screenshot')
+          },
+          cap.busy === 'screenshot' ? '…' : 'Shot'
+        )
+      )
+    );
+    if (cap.pendingConfirm) {
+      children.push(
+        el(
+          'div',
+          { class: 'pop-confirm', role: 'alertdialog', 'aria-label': 'Confirm capture action' },
+          el('div', { class: 'pop-note' }, cap.pendingConfirm.message),
+          el(
+            'div',
+            { class: 'pop-capture-actions' },
+            el('button', { class: 'pop-btn primary', type: 'button', onclick: () => confirmCaptureAction() }, 'Confirm'),
+            el('button', { class: 'pop-btn', type: 'button', onclick: () => cancelCaptureAction() }, 'Cancel')
+          )
+        )
+      );
+    }
+    children.push(
+      el(
+        'div',
+        { class: 'pop-note pop-capture-caveat' },
+        'Local OBS display capture only (no injection/HLAE/Game Capture). VAC not formally guaranteed; Windows/CS2 validation pending. Settings live in the Economy tab.'
+      )
+    );
+    return el('section', { class: 'pop-card pop-capture-card' }, ...children.filter(Boolean));
+  }
+
   function renderBody() {
     const status = state.status;
     const children = [];
@@ -469,7 +1001,7 @@ const EconomyPopoutUI = (() => {
         )
       );
     }
-    children.push(renderLocalCard(), renderTeamsCard(), renderProjectionCard(), renderWarningsCard());
+    children.push(renderCaptureCard(), renderLocalCard(), renderTeamsCard(), renderProjectionCard(), renderWarningsCard());
     return el('div', { class: 'pop-scroll' }, ...children.filter(Boolean));
   }
 
@@ -500,7 +1032,27 @@ const EconomyPopoutUI = (() => {
     else init();
   }
 
-  return { init, refresh, handleUpdate, applyStatus, applySnapshot, togglePin, closePopout, render, state, CAVEAT };
+  return {
+    init,
+    refresh,
+    handleUpdate,
+    applyStatus,
+    applySnapshot,
+    applyCaptureStatus,
+    handleCaptureFrame,
+    refreshCapture,
+    refreshCaptureFrames,
+    runCapturePreflight,
+    requestCaptureAction,
+    confirmCaptureAction,
+    cancelCaptureAction,
+    selectCaptureFrame,
+    togglePin,
+    closePopout,
+    render,
+    state,
+    CAVEAT
+  };
 })();
 
 if (typeof globalThis !== 'undefined') globalThis.EconomyPopoutUI = EconomyPopoutUI;

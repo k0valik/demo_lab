@@ -25,6 +25,14 @@ const DEFAULT_REQUEST_TIMEOUTS = Object.freeze({
   'session.replay': 15000,
   'rules.get': 10000,
   'vision.status': 5000,
+  'capture.status': 10000,
+  'capture.preflight': 20000,
+  'capture.configure': 10000,
+  'capture.start': 65000,
+  'capture.stop': 20000,
+  'capture.screenshot': 15000,
+  'capture.frames': 10000,
+  'capture.frame.get': 10000,
   shutdown: 5000
 });
 
@@ -457,6 +465,38 @@ class GegenschlagEngineClient {
 
   visionStatus(params = {}) {
     return this.request('vision.status', params);
+  }
+
+  captureStatus(params = {}) {
+    return this.request('capture.status', params);
+  }
+
+  capturePreflight(params = {}) {
+    return this.request('capture.preflight', params);
+  }
+
+  captureConfigure(params = {}) {
+    return this.request('capture.configure', params);
+  }
+
+  captureStart(params = {}) {
+    return this.request('capture.start', params);
+  }
+
+  captureStop(params = {}) {
+    return this.request('capture.stop', params);
+  }
+
+  captureScreenshot(params = {}) {
+    return this.request('capture.screenshot', params);
+  }
+
+  captureFrames(params = {}) {
+    return this.request('capture.frames', params);
+  }
+
+  captureFrameGet(params = {}) {
+    return this.request('capture.frame.get', params);
   }
 
   shutdown() {

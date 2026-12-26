@@ -318,6 +318,9 @@ test('protocol fixtures validate envelopes, TrackedValue provenance and EconomyS
 test('fake Gegenschlag engine responses match the checked-in protocol fixture schema', async () => {
   const currentRecords = loadFixture('slice2.jsonl');
   const { byMethod, events } = findFixturePairs(currentRecords);
+  const slice3Pairs = findFixturePairs(loadFixture('slice3.jsonl'));
+  const slice3 = method => slice3Pairs.byMethod.get(method)[0].response.result;
+  const captureStatusSample = slice3('capture.status');
   // Pair historical fixtures per file: message ids restart at 1 in each slice and must not
   // collide across files (e.g. slice3 capture ids overwriting slice1 economy ids).
   const historical = { byMethod: new Map(), events: [] };
@@ -349,8 +352,9 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     const hello = await client.hello();
     assert.deepEqual(hello.features, GEGENSCHLAG_PIN.features, 'fake engine advertises the pinned Gegenschlag features');
     compare('hello.result', first('hello').response.result, hello);
-    compare('engine.status.result', first('engine.status').response.result, await client.engineStatus({}));
-    compare('engine.status.result', first('engine.status').response.result, await client.engineStatus({}));
+    const engineStatusExpected = { ...first('engine.status').response.result, capture: captureStatusSample };
+    compare('engine.status.result', engineStatusExpected, await client.engineStatus({}));
+    compare('engine.status.result', engineStatusExpected, await client.engineStatus({}));
     compare('rules.get.result', first('rules.get').response.result, await client.request('rules.get', {}));
 
     const baseState = await client.economyGetState({});
@@ -361,9 +365,50 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     if (historicalList) compare('session.list.sessions[0]', historicalList.sessions[0], list.sessions[0]);
     const sessionId = list.sessions[0].sessionId;
     const replay = await client.sessionReplay({ sessionId });
-    compare('session.replay.result', first('session.replay').response.result, replay);
+    compare(
+      'session.replay.result',
+      { ...first('session.replay').response.result, captureFrames: [] },
+      replay
+    );
 
     compare('vision.status.result', first('vision.status').response.result, await client.visionStatus({}));
+
+    // Slice 3 additive OBS display-capture contract: fake responses/events match slice3.jsonl.
+    compare('capture.status.result', captureStatusSample, await client.captureStatus({}));
+    compare('capture.preflight.result', slice3('capture.preflight'), await client.capturePreflight({}));
+    const captureConfigured = await client.captureConfigure({
+      launchMode: 'existing',
+      obsExecutable: '',
+      obsWebSocketPort: 4460,
+      intervalMs: 1000,
+      skewToleranceMs: 250,
+      webSocketPassword: 'fixture-only-password'
+    });
+    compare('capture.configure.result', slice3('capture.configure'), captureConfigured);
+    assert.equal(JSON.stringify(captureConfigured).includes('fixture-only-password'), false, 'write-only password is never echoed');
+    const captureStarted = await client.captureStart({});
+    compare('capture.start.result', slice3('capture.start'), captureStarted);
+    const screenshotFrame = await client.captureScreenshot({});
+    compare('capture.screenshot.result', slice3('capture.screenshot'), screenshotFrame);
+    assert.equal(JSON.stringify(screenshotFrame).includes('imageData'), false, 'frame events/records exclude image bytes');
+    const listedFrames = await client.captureFrames({});
+    compare('capture.frames.result', slice3('capture.frames'), listedFrames);
+    const frameImage = await client.captureFrameGet({ frameId: screenshotFrame.frameId, includeImage: true });
+    compare('capture.frame.get.result', slice3('capture.frame.get'), frameImage);
+    assert.match(frameImage.imageData, /^data:image\/jpeg;base64,/);
+    const captureReplay = await client.sessionReplay({ sessionId });
+    assert.equal(captureReplay.captureFrames.length, 1, 'session replay exposes per-session capture frames');
+    const captureStopped = await client.captureStop({});
+    compare('capture.stop.result', slice3('capture.stop'), captureStopped);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const statusEventFixture = slice3Pairs.events.find(event => event.event === 'capture.status').params;
+    const frameEventFixture = slice3Pairs.events.find(event => event.event === 'capture.frame').params;
+    const statusEvent = fakeEvents.find(event => event.event === 'capture.status');
+    const frameEvent = fakeEvents.find(event => event.event === 'capture.frame');
+    assert.ok(statusEvent, 'capture.status event emitted');
+    assert.ok(frameEvent, 'capture.frame event emitted');
+    compare('capture.status event schema', statusEventFixture, statusEvent.params);
+    compare('capture.frame event schema', frameEventFixture, frameEvent.params);
 
     // Historical slice-1 methods still work and keep their core slice-1 fields (additive slice-2
     // fields are expected on snapshots).

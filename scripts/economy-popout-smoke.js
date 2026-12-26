@@ -38,6 +38,30 @@ function loadFixture() {
   const snapshot = result(4);
   const replay = result(5);
   const sessions = result(11) || { sessions: [] };
+  const slice3Path = path.join(path.dirname(fixturePath), 'slice3.jsonl');
+  let captureStatus = null;
+  let capturePreflight = null;
+  let captureFrame = null;
+  let captureImage = null;
+  if (fs.existsSync(slice3Path)) {
+    const lines3 = fs
+      .readFileSync(slice3Path, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const s3 = id => lines3.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
+    captureStatus = s3(2);
+    capturePreflight = s3(3);
+    captureFrame = s3(6);
+    const sample = path.join(root, 'tests', 'fixtures', 'gegenschlag-capture', 'frame-sample.jpg');
+    captureImage = fs.existsSync(sample)
+      ? `data:image/jpeg;base64,${fs.readFileSync(sample).toString('base64')}`
+      : s3(8)?.imageData || null;
+    if (captureStatus && captureFrame) {
+      captureFrame = { ...captureFrame, sessionId: captureStatus.sessionId || captureFrame.sessionId };
+      captureStatus = { ...captureStatus, lastFrame: captureFrame, framesCaptured: 1, framesEvicted: 0, framesSkipped: 0 };
+    }
+  }
   const status = {
     phase: 'running',
     running: true,
@@ -47,7 +71,7 @@ function loadFixture() {
       engineVersion: snapshot.engineVersion,
       protocol: snapshot.protocol,
       rulesetVersion: snapshot.rulesetVersion,
-      features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration']
+      features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration', 'obs-capture']
     },
     engine: {
       engineVersion: snapshot.engineVersion,
@@ -73,10 +97,14 @@ function loadFixture() {
     },
     warnings: [],
     overrides: {},
+    platform: process.platform,
+    capture: captureStatus,
+    captureSupported: !!captureStatus,
+    captureGuard: { recordingActive: false, cs2Owner: 'idle', startBlocked: false, reasonCode: null, reason: null },
     snapshotAtMs: snapshot.atMs,
     sessionId: snapshot.sessionId
   };
-  return { snapshot, replay, sessions, status };
+  return { snapshot, replay, sessions, status, captureStatus, capturePreflight, captureFrame, captureImage };
 }
 
 async function waitForText(win, needles, timeoutMs = 15000) {
@@ -96,9 +124,12 @@ async function main() {
   fs.rmSync(userDataDir, { recursive: true, force: true });
   fs.mkdirSync(userDataDir, { recursive: true });
   app.setPath('userData', userDataDir);
-  const { snapshot, status, sessions } = loadFixture();
+  const { snapshot, status, sessions, captureStatus, capturePreflight, captureFrame, captureImage } = loadFixture();
   const logs = [];
   const emits = [];
+  const captureCalls = [];
+  const captureFrames = captureFrame ? [{ ...captureFrame }] : [];
+  let captureState = captureStatus ? { ...captureStatus } : null;
   let popout = null;
   try {
     await app.whenReady();
@@ -117,6 +148,43 @@ async function main() {
     handle('economyLive:sessionList', () => sessions);
     handle('economyLive:popoutState', () => popout.getState());
     handle('economyLive:popout', input => popout.handle(input));
+    handle('economyLive:i18n', () => ({
+      catalog: JSON.parse(fs.readFileSync(path.join(root, 'src', 'locales', 'en-hu.json'), 'utf8')),
+      systemLocale: 'en-US',
+      language: 'en',
+      forcedLanguage: ['en', 'hu'].includes(process.env.DEMOLAB_POPOUT_LANG) ? process.env.DEMOLAB_POPOUT_LANG : ''
+    }));
+    handle('economyLive:captureStatus', () => {
+      captureCalls.push('status');
+      return captureState;
+    });
+    handle('economyLive:capturePreflight', () => {
+      captureCalls.push('preflight');
+      return capturePreflight;
+    });
+    handle('economyLive:captureFrames', () => ({ sessionId: captureStatus?.sessionId || '', count: captureFrames.length, frames: captureFrames.map(f => ({ ...f })) }));
+    handle('economyLive:captureFrameGet', input => {
+      captureCalls.push('frameGet');
+      const frame = captureFrames.find(item => item.frameId === input?.frameId) || captureFrames[0] || captureFrame;
+      return { ...frame, imageData: captureImage };
+    });
+    handle('economyLive:captureStart', () => {
+      captureCalls.push('start');
+      captureState = { ...captureState, state: 'running', running: true, connected: true, obsRunning: true };
+      return captureState;
+    });
+    handle('economyLive:captureStop', () => {
+      captureCalls.push('stop');
+      captureState = { ...captureState, state: 'stopped', running: false, connected: false, obsRunning: false };
+      return captureState;
+    });
+    handle('economyLive:captureScreenshot', () => {
+      captureCalls.push('screenshot');
+      const next = { ...captureFrame, frameId: (captureFrames.at(-1)?.frameId || 0) + 1, trigger: 'manual' };
+      captureFrames.push(next);
+      captureState = { ...captureState, framesCaptured: captureFrames.length, lastFrame: next };
+      return next;
+    });
     popout = createEconomyPopout({
       BrowserWindow,
       screen,
@@ -140,6 +208,14 @@ async function main() {
       'Dust2',
       'Actual loadout',
       'Affordability',
+      'OBS capture',
+      'Format / width',
+      '#1',
+    'Trigger',
+    'Timed',
+      'GSI corr.',
+      'Within tolerance',
+      'Local OBS display capture only',
       'Teams',
       'Teams',
       'Team force / save guidance',
@@ -153,6 +229,39 @@ async function main() {
       const banner = await win.webContents.executeJavaScript('document.querySelector(".pop-err")?.textContent || ""');
       if (banner) throw new Error(`pop-out rendered an error banner: ${banner}`);
     }
+    const hasCapturePreview = await win.webContents.executeJavaScript(
+      'Boolean(document.querySelector("img.pop-capture-img")) && (document.querySelector("img.pop-capture-img")?.naturalWidth || 0) > 0'
+    );
+    if (!hasCapturePreview) throw new Error('pop-out capture preview image did not load');
+    const clickCaptureButton = async label =>
+      win.webContents.executeJavaScript(
+        `[...document.querySelectorAll(".pop-capture-actions .pop-btn")].find(b => b.textContent.trim() === ${JSON.stringify(label)})?.click(); Boolean(true)`
+      );
+    await clickCaptureButton('Preflight');
+    await sleep(350);
+    if (!captureCalls.includes('preflight')) throw new Error('pop-out capture preflight action did not reach main');
+    const confirmAction = async () => {
+      const confirmVisible = await win.webContents.executeJavaScript('Boolean(document.querySelector(".pop-confirm"))');
+      if (!confirmVisible) throw new Error('pop-out capture action did not ask for confirmation');
+      await win.webContents.executeJavaScript(
+        '[...document.querySelectorAll(".pop-confirm .pop-btn")].find(b => b.textContent.trim() === "Confirm")?.click(); Boolean(true)'
+      );
+    };
+    await clickCaptureButton('Stop');
+    await sleep(200);
+    await confirmAction();
+    await sleep(350);
+    if (!captureCalls.includes('stop')) throw new Error('pop-out confirmed stop did not reach main');
+    await clickCaptureButton('Start');
+    await sleep(200);
+    await confirmAction();
+    await sleep(350);
+    if (!captureCalls.includes('start')) throw new Error('pop-out confirmed start did not reach main');
+    await clickCaptureButton('Shot');
+    await sleep(200);
+    await confirmAction();
+    await sleep(500);
+    if (!captureCalls.includes('screenshot')) throw new Error('pop-out confirmed screenshot did not reach main');
     const initialBounds = win.getBounds();
     const initialAlwaysOnTop = win.isAlwaysOnTop();
     const popoutFile = path.join(userDataDir, 'economy-popout.json');
@@ -175,7 +284,7 @@ async function main() {
       if (!win2.webContents.isLoading()) resolve();
       else win2.webContents.once('did-finish-load', resolve);
     });
-    await waitForText(win2, ['Live local state', 'Team force / save guidance']);
+    await waitForText(win2, ['Live local state', 'OBS capture', 'GSI corr.', 'Team force / save guidance']);
     const reopenedBounds = win2.getBounds();
     if (reopenedBounds.width !== 480 || reopenedBounds.height !== 620) {
       throw new Error(`reopened pop-out did not restore bounds: ${JSON.stringify(reopenedBounds)}`);
@@ -238,12 +347,28 @@ async function main() {
         'Dust2',
         'Actual loadout',
         'Affordability',
+        'OBS capture',
+        'Format / width',
+        '#1',
+    'Trigger',
+    'Timed',
+        'GSI corr.',
+        'Within tolerance',
+        'Local OBS display capture only',
         'Team force / save guidance',
         'Prior buy',
         'Inferred/manual feeds calculations',
         'Unknowns & warnings',
         'exclusive fullscreen'
       ],
+      capture: {
+        previewLoaded: hasCapturePreview,
+        calls: captureCalls,
+        preflightConfirmed: captureCalls.includes('preflight'),
+        stopConfirmed: captureCalls.includes('stop'),
+        startConfirmed: captureCalls.includes('start'),
+        screenshotConfirmed: captureCalls.includes('screenshot')
+      },
       screenshot: path.relative(root, screenshotFile),
       logs,
       emits: emits.length

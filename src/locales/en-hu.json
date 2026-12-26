@@ -13940,5 +13940,1035 @@
       "en": "Share of the first shots at an enemy who had just come into view that were fired within 150 ms, quicker than a human can react to what they see (players usually take 300–700 ms). Pre-firing a known angle gives some; a trigger bot or aim assistance gives many. Needs 15 such shots and map geometry.",
       "hu": "Azon első lövések aránya, amelyeket egy épp látótérbe került ellenfélre 150 ms-on belül adtak le, gyorsabban, mint ahogy emberi reakcióval látni lehet (a játékosok általában 300–700 ms-ot vesznek igénybe). Egy ismert szög prefire-je néhányat ad; egy trigger bot vagy aim assist sokkal többet. 15 ilyen lövés és térkép geometria kell hozzá."
     }
+  },
+  "economyCapture": {
+    "preflight": {
+      "en": "Preflight",
+      "hu": "Előellenőrzés"
+    },
+    "preflight_warnings": {
+      "en": "Preflight warnings",
+      "hu": "Előellenőrzési figyelmeztetések"
+    },
+    "preflight_complete__review_the_guard_report_befo": {
+      "en": "Preflight complete. Review the guard report before starting capture.",
+      "hu": "Előellenőrzés kész. Rögzítés előtt nézd át az ellenőrzési jelentést."
+    },
+    "preflight_complete__no_known_hlae_markers_detect": {
+      "en": "Preflight complete: no known HLAE markers detected (best-effort check only).",
+      "hu": "Előellenőrzés kész: nem található ismert HLAE-jelölés (csak best-effort ellenőrzés)."
+    },
+    "preflight_detected_hlae_markers__close_hlae_and": {
+      "en": "Preflight detected HLAE markers; close HLAE and start CS2 cleanly before capture.",
+      "hu": "Az előellenőrzés HLAE-jelöléseket talált; zárd be a HLAE-t és indítsd tisztán a CS2-t rögzítés előtt."
+    },
+    "preflight_detected_hlae_markers__close_hlae_and_2": {
+      "en": "Preflight detected HLAE markers; close HLAE and start CS2 cleanly.",
+      "hu": "Az előellenőrzés HLAE-jelöléseket talált; zárd be a HLAE-t és indítsd tisztán a CS2-t."
+    },
+    "preflight__clean_game_guard_ok__best_effort": {
+      "en": "Preflight: clean-game guard OK (best effort).",
+      "hu": "Előellenőrzés: tiszta játék ellenőrzés rendben (best effort)."
+    },
+    "preflight__hlae_markers_detected___close_hlae_an": {
+      "en": "Preflight: HLAE markers detected — close HLAE and start CS2 cleanly.",
+      "hu": "Előellenőrzés: HLAE-jelölések találhatók — zárd be a HLAE-t és indítsd tisztán a CS2-t."
+    },
+    "preflight__review_guard_report_in_the_economy_ta": {
+      "en": "Preflight: review guard report in the Economy tab.",
+      "hu": "Előellenőrzés: nézd át az ellenőrzési jelentést a Gazdaság fülön."
+    },
+    "refresh_capture": {
+      "en": "Refresh capture",
+      "hu": "Rögzítés frissítése"
+    },
+    "refresh_obs_capture_status_and_frame_list": {
+      "en": "Refresh OBS capture status and frame list.",
+      "hu": "Az OBS rögzítés állapotának és a képkockák listájának frissítése."
+    },
+    "run_clean_game_hlae_guard_and_obs_launch_plan_pr": {
+      "en": "Run clean-game HLAE guard and OBS launch-plan preflight without starting OBS.",
+      "hu": "Tiszta játék HLAE-ellenőrzés és OBS indítási terv előellenőrzés futtatása OBS indítása nélkül."
+    },
+    "run_clean_game_preflight_without_starting_obs": {
+      "en": "Run clean-game preflight without starting OBS.",
+      "hu": "Tiszta játék előellenőrzés futtatása OBS indítása nélkül."
+    },
+    "obs_display_capture": {
+      "en": "OBS display capture",
+      "hu": "OBS képernyőrögzítés"
+    },
+    "obs_capture": {
+      "en": "OBS capture",
+      "hu": "OBS rögzítés"
+    },
+    "local_only_obs_display_capture_through_an_extern": {
+      "en": "Local-only OBS display capture through an external OBS process (no game injection, no HLAE, no Game Capture). Frames are stored locally under the sidecar data folder and never uploaded. VAC/Trusted Mode safety is not formally guaranteed and real Windows/CS2/OBS validation is still pending.",
+      "hu": "Csak helyi OBS képernyőrögzítés külső OBS folyamattal (nincs játék-injektálás, nincs HLAE, nincs Game Capture). A képkockák helyben, a sidecar adatmappájában tárolódnak, és soha nem kerülnek feltöltésre. A VAC/Trusted Mode biztonság nincs formálisan garantálva, és a valós Windows/CS2/OBS validáció még várat magára."
+    },
+    "this_gegenschlag_sidecar_build_does_not_advertis": {
+      "en": "This Gegenschlag sidecar build does not advertise the obs-capture feature. Update the sidecar to enable OBS display capture.",
+      "hu": "Ez a Gegenschlag sidecar build nem hirdeti az obs-capture funkciót. Frissítsd a sidecart az OBS képernyőrögzítés engedélyezéséhez."
+    },
+    "not_supported_by_this_sidecar_build__obs_capture": {
+      "en": "Not supported by this sidecar build (obs-capture missing).",
+      "hu": "Ez a sidecar build nem támogatja (hiányzik az obs-capture)."
+    },
+    "obs_capture_is_unsupported_by_this_sidecar_build": {
+      "en": "OBS capture is unsupported by this sidecar build.",
+      "hu": "Ez a sidecar build nem támogatja az OBS rögzítést."
+    },
+    "obs_capture_is_not_supported_by_this_sidecar_bui": {
+      "en": "OBS capture is not supported by this sidecar build (obs-capture feature missing).",
+      "hu": "Ez a sidecar build nem támogatja az OBS rögzítést (hiányzik az obs-capture funkció)."
+    },
+    "obs_capture_is_not_supported_by_this_gegenschlag": {
+      "en": "OBS capture is not supported by this Gegenschlag engine build (missing obs-capture feature).",
+      "hu": "Ez a Gegenschlag engine build nem támogatja az OBS rögzítést (hiányzik az obs-capture funkció)."
+    },
+    "captured_frames": {
+      "en": "Captured frames",
+      "hu": "Rögzített képkockák"
+    },
+    "captured_frames_timeline": {
+      "en": "Captured frames timeline",
+      "hu": "Rögzített képkockák idővonala"
+    },
+    "capture_status": {
+      "en": "Capture status",
+      "hu": "Rögzítés állapota"
+    },
+    "capture_settings": {
+      "en": "Capture settings",
+      "hu": "Rögzítési beállítások"
+    },
+    "preflight___clean_game_guard": {
+      "en": "Preflight / clean-game guard",
+      "hu": "Előellenőrzés / tiszta játék ellenőrzés"
+    },
+    "start_capture": {
+      "en": "Start capture",
+      "hu": "Rögzítés indítása"
+    },
+    "stop_capture": {
+      "en": "Stop capture",
+      "hu": "Rögzítés leállítása"
+    },
+    "take_screenshot": {
+      "en": "Take screenshot",
+      "hu": "Képernyőkép készítése"
+    },
+    "capture_on_transitions": {
+      "en": "Capture on transitions",
+      "hu": "Rögzítés átmenetekkor"
+    },
+    "clean": {
+      "en": "Clean",
+      "hu": "Tiszta"
+    },
+    "clean_game": {
+      "en": "Clean game",
+      "hu": "Tiszta játék"
+    },
+    "clean_game_guard": {
+      "en": "Clean-game guard",
+      "hu": "Tiszta játék ellenőrzés"
+    },
+    "hlae_detected": {
+      "en": "HLAE detected",
+      "hu": "HLAE észlelve"
+    },
+    "hlae_integration": {
+      "en": "HLAE integration",
+      "hu": "HLAE integráció"
+    },
+    "game_injection": {
+      "en": "Game injection",
+      "hu": "Játék-injektálás"
+    },
+    "display_capture_only": {
+      "en": "Display-capture only",
+      "hu": "Csak képernyőrögzítés"
+    },
+    "guard_method": {
+      "en": "Guard method",
+      "hu": "Ellenőrzési módszer"
+    },
+    "guard_limitations": {
+      "en": "Guard limitations",
+      "hu": "Ellenőrzés korlátai"
+    },
+    "detected_markers": {
+      "en": "Detected markers",
+      "hu": "Észlelt jelölések"
+    },
+    "launch_mode": {
+      "en": "Launch mode",
+      "hu": "Indítási mód"
+    },
+    "launch_plan_error": {
+      "en": "Launch plan error",
+      "hu": "Indítási terv hiba"
+    },
+    "obs_executable": {
+      "en": "OBS executable",
+      "hu": "OBS futtatható fájl"
+    },
+    "obs_executable__optional": {
+      "en": "OBS executable (optional)",
+      "hu": "OBS futtatható fájl (opcionális)"
+    },
+    "obs_executable_path": {
+      "en": "OBS executable path",
+      "hu": "OBS futtatható fájl útvonala"
+    },
+    "obs_config_root": {
+      "en": "OBS config root",
+      "hu": "OBS konfig gyökér"
+    },
+    "obs_running": {
+      "en": "OBS running",
+      "hu": "OBS fut"
+    },
+    "obs_connected": {
+      "en": "OBS connected",
+      "hu": "OBS csatlakozva"
+    },
+    "obs_version": {
+      "en": "OBS version",
+      "hu": "OBS verzió"
+    },
+    "obs_websocket": {
+      "en": "obs-websocket",
+      "hu": "obs-websocket"
+    },
+    "obs_websocket_version": {
+      "en": "obs-websocket version",
+      "hu": "obs-websocket verzió"
+    },
+    "obs_websocket_endpoint": {
+      "en": "OBS WebSocket endpoint",
+      "hu": "OBS WebSocket végpont"
+    },
+    "websocket_endpoint": {
+      "en": "WebSocket endpoint",
+      "hu": "WebSocket végpont"
+    },
+    "obs_websocket_password": {
+      "en": "OBS WebSocket password",
+      "hu": "OBS WebSocket jelszó"
+    },
+    "obs_websocket_port": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "configured__write_only": {
+      "en": "Configured (write-only)",
+      "hu": "Beállítva (csak írható)"
+    },
+    "not_configured": {
+      "en": "Not configured",
+      "hu": "Nincs beállítva"
+    },
+    "not_prepared_yet": {
+      "en": "Not prepared yet",
+      "hu": "Még nincs előkészítve"
+    },
+    "auto_discover": {
+      "en": "Auto-discover",
+      "hu": "Automatikus felismerés"
+    },
+    "auto_discover__portable_obs64_exe_on_windows": {
+      "en": "Auto-discover (portable obs64.exe on Windows)",
+      "hu": "Automatikus felismerés (Windows-on hordozható obs64.exe)"
+    },
+    "unknown": {
+      "en": "Unknown",
+      "hu": "Ismeretlen"
+    },
+    "idle": {
+      "en": "Idle",
+      "hu": "Tétlen"
+    },
+    "stopping": {
+      "en": "Stopping…",
+      "hu": "Leállítás…"
+    },
+    "stopped": {
+      "en": "Stopped",
+      "hu": "Leállítva"
+    },
+    "blocked": {
+      "en": "Blocked",
+      "hu": "Blokkolva"
+    },
+    "unavailable": {
+      "en": "Unavailable",
+      "hu": "Nem érhető el"
+    },
+    "display_index": {
+      "en": "Display index",
+      "hu": "Kijelző index"
+    },
+    "state": {
+      "en": "State",
+      "hu": "Állapot"
+    },
+    "source_kind": {
+      "en": "Source kind",
+      "hu": "Forrás típusa"
+    },
+    "source_kind__optional": {
+      "en": "Source kind (optional)",
+      "hu": "Forrás típusa (opcionális)"
+    },
+    "source_name": {
+      "en": "Source name",
+      "hu": "Forrás neve"
+    },
+    "interval": {
+      "en": "Interval",
+      "hu": "Intervallum"
+    },
+    "interval__ms": {
+      "en": "Interval (ms)",
+      "hu": "Intervallum (ms)"
+    },
+    "image_format": {
+      "en": "Image format",
+      "hu": "Képformátum"
+    },
+    "image_width": {
+      "en": "Image width",
+      "hu": "Képszélesség"
+    },
+    "image_width__px": {
+      "en": "Image width (px)",
+      "hu": "Képszélesség (px)"
+    },
+    "image_quality": {
+      "en": "Image quality",
+      "hu": "Képminőség"
+    },
+    "max_frames": {
+      "en": "Max frames",
+      "hu": "Max képkockák"
+    },
+    "max_frames__retention": {
+      "en": "Max frames (retention)",
+      "hu": "Max képkockák (megőrzés)"
+    },
+    "max_frames___retention": {
+      "en": "Max frames / retention",
+      "hu": "Max képkockák / megőrzés"
+    },
+    "skew_tolerance": {
+      "en": "Skew tolerance",
+      "hu": "Eltérés-tűrés"
+    },
+    "skew_tolerance__ms": {
+      "en": "Skew tolerance (ms)",
+      "hu": "Eltérés-tűrés (ms)"
+    },
+    "require_clean_game": {
+      "en": "Require clean game",
+      "hu": "Tiszta játék megkövetelése"
+    },
+    "require_clean_game__hlae_guard": {
+      "en": "Require clean game (HLAE guard)",
+      "hu": "Tiszta játék megkövetelése (HLAE ellenőrzés)"
+    },
+    "capture_session": {
+      "en": "Capture session",
+      "hu": "Rögzítési munkamenet"
+    },
+    "session": {
+      "en": "Session",
+      "hu": "Munkamenet"
+    },
+    "frames_captured___evicted___skipped": {
+      "en": "Frames captured / evicted / skipped",
+      "hu": "Rögzített / törölt / kihagyott képkockák"
+    },
+    "frames___max": {
+      "en": "Frames / max",
+      "hu": "Képkockák / max"
+    },
+    "last_error": {
+      "en": "Last error",
+      "hu": "Utolsó hiba"
+    },
+    "capture_warnings": {
+      "en": "Capture warnings",
+      "hu": "Rögzítési figyelmeztetések"
+    },
+    "capture_is_already_running": {
+      "en": "Capture is already running.",
+      "hu": "A rögzítés már fut."
+    },
+    "connect_to_the_sidecar_first": {
+      "en": "Connect to the sidecar first.",
+      "hu": "Előbb csatlakozz a sidecarhoz."
+    },
+    "connect_to_the_sidecar_to_edit_settings": {
+      "en": "Connect to the sidecar to edit settings.",
+      "hu": "A beállítások szerkesztéséhez csatlakozz a sidecarhoz."
+    },
+    "connect_to_the_economy_sidecar_to_inspect_obs_di": {
+      "en": "Connect to the Economy sidecar to inspect OBS display capture status.",
+      "hu": "Csatlakozz a Gazdaság sidecarhoz az OBS képernyőrögzítés állapotának megtekintéséhez."
+    },
+    "no_capture_status_yet__run_refresh_capture": {
+      "en": "No capture status yet. Run Refresh capture.",
+      "hu": "Még nincs rögzítési állapot. Futtass rögzítés frissítést."
+    },
+    "no_capture_status_yet": {
+      "en": "No capture status yet.",
+      "hu": "Még nincs rögzítési állapot."
+    },
+    "connect_to_the_sidecar_in_the_economy_tab_to_con": {
+      "en": "Connect to the sidecar in the Economy tab to control OBS capture.",
+      "hu": "Az OBS rögzítés vezérléséhez csatlakozz a sidecarhoz a Gazdaság fülön."
+    },
+    "stop_capture_before_changing_configuration": {
+      "en": "Stop capture before changing configuration.",
+      "hu": "Konfiguráció módosítása előtt állítsd le a rögzítést."
+    },
+    "stop_capture_to_change_settings": {
+      "en": "Stop capture to change settings.",
+      "hu": "A beállítások módosításához állítsd le a rögzítést."
+    },
+    "start_capture_first__then_take_a_screenshot": {
+      "en": "Start capture first, then take a screenshot.",
+      "hu": "Előbb indítsd el a rögzítést, aztán készíts képernyőképet."
+    },
+    "start_obs_display_capture__asks_for_confirmation": {
+      "en": "Start OBS display capture (asks for confirmation).",
+      "hu": "OBS képernyőrögzítés indítása (megerősítést kér)."
+    },
+    "stop_obs_display_capture_and_close_managed_obs": {
+      "en": "Stop OBS display capture and close managed OBS (asks for confirmation).",
+      "hu": "OBS képernyőrögzítés leállítása és a kezelt OBS bezárása (megerősítést kér)."
+    },
+    "stop_obs_display_capture__asks_for_confirmation": {
+      "en": "Stop OBS display capture (asks for confirmation).",
+      "hu": "OBS képernyőrögzítés leállítása (megerősítést kér)."
+    },
+    "capture_an_on_demand_screenshot_frame__asks_for": {
+      "en": "Capture an on-demand screenshot frame (asks for confirmation).",
+      "hu": "Igény szerinti képernyőkép-kocka rögzítése (megerősítést kér)."
+    },
+    "capture_an_on_demand_obs_screenshot__asks_for_co": {
+      "en": "Capture an on-demand OBS screenshot (asks for confirmation).",
+      "hu": "Igény szerinti OBS képernyőkép rögzítése (megerősítést kér)."
+    },
+    "start_obs_display_capture__the_sidecar_will_laun": {
+      "en": "Start OBS display capture? The sidecar will launch or connect to OBS and capture display frames locally.",
+      "hu": "Elindítod az OBS képernyőrögzítést? A sidecar elindítja vagy csatlakozik az OBS-hez, és helyben rögzíti a kijelző képkockáit."
+    },
+    "stop_obs_display_capture__a_managed_obs_process": {
+      "en": "Stop OBS display capture? A managed OBS process will be closed by the sidecar.",
+      "hu": "Leállítod az OBS képernyőrögzítést? A sidecar bezárja a kezelt OBS folyamatot."
+    },
+    "capture_an_obs_screenshot_frame_now": {
+      "en": "Capture an OBS screenshot frame now?",
+      "hu": "Készíts most OBS képernyőkép-kockát?"
+    },
+    "confirm": {
+      "en": "Confirm",
+      "hu": "Megerősítés"
+    },
+    "confirm_capture_action": {
+      "en": "Confirm capture action",
+      "hu": "Rögzítési művelet megerősítése"
+    },
+    "confirm_start_capture": {
+      "en": "Confirm start capture",
+      "hu": "Rögzítés indításának megerősítése"
+    },
+    "confirm_stop_capture": {
+      "en": "Confirm stop capture",
+      "hu": "Rögzítés leállításának megerősítése"
+    },
+    "confirm_screenshot": {
+      "en": "Confirm screenshot",
+      "hu": "Képernyőkép megerősítése"
+    },
+    "save_capture_settings_to_the_sidecar": {
+      "en": "Save capture settings to the sidecar.",
+      "hu": "Rögzítési beállítások mentése a sidecarhoz."
+    },
+    "apply_capture_settings": {
+      "en": "Apply capture settings",
+      "hu": "Rögzítési beállítások alkalmazása"
+    },
+    "reload_frames": {
+      "en": "Reload frames",
+      "hu": "Képkockák újratöltése"
+    },
+    "obs_capture_configuration_saved": {
+      "en": "OBS capture configuration saved.",
+      "hu": "OBS rögzítési konfiguráció mentve."
+    },
+    "obs_capture_configuration_unchanged": {
+      "en": "OBS capture configuration unchanged.",
+      "hu": "OBS rögzítési konfiguráció változatlan."
+    },
+    "obs_screenshot_captured": {
+      "en": "OBS screenshot captured.",
+      "hu": "OBS képernyőkép elkészült."
+    },
+    "screenshot_captured": {
+      "en": "Screenshot captured.",
+      "hu": "Képernyőkép elkészült."
+    },
+    "obs_display_capture_started": {
+      "en": "OBS display capture started.",
+      "hu": "OBS képernyőrögzítés elindult."
+    },
+    "capture_started": {
+      "en": "Capture started.",
+      "hu": "Rögzítés elindult."
+    },
+    "obs_display_capture_stopped": {
+      "en": "OBS display capture stopped.",
+      "hu": "OBS képernyőrögzítés leállt."
+    },
+    "capture_stopped": {
+      "en": "Capture stopped.",
+      "hu": "Rögzítés leállt."
+    },
+    "captured_frame_image_data_is_missing_or_invalid": {
+      "en": "Captured frame image data is missing or invalid.",
+      "hu": "A rögzített képkocka képadat hiányzik vagy érvénytelen."
+    },
+    "captured_frame_image_is_invalid": {
+      "en": "Captured frame image is invalid.",
+      "hu": "A rögzített képkocka képe érvénytelen."
+    },
+    "loading_captured_frame_preview": {
+      "en": "Loading captured frame preview…",
+      "hu": "Rögzített képkocka előnézetének betöltése…"
+    },
+    "loading_captured_frames": {
+      "en": "Loading captured frames…",
+      "hu": "Rögzített képkockák betöltése…"
+    },
+    "preview_unavailable": {
+      "en": "Preview unavailable.",
+      "hu": "Az előnézet nem érhető el."
+    },
+    "preview_loading": {
+      "en": "Preview loading…",
+      "hu": "Előnézet betöltése…"
+    },
+    "no_captured_frames_yet__start_obs_capture_or_tak": {
+      "en": "No captured frames yet. Start OBS capture or take a screenshot while a GSI session is active.",
+      "hu": "Még nincs rögzített képkocka. Indítsd el az OBS rögzítést, vagy készíts képernyőképet aktív GSI-munkamenet alatt."
+    },
+    "no_captured_frames_yet": {
+      "en": "No captured frames yet.",
+      "hu": "Még nincs rögzített képkocka."
+    },
+    "captured_at": {
+      "en": "Captured at",
+      "hu": "Rögzítve"
+    },
+    "trigger": {
+      "en": "Trigger",
+      "hu": "Kiváltó ok"
+    },
+    "frame_size": {
+      "en": "Frame size",
+      "hu": "Képkocka mérete"
+    },
+    "request_latency": {
+      "en": "Request latency",
+      "hu": "Kérés késleltetése"
+    },
+    "gsi_correlation": {
+      "en": "GSI correlation",
+      "hu": "GSI korreláció"
+    },
+    "gsi_delta": {
+      "en": "GSI delta",
+      "hu": "GSI eltérés"
+    },
+    "gsi_payload": {
+      "en": "GSI payload",
+      "hu": "GSI payload"
+    },
+    "gsi_corr": {
+      "en": "GSI corr.",
+      "hu": "GSI korr."
+    },
+    "frame": {
+      "en": "Frame",
+      "hu": "Képkocka"
+    },
+    "storage": {
+      "en": "Storage",
+      "hu": "Tárolás"
+    },
+    "within_skew_tolerance": {
+      "en": "Within skew tolerance",
+      "hu": "Eltérés-tűrésen belül"
+    },
+    "within_tolerance": {
+      "en": "Within tolerance",
+      "hu": "Tűrésen belül"
+    },
+    "outside_skew_tolerance__uncorrelated": {
+      "en": "Outside skew tolerance (uncorrelated)",
+      "hu": "Eltérés-tűrésen kívül (nem korrelált)"
+    },
+    "outside_tolerance__uncorrelated": {
+      "en": "Outside tolerance (uncorrelated)",
+      "hu": "Tűrésen kívül (nem korrelált)"
+    },
+    "no_gsi_payload__uncorrelated": {
+      "en": "No GSI payload (uncorrelated)",
+      "hu": "Nincs GSI payload (nem korrelált)"
+    },
+    "correlated": {
+      "en": "Correlated",
+      "hu": "Korrelált"
+    },
+    "outside_tolerance": {
+      "en": "Outside tolerance",
+      "hu": "Tűrésen kívül"
+    },
+    "no_gsi_payload": {
+      "en": "No GSI payload",
+      "hu": "Nincs GSI payload"
+    },
+    "no_active_session": {
+      "en": "No active session",
+      "hu": "Nincs aktív munkamenet"
+    },
+    "assumption___text": {
+      "en": "Assumption: {text}",
+      "hu": "Feltételezés: {text}"
+    },
+    "frame___id_____trigger_____time": {
+      "en": "Frame #{id} · {trigger} · {time}",
+      "hu": "#{id} képkocka · {trigger} · {time}"
+    },
+    "frame___id_____trigger_____width___height": {
+      "en": "Frame #{id} · {trigger} · {width}×{height}",
+      "hu": "#{id} képkocka · {trigger} · {width}×{height}"
+    },
+    "session__id": {
+      "en": "Session {id}",
+      "hu": "{id} munkamenet"
+    },
+    "captured_obs_frame__id": {
+      "en": "Captured OBS frame {id}",
+      "hu": "Rögzített OBS képkocka {id}"
+    },
+    "captured_obs_frame__id__thumbnail": {
+      "en": "Captured OBS frame {id} thumbnail",
+      "hu": "Rögzített OBS képkocka {id} bélyegkép"
+    },
+    "frame__id__thumbnail": {
+      "en": "Frame {id} thumbnail",
+      "hu": "{id} képkocka bélyegkép"
+    },
+    "captured_frame__id__thumbnail": {
+      "en": "Captured frame {id} thumbnail",
+      "hu": "Rögzített {id} képkocka bélyegkép"
+    },
+    "select_captured_frame___id": {
+      "en": "Select captured frame #{id}",
+      "hu": "Válaszd ki a #{id} rögzített képkockát"
+    },
+    "select_captured_frame__id": {
+      "en": "Select captured frame {id}",
+      "hu": "Válaszd ki a {id} rögzített képkockát"
+    },
+    "id": {
+      "en": "#{id}",
+      "hu": "#{id}"
+    },
+    "version___version_warning": {
+      "en": "{version} (version warning)",
+      "hu": "{version} (verziófigyelmeztetés)"
+    },
+    "value__ms": {
+      "en": "{value} ms",
+      "hu": "{value} ms"
+    },
+    "value__px": {
+      "en": "{value} px",
+      "hu": "{value} px"
+    },
+    "value__per_session": {
+      "en": "{value} per session",
+      "hu": "{value} / munkamenet"
+    },
+    "method___best_effort": {
+      "en": "{method} (best effort)",
+      "hu": "{method} (legjobb erőfeszítés)"
+    },
+    "clock_____age": {
+      "en": "{clock} · {age}",
+      "hu": "{clock} · {age}"
+    },
+    "width___height_____format": {
+      "en": "{width}×{height} · {format}",
+      "hu": "{width}×{height} · {format}"
+    },
+    "delta__ms__tolerance__tolerance__ms": {
+      "en": "{delta} ms (tolerance {tolerance} ms)",
+      "hu": "{delta} ms (tűrés {tolerance} ms)"
+    },
+    "seq____r_round___phase_____map": {
+      "en": "#{seq} · R{round} {phase} · {map}",
+      "hu": "#{seq} · R{round} {phase} · {map}"
+    },
+    "seq____r_round___phase": {
+      "en": "#{seq} · R{round} {phase}",
+      "hu": "#{seq} · R{round} {phase}"
+    },
+    "seq____r_round": {
+      "en": "#{seq} · R{round}",
+      "hu": "#{seq} · R{round}"
+    },
+    "seq": {
+      "en": "#{seq}",
+      "hu": "#{seq}"
+    },
+    "kind__pid__pid_____name": {
+      "en": "{kind} PID {pid} · {name}",
+      "hu": "{kind} PID {pid} · {name}"
+    },
+    "format___width": {
+      "en": "Format / width",
+      "hu": "Formátum / szélesség"
+    },
+    "platform_default__display_capture_only": {
+      "en": "Platform default (display capture only)",
+      "hu": "Platform alapértelmezés (csak képernyőrögzítés)"
+    },
+    "managed__sidecar_launches_isolated_obs": {
+      "en": "Managed (sidecar launches isolated OBS)",
+      "hu": "Kezelt (a sidecar izolált OBS-t indít)"
+    },
+    "existing_obs_websocket_server": {
+      "en": "Existing OBS WebSocket server",
+      "hu": "Meglévő OBS WebSocket szerver"
+    },
+    "empty___auto_discover__managed_mode_uses_isolate": {
+      "en": "Empty = auto-discover; managed mode uses isolated portable config on Windows.",
+      "hu": "Üres = automatikus felismerés; kezelt módban izolált hordozható konfig Windows-on."
+    },
+    "loopback_endpoint_for_obs_websocket_v5__default": {
+      "en": "Loopback endpoint for OBS WebSocket v5 (default 4460).",
+      "hu": "Loopback végpont az OBS WebSocket v5-höz (alapértelmezés: 4460)."
+    },
+    "monitor_index_to_capture__obs_display_properties": {
+      "en": "Monitor index to capture (OBS display properties are enumerated by the sidecar).",
+      "hu": "Rögzítendő monitorkijelző indexe (az OBS kijelző-tulajdonságait a sidecar sorolja fel)."
+    },
+    "timed_capture_interval__250_60000_ms__default_10": {
+      "en": "Timed capture interval, 250–60000 ms (default 1000 ms).",
+      "hu": "Időzített rögzítési intervallum, 250–60000 ms (alapértelmezés: 1000 ms)."
+    },
+    "8_4096_px_or_0_for_full_source_resolution": {
+      "en": "8–4096 px or 0 for full source resolution.",
+      "hu": "8–4096 px vagy 0 a teljes forrásfelbontáshoz."
+    },
+    "obs_compression_quality__1_100__default_80": {
+      "en": "OBS compression quality -1–100 (default 80).",
+      "hu": "OBS tömörítési minőség -1–100 (alapértelmezés: 80)."
+    },
+    "per_session_retention_cap__oldest_frames_are_evi": {
+      "en": "Per-session retention cap; oldest frames are evicted first.",
+      "hu": "Munkamenetenkénti megőrzési korlát; a legrégebbi képkockák törlődnek először."
+    },
+    "maximum__frame_time___gsi_receipt_time__treated": {
+      "en": "Maximum |frame time − GSI receipt time| treated as correlated.",
+      "hu": "Maximális |képkocka idő − GSI érkezési idő|, ami korreláltnak számít."
+    },
+    "only_display_capture_source_kinds_are_allowed__g": {
+      "en": "Only display-capture source kinds are allowed; Game Capture/Window Capture are rejected.",
+      "hu": "Csak képernyőrögzítő forrástípusok engedélyezettek; a Game Capture/Window Capture elutasítva."
+    },
+    "configuration_is_persisted_by_the_sidecar_in_cap": {
+      "en": "Configuration is persisted by the sidecar in capture.json (owner-only on Unix). Changing settings requires capture to be stopped. The OBS WebSocket password is generated/stored by the sidecar and never shown or returned.",
+      "hu": "A konfigurációt a sidecar a capture.json fájlban tárolja (Unixon csak tulajdonosi joggal). A beállítások módosításához a rögzítésnek állnia kell. Az OBS WebSocket jelszót a sidecar generálja/tárolja, és soha nem jeleníti meg vagy adja vissza."
+    },
+    "take_an_extra_frame_on_gsi_round_phase_bomb_tran": {
+      "en": "Take an extra frame on GSI round/phase/bomb transitions.",
+      "hu": "Extra képkocka rögzítése GSI round/fázis/bomba átmenetekkor."
+    },
+    "refuse_capture_start_when_known_hlae_markers_are": {
+      "en": "Refuse capture start when known HLAE markers are detected. Best-effort heuristic, not an anti-cheat guarantee.",
+      "hu": "A rögzítés indításának elutasítása ismert HLAE-jelölések észlelésekor. Best-effort heurisztika, nem anti-cheat garancia."
+    },
+    "capture_on_transitions_2": {
+      "en": "Capture on transitions",
+      "hu": "Rögzítés átmenetekkor"
+    },
+    "configuration_is_persisted_by_the_sidecar_in_cap_2": {
+      "en": "Configuration is persisted by the sidecar in capture.json (owner-only on Unix). Changing settings requires capture to be stopped. The OBS WebSocket password is generated/stored by the sidecar and never shown or returned.",
+      "hu": "A konfigurációt a sidecar a capture.json fájlban tárolja (Unixon csak tulajdonosi joggal). A beállítások módosításához a rögzítésnek állnia kell. Az OBS WebSocket jelszót a sidecar generálja/tárolja, és soha nem jeleníti meg vagy adja vissza."
+    },
+    "capture_configuration_is_invalid": {
+      "en": "Capture configuration is invalid.",
+      "hu": "A rögzítési konfiguráció érvénytelen."
+    },
+    "invalid_capture_configuration": {
+      "en": "Invalid capture configuration.",
+      "hu": "Érvénytelen rögzítési konfiguráció."
+    },
+    "stop_obs_capture_before_changing_its_configurati": {
+      "en": "Stop OBS capture before changing its configuration.",
+      "hu": "Konfiguráció módosítása előtt állítsd le az OBS rögzítést."
+    },
+    "hlae_was_detected__close_hlae_and_start_cs2_clea": {
+      "en": "HLAE was detected; close HLAE and start CS2 cleanly before using OBS display capture.",
+      "hu": "HLAE-t észleltünk; zárd be a HLAE-t és indítsd tisztán a CS2-t az OBS képernyőrögzítés használata előtt."
+    },
+    "obs_executable_not_found__install_obs_or_set_the": {
+      "en": "OBS executable not found. Install OBS or set the OBS executable path in capture settings.",
+      "hu": "Az OBS futtatható fájl nem található. Telepítsd az OBS-t, vagy állítsd be az OBS futtatható fájl útvonalát a rögzítési beállításokban."
+    },
+    "could_not_prepare_the_isolated_obs_config_direct": {
+      "en": "Could not prepare the isolated OBS config directory. Use a writable portable OBS folder.",
+      "hu": "Nem sikerült előkészíteni az izolált OBS konfig mappát. Használj írható hordozható OBS mappát."
+    },
+    "obs_could_not_be_launched__check_the_obs_executa": {
+      "en": "OBS could not be launched. Check the OBS executable path and close other OBS instances.",
+      "hu": "Az OBS nem indult el. Ellenőrizd az OBS futtatható fájl útvonalát, és zárd be a többi OBS példányt."
+    },
+    "could_not_connect_to_the_obs_websocket_server": {
+      "en": "Could not connect to the OBS WebSocket server.",
+      "hu": "Nem sikerült csatlakozni az OBS WebSocket szerverhez."
+    },
+    "obs_websocket_authentication_failed__reconfigure": {
+      "en": "OBS WebSocket authentication failed. Reconfigure the sidecar capture password or launch mode.",
+      "hu": "Az OBS WebSocket hitelesítés sikertelen. Állítsd be újra a sidecar rögzítési jelszavát vagy az indítási módot."
+    },
+    "obs_websocket_protocol_error_or_timeout": {
+      "en": "OBS WebSocket protocol error or timeout.",
+      "hu": "OBS WebSocket protokollhiba vagy időtúllépés."
+    },
+    "obs_rejected_a_websocket_request": {
+      "en": "OBS rejected a WebSocket request.",
+      "hu": "Az OBS elutasított egy WebSocket kérést."
+    },
+    "obs_uses_a_non_display_capture_source__game_wind": {
+      "en": "OBS uses a non-display capture source (Game/Window Capture). Only display capture is allowed.",
+      "hu": "Az OBS nem képernyőrögzítő forrást használ (Game/Window Capture). Csak a képernyőrögzítés engedélyezett."
+    },
+    "the_configured_display_index_was_not_found_in_ob": {
+      "en": "The configured display index was not found in OBS.",
+      "hu": "A beállított kijelző index nem található az OBS-ben."
+    },
+    "the_configured_image_format_is_not_supported_by": {
+      "en": "The configured image format is not supported by OBS.",
+      "hu": "A beállított képformátumot az OBS nem támogatja."
+    },
+    "the_configured_display_capture_source_kind_is_no": {
+      "en": "The configured display-capture source kind is not available in this OBS build.",
+      "hu": "A beállított képernyőrögzítő forrástípus nem érhető el ebben az OBS buildben."
+    },
+    "managed_obs_launch_is_not_supported_on_this_plat": {
+      "en": "Managed OBS launch is not supported on this platform; use existing OBS WebSocket mode.",
+      "hu": "A kezelt OBS indítás ezen a platformon nem támogatott; használj meglévő OBS WebSocket módot."
+    },
+    "obs_capture_is_not_running": {
+      "en": "OBS capture is not running.",
+      "hu": "Az OBS rögzítés nem fut."
+    },
+    "no_active_gsi_session_yet__start_cs2_with_gsi_co": {
+      "en": "No active GSI session yet; start CS2 with GSI configured first.",
+      "hu": "Még nincs aktív GSI-munkamenet; előbb indítsd el a CS2-t beállított GSI-vel."
+    },
+    "obs_screenshot_request_failed": {
+      "en": "OBS screenshot request failed.",
+      "hu": "Az OBS képernyőkép-kérés sikertelen."
+    },
+    "obs_returned_an_invalid_screenshot_image": {
+      "en": "OBS returned an invalid screenshot image.",
+      "hu": "Az OBS érvénytelen képernyőképet adott vissza."
+    },
+    "could_not_store_the_captured_frame": {
+      "en": "Could not store the captured frame.",
+      "hu": "Nem sikerült tárolni a rögzített képkockát."
+    },
+    "the_selected_frame_was_not_found_in_the_session": {
+      "en": "The selected frame was not found in the session manifest.",
+      "hu": "A kiválasztott képkocka nem található a munkamenet manifesztjében."
+    },
+    "the_selected_frame_file_is_missing": {
+      "en": "The selected frame file is missing.",
+      "hu": "A kiválasztott képkocka fájlja hiányzik."
+    },
+    "capture_storage_i_o_failed": {
+      "en": "Capture storage I/O failed.",
+      "hu": "A rögzítési tárhely I/O-hibája."
+    },
+    "recording_is_active__stop_the_recording_before_s": {
+      "en": "Recording is active; stop the recording before starting OBS capture.",
+      "hu": "Felvétel fut; az OBS rögzítés indítása előtt állítsd le a felvételt."
+    },
+    "cs2_is_busy_with_another_hlae_recording_task__wa": {
+      "en": "CS2 is busy with another HLAE/recording task; wait until it is idle before starting OBS capture.",
+      "hu": "A CS2 más HLAE/felvételi feladatban van elfoglalva; várd meg, míg tétlen lesz, mielőtt elindítod az OBS rögzítést."
+    },
+    "obs_version_differs_from_the_pinned_target__33_0": {
+      "en": "OBS version differs from the pinned target (33.0.3).",
+      "hu": "Az OBS verzió eltér a rögzített céltól (33.0.3)."
+    },
+    "obs_websocket_version_differs_from_the_pinned_ta": {
+      "en": "obs-websocket version differs from the pinned target (5.7.6).",
+      "hu": "Az obs-websocket verzió eltér a rögzített céltól (5.7.6)."
+    },
+    "a_corrupt_capture_manifest_was_quarantined_and_r": {
+      "en": "A corrupt capture manifest was quarantined and reset.",
+      "hu": "A sérült rögzítési manifeszt karanténba került és visszaállt."
+    },
+    "the_capture_manifest_was_invalid__frames_are_una": {
+      "en": "The capture manifest was invalid; frames are unavailable for this session.",
+      "hu": "A rögzítési manifeszt érvénytelen; a képkockák nem érhetők el ehhez a munkamenethez."
+    },
+    "the_sidecar_request_timed_out": {
+      "en": "The sidecar request timed out.",
+      "hu": "A sidecar kérés időtúllépéssel lejárt."
+    },
+    "capture_request_failed": {
+      "en": "Capture request failed.",
+      "hu": "A rögzítési kérés sikertelen."
+    },
+    "capture_request_failed_2": {
+      "en": "Capture request failed.",
+      "hu": "A rögzítési kérés sikertelen."
+    },
+    "source_kind_must_be_an_allowed_display_capture_k": {
+      "en": "Source kind must be an allowed display-capture kind.",
+      "hu": "A forrás típusának engedélyezett képernyőrögzítő típusnak kell lennie."
+    },
+    "image_format_must_be_jpg__png__jpeg_or_bmp": {
+      "en": "Image format must be jpg, png, jpeg or bmp.",
+      "hu": "A képformátum jpg, png, jpeg vagy bmp kell legyen."
+    },
+    "image_width_must_be_8_4096_px_or_0_for_full_reso": {
+      "en": "Image width must be 8–4096 px or 0 for full resolution.",
+      "hu": "A képszélesség 8–4096 px vagy 0 kell legyen a teljes felbontáshoz."
+    },
+    "label__must_be_an_integer": {
+      "en": "{label} must be an integer.",
+      "hu": "{label} egész szám kell legyen."
+    },
+    "label__must_be_between__min__and__max": {
+      "en": "{label} must be between {min} and {max}.",
+      "hu": "{label} {min} és {max} közé kell essen."
+    },
+    "label__must_be_between__min__and__max_2": {
+      "en": "{label} must be between {min} and {max}.",
+      "hu": "{label} {min} és {max} közé kell essen."
+    },
+    "obs_websocket_port_2": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "display_index_2": {
+      "en": "Display index",
+      "hu": "Kijelző index"
+    },
+    "interval__ms_2": {
+      "en": "Interval (ms)",
+      "hu": "Intervallum (ms)"
+    },
+    "image_width__px_2": {
+      "en": "Image width (px)",
+      "hu": "Képszélesség (px)"
+    },
+    "image_quality_2": {
+      "en": "Image quality",
+      "hu": "Képminőség"
+    },
+    "max_frames_2": {
+      "en": "Max frames",
+      "hu": "Max képkockák"
+    },
+    "skew_tolerance__ms_2": {
+      "en": "Skew tolerance (ms)",
+      "hu": "Eltérés-tűrés (ms)"
+    },
+    "obs_websocket_port_3": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "obs_websocket_port_4": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "no_capture_status_yet__run_refresh_capture_2": {
+      "en": "No capture status yet. Run Refresh capture.",
+      "hu": "Még nincs rögzítési állapot. Futtass rögzítés frissítést."
+    },
+    "capture_is_already_running_2": {
+      "en": "Capture is already running.",
+      "hu": "A rögzítés már fut."
+    },
+    "windows_target__use_a_writable_portable_obs_33_0": {
+      "en": "Windows target: use a writable portable OBS 33.0.3 ZIP (obs64.exe) or an existing dedicated OBS WebSocket instance. Real Windows/CS2/VAC capture validation is still pending.",
+      "hu": "Windows cél: használj írható, hordozható OBS 33.0.3 ZIP-et (obs64.exe) vagy meglévő dedikált OBS WebSocket példányt. A valós Windows/CS2/VAC rögzítés validációja még várat magára."
+    },
+    "linux__managed_mode_uses_an_isolated_xdg_config": {
+      "en": "Linux: managed mode uses an isolated XDG_CONFIG_HOME OBS config. Validated locally on X11/Xvfb with apt OBS 32.1.0 (OBS 33.0.3 target pending); Wayland needs a preconfigured display source.",
+      "hu": "Linux: a kezelt mód izolált XDG_CONFIG_HOME OBS konfigot használ. Helyben X11/Xvfb alatt, apt OBS 32.1.0-val validálva (az OBS 33.0.3 cél még hátravan); Waylandhez előre beállított képernyőforrás kell."
+    },
+    "provider": {
+      "en": "Provider",
+      "hu": "Szolgáltató"
+    },
+    "method": {
+      "en": "Method",
+      "hu": "Módszer"
+    },
+    "frame_age": {
+      "en": "Frame age",
+      "hu": "Képkocka kora"
+    },
+    "timed": {
+      "en": "Timed",
+      "hu": "Időzített"
+    },
+    "manual": {
+      "en": "Manual",
+      "hu": "Kézi"
+    },
+    "transition": {
+      "en": "Transition",
+      "hu": "Átmenet"
+    },
+    "captured_frame___id": {
+      "en": "Captured frame #{id}",
+      "hu": "Rögzített #{id} képkocka"
+    },
+    "n_s_ago": {
+      "en": "{n}s ago",
+      "hu": "{n} mp"
+    },
+    "n_m_ago": {
+      "en": "{n}m ago",
+      "hu": "{n} perc"
+    },
+    "n_h_ago": {
+      "en": "{n}h ago",
+      "hu": "{n} óra"
+    },
+    "n_d_ago": {
+      "en": "{n}d ago",
+      "hu": "{n} nap"
+    },
+    "local_obs_display_capture_only__no_injection_hla": {
+      "en": "Local OBS display capture only (no injection/HLAE/Game Capture). VAC not formally guaranteed; Windows/CS2 validation pending. Settings live in the Economy tab.",
+      "hu": "Csak helyi OBS képernyőrögzítés (nincs injektálás/HLAE/Game Capture). A VAC nincs formálisan garantálva; a Windows/CS2 validáció még hátravan. A beállítások a Gazdaság fülön vannak."
+    }
   }
 }

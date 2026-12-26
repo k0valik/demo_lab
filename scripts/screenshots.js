@@ -107,6 +107,14 @@ const PAGE_DEFS = [
     timeout: 30000,
     wait: 1800
   },
+  {
+    name: 'economy-capture',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-capture-card')?.scrollIntoView({ block: 'start' }), 600)",
+    waitFor:
+      'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-capture-card .econ-capture-preview-img")',
+    timeout: 30000,
+    wait: 1800
+  },
   { name: 'settings', eval: "showView('settings')", wait: 1000 },
   { name: 'themes', eval: "showView('themes')", wait: 1500 },
   {
@@ -264,6 +272,31 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   const s2c = id => lines.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
   const snapshot = s2c(4);
   const replay = s2c(5);
+  const slice3Path = path.join(path.dirname(fixturePath), 'slice3.jsonl');
+  let captureStatus = null;
+  let capturePreflight = null;
+  let captureFrame = null;
+  let captureImage = null;
+  if (fs.existsSync(slice3Path)) {
+    const lines3 = fs
+      .readFileSync(slice3Path, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const s3 = id => lines3.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
+    captureStatus = s3(2);
+    capturePreflight = s3(3);
+    captureFrame = s3(6);
+    const frameGet = s3(8);
+    const sampleFile = path.join(root, 'tests', 'fixtures', 'gegenschlag-capture', 'frame-sample.jpg');
+    captureImage = fs.existsSync(sampleFile)
+      ? `data:image/jpeg;base64,${fs.readFileSync(sampleFile).toString('base64')}`
+      : frameGet?.imageData || null;
+    if (captureStatus && captureFrame) {
+      captureStatus = { ...captureStatus, lastFrame: captureFrame, framesCaptured: 1, framesEvicted: 0, framesSkipped: 0 };
+      captureFrame = { ...captureFrame, sessionId: captureStatus.sessionId || captureFrame.sessionId };
+    }
+  }
   const sessionList = s2c(11) || {
     sessions: [
       {
@@ -292,7 +325,7 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
       engineVersion: snapshot.engineVersion,
       protocol: snapshot.protocol,
       rulesetVersion: snapshot.rulesetVersion,
-      features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration']
+        features: ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration', 'obs-capture']
     },
     engine: {
       engineVersion: snapshot.engineVersion,
@@ -325,6 +358,10 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
     warnings: [],
     overrides: {},
     restart: null,
+    platform: process.platform,
+    capture: captureStatus,
+    captureSupported: !!captureStatus,
+    captureGuard: { recordingActive: false, cs2Owner: 'idle', startBlocked: false, reasonCode: null, reason: null },
     snapshotAtMs: snapshot.atMs,
     sessionId: snapshot.sessionId
   };
@@ -333,6 +370,10 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   const __snapshot = ${JSON.stringify(snapshot)};
   const __sessions = ${JSON.stringify(sessionList)};
   const __replay = ${JSON.stringify(includeReplay ? replay : null)};
+  const __capture = ${JSON.stringify(captureStatus)};
+  const __preflight = ${JSON.stringify(capturePreflight)};
+  const __frame = ${JSON.stringify(captureFrame)};
+  const __image = ${JSON.stringify(captureImage)};
   state.economyLive = {
     active: false,
     started: true,
@@ -364,6 +405,23 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   EconomyLive.handleUpdate({ type: 'snapshot', status: __status, snapshot: __snapshot });
   state.economyLive.sessions = __sessions.sessions || [];
   EconomyLive.handleUpdate({ type: 'state', status: __status, snapshot: __snapshot });
+  if (__capture) {
+    state.economyLive.capture = state.economyLive.capture || EconomyCapture.defaultState();
+    state.economyLive.capture.supported = true;
+    state.economyLive.capture.status = EconomyShape.shapeCaptureStatus(__capture);
+    state.economyLive.capture.guard = __status.captureGuard;
+    state.economyLive.capture.preflight = EconomyShape.shapeCapturePreflight(__preflight);
+    const f = __frame ? EconomyShape.shapeCaptureFrame({ ...__frame, imageData: __image }) : null;
+    state.economyLive.capture.frames = f ? [f] : [];
+    state.economyLive.capture.framesSessionId = f?.sessionId || '';
+    state.economyLive.capture.selectedFrameId = f?.frameId ?? null;
+    state.economyLive.capture.selectedSessionId = f?.sessionId || '';
+    state.economyLive.capture.selectedImage = __image;
+    state.economyLive.capture.thumbs = f ? { [\`\${f.sessionId}:\${f.frameId}\`]: __image } : {};
+    state.economyLive.capture.form = EconomyShape.captureFormFromStatus(state.economyLive.capture.status, state.economyLive.capture.preflight);
+    state.economyLive.capture.formDirty = false;
+    EconomyLive.handleUpdate({ type: 'capture.status', status: __status, snapshot: __snapshot, capture: __capture });
+  }
 })();`;
 }
 
