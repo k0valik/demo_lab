@@ -550,7 +550,7 @@
         "No staging, bundling or package extraResources/runtime delivery entry yet (runtime phase 6)",
         "Main includes exported contracts/demolab-contract.json; current pin f174ce9 includes slice5 (committed pin/re-pin re-validated).",
         "DemoLab runtime client does not enforce protocol/features at hello; no top-bar/dependency-center visibility or install/update path",
-        "Protocol 0 unstable; concurrent Gegenschlag main workstream may advance (re-sync mirror + bump pin deliberately)",
+        "Protocol 0 unstable; slice5 landed at pinned f174ce9 (contract-pinned; runtime/UI does not call new methods yet); re-sync mirror + bump pin deliberately on future advances",
         "Windows/CS2 GSI runtime validation pending"
       ],
       "planned": "Add vendor/gegenschlag/PIN.json and own release workflow (Windows+Linux binaries, SHA256SUMS, attestation); bundle or download via unified manager; probe version/protocol/hello features; top-bar Economy chip and dependency center; pass managed paths/OBS config."
