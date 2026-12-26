@@ -500,7 +500,7 @@
       ],
       "currentPin": {
         "repository": "k0vaclanker/Gegenschlag",
-        "commit": "cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969 (pinned for CI/contracts; merged main includes slice5 economy foundation/forecast/observations/adaptive; last verified real-engine smoke was slice2 1d677af)",
+        "commit": "65c27b1a0f61fdc5ea450b7db6fe46ee5afcd916 (pinned for CI/contracts; merged main includes slice5 economy foundation/forecast/observations/adaptive; last verified real-engine smoke was slice2 1d677af)",
         "version": "0.1.0 (workspace Cargo.toml)",
         "protocol": 0,
         "rustToolchain": "1.100.1",
@@ -522,7 +522,7 @@
           "economy-observations",
           "economy-adaptive"
         ],
-        "pin": "vendor/gegenschlag/PIN.json (commit cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969; protocol 0; 16 features; 27 methods/6 events; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC cb6eb3e incl. slice5.jsonl); not yet in package extraResources/runtime manifest delivery"
+        "pin": "vendor/gegenschlag/PIN.json (commit 65c27b1a0f61fdc5ea450b7db6fe46ee5afcd916; protocol 0; 16 features; 27 methods/6 events; contract snapshot tests/fixtures/gegenschlag-contract/demolab-contract.json; mirror SYNC cb6eb3e incl. slice5.jsonl); not yet in package extraResources/runtime manifest delivery"
       },
       "acquisition": "not packaged; dev only via DEMOLAB_GEGENSCHLAG_ENGINE / settings.gegenschlagEnginePath / sibling ../Gegenschlag/target/release|debug",
       "platforms": [

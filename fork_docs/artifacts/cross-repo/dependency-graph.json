@@ -19,7 +19,7 @@
     },
     "Gegenschlag": {
       "repository": "k0vaclanker/Gegenschlag",
-      "pinnedCommit": "cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969",
+      "pinnedCommit": "65c27b1a0f61fdc5ea450b7db6fe46ee5afcd916",
       "pinnedVersion": "0.1.0",
       "hardeningBranch": "feature/ci-hardening",
       "hardeningCommit": "174906417dc81dc8c39470ab48a414597d1c88d6",
@@ -122,7 +122,7 @@
       ],
       "pin": {
         "file": "vendor/gegenschlag/PIN.json",
-        "commit": "cb6eb3ec0e57d6b798ae573cfeffe9f374ed8969",
+        "commit": "65c27b1a0f61fdc5ea450b7db6fe46ee5afcd916",
         "version": "0.1.0",
         "protocol": 0,
         "rulesetVersion": "cs2-2025.12",
