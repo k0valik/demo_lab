@@ -29,3 +29,6 @@ __pycache__/
 
 # Rust map-export helper build output
 scripts/map-export/target/
+
+# Local pi agent state
+.pi/
