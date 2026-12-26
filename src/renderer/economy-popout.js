@@ -910,6 +910,13 @@ const EconomyPopoutUI = (() => {
       }
       children.push(el('div', { class: 'pop-note' }, 'Calibrated priors are transparent, not a guarantee.'));
     }
+    children.push(
+      el(
+        'div',
+        { class: 'pop-note' },
+        'Saved-session post-match smoothing runs from the main Economy page (deterministic, read-only, non-causal).'
+      )
+    );
     return el('section', { class: 'pop-card pop-foundation-card' }, ...children.filter(Boolean));
   }
 

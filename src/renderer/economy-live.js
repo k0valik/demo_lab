@@ -1,4 +1,4 @@
-/* global api, state, h, icon, ICONS, toast, spinner, guard, renderContent, $, EconomyShape, EconomyLiveSections, EconomyCapture, EconomyFoundation, mapName */
+/* global api, state, h, icon, ICONS, toast, spinner, guard, renderContent, $, EconomyShape, EconomyLiveSections, EconomyCapture, EconomyFoundation, EconomySessionSmooth, mapName */
 'use strict';
 // Top-level Economy live companion page. Renders live GSI/local state, explicit unknown/team/enemy
 // cards, minimal manual overrides, projections/ledger/suggestions and the compact pop-out toggle.
@@ -8,6 +8,7 @@ const EconomyLive = (() => {
   const Sections = typeof EconomyLiveSections !== 'undefined' ? EconomyLiveSections : null;
   const Capture = typeof EconomyCapture !== 'undefined' ? EconomyCapture : null;
   const Foundation = typeof EconomyFoundation !== 'undefined' ? EconomyFoundation : null;
+  const SessionSmooth = typeof EconomySessionSmooth !== 'undefined' ? EconomySessionSmooth : null;
   const POLL_NOTE =
     'Windows exclusive fullscreen CS2 may cover the always-on-top companion; use borderless/windowed fullscreen or a second monitor.';
 
@@ -20,6 +21,7 @@ const EconomyLive = (() => {
       active: false,
       capture: Capture ? Capture.defaultState() : null,
       foundation: Foundation ? Foundation.defaultState() : null,
+      sessionSmooth: SessionSmooth ? SessionSmooth.defaultState() : null,
       started: false,
       loading: false,
       busy: '',
@@ -54,11 +56,13 @@ const EconomyLive = (() => {
     if (!st.config) st.config = { port: '', observerMode: false };
     if (Capture) Capture.ensure(st);
     if (Foundation) Foundation.ensure(st);
+    if (SessionSmooth) SessionSmooth.ensure(st);
     return st;
   }
 
   let captureController = null;
   let foundationController = null;
+  let sessionSmoothController = null;
   function captureApi() {
     return typeof api !== 'undefined' ? api : null;
   }
@@ -81,6 +85,20 @@ const EconomyLive = (() => {
         shapeInto(st, raw);
       }
     }) : null);
+  }
+
+  function sessionSmoothCtx() {
+    return (
+      sessionSmoothController ||
+      (sessionSmoothController = SessionSmooth
+        ? SessionSmooth.createController({
+            getState: () => store(),
+            api: captureApi(),
+            paint: rerenderIfCurrent,
+            toast: showToast
+          })
+        : null)
+    );
   }
 
   function showToast(message, kind = '') {
@@ -616,7 +634,8 @@ const EconomyLive = (() => {
         openMemberEditor,
         openDependencies: feature => globalThis.DependencyPreflight?.open?.(feature),
         capture: captureCtx(),
-        foundation: foundationCtx()
+        foundation: foundationCtx(),
+        sessionSmooth: sessionSmoothCtx()
       })
     : null;
 
@@ -658,6 +677,10 @@ const EconomyLive = (() => {
     foundationObservePayloadFromJson: () => foundationCtx()?.observePayloadFromJson(),
     foundationSmoothSample: () => foundationCtx()?.smoothSample(),
     foundationSmoothFromJson: () => foundationCtx()?.smoothFromJson(),
+    sessionSmoothRun: () => sessionSmoothCtx()?.run(),
+    sessionSmoothReset: () => sessionSmoothCtx()?.reset(),
+    sessionSmoothSetSession: sessionId => sessionSmoothCtx()?.setSession(sessionId),
+    sessionSmoothBuildRequest: () => sessionSmoothCtx()?.buildRequest(store()),
     view,
     render,
     shapeSnapshot: Shape ? Shape.shapeSnapshot : null,

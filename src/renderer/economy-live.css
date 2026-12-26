@@ -1166,3 +1166,180 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Saved-session post-match smoothing (session.smooth, non-causal/read-only) */
+.econ-session-smooth-card {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.econ-session-smooth-note {
+  margin: 8px 0;
+}
+.econ-session-smooth-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+  margin: 8px 0;
+}
+.econ-session-smooth-controls .econ-field {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.econ-session-smooth-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex: 0 1 auto !important;
+}
+.econ-session-smooth-check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.econ-session-smooth-advanced {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  min-width: 0;
+}
+.econ-session-smooth-advanced > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.econ-session-smooth-json-field {
+  margin-top: 8px;
+}
+.econ-session-smooth-json-field textarea {
+  width: 100%;
+  min-height: 62px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.econ-session-smooth-actions {
+  margin: 8px 0;
+}
+.econ-session-smooth-result {
+  margin-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+  min-width: 0;
+}
+.econ-session-smooth-result-head {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.econ-session-smooth-result .econ-kv-grid {
+  margin: 8px 0;
+}
+.econ-session-smooth-meta {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.econ-session-smooth-meta .econ-kv-label {
+  flex-basis: 128px;
+}
+.econ-session-smooth-meta .econ-kv-value {
+  overflow-wrap: anywhere;
+}
+.econ-session-smooth-segments,
+.econ-session-smooth-roster,
+.econ-session-smooth-rounds {
+  margin: 10px 0;
+}
+.econ-session-smooth-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin: 5px 0;
+  min-width: 0;
+}
+.econ-session-smooth-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.econ-session-smooth-roster-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.econ-session-smooth-round {
+  margin: 10px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--bg) 25%, transparent);
+  min-width: 0;
+}
+.econ-session-smooth-round h4,
+.econ-session-smooth-result h4 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.econ-session-smooth-players {
+  margin-top: 8px;
+}
+.econ-session-smooth-player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.econ-session-smooth-player {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  min-width: 0;
+}
+.econ-session-smooth-player.is-unknown {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--line-soft));
+}
+.econ-session-smooth-player .econ-kv-value {
+  font-size: 11.5px;
+}
+.econ-session-smooth-notes {
+  margin: 8px 0;
+  min-width: 0;
+}
+.econ-session-smooth-notes li,
+.econ-session-smooth-notes .econ-assumption {
+  overflow-wrap: anywhere;
+}
+.econ-replay-smoothing {
+  border-top: 1px solid var(--line-soft);
+  margin-top: 8px;
+  padding-top: 8px;
+  min-width: 0;
+}
+.econ-replay-smoothing .econ-suggestion-head {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 720px) {
+  .econ-session-smooth-controls .econ-field {
+    flex: 1 1 100%;
+  }
+  .econ-session-smooth-player-grid,
+  .econ-session-smooth-roster-grid {
+    grid-template-columns: 1fr;
+  }
+}

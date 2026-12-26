@@ -8,7 +8,8 @@ const ECONOMY_FEATURES = Object.freeze({
   foundation: 'economy-foundation',
   forecast: 'economy-forecast',
   observations: 'economy-observations',
-  adaptive: 'economy-adaptive'
+  adaptive: 'economy-adaptive',
+  smoothing: 'economy-smoothing'
 });
 
 const FEATURE_ERROR_CODES = Object.freeze({
@@ -16,7 +17,8 @@ const FEATURE_ERROR_CODES = Object.freeze({
   forecast: 'ECONOMY_FORECAST_UNSUPPORTED',
   observations: 'ECONOMY_OBSERVATIONS_UNSUPPORTED',
   adaptive: 'ECONOMY_ADAPTIVE_UNSUPPORTED',
-  smooth: 'ECONOMY_SMOOTH_UNSUPPORTED'
+  smooth: 'ECONOMY_SMOOTH_UNSUPPORTED',
+  smoothing: 'ECONOMY_SMOOTHING_UNSUPPORTED'
 });
 
 const FEATURE_METHODS = Object.freeze({
@@ -24,7 +26,8 @@ const FEATURE_METHODS = Object.freeze({
   forecast: 'economy.forecast',
   observations: 'economy.observe',
   adaptive: 'economy.strategy',
-  smooth: 'economy.smooth'
+  smooth: 'economy.smooth',
+  smoothing: 'session.smooth'
 });
 
 const BASIS_VALUES = new Set(['deterministic_rules', 'direct_observation', 'calibrated_prior', 'speculative', 'unknown']);
@@ -281,6 +284,43 @@ const SMOOTH_CONFIG_FIELDS = new Set([
   'playerSeed'
 ]);
 const MAX_SMOOTH_PLAYERS = 5;
+const MAX_SMOOTH_PRIORS = 500;
+const MAX_SMOOTH_OBSERVATIONS = 500;
+const MAX_SMOOTH_OBSERVATION_PLAYERS = 16;
+const SESSION_SMOOTH_FIELDS = new Set([
+  'sessionId',
+  'side',
+  'subject',
+  'rounds',
+  'options',
+  'priors',
+  'observations',
+  'config'
+]);
+const SMOOTH_OPTION_FIELDS = new Set([
+  'useLedgerObservations',
+  'useRawSnapshots',
+  'includeManualObservations',
+  'playerMode',
+  'playerAttribution',
+  'causalPrior',
+  'teamObservationSigma',
+  'playerObservationSigma',
+  'manualObservationSigma',
+  'callerObservationSigma'
+]);
+const SMOOTH_PRIOR_FIELDS = new Set([
+  'round',
+  'preBuyPrior',
+  'preBuyPriorSigma',
+  'postBuyPrior',
+  'postBuyPriorSigma',
+  'spendRatioMean',
+  'spendRatioSigma'
+]);
+const SMOOTH_OBSERVATION_FIELDS = new Set(['round', 'teamPostBuy', 'teamSigma', 'players']);
+const SMOOTH_OBSERVATION_PLAYER_FIELDS = new Set(['playerId', 'name', 'postBuy', 'sigma']);
+const SAFE_SESSION_ID = /^[A-Za-z0-9_-]+$/;
 
 function codedError(message, code = 'INVALID_REQUEST') {
   const error = new Error(message);
@@ -316,7 +356,9 @@ function economyFeaturesFromHello(hello) {
     observations: has(ECONOMY_FEATURES.observations),
     adaptive: has(ECONOMY_FEATURES.adaptive),
     // economy.smooth landed with the foundation/iteration-2 methods and has no separate hello feature.
-    smooth: foundation
+    smooth: foundation,
+    // Saved-session smoothing (session.smooth + session.replay.postMatchSmoothing) is slice-6 additive.
+    smoothing: has(ECONOMY_FEATURES.smoothing)
   };
 }
 
@@ -962,55 +1004,278 @@ function normalizeSmoothInput(raw) {
   }
   const result = { rounds };
   if (src.config !== undefined && src.config !== null) {
-    if (!isPlainObject(src.config)) throw codedError('config must be an object');
-    assertAllowedKeys(src.config, SMOOTH_CONFIG_FIELDS, 'config');
-    const config = {};
-    const gridStep = finiteNumber(src.config.gridStep, 'config.gridStep', { min: 1, max: 100000 });
-    if (gridStep !== undefined) config.gridStep = gridStep;
-    const maxCash = finiteNumber(src.config.maxCash, 'config.maxCash', { min: 1, max: 5000000 });
-    if (maxCash !== undefined) config.maxCash = maxCash;
-    const low = finiteNumber(src.config.intervalLowQuantile, 'config.intervalLowQuantile', { min: 0, max: 1 });
-    const high = finiteNumber(src.config.intervalHighQuantile, 'config.intervalHighQuantile', { min: 0, max: 1 });
-    if (low !== undefined && high !== undefined && low >= high) {
-      throw codedError('config.intervalLowQuantile must be smaller than intervalHighQuantile');
-    }
-    if (low !== undefined) config.intervalLowQuantile = low;
-    if (high !== undefined) config.intervalHighQuantile = high;
-    const initialPreMean = finiteNumber(src.config.initialPreMean, 'config.initialPreMean', { min: 0, max: 1000000 });
-    if (initialPreMean !== undefined) config.initialPreMean = initialPreMean;
-    const initialPreSigma = finiteNumber(src.config.initialPreSigma, 'config.initialPreSigma', { min: 0.0001, max: 1000000 });
-    if (initialPreSigma !== undefined) config.initialPreSigma = initialPreSigma;
-    const useIntervalCalibration = boolValue(src.config.useIntervalCalibration, 'config.useIntervalCalibration');
-    if (useIntervalCalibration !== undefined) config.useIntervalCalibration = useIntervalCalibration;
-    if (src.config.intervalCalibration !== undefined && src.config.intervalCalibration !== null) {
-      if (!isPlainObject(src.config.intervalCalibration)) {
-        throw codedError('config.intervalCalibration must be an object');
-      }
-      config.intervalCalibration = cleanBoundedValue(src.config.intervalCalibration, 'config.intervalCalibration');
-    }
-    const playerParticles = finiteNumber(src.config.playerParticles, 'config.playerParticles', {
-      integer: true,
-      min: 16,
-      max: 4096
-    });
-    if (playerParticles !== undefined) config.playerParticles = playerParticles;
-    const playerTrajectories = finiteNumber(src.config.playerTrajectories, 'config.playerTrajectories', {
-      integer: true,
-      min: 16,
-      max: 4096
-    });
-    if (playerTrajectories !== undefined) config.playerTrajectories = playerTrajectories;
-    const playerCashCap = finiteNumber(src.config.playerCashCap, 'config.playerCashCap', { min: 1, max: 5000000 });
-    if (playerCashCap !== undefined) config.playerCashCap = playerCashCap;
-    const playerSeed = finiteNumber(src.config.playerSeed, 'config.playerSeed', {
-      integer: true,
-      min: 0,
-      max: Number.MAX_SAFE_INTEGER
-    });
-    if (playerSeed !== undefined) config.playerSeed = playerSeed;
-    if (Object.keys(config).length) result.config = config;
+    result.config = normalizeSmoothConfig(src.config, 'config');
   }
   return result;
+}
+
+function positiveNumber(value, name, { max = 1000000 } = {}) {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw codedError(`${name} must be a finite number`);
+  if (value <= 0) throw codedError(`${name} must be greater than 0`);
+  if (value > max) throw codedError(`${name} must be between 0 and ${max}`);
+  return value;
+}
+
+function normalizeSmoothConfig(raw, name = 'config') {
+  if (!isPlainObject(raw)) throw codedError(`${name} must be an object`);
+  assertAllowedKeys(raw, SMOOTH_CONFIG_FIELDS, name);
+  if (Object.prototype.hasOwnProperty.call(raw, '__proto__')) throw codedError(`${name} is invalid`);
+  const config = {};
+  const gridStep = finiteNumber(raw.gridStep, `${name}.gridStep`, { min: 1, max: 100000 });
+  if (gridStep !== undefined) config.gridStep = gridStep;
+  const maxCash = finiteNumber(raw.maxCash, `${name}.maxCash`, { min: 1, max: 5000000 });
+  if (maxCash !== undefined) config.maxCash = maxCash;
+  const low = finiteNumber(raw.intervalLowQuantile, `${name}.intervalLowQuantile`, { min: 0, max: 1 });
+  const high = finiteNumber(raw.intervalHighQuantile, `${name}.intervalHighQuantile`, { min: 0, max: 1 });
+  if (low !== undefined && high !== undefined && low >= high) {
+    throw codedError(`${name}.intervalLowQuantile must be smaller than intervalHighQuantile`);
+  }
+  if (low !== undefined) config.intervalLowQuantile = low;
+  if (high !== undefined) config.intervalHighQuantile = high;
+  const initialPreMean = finiteNumber(raw.initialPreMean, `${name}.initialPreMean`, { min: 0, max: 1000000 });
+  if (initialPreMean !== undefined) config.initialPreMean = initialPreMean;
+  const initialPreSigma = finiteNumber(raw.initialPreSigma, `${name}.initialPreSigma`, { min: 0.0001, max: 1000000 });
+  if (initialPreSigma !== undefined) config.initialPreSigma = initialPreSigma;
+  const useIntervalCalibration = boolValue(raw.useIntervalCalibration, `${name}.useIntervalCalibration`);
+  if (useIntervalCalibration !== undefined) config.useIntervalCalibration = useIntervalCalibration;
+  if (raw.intervalCalibration !== undefined && raw.intervalCalibration !== null) {
+    if (!isPlainObject(raw.intervalCalibration)) {
+      throw codedError(`${name}.intervalCalibration must be an object`);
+    }
+    config.intervalCalibration = cleanBoundedValue(raw.intervalCalibration, `${name}.intervalCalibration`);
+  }
+  const playerParticles = finiteNumber(raw.playerParticles, `${name}.playerParticles`, {
+    integer: true,
+    min: 16,
+    max: 4096
+  });
+  if (playerParticles !== undefined) config.playerParticles = playerParticles;
+  const playerTrajectories = finiteNumber(raw.playerTrajectories, `${name}.playerTrajectories`, {
+    integer: true,
+    min: 16,
+    max: 4096
+  });
+  if (playerTrajectories !== undefined) config.playerTrajectories = playerTrajectories;
+  const playerCashCap = finiteNumber(raw.playerCashCap, `${name}.playerCashCap`, { min: 1, max: 5000000 });
+  if (playerCashCap !== undefined) config.playerCashCap = playerCashCap;
+  const playerSeed = finiteNumber(raw.playerSeed, `${name}.playerSeed`, {
+    integer: true,
+    min: 0,
+    max: Number.MAX_SAFE_INTEGER
+  });
+  if (playerSeed !== undefined) config.playerSeed = playerSeed;
+  if ((config.maxCash ?? 80000) < (config.gridStep ?? 250)) {
+    throw codedError(`${name}.maxCash must be >= gridStep`);
+  }
+  return config;
+}
+
+function normalizeSessionSmoothRoundSelection(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) throw codedError('rounds selection array must not be empty');
+    if (raw.length > MAX_SMOOTH_ROUNDS) throw codedError(`too many rounds selected (max ${MAX_SMOOTH_ROUNDS})`);
+    const rounds = raw.map((item, index) =>
+      finiteNumber(item, `rounds[${index}]`, { required: true, integer: true, min: 1, max: 10000 })
+    );
+    return [...new Set(rounds)].sort((a, b) => a - b);
+  }
+  if (!isPlainObject(raw)) throw codedError('rounds must be an array of round numbers or {from?, to?}');
+  assertAllowedKeys(raw, new Set(['from', 'to']), 'rounds');
+  const from = finiteNumber(raw.from, 'rounds.from', { integer: true, min: 1, max: 10000 });
+  const to = finiteNumber(raw.to, 'rounds.to', { integer: true, min: 1, max: 10000 });
+  if (from === undefined && to === undefined) throw codedError('rounds range needs at least one of from/to');
+  if (from !== undefined && to !== undefined && from > to) throw codedError('rounds.from must be <= rounds.to');
+  const out = {};
+  if (from !== undefined) out.from = from;
+  if (to !== undefined) out.to = to;
+  return out;
+}
+
+function normalizeSessionSmoothSubject(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (SUBJECT_SHORTCUTS.has(trimmed)) return SUBJECT_SHORTCUTS.get(trimmed);
+    const side = normalizeSideValue(trimmed);
+    if (SIDES.has(side)) return side;
+    throw codedError(`invalid subject string: ${raw}`);
+  }
+  if (!isPlainObject(raw)) throw codedError('subject must be a string or object');
+  const subjects = normalizeSubjects([raw]);
+  return subjects?.[0];
+}
+
+function normalizeSessionSmoothOptions(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  const src = requireObject(raw, 'options');
+  assertAllowedKeys(src, SMOOTH_OPTION_FIELDS, 'options');
+  const out = {};
+  for (const [key, label] of [
+    ['useLedgerObservations', 'useLedgerObservations'],
+    ['useRawSnapshots', 'useRawSnapshots'],
+    ['includeManualObservations', 'includeManualObservations']
+  ]) {
+    const value = boolValue(src[key], `options.${label}`);
+    if (value !== undefined) out[key] = value;
+  }
+  const playerMode = cleanString(src.playerMode, 'options.playerMode', { max: 16 });
+  if (playerMode !== undefined) {
+    const normalized = playerMode.toLowerCase();
+    if (!['auto', 'team', 'player'].includes(normalized)) {
+      throw codedError('options.playerMode must be auto, team or player');
+    }
+    out.playerMode = normalized;
+  }
+  const attribution = cleanString(src.playerAttribution, 'options.playerAttribution', { max: 16 });
+  if (attribution !== undefined) {
+    const normalized = attribution.toLowerCase();
+    if (!['observed', 'anonymous'].includes(normalized)) {
+      throw codedError('options.playerAttribution must be observed or anonymous');
+    }
+    out.playerAttribution = normalized;
+  }
+  const causalPrior = cleanString(src.causalPrior, 'options.causalPrior', { max: 16 });
+  if (causalPrior !== undefined) {
+    const normalized = causalPrior.toLowerCase();
+    if (!['none', 'caller', 'prefix'].includes(normalized)) {
+      throw codedError('options.causalPrior must be none, caller or prefix');
+    }
+    out.causalPrior = normalized;
+  }
+  for (const key of [
+    'teamObservationSigma',
+    'playerObservationSigma',
+    'manualObservationSigma',
+    'callerObservationSigma'
+  ]) {
+    const value = positiveNumber(src[key], `options.${key}`);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+function normalizeSessionSmoothPrior(raw, name) {
+  if (!isPlainObject(raw)) throw codedError(`${name} must be an object`);
+  assertAllowedKeys(raw, SMOOTH_PRIOR_FIELDS, name);
+  const out = {
+    round: finiteNumber(raw.round, `${name}.round`, { required: true, integer: true, min: 1, max: 10000 })
+  };
+  for (const [priorKey, sigmaKey] of [
+    ['preBuyPrior', 'preBuyPriorSigma'],
+    ['postBuyPrior', 'postBuyPriorSigma']
+  ]) {
+    const prior = finiteNumber(raw[priorKey], `${name}.${priorKey}`, { min: 0, max: 1000000 });
+    const sigma = positiveNumber(raw[sigmaKey], `${name}.${sigmaKey}`);
+    if (prior !== undefined) {
+      if (sigma === undefined) throw codedError(`${name}.${sigmaKey} is required when ${priorKey} is supplied`);
+      out[priorKey] = prior;
+      out[sigmaKey] = sigma;
+    } else if (sigma !== undefined) {
+      out[sigmaKey] = sigma;
+    }
+  }
+  const spendRatioMean = finiteNumber(raw.spendRatioMean, `${name}.spendRatioMean`, { min: 0, max: 1 });
+  if (spendRatioMean !== undefined) out.spendRatioMean = spendRatioMean;
+  const spendRatioSigma = positiveNumber(raw.spendRatioSigma, `${name}.spendRatioSigma`);
+  if (spendRatioSigma !== undefined) out.spendRatioSigma = spendRatioSigma;
+  return out;
+}
+
+function normalizeSessionSmoothObservationPlayer(raw, name) {
+  if (!isPlainObject(raw)) throw codedError(`${name} must be an object`);
+  assertAllowedKeys(raw, SMOOTH_OBSERVATION_PLAYER_FIELDS, name);
+  const playerId = cleanString(raw.playerId, `${name}.playerId`, { max: 64 });
+  const playerName = cleanString(raw.name, `${name}.name`, { max: 80 });
+  if (playerId === undefined && playerName === undefined) {
+    throw codedError(`${name} needs playerId or name`);
+  }
+  const out = {};
+  if (playerId !== undefined) out.playerId = playerId;
+  if (playerName !== undefined) out.name = playerName;
+  const postBuy = finiteNumber(raw.postBuy, `${name}.postBuy`, { min: 0, max: 1000000 });
+  if (postBuy !== undefined) out.postBuy = postBuy;
+  const sigma = positiveNumber(raw.sigma, `${name}.sigma`);
+  if (sigma !== undefined) out.sigma = sigma;
+  return out;
+}
+
+function normalizeSessionSmoothObservation(raw, name) {
+  if (!isPlainObject(raw)) throw codedError(`${name} must be an object`);
+  assertAllowedKeys(raw, SMOOTH_OBSERVATION_FIELDS, name);
+  const out = {
+    round: finiteNumber(raw.round, `${name}.round`, { required: true, integer: true, min: 1, max: 10000 })
+  };
+  const teamPostBuy = finiteNumber(raw.teamPostBuy, `${name}.teamPostBuy`, { min: 0, max: 1000000 });
+  if (teamPostBuy !== undefined) out.teamPostBuy = teamPostBuy;
+  const teamSigma = positiveNumber(raw.teamSigma, `${name}.teamSigma`);
+  if (teamSigma !== undefined) out.teamSigma = teamSigma;
+  if (raw.players !== undefined && raw.players !== null) {
+    if (!Array.isArray(raw.players)) throw codedError(`${name}.players must be an array`);
+    if (raw.players.length > MAX_SMOOTH_OBSERVATION_PLAYERS) {
+      throw codedError(`${name}.players has too many entries (max ${MAX_SMOOTH_OBSERVATION_PLAYERS})`);
+    }
+    out.players = raw.players.map((player, index) =>
+      normalizeSessionSmoothObservationPlayer(player, `${name}.players[${index}]`)
+    );
+  }
+  return out;
+}
+
+function normalizeSessionSmoothInput(raw) {
+  const src = requireObject(raw, 'session.smooth request');
+  assertAllowedKeys(src, SESSION_SMOOTH_FIELDS, 'session.smooth request');
+  const out = {};
+  if (src.sessionId !== undefined && src.sessionId !== null && src.sessionId !== '') {
+    out.sessionId = cleanString(src.sessionId, 'sessionId', {
+      required: true,
+      max: 100,
+      pattern: SAFE_SESSION_ID
+    });
+  }
+  if (src.side !== undefined && src.side !== null && src.side !== '') {
+    if (typeof src.side !== 'string') throw codedError('side must be a string');
+    const side = normalizeSideValue(src.side);
+    if (!SIDES.has(side)) throw codedError('side must be CT or T');
+    out.side = side;
+  }
+  const subject = normalizeSessionSmoothSubject(src.subject);
+  if (subject !== undefined) out.subject = subject;
+  const rounds = normalizeSessionSmoothRoundSelection(src.rounds);
+  if (rounds !== undefined) out.rounds = rounds;
+  const options = normalizeSessionSmoothOptions(src.options);
+  if (options !== undefined) out.options = options;
+  if (src.priors !== undefined && src.priors !== null) {
+    if (!Array.isArray(src.priors)) throw codedError('priors must be an array');
+    if (src.priors.length > MAX_SMOOTH_PRIORS) throw codedError(`too many priors (max ${MAX_SMOOTH_PRIORS})`);
+    const seen = new Set();
+    const priors = src.priors.map((item, index) => {
+      const prior = normalizeSessionSmoothPrior(item, `priors[${index}]`);
+      if (seen.has(prior.round)) throw codedError(`duplicate priors entry for round ${prior.round}`);
+      seen.add(prior.round);
+      return prior;
+    });
+    out.priors = priors;
+  }
+  if (src.observations !== undefined && src.observations !== null) {
+    if (!Array.isArray(src.observations)) throw codedError('observations must be an array');
+    if (src.observations.length > MAX_SMOOTH_OBSERVATIONS) {
+      throw codedError(`too many observations (max ${MAX_SMOOTH_OBSERVATIONS})`);
+    }
+    const seen = new Set();
+    const observations = src.observations.map((item, index) => {
+      const obs = normalizeSessionSmoothObservation(item, `observations[${index}]`);
+      if (seen.has(obs.round)) throw codedError(`duplicate observations entry for round ${obs.round}`);
+      seen.add(obs.round);
+      return obs;
+    });
+    out.observations = observations;
+  }
+  if (src.config !== undefined && src.config !== null) {
+    out.config = normalizeSmoothConfig(src.config, 'config');
+  }
+  return out;
 }
 
 module.exports = {
@@ -1035,5 +1300,6 @@ module.exports = {
   normalizeVisionBatch,
   normalizeObserveInput,
   normalizeStrategyInput,
-  normalizeSmoothInput
+  normalizeSmoothInput,
+  normalizeSessionSmoothInput
 };

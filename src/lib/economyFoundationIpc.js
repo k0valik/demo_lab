@@ -6,7 +6,8 @@ const {
   normalizeForecastInput,
   normalizeObserveInput,
   normalizeStrategyInput,
-  normalizeSmoothInput
+  normalizeSmoothInput,
+  normalizeSessionSmoothInput
 } = require('./gegenschlagEconomy');
 
 function registerEconomyFoundationIpc({ handle, service } = {}) {
@@ -19,6 +20,7 @@ function registerEconomyFoundationIpc({ handle, service } = {}) {
   handle('economyLive:forecast', raw => service.economyForecast(normalizeForecastInput(raw)));
   handle('economyLive:observe', raw => service.economyObserve(normalizeObserveInput(raw)));
   handle('economyLive:smooth', raw => service.economySmooth(normalizeSmoothInput(raw)));
+  handle('economyLive:sessionSmooth', raw => service.sessionSmooth(normalizeSessionSmoothInput(raw)));
 }
 
 module.exports = { registerEconomyFoundationIpc };

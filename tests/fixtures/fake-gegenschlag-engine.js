@@ -1393,6 +1393,813 @@ function smoothResult(params) {
   };
 }
 
+
+// --- Saved-session post-match smoothing (additive slice 6) fake implementation ---
+const SS_TOP_FIELDS = new Set(['sessionId', 'side', 'subject', 'rounds', 'options', 'priors', 'observations', 'config']);
+const SS_OPTION_FIELDS = new Set([
+  'useLedgerObservations',
+  'useRawSnapshots',
+  'includeManualObservations',
+  'playerMode',
+  'playerAttribution',
+  'causalPrior',
+  'teamObservationSigma',
+  'playerObservationSigma',
+  'manualObservationSigma',
+  'callerObservationSigma'
+]);
+const SS_PRIOR_FIELDS = new Set([
+  'round',
+  'preBuyPrior',
+  'preBuyPriorSigma',
+  'postBuyPrior',
+  'postBuyPriorSigma',
+  'spendRatioMean',
+  'spendRatioSigma'
+]);
+const SS_OBS_FIELDS = new Set(['round', 'teamPostBuy', 'teamSigma', 'players']);
+const SS_OBS_PLAYER_FIELDS = new Set(['playerId', 'name', 'postBuy', 'sigma']);
+const SS_CONFIG_FIELDS = new Set([
+  'gridStep',
+  'maxCash',
+  'intervalLowQuantile',
+  'intervalHighQuantile',
+  'initialPreMean',
+  'initialPreSigma',
+  'useIntervalCalibration',
+  'intervalCalibration',
+  'playerParticles',
+  'playerTrajectories',
+  'playerCashCap',
+  'playerSeed'
+]);
+const SS_SECRET_KEY = /token|secret|password|authorization|api_?key/i;
+const SS_ROSTER = [
+  { playerId: '76561198000000001', name: 'alice', sources: ['raw_gsi', 'ledger_scoreboard'] },
+  { playerId: '76561198000000002', name: 'bob', sources: ['ledger_scoreboard'] },
+  { playerId: '76561198000000003', name: 'carol', sources: ['ledger_scoreboard'] },
+  { playerId: '76561198000000004', name: 'dave', sources: ['ledger_scoreboard'] },
+  { playerId: '76561198000000005', name: 'erin', sources: ['ledger_scoreboard'] }
+];
+
+function ssPlain(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function ssInvalid(message) {
+  return { error: { code: 'INVALID_REQUEST', message } };
+}
+
+function ssAllowed(obj, allowed, name) {
+  if (!ssPlain(obj)) return `${name} must be an object`;
+  for (const key of Object.keys(obj)) {
+    if (!allowed.has(key)) return `Unknown ${name} field: ${key}`;
+    if (SS_SECRET_KEY.test(key)) return `${name} must not contain credential-like fields`;
+  }
+  return null;
+}
+
+function ssPositive(value, name, { max = 1000000, integer = false, min = 0 } = {}) {
+  if (value === undefined || value === null) return { value: undefined };
+  if (typeof value !== 'number' || !Number.isFinite(value)) return { error: `${name} must be a finite number` };
+  if (integer && !Number.isInteger(value)) return { error: `${name} must be an integer` };
+  if (value < min || value > max) return { error: `${name} must be between ${min} and ${max}` };
+  return { value };
+}
+
+function ssNormalizeSessionId(raw) {
+  if (raw === undefined || raw === null) {
+    if (!hasSession) return { error: { code: 'INVALID_REQUEST', message: 'sessionId is required when there is no active session' } };
+    return { value: SESSION_ID };
+  }
+  if (typeof raw !== 'string') return ssInvalid('sessionId must be a string');
+  if (!SAFE_SESSION_ID.test(raw)) return { error: { code: 'SESSION_ID_INVALID', message: `invalid session id: ${raw}` } };
+  if (!hasSession || (raw !== SESSION_ID && raw !== HISTORICAL_SESSION_ID)) {
+    return { error: { code: 'SESSION_NOT_FOUND', message: `session not found: ${raw}` } };
+  }
+  return { value: raw };
+}
+
+function ssResolveSide(params) {
+  let side = null;
+  if (params.side !== undefined && params.side !== null) {
+    if (typeof params.side !== 'string' || !['CT', 'T'].includes(params.side.trim().toUpperCase())) {
+      return ssInvalid('side must be CT or T');
+    }
+    side = params.side.trim().toUpperCase();
+  }
+  let subjectSide = null;
+  const subject = params.subject;
+  if (subject !== undefined && subject !== null) {
+    if (typeof subject === 'string') {
+      const trimmed = subject.trim();
+      if (['ownTeam', 'own_team', 'own', 'localPlayer', 'local_player', 'local'].includes(trimmed)) subjectSide = 'CT';
+      else if (['enemyTeam', 'enemy_team', 'enemy'].includes(trimmed)) subjectSide = 'T';
+      else if (['CT', 'ct'].includes(trimmed)) subjectSide = 'CT';
+      else if (['T', 't'].includes(trimmed)) subjectSide = 'T';
+      else return ssInvalid(`invalid subject string: ${subject}`);
+    } else if (ssPlain(subject)) {
+      const problem = ssAllowed(subject, new Set(['kind', 'side', 'playerId', 'name', 'slot']), 'subject');
+      if (problem) return ssInvalid(problem);
+      if (subject.kind === 'ownTeam' || subject.kind === 'own_team' || subject.kind === 'localPlayer') subjectSide = 'CT';
+      else if (subject.kind === 'enemyTeam' || subject.kind === 'enemy_team') subjectSide = 'T';
+      else if (subject.kind === 'team' || subject.kind === 'player') {
+        if (typeof subject.side !== 'string' || !['CT', 'T'].includes(subject.side.trim().toUpperCase())) {
+          return ssInvalid(`${subject.kind} subject side must be CT or T`);
+        }
+        subjectSide = subject.side.trim().toUpperCase();
+      } else return ssInvalid(`invalid subject kind: ${subject.kind}`);
+    } else return ssInvalid('subject must be a string or object');
+  }
+  if (side && subjectSide && side !== subjectSide) return ssInvalid('side and subject resolve to different teams');
+  return { value: side || subjectSide || 'CT' };
+}
+
+function ssAvailableRounds(sessionId) {
+  if (envFlag('FAKE_GEGENSCHLAG_SMOOTH_NO_ROUNDS')) return [];
+  if (envFlag('FAKE_GEGENSCHLAG_SMOOTH_MULTISEGMENT')) return [1, 2, 3, 13, 14];
+  if (sessionId === HISTORICAL_SESSION_ID) return [1, 2, 3];
+  const count = Math.min(40, Math.max(1, Math.round(envNumber('FAKE_GEGENSCHLAG_SMOOTH_ROUNDS', 4))));
+  return Array.from({ length: count }, (_, index) => index + 1);
+}
+
+function ssSelectRounds(raw, available) {
+  if (raw === undefined || raw === null) {
+    return { selection: { mode: 'all', rounds: [...available] }, selected: [...available] };
+  }
+  if (Array.isArray(raw)) {
+    if (!raw.length) return ssInvalid('rounds selection array must not be empty');
+    if (raw.length > 500) return ssInvalid('too many rounds selected (max 500)');
+    const list = [];
+    for (const item of raw) {
+      if (!Number.isInteger(item) || item < 1) return ssInvalid('rounds selection entries must be positive integers');
+      if (!available.includes(item)) {
+        return ssInvalid(`round ${item} is not a completed recorded round (available: ${available.join(', ')})`);
+      }
+      list.push(item);
+    }
+    const unique = [...new Set(list)].sort((a, b) => a - b);
+    return { selection: { mode: 'list', rounds: unique }, selected: unique };
+  }
+  if (ssPlain(raw)) {
+    const problem = ssAllowed(raw, new Set(['from', 'to']), 'rounds');
+    if (problem) return ssInvalid(problem);
+    const parse = key => {
+      const value = raw[key];
+      if (value === undefined || value === null) return { value: undefined };
+      if (!Number.isInteger(value) || value < 1) return { error: `rounds.${key} must be a positive integer` };
+      return { value };
+    };
+    const from = parse('from');
+    if (from.error) return ssInvalid(from.error);
+    const to = parse('to');
+    if (to.error) return ssInvalid(to.error);
+    if (from.value === undefined && to.value === undefined) return ssInvalid('rounds range needs at least one of from/to');
+    if (from.value !== undefined && to.value !== undefined && from.value > to.value) {
+      return ssInvalid('rounds.from must be <= rounds.to');
+    }
+    const selected = available.filter(round => (from.value === undefined || round >= from.value) && (to.value === undefined || round <= to.value));
+    if (!selected.length) return ssInvalid(`round selection matched no completed rounds (available: ${available.join(', ')})`);
+    const selection = { mode: 'range', rounds: selected };
+    if (from.value !== undefined) selection.from = from.value;
+    if (to.value !== undefined) selection.to = to.value;
+    return { selection, selected };
+  }
+  return ssInvalid('rounds must be an array of round numbers or {from?, to?}');
+}
+
+function ssNormalizeOptions(raw) {
+  const out = {
+    useLedgerObservations: true,
+    useRawSnapshots: true,
+    includeManualObservations: true,
+    playerMode: 'auto',
+    playerAttribution: 'observed',
+    causalPrior: 'prefix',
+    teamObservationSigma: 450,
+    playerObservationSigma: 250,
+    manualObservationSigma: 1000,
+    callerObservationSigma: null
+  };
+  if (raw === undefined || raw === null) return { value: out };
+  const problem = ssAllowed(raw, SS_OPTION_FIELDS, 'options');
+  if (problem) return ssInvalid(problem);
+  for (const key of ['useLedgerObservations', 'useRawSnapshots', 'includeManualObservations']) {
+    if (raw[key] !== undefined) {
+      if (typeof raw[key] !== 'boolean') return ssInvalid(`options.${key} must be true or false`);
+      out[key] = raw[key];
+    }
+  }
+  if (raw.playerMode !== undefined) {
+    const value = String(raw.playerMode).trim().toLowerCase();
+    if (!['auto', 'team', 'player'].includes(value)) return ssInvalid('options.playerMode must be auto, team or player');
+    out.playerMode = value;
+  }
+  if (raw.playerAttribution !== undefined) {
+    const value = String(raw.playerAttribution).trim().toLowerCase();
+    if (!['observed', 'anonymous'].includes(value)) return ssInvalid('options.playerAttribution must be observed or anonymous');
+    out.playerAttribution = value;
+  }
+  if (raw.causalPrior !== undefined) {
+    const value = String(raw.causalPrior).trim().toLowerCase();
+    if (!['none', 'caller', 'prefix'].includes(value)) return ssInvalid('options.causalPrior must be none, caller or prefix');
+    out.causalPrior = value;
+  }
+  for (const [key, target] of [
+    ['teamObservationSigma', 'teamObservationSigma'],
+    ['playerObservationSigma', 'playerObservationSigma'],
+    ['manualObservationSigma', 'manualObservationSigma'],
+    ['callerObservationSigma', 'callerObservationSigma']
+  ]) {
+    if (raw[key] !== undefined) {
+      const checked = ssPositive(raw[key], `options.${key}`);
+      if (checked.error) return ssInvalid(checked.error);
+      if (typeof raw[key] !== 'number' || raw[key] <= 0) return ssInvalid(`options.${key} must be greater than 0`);
+      out[target] = raw[key];
+    }
+  }
+  return { value: out };
+}
+
+function ssNormalizeConfig(raw) {
+  const out = {
+    gridStep: 250,
+    maxCash: 80000,
+    intervalLowQuantile: 0.1,
+    intervalHighQuantile: 0.9,
+    initialPreMean: null,
+    initialPreSigma: 8000,
+    useIntervalCalibration: true,
+    playerParticles: 256,
+    playerTrajectories: 256,
+    playerCashCap: 16000,
+    playerSeed: 1195856453
+  };
+  if (raw === undefined || raw === null) return { value: out };
+  const problem = ssAllowed(raw, SS_CONFIG_FIELDS, 'config');
+  if (problem) return ssInvalid(problem);
+  const check = (key, opts) => {
+    if (raw[key] === undefined) return null;
+    const checked = ssPositive(raw[key], `config.${key}`, opts);
+    if (checked.error) return ssInvalid(checked.error);
+    return null;
+  };
+  for (const [key, opts] of [
+    ['gridStep', { min: 1, max: 100000 }],
+    ['maxCash', { min: 1, max: 5000000 }],
+    ['intervalLowQuantile', { min: 0, max: 1 }],
+    ['intervalHighQuantile', { min: 0, max: 1 }],
+    ['initialPreMean', { min: 0, max: 1000000 }],
+    ['initialPreSigma', { min: 0.0001, max: 1000000 }],
+    ['playerParticles', { min: 16, max: 4096, integer: true }],
+    ['playerTrajectories', { min: 16, max: 4096, integer: true }],
+    ['playerCashCap', { min: 1, max: 5000000 }],
+    ['playerSeed', { min: 0, max: Number.MAX_SAFE_INTEGER, integer: true }]
+  ]) {
+    const failed = check(key, opts);
+    if (failed) return failed;
+    if (raw[key] !== undefined) out[key] = raw[key];
+  }
+  if (raw.initialPreMean === null) out.initialPreMean = null;
+  if (raw.useIntervalCalibration !== undefined) {
+    if (typeof raw.useIntervalCalibration !== 'boolean') return ssInvalid('config.useIntervalCalibration must be true or false');
+    out.useIntervalCalibration = raw.useIntervalCalibration;
+  }
+  if (raw.intervalCalibration !== undefined && raw.intervalCalibration !== null) {
+    if (!ssPlain(raw.intervalCalibration)) return ssInvalid('config.intervalCalibration must be an object');
+    out.intervalCalibration = clone(raw.intervalCalibration);
+  }
+  if (out.intervalLowQuantile >= out.intervalHighQuantile) {
+    return ssInvalid('config.intervalLowQuantile must be smaller than intervalHighQuantile');
+  }
+  if (out.gridStep > out.maxCash) return ssInvalid('config.maxCash must be >= gridStep');
+  return { value: out };
+}
+
+function ssNormalizePriors(raw, available) {
+  if (raw === undefined || raw === null) return { value: [] };
+  if (!Array.isArray(raw)) return ssInvalid('priors must be an array');
+  if (raw.length > 500) return ssInvalid('too many priors (max 500)');
+  const seen = new Set();
+  const out = [];
+  for (const [index, item] of raw.entries()) {
+    const name = `priors[${index}]`;
+    const problem = ssAllowed(item, SS_PRIOR_FIELDS, name);
+    if (problem) return ssInvalid(problem);
+    if (!Number.isInteger(item.round) || item.round < 1) return ssInvalid(`${name}.round must be a positive integer`);
+    if (!available.includes(item.round)) return ssInvalid(`prior supplied for round ${item.round}, which is not a completed recorded round`);
+    if (seen.has(item.round)) return ssInvalid(`duplicate priors entry for round ${item.round}`);
+    seen.add(item.round);
+    const outItem = { round: item.round };
+    for (const [priorKey, sigmaKey] of [
+      ['preBuyPrior', 'preBuyPriorSigma'],
+      ['postBuyPrior', 'postBuyPriorSigma']
+    ]) {
+      if (item[priorKey] !== undefined) {
+        if (typeof item[priorKey] !== 'number' || !Number.isFinite(item[priorKey]) || item[priorKey] < 0) {
+          return ssInvalid(`${name}.${priorKey} invalid`);
+        }
+        if (typeof item[sigmaKey] !== 'number' || !Number.isFinite(item[sigmaKey]) || item[sigmaKey] <= 0) {
+          return ssInvalid(`${name}.${sigmaKey} is required when ${priorKey} is supplied`);
+        }
+        outItem[priorKey] = item[priorKey];
+        outItem[sigmaKey] = item[sigmaKey];
+      } else if (item[sigmaKey] !== undefined) {
+        if (typeof item[sigmaKey] !== 'number' || !Number.isFinite(item[sigmaKey]) || item[sigmaKey] <= 0) {
+          return ssInvalid(`${name}.${sigmaKey} invalid`);
+        }
+        outItem[sigmaKey] = item[sigmaKey];
+      }
+    }
+    if (item.spendRatioMean !== undefined) {
+      if (typeof item.spendRatioMean !== 'number' || !Number.isFinite(item.spendRatioMean) || item.spendRatioMean < 0 || item.spendRatioMean > 1) {
+        return ssInvalid(`${name}.spendRatioMean must be between 0 and 1`);
+      }
+      outItem.spendRatioMean = item.spendRatioMean;
+    }
+    if (item.spendRatioSigma !== undefined) {
+      if (typeof item.spendRatioSigma !== 'number' || !Number.isFinite(item.spendRatioSigma) || item.spendRatioSigma <= 0) {
+        return ssInvalid(`${name}.spendRatioSigma must be > 0`);
+      }
+      outItem.spendRatioSigma = item.spendRatioSigma;
+    }
+    out.push(outItem);
+  }
+  return { value: out };
+}
+
+function ssNormalizeObservations(raw, available) {
+  if (raw === undefined || raw === null) return { value: [] };
+  if (!Array.isArray(raw)) return ssInvalid('observations must be an array');
+  if (raw.length > 500) return ssInvalid('too many observations (max 500)');
+  const seen = new Set();
+  const out = [];
+  for (const [index, item] of raw.entries()) {
+    const name = `observations[${index}]`;
+    const problem = ssAllowed(item, SS_OBS_FIELDS, name);
+    if (problem) return ssInvalid(problem);
+    if (!Number.isInteger(item.round) || item.round < 1) return ssInvalid(`${name}.round must be a positive integer`);
+    if (!available.includes(item.round)) {
+      return ssInvalid(`observation supplied for round ${item.round}, which is not a completed recorded round`);
+    }
+    if (seen.has(item.round)) return ssInvalid(`duplicate observations entry for round ${item.round}`);
+    seen.add(item.round);
+    const outItem = { round: item.round };
+    if (item.teamPostBuy !== undefined) {
+      if (typeof item.teamPostBuy !== 'number' || !Number.isFinite(item.teamPostBuy) || item.teamPostBuy < 0) {
+        return ssInvalid(`${name}.teamPostBuy invalid`);
+      }
+      outItem.teamPostBuy = item.teamPostBuy;
+    }
+    if (item.teamSigma !== undefined) {
+      if (typeof item.teamSigma !== 'number' || !Number.isFinite(item.teamSigma) || item.teamSigma <= 0) {
+        return ssInvalid(`${name}.teamSigma must be > 0`);
+      }
+      outItem.teamSigma = item.teamSigma;
+    }
+    const players = [];
+    if (item.players !== undefined && item.players !== null) {
+      if (!Array.isArray(item.players)) return ssInvalid(`${name}.players must be an array`);
+      if (item.players.length > 16) return ssInvalid(`${name}.players has too many entries (max 16)`);
+      for (const [pIndex, player] of item.players.entries()) {
+        const pName = `${name}.players[${pIndex}]`;
+        const playerProblem = ssAllowed(player, SS_OBS_PLAYER_FIELDS, pName);
+        if (playerProblem) return ssInvalid(playerProblem);
+        if ((!player.playerId || typeof player.playerId !== 'string') && (!player.name || typeof player.name !== 'string')) {
+          return ssInvalid(`${pName} needs playerId or name`);
+        }
+        const pOut = {};
+        if (player.playerId !== undefined) pOut.playerId = String(player.playerId).trim().slice(0, 64);
+        if (player.name !== undefined) pOut.name = String(player.name).trim().slice(0, 80);
+        if (player.postBuy !== undefined) {
+          if (typeof player.postBuy !== 'number' || !Number.isFinite(player.postBuy) || player.postBuy < 0) {
+            return ssInvalid(`${pName}.postBuy invalid`);
+          }
+          pOut.postBuy = player.postBuy;
+        }
+        if (player.sigma !== undefined) {
+          if (typeof player.sigma !== 'number' || !Number.isFinite(player.sigma) || player.sigma <= 0) {
+            return ssInvalid(`${pName}.sigma must be > 0`);
+          }
+          pOut.sigma = player.sigma;
+        }
+        players.push(pOut);
+      }
+    }
+    outItem.players = players;
+    out.push(outItem);
+  }
+  return { value: out };
+}
+
+function ssBand(point, sigma, cap, widen = 1) {
+  const clampedPoint = Math.min(cap, Math.max(0, Math.round(point)));
+  const width = Math.round(Math.max(sigma, 0) * widen);
+  return {
+    point: clampedPoint,
+    low: Math.max(0, Math.min(clampedPoint, clampedPoint - width)),
+    high: Math.min(cap, Math.max(clampedPoint, clampedPoint + width))
+  };
+}
+
+function sessionSmoothResult(params) {
+  if (!ssPlain(params)) return ssInvalid('session.smooth request must be an object');
+  const topProblem = ssAllowed(params, SS_TOP_FIELDS, 'session.smooth request');
+  if (topProblem) return ssInvalid(topProblem);
+  const session = ssNormalizeSessionId(params.sessionId);
+  if (session.error) return session;
+  const sessionId = session.value;
+  const side = ssResolveSide(params);
+  if (side.error) return side;
+  const targetSide = side.value;
+  const available = ssAvailableRounds(sessionId);
+  if (!available.length) return ssInvalid('session has no completed recorded rounds to smooth');
+  const selection = ssSelectRounds(params.rounds, available);
+  if (selection.error) return selection;
+  const optionsRes = ssNormalizeOptions(params.options);
+  if (optionsRes.error) return optionsRes;
+  const options = optionsRes.value;
+  const configRes = ssNormalizeConfig(params.config);
+  if (configRes.error) return configRes;
+  const config = configRes.value;
+  const priorsRes = ssNormalizePriors(params.priors, available);
+  if (priorsRes.error) return priorsRes;
+  const priors = priorsRes.value;
+  const observationsRes = ssNormalizeObservations(params.observations, available);
+  if (observationsRes.error) return observationsRes;
+  const observations = observationsRes.value;
+  const callerPriors = new Map(priors.map(item => [item.round, item]));
+  const callerObservations = new Map(observations.map(item => [item.round, item]));
+
+  const partialEnv = process.env.FAKE_GEGENSCHLAG_SMOOTH_PARTIAL_ROSTER;
+  let knownCount = targetSide === 'CT' ? 5 : 0;
+  if (partialEnv !== undefined && partialEnv !== '' && Number.isFinite(Number(partialEnv))) {
+    knownCount = Math.min(5, Math.max(0, Math.round(Number(partialEnv))));
+  }
+  const roster = targetSide === 'CT' ? SS_ROSTER.slice(0, knownCount) : [];
+  const unknownSlots = 5 - roster.length;
+  const evidenceOn = options.useRawSnapshots || options.useLedgerObservations;
+  const hasCallerObs = observations.length > 0;
+  const desiredPlayerMode = options.playerMode === 'player' || (options.playerMode === 'auto' && roster.length > 0 && (evidenceOn || hasCallerObs));
+  const method = desiredPlayerMode
+    ? hasCallerObs || evidenceOn
+      ? 'player_factored_grid_smoother_v1'
+      : 'player_particle_smoother_v1'
+    : 'team_grid_map_smoother_v1';
+  const version = desiredPlayerMode
+    ? method === 'player_factored_grid_smoother_v1'
+      ? 'economy-postmatch-player-factored-2025.12.1'
+      : 'economy-postmatch-player-smoothing-2025.12.1'
+    : 'economy-postmatch-smoothing-2025.12.1';
+  const maxCash = config.maxCash;
+  const playerCap = config.playerCashCap;
+  const useCalibration = config.useIntervalCalibration !== false;
+  const segmentStarts = new Set([available[0], 13, 25, 28, 31].filter(round => available.includes(round)));
+  const segments = [];
+  for (const round of available) {
+    if (!segments.length || segmentStarts.has(round)) segments.push([]);
+    segments[segments.length - 1].push(round);
+  }
+  const evidenceSources = new Set();
+  if (options.useRawSnapshots) {
+    evidenceSources.add('raw_gsi');
+    evidenceSources.add('raw_gsi:first_live');
+  }
+  if (options.useLedgerObservations) {
+    evidenceSources.add('ledger_vision');
+    evidenceSources.add('ledger_vision:freeze_end');
+  }
+  if (options.includeManualObservations && sessionId !== HISTORICAL_SESSION_ID) evidenceSources.add('manual_static');
+  if (hasCallerObs) evidenceSources.add('caller');
+  if (!evidenceSources.size) evidenceSources.add('prior_only');
+  const assumptions = ['post-match non-causal smoothing over persisted completed rounds; not a causal live estimate'];
+  if (!options.useRawSnapshots) assumptions.push('raw GSI post-buy snapshots disabled by options.useRawSnapshots=false');
+  if (!options.useLedgerObservations) {
+    assumptions.push('normalized observation ledger disabled by options.useLedgerObservations=false');
+  }
+  if (!options.includeManualObservations) {
+    assumptions.push('manual override observations disabled by options.includeManualObservations=false; manual data not used as snapshots');
+  }
+  if (desiredPlayerMode && roster.length < 5) {
+    assumptions.push(
+      `segment roster models all 5 slots: ${roster.length} observed identity slots and ${unknownSlots} anonymous unknown slots with exact $${Math.round(playerCap)} per-player cap`
+    );
+  }
+  if (desiredPlayerMode && options.playerAttribution === 'anonymous') {
+    assumptions.push('playerAttribution=anonymous equalized team income across 5 slots instead of observed planter/defuser/kill attribution');
+  }
+  if (options.causalPrior === 'none') assumptions.push('causal prefix priors disabled by options.causalPrior=none');
+  assumptions.push(
+    `observation sigmas: team $${Math.round(options.teamObservationSigma)}, player $${Math.round(options.playerObservationSigma)}, manual $${Math.round(options.manualObservationSigma)} (modeled measurement noise; configurable)`
+  );
+  const inputs = [];
+  const rounds = [];
+  const unknowns = [
+    {
+      path: 'session.smooth.inputs',
+      reason: 'unobserved killfeed/T-death kill awards are modeled with incomeSigma rather than fabricated as exact'
+    }
+  ];
+  const segmentsMeta = [];
+  let segmentIndex = 0;
+  for (const segment of segments) {
+    const segmentHasObs =
+      hasCallerObs ||
+      (options.useRawSnapshots && segment.some(round => round % 2 === 1)) ||
+      (options.useLedgerObservations && segment.some(round => round % 2 === 0)) ||
+      segment.some(round => callerObservations.has(round));
+    let prevTeamEnd = 4000;
+    let prevPlayerEnd = Array.from({ length: 5 }, () => 800);
+    let segmentMethod = method;
+    let segmentVersion = version;
+    for (const [segPos, round] of segment.entries()) {
+      const isReset = segPos === 0 || round === 13 || round === 25 || round === 28 || round === 31;
+      const hasRawObs = options.useRawSnapshots && round % 2 === 1;
+      const hasLedgerObs = options.useLedgerObservations && round % 2 === 0;
+      const callerObs = callerObservations.get(round);
+      const hasObservation = hasRawObs || hasLedgerObs || !!callerObs;
+      const evidenceClass = hasObservation ? 'observed' : segmentHasObs ? 'interpolated' : 'prior_only';
+      const callerPrior = callerPriors.get(round);
+      const prefixUsed = options.causalPrior !== 'none' && !isReset;
+      const priorSource = callerPrior && prefixUsed ? 'prefix_rules+caller' : callerPrior ? 'caller' : prefixUsed ? 'prefix_rules' : 'none';
+      const statePrior = !!callerPrior || prefixUsed;
+      const preResetTeam = isReset ? 4000 : null;
+      const preBuy = isReset ? 4000 : prevTeamEnd;
+      const spend = Math.min(preBuy, 1600 + round * 120);
+      const postBuy = Math.max(0, preBuy - spend);
+      const teamIncome = 3200 + round * 180;
+      const endCash = Math.min(maxCash, postBuy + teamIncome);
+      const preSigma = Math.round(Math.max(120, preBuy * 0.06));
+      const postSigma = Math.round(callerObs?.teamSigma || options.teamObservationSigma);
+      const spentSigma = Math.round(Math.hypot(preSigma, postSigma));
+      const endSigma = Math.round(Math.hypot(postSigma, Math.round(teamIncome * 0.15)));
+      const widen = useCalibration ? 1.25 : 1;
+      const teamBand = (point, sigma) => ssBand(point, sigma, maxCash, widen);
+      const roundAssumptions = [
+        'post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment'
+      ];
+      if (useCalibration) {
+        roundAssumptions.push(
+          desiredPlayerMode
+            ? `smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence ${evidenceClass} state_prior ${statePrior} (targets player/team aggregates)`
+            : `smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence ${evidenceClass} state_prior ${statePrior} (targets pre/post/spent/end_cash)`
+        );
+      }
+      if (desiredPlayerMode) {
+        roundAssumptions.push(
+          `player-aware ${method === 'player_factored_grid_smoother_v1' ? 'factored independent per-player grid DP' : 'particle smoother'} (${Math.max(1, roster.length)} players, exact per-player $${Math.round(playerCap)} cap, player income/attribution${method === 'player_factored_grid_smoother_v1' ? '; team bands aggregated by independence approximation' : `; ${config.playerParticles} particles, ${config.playerTrajectories} trajectories, seed ${config.playerSeed}`})`
+        );
+      }
+      const playerSummaries = [];
+      const playerRows = [];
+      const eachIncome = options.playerAttribution === 'anonymous' ? teamIncome / 5 : teamIncome / Math.max(1, roster.length || 5);
+      for (let slot = 0; slot < 5; slot += 1) {
+        const known = roster[slot] || null;
+        const playerObs = known && (hasRawObs || hasLedgerObs || (callerObs?.players || []).some(item => (item.playerId && item.playerId === known.playerId) || (item.name && item.name === known.name)));
+        const callerPlayer = callerObs?.players?.find(item => (item.playerId && known && item.playerId === known.playerId) || (item.name && known && item.name === known.name));
+        const pre = isReset ? 800 : prevPlayerEnd[slot];
+        const spent = Math.min(pre, 240 + slot * 35 + (round % 3) * 20);
+        const post = Math.max(0, pre - spent);
+        const end = Math.min(playerCap, post + eachIncome);
+        prevPlayerEnd[slot] = end;
+        const playerSigma = Math.round(callerPlayer?.sigma || options.playerObservationSigma);
+        if (desiredPlayerMode) {
+          const row = {
+            ...(known ? { playerId: known.playerId, name: known.name } : {}),
+            preBuyMoney: ssBand(pre, Math.round(Math.max(40, pre * 0.06)), playerCap, widen),
+            postBuyMoney: ssBand(post, desiredPlayerMode ? playerSigma : 120, playerCap, widen),
+            spent: ssBand(spent, Math.round(Math.hypot(Math.max(40, pre * 0.06), playerSigma)), playerCap, widen),
+            endCash: ssBand(end, Math.round(Math.hypot(playerSigma, 160)), playerCap, widen),
+            income: Math.round(eachIncome * 100) / 100,
+            hasObservation: !!playerObs,
+            unknownSlot: !known
+          };
+          playerRows.push(row);
+        }
+        if (known) {
+          if (playerObs) {
+            playerSummaries.push({
+              slot,
+              playerId: known.playerId,
+              name: known.name,
+              known: true,
+              postBuyMoney: post,
+              sigma: playerSigma,
+              source: callerPlayer ? 'caller' : hasRawObs ? 'raw_gsi' : 'ledger_vision',
+              confidence: callerPlayer ? 1.0 : hasRawObs ? 1.0 : 0.8,
+              moment: hasRawObs && !callerPlayer ? 'first_live' : 'freeze_end'
+            });
+          } else {
+            playerSummaries.push({ slot, playerId: known.playerId, name: known.name, known: true, source: 'none' });
+          }
+        } else {
+          playerSummaries.push({ slot, known: false, unknownSlot: true, source: 'anonymous_prior' });
+        }
+      }
+      prevTeamEnd = endCash;
+      inputs.push({
+        round,
+        teamIncome: Math.round(teamIncome * 100) / 100,
+        incomeSigma: Math.round(Math.max(140, teamIncome * 0.2) * 100) / 100,
+        incomeBasis: ['win reward $3500 x5 (objective)', `defuser bonus $300`],
+        preReset: preResetTeam,
+        teamObservation: callerObs?.teamPostBuy !== undefined
+          ? {
+              postBuyMoney: callerObs.teamPostBuy,
+              sigma: callerObs.teamSigma || options.callerObservationSigma || options.teamObservationSigma,
+              source: 'caller',
+              confidence: 1.0,
+              moment: null
+            }
+          : hasLedgerObs || hasRawObs
+            ? {
+                postBuyMoney: postBuy,
+                sigma: postSigma,
+                source: hasRawObs ? 'raw_gsi' : 'ledger_vision',
+                confidence: hasRawObs ? 1.0 : 0.8,
+                moment: hasRawObs ? 'first_live' : 'freeze_end'
+              }
+            : null,
+        playerObservations: playerSummaries,
+        prior: {
+          source: priorSource,
+          preBuyPrior: callerPrior ? callerPrior.preBuyPrior ?? null : prefixUsed ? preBuy : null,
+          preBuyPriorSigma: callerPrior ? callerPrior.preBuyPriorSigma ?? null : prefixUsed ? 900 : null,
+          postBuyPrior: callerPrior ? callerPrior.postBuyPrior ?? null : prefixUsed ? postBuy : null,
+          postBuyPriorSigma: callerPrior ? callerPrior.postBuyPriorSigma ?? null : prefixUsed ? 800 : null,
+          spentPrior: callerPrior ? null : prefixUsed ? spend : null,
+          spentPriorSigma: callerPrior ? null : prefixUsed ? spentSigma : null,
+          ...(callerPrior && callerPrior.spendRatioMean !== undefined ? { spendRatioMean: callerPrior.spendRatioMean } : {}),
+          ...(callerPrior && callerPrior.spendRatioSigma !== undefined ? { spendRatioSigma: callerPrior.spendRatioSigma } : {})
+        },
+        spendRatioMean: 0.62,
+        spendRatioSigma: 0.28,
+        playerMode: desiredPlayerMode
+      });
+      const teamRound = {
+        round,
+        preBuyMoney: teamBand(preBuy, preSigma),
+        postBuyMoney: teamBand(postBuy, postSigma),
+        spent: teamBand(spend, spentSigma),
+        endCash: teamBand(endCash, endSigma),
+        teamIncome,
+        hasObservation,
+        postMatch: true,
+        causal: false,
+        method: segmentMethod,
+        version: segmentVersion,
+        intervalNominalCoverage: 0.8,
+        evidenceClass,
+        statePrior,
+        exactPlayerCaps: desiredPlayerMode,
+        assumptions: roundAssumptions
+      };
+      if (desiredPlayerMode) teamRound.players = playerRows;
+      rounds.push(teamRound);
+    }
+    segmentsMeta.push({
+      index: segmentIndex,
+      fromRound: segment[0],
+      toRound: segment[segment.length - 1],
+      roundCount: segment.length,
+      playerMode: desiredPlayerMode,
+      exactPlayerCaps: desiredPlayerMode,
+      method: segmentMethod,
+      version: segmentVersion,
+      knownPlayers: roster.length,
+      unknownSlots,
+      roster: clone(roster)
+    });
+    segmentIndex += 1;
+  }
+  if (unknownSlots > 0) {
+    for (const round of available) {
+      unknowns.push({
+        path: 'session.smooth.inputs',
+        reason: `round ${round}: ${unknownSlots} of 5 roster slots are unknown; anonymous slots share residual team income`
+      });
+    }
+  }
+  if (!evidenceOn && !hasCallerObs) {
+    for (const round of available) {
+      unknowns.push({
+        path: 'session.smooth.inputs',
+        reason: `round ${round}: no direct post-buy observations; prior-only trajectory bands` 
+      });
+    }
+  }
+  const selectedSet = new Set(selection.selected);
+  const keptInputs = inputs.filter(item => selectedSet.has(item.round));
+  const keptRounds = rounds.filter(item => selectedSet.has(item.round));
+  const causalPriorRounds = options.causalPrior !== 'none'
+    ? available.filter(round => !segmentStarts.has(round) || round !== available[0]).length
+    : 0;
+  const causalPriorSource =
+    priors.length > 0 && causalPriorRounds > 0
+      ? 'prefix_rules+caller'
+      : priors.length > 0
+        ? 'caller'
+        : causalPriorRounds > 0
+          ? 'prefix_rules'
+          : 'none';
+  const result = {
+    sessionId,
+    postMatch: true,
+    causal: false,
+    deterministic: true,
+    side: targetSide,
+    method,
+    version,
+    playerMode: desiredPlayerMode,
+    exactPlayerCaps: desiredPlayerMode,
+    roster: clone(roster),
+    knownPlayers: roster.length,
+    unknownSlots,
+    distinctKnownPlayers: roster.length,
+    segments: segmentsMeta,
+    selection: selection.selection,
+    availableRounds: available,
+    causalPriorSource,
+    versions: {
+      smoothingMethod: method,
+      smoothingVersion: version,
+      intervalCalibrationVersion: useCalibration ? 'smoothing-interval-conformal-2025.12.2' : 'none',
+      rulesetVersion: 'cs2-2025.12',
+      calibrationVersion: CALIBRATION_VERSION,
+      behaviorVersion: 'behavior-2025.12.1',
+      modelSource: 'builtin'
+    },
+    evidence: {
+      sources: [...evidenceSources].sort(),
+      rawPayloadCount: sessionId === HISTORICAL_SESSION_ID ? 8 : 12,
+      ledgerBatchCount: evidenceOn ? 3 : 0,
+      recordedRounds: available.length,
+      selectedRounds: selection.selected.length,
+      causalPriorRounds,
+      callerPriorRounds: priors.length,
+      manualOverrideActive: sessionId !== HISTORICAL_SESSION_ID
+    },
+    inputs: keptInputs,
+    rounds: keptRounds,
+    assumptions,
+    unknowns
+  };
+  return { result };
+}
+
+function replaySmoothingSummary(sessionId) {
+  if (!hasFeature('economy-smoothing')) return undefined;
+  if (envFlag('FAKE_GEGENSCHLAG_SMOOTH_NO_ROUNDS')) {
+    return {
+      available: false,
+      postMatch: true,
+      causal: false,
+      reason: 'session has no completed recorded rounds'
+    };
+  }
+  const built = sessionSmoothResult({ sessionId });
+  if (built.error) {
+    return {
+      available: false,
+      postMatch: true,
+      causal: false,
+      reason: built.error.message
+    };
+  }
+  const result = built.result;
+  const last = result.rounds.length ? result.rounds[result.rounds.length - 1] : null;
+  const latestRound = last
+    ? {
+        round: last.round,
+        preBuyMoney: last.preBuyMoney,
+        postBuyMoney: last.postBuyMoney,
+        spent: last.spent,
+        endCash: last.endCash,
+        teamIncome: last.teamIncome,
+        hasObservation: last.hasObservation,
+        postMatch: last.postMatch,
+        causal: last.causal,
+        method: last.method,
+        version: last.version,
+        exactPlayerCaps: last.exactPlayerCaps
+      }
+    : null;
+  return {
+    available: true,
+    postMatch: true,
+    causal: false,
+    method: result.method,
+    version: result.version,
+    side: result.side,
+    playerMode: result.playerMode,
+    exactPlayerCaps: result.exactPlayerCaps,
+    roundCount: result.rounds.length,
+    latestRound,
+    versions: { rulesetVersion: result.versions.rulesetVersion },
+    unknownCount: result.unknowns.length
+  };
+}
+
 // --- OBS display-capture (additive slice 3) fake state ---
 const CAPTURE_ALLOWED_KINDS = [
   'monitor_capture',
@@ -2689,7 +3496,8 @@ function replayResult(id) {
       frames: [frame],
       events,
       rounds: snapshot.projection.ledger,
-      captureFrames: clone(captureFramesBySession[id] || [])
+      captureFrames: clone(captureFramesBySession[id] || []),
+      ...(hasFeature('economy-smoothing') ? { postMatchSmoothing: replaySmoothingSummary(id) } : {})
     }
   };
 }
@@ -2941,6 +3749,21 @@ function handleLine(line) {
     const replay = replayResult(params.sessionId);
     if (replay.error) fail(id, replay.error.code, replay.error.message);
     else ok(id, replay.result);
+    return;
+  }
+  if (method === 'session.smooth') {
+    if (!hasFeature('economy-smoothing')) {
+      fail(id, 'UNKNOWN_METHOD', `Unknown method: ${method}`);
+      return;
+    }
+    const run = () => {
+      const built = sessionSmoothResult(params || {});
+      if (built.error) fail(id, built.error.code, built.error.message);
+      else ok(id, built.result);
+    };
+    const delay = envNumber('FAKE_GEGENSCHLAG_SESSION_SMOOTH_DELAY_MS', 0);
+    if (delay > 0) setTimeout(run, delay);
+    else run();
     return;
   }
   if (method === 'rules.get') {

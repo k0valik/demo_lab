@@ -24,6 +24,9 @@ const MIRROR_FIXTURES = path.join(__dirname, '..', 'tests', 'fixtures', 'gegensc
 const enginePath = process.env.DEMOLAB_GEGENSCHLAG_ENGINE || DEFAULT_ENGINE;
 const fixturesDir =
   process.env.GEGENSCHLAG_GSI_FIXTURES || (fs.existsSync(path.join(SIBLING_FIXTURES, 'live_player.json')) ? SIBLING_FIXTURES : MIRROR_FIXTURES);
+// Strict default requires the pinned slice-6 engine (session.smooth + economy-smoothing). Set
+// DEMOLAB_SMOKE_ALLOW_PRE_SLICE6=1 only for an older local binary (explicit skip below).
+const allowPreSlice6 = process.env.DEMOLAB_SMOKE_ALLOW_PRE_SLICE6 === '1';
 
 function waitFor(predicate, { timeoutMs = 5000, intervalMs = 20 } = {}) {
   return new Promise((resolve, reject) => {
@@ -201,6 +204,96 @@ async function runMultiPayloadSmoke() {
     );
     const roundEvents = replay1.events.filter(event => event.type === 'round.recorded').length;
     assert.ok(roundEvents >= 5, 'round.recorded transitions derived from payloads');
+
+    // Slice 6: saved-session post-match smoothing + session.replay.postMatchSmoothing.
+    try {
+      const targetSide = replay1.snapshot.localPlayer.side.value || 'CT';
+      const smoothRequest = {
+        sessionId: mainSession.sessionId,
+        side: targetSide,
+        rounds: { from: 1, to: Math.min(4, replay1.rounds.length) },
+        options: {
+          playerMode: 'auto',
+          playerAttribution: 'observed',
+          causalPrior: 'prefix',
+          useRawSnapshots: true,
+          useLedgerObservations: true,
+          includeManualObservations: true
+        },
+        config: { useIntervalCalibration: true, playerParticles: 64, playerTrajectories: 64 }
+      };
+      const smooth1 = await svc.sessionSmooth(smoothRequest);
+      assert.equal(smooth1.sessionId, mainSession.sessionId);
+      assert.equal(smooth1.postMatch, true);
+      assert.equal(smooth1.causal, false);
+      assert.equal(smooth1.deterministic, true);
+      assert.ok(['CT', 'T'].includes(smooth1.side));
+      assert.equal(typeof smooth1.method, 'string');
+      assert.ok(smooth1.method.length > 0);
+      assert.equal(typeof smooth1.playerMode, 'boolean');
+      assert.equal(typeof smooth1.exactPlayerCaps, 'boolean');
+      assert.ok(Array.isArray(smooth1.roster));
+      assert.ok(Number.isInteger(smooth1.knownPlayers) && smooth1.knownPlayers >= 0 && smooth1.knownPlayers <= 5);
+      assert.ok(Number.isInteger(smooth1.unknownSlots) && smooth1.unknownSlots >= 0 && smooth1.unknownSlots <= 5);
+      assert.ok(Array.isArray(smooth1.segments) && smooth1.segments.length >= 1);
+      assert.equal(smooth1.selection.mode, 'range');
+      assert.ok(Array.isArray(smooth1.availableRounds) && smooth1.availableRounds.length >= 1);
+      assert.ok(Array.isArray(smooth1.rounds) && smooth1.rounds.length >= 1);
+      assert.ok(smooth1.rounds.every(round => round.postMatch === true && round.causal === false));
+      for (const round of smooth1.rounds) {
+        for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
+          assert.ok(round[field].low <= round[field].point && round[field].point <= round[field].high, `smooth band ${field} ordered`);
+          assert.ok(round[field].low >= 0 && round[field].high <= 80000, `team band ${field} physical clamp`);
+        }
+        for (const player of round.players || []) {
+          for (const field of ['preBuyMoney', 'postBuyMoney', 'spent', 'endCash']) {
+            assert.ok(player[field].low >= 0 && player[field].high <= 16000, `player band ${field} exact cap`);
+          }
+          assert.equal(typeof player.unknownSlot, 'boolean');
+        }
+      }
+      assert.ok(smooth1.versions && smooth1.versions.rulesetVersion);
+      assert.ok(smooth1.evidence && Array.isArray(smooth1.evidence.sources));
+      assert.ok(Array.isArray(smooth1.assumptions) && smooth1.assumptions.length >= 1);
+      assert.ok(Array.isArray(smooth1.unknowns));
+      const shapedSmooth = EconomyShape.shapeSessionSmoothResult(smooth1);
+      assert.equal(shapedSmooth.nonCausal, true);
+      assert.equal(shapedSmooth.deterministic, true);
+      assert.equal(shapedSmooth.causal, false);
+      assert.ok(shapedSmooth.rounds.length >= 1);
+      const smooth2 = await svc.sessionSmooth(smoothRequest);
+      assert.deepEqual(JSON.parse(JSON.stringify(smooth1)), JSON.parse(JSON.stringify(smooth2)), 'session.smooth is deterministic');
+      const replaySmooth = await svc.sessionReplay({ sessionId: mainSession.sessionId });
+      assert.ok(replaySmooth.postMatchSmoothing && replaySmooth.postMatchSmoothing.available === true, 'replay postMatchSmoothing summary available');
+      assert.equal(replaySmooth.postMatchSmoothing.postMatch, true);
+      assert.equal(replaySmooth.postMatchSmoothing.causal, false);
+      assert.ok(replaySmooth.postMatchSmoothing.roundCount >= 1);
+      assert.ok(replaySmooth.postMatchSmoothing.latestRound);
+      const shapedReplaySmooth = EconomyShape.shapeReplay(replaySmooth).postMatchSmoothing;
+      assert.equal(shapedReplaySmooth.available, true);
+      assert.equal(shapedReplaySmooth.nonCausal, true);
+      assertNoTokenIn(smooth1, token, 'session.smooth result');
+      assertNoTokenIn(replaySmooth.postMatchSmoothing, token, 'replay postMatchSmoothing summary');
+      await assert.rejects(
+        () => svc.sessionSmooth({ sessionId: mainSession.sessionId, rounds: { from: 9999, to: 9999 } }),
+        error => error.code === 'INVALID_REQUEST'
+      );
+      await assert.rejects(
+        () => svc.sessionSmooth({ sessionId: mainSession.sessionId, options: { playerMode: 'magic' } }),
+        error => error.code === 'INVALID_REQUEST'
+      );
+      // Request validation/IPC normalizer rejects credential-like extras before the engine.
+      await assert.rejects(
+        () => svc.sessionSmooth({ sessionId: mainSession.sessionId, token: 'should-not-pass' }),
+        error => error.code === 'INVALID_REQUEST'
+      );
+      console.log(
+        `PASS saved-session post-match smoothing session.smooth (${shapedSmooth.rounds.length} rounds, ${shapedSmooth.method}, ${shapedSmooth.knownPlayers} known / ${shapedSmooth.unknownSlots} unknown slots, deterministic) + replay postMatchSmoothing summary`
+      );
+    } catch (error) {
+      if (!allowPreSlice6) throw error;
+      console.log(`SKIP slice-6 session.smooth/replay smoothing checks on pre-slice6 binary: ${error.message}`);
+    }
     assertNoTokenIn(liveState, token, 'multi-payload live snapshot');
     assertNoTokenIn(replay1, token, 'multi-payload replay');
     assert.equal(fs.readFileSync(path.join(sessionDir, 'payloads.ndjson'), 'utf8').includes(token), false);
@@ -251,6 +344,9 @@ async function main() {
     assert.equal(started.gsi.sessionId, null);
     for (const feature of ['gsi', 'sessions', 'economy-ledger', 'suggestions', 'manual-overrides', 'vision-stub', 'rules-parity', 'replay-frames', 'enemy-priors', 'calibration', 'obs-capture', 'economy-foundation', 'economy-forecast', 'economy-observations', 'economy-adaptive']) {
       assert.ok(started.hello.features.includes(feature), `hello.features includes ${feature}`);
+    }
+    if (!allowPreSlice6) {
+      assert.ok(started.hello.features.includes('economy-smoothing'), 'hello.features includes economy-smoothing (pinned slice-6 engine required)');
     }
     assert.equal(started.engine.calibration.version, 'calibration-2025.12');
     assert.equal(started.engine.calibration.source, 'builtin');

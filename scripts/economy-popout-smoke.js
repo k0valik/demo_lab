@@ -109,10 +109,11 @@ function loadFixture() {
         'economy-foundation',
         'economy-forecast',
         'economy-observations',
-        'economy-adaptive'
+        'economy-adaptive',
+        'economy-smoothing'
       ]
     },
-    economyFeatures: { foundation: true, forecast: true, observations: true, adaptive: true, smooth: true },
+    economyFeatures: { foundation: true, forecast: true, observations: true, adaptive: true, smooth: true, smoothing: true },
     vision: { available: false, provider: 'stub', capabilities: [] },
     engine: {
       engineVersion: snapshot.engineVersion,
@@ -272,6 +273,7 @@ async function main() {
       'Outcome class probabilities',
       'Calibrated outcome model probabilities',
       'Adaptive policy',
+      'Saved-session post-match smoothing runs from the main Economy page (deterministic, read-only, non-causal).',
       'Unknowns & warnings',
       'exclusive fullscreen'
     ]);

@@ -140,6 +140,14 @@ const PAGE_DEFS = [
     wait: 1800
   },
   {
+    name: 'economy-session-smooth',
+    eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-session-smooth-card .econ-session-smooth-result')?.scrollIntoView({ block: 'start' }), 800)",
+    waitFor:
+      'state.economyLive && !state.economyLive.loading && !!document.querySelector(".econ-session-smooth-card .econ-session-smooth-result")',
+    timeout: 30000,
+    wait: 1800
+  },
+  {
     name: 'economy-adaptive',
     eval: "showView('economy'); setTimeout(() => document.querySelector('.econ-adaptive-card')?.scrollIntoView({ block: 'start' }), 600)",
     waitFor:
@@ -444,6 +452,20 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
     }
     if (iteration4.playerSmoothingResult) foundationSmooth = iteration4.playerSmoothingResult;
   }
+  const slice6Path = path.join(path.dirname(fixturePath), 'slice6.jsonl');
+  let sessionSmoothResult = null;
+  let replaySmoothing = null;
+  if (fs.existsSync(slice6Path)) {
+    const lines6 = fs
+      .readFileSync(slice6Path, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const s6 = id => lines6.find(record => record.dir === 's2c' && record.msg.id === id)?.msg?.result;
+    sessionSmoothResult = s6(2) || null;
+    replaySmoothing = s6(3)?.postMatchSmoothing || null;
+    if (replay && replaySmoothing) replay.postMatchSmoothing = replaySmoothing;
+  }
   const slice4Path = path.join(path.dirname(fixturePath), 'slice4.jsonl');
   if (fs.existsSync(slice4Path)) {
     const lines4 = fs
@@ -498,7 +520,8 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
         'economy-foundation',
         'economy-forecast',
         'economy-observations',
-        'economy-adaptive'
+        'economy-adaptive',
+        ...(sessionSmoothResult ? ['economy-smoothing'] : [])
       ]
     },
     economyFeatures: {
@@ -506,7 +529,8 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
       forecast: !!foundationForecast,
       observations: !!foundationObserve,
       adaptive: !!foundationStrategy,
-      smooth: !!foundationStrategy
+      smooth: !!foundationStrategy,
+      smoothing: !!sessionSmoothResult
     },
     vision: { available: false, provider: 'stub', capabilities: [] },
     engine: {
@@ -561,6 +585,7 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
   const __foundationForecast = ${JSON.stringify(foundationForecast)};
   const __foundationObserve = ${JSON.stringify(foundationObserve)};
   const __foundationSmooth = ${JSON.stringify(foundationSmooth)};
+  const __sessionSmoothResult = ${JSON.stringify(sessionSmoothResult)};
   state.economyLive = {
     active: false,
     started: true,
@@ -638,6 +663,14 @@ function buildEconomyFixtureEval(fixturePath, { includeReplay = false } = {}) {
       });
     }
     state.economyLive.foundation = f;
+  }
+  if (typeof EconomySessionSmooth !== 'undefined') {
+    const ss = EconomySessionSmooth.defaultState();
+    if (__sessionSmoothResult) {
+      ss.result = EconomyShape.shapeSessionSmoothResult(__sessionSmoothResult);
+      ss.sessionId = __sessionSmoothResult.sessionId || '';
+    }
+    state.economyLive.sessionSmooth = ss;
   }
   showView('economy');
   EconomyLive.handleUpdate({ type: 'snapshot', status: __status, snapshot: __snapshot });

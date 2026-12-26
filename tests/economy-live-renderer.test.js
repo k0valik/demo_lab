@@ -12,6 +12,7 @@ const liveSectionsSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'e
 const liveDetailSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-detail.js'), 'utf8');
 const captureSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-capture.js'), 'utf8');
 const foundationSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-foundation.js'), 'utf8');
+const sessionSmoothSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-live-session-smooth.js'), 'utf8');
 const popoutSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'economy-popout.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
@@ -52,6 +53,14 @@ const slice5Estimate = slice5Response(3);
 const slice5Forecast = slice5Response(4);
 const slice5Observe = slice5Response(5);
 const slice5ObservationEvent = slice5Records.find(record => record.dir === 's2c' && record.msg.event === 'economy.observation').msg.params;
+const slice6Records = fs
+  .readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-protocol', 'slice6.jsonl'), 'utf8')
+  .trim()
+  .split('\n')
+  .map(line => JSON.parse(line));
+const slice6Response = id => slice6Records.find(record => record.dir === 's2c' && record.msg.id === id).msg.result;
+const slice6Smooth = slice6Response(2);
+const slice6ReplaySmoothing = slice6Response(3).postMatchSmoothing;
 const iteration4Fixture = JSON.parse(
   fs.readFileSync(path.join(root, 'tests', 'fixtures', 'gegenschlag-iteration4', 'fixtures.json'), 'utf8')
 );
@@ -331,10 +340,10 @@ function loadLiveApi({ api = {}, initialView = 'economy' } = {}) {
     console
   });
   vm.runInContext(
-    `${foundationSource}\n${captureSource}\n${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive;`,
+    `${foundationSource}\n${sessionSmoothSource}\n${captureSource}\n${liveDetailSource}\n${liveSectionsSource}\n${liveSource}\nthis.__live = EconomyLive; this.__renderEconomyLive = renderEconomyLive; this.__sessionSmooth = EconomySessionSmooth;`,
     context
   );
-  return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered };
+  return { live: context.__live, renderEconomyLive: context.__renderEconomyLive, state, toasts, rendered, sessionSmooth: context.__sessionSmooth };
 }
 
 function flush() {
@@ -2742,7 +2751,8 @@ test('economy-live compact pop-out renders slice 5 estimates/forecast/adaptive s
     'Policy version',
     'Rounds',
     'Online behavior overlay',
-    'Calibrated priors are transparent'
+    'Calibrated priors are transparent',
+    'Saved-session post-match smoothing runs from the main Economy page (deterministic, read-only, non-causal).'
   ]) {
     assert.ok(text.includes(expected), `popout foundation contains "${expected}"`);
   }
@@ -2885,3 +2895,446 @@ test('economy-live compact pop-out renders calibrated iteration 3/4 forecast met
   }
   assert.equal(text.includes('Default scenario probabilities are speculative'), false);
 });
+
+
+function sessionSmoothStatus(extra = {}) {
+  return runningStatus({
+    hello: {
+      engine: 'gegenschlag-engine',
+      engineVersion: '0.1.0',
+      protocol: 0,
+      rulesetVersion: 'cs2-2025.12',
+      features: [
+        'gsi',
+        'sessions',
+        'economy-ledger',
+        'suggestions',
+        'manual-overrides',
+        'vision-stub',
+        'rules-parity',
+        'replay-frames',
+        'enemy-priors',
+        'calibration',
+        'economy-foundation',
+        'economy-forecast',
+        'economy-observations',
+        'economy-adaptive',
+        'economy-smoothing'
+      ]
+    },
+    economyFeatures: { foundation: true, forecast: true, observations: true, adaptive: true, smooth: true, smoothing: true },
+    vision: { available: false, provider: 'stub', capabilities: [] },
+    ...extra
+  });
+}
+
+test('EconomyShape and EconomySessionSmooth shape slice 6 session.smooth/replay smoothing and validate requests', () => {
+  const shaped = EconomyShape.shapeSessionSmoothResult(slice6Smooth);
+  assert.equal(shaped.nonCausal, true);
+  assert.equal(shaped.deterministic, true);
+  assert.equal(shaped.side, 'CT');
+  assert.equal(shaped.playerMode, true);
+  assert.equal(shaped.exactPlayerCaps, true);
+  assert.equal(shaped.roster[0].label, 'alice');
+  assert.equal(shaped.knownPlayers, 5);
+  assert.equal(shaped.unknownSlots, 0);
+  assert.equal(shaped.hasUnknownSlots, false);
+  assert.equal(shaped.segments[0].fromRound, 1);
+  assert.equal(shaped.selection.mode, 'range');
+  assert.deepEqual(shaped.availableRounds, [1, 2, 3, 4]);
+  assert.equal(shaped.versions.smoothingMethod, 'player_factored_grid_smoother_v1');
+  assert.equal(shaped.evidence.rawPayloadCount, 12);
+  assert.equal(shaped.evidence.manualOverrideActive, true);
+  assert.equal(shaped.inputs[0].prior.source, 'prefix_rules');
+  assert.equal(shaped.rounds[0].preBuyMoney.point, 4000);
+  assert.equal(shaped.rounds[0].players[0].unknownSlot, false);
+  assert.equal(shaped.rounds[0].players[0].label, 'alice');
+  assert.match(shaped.unknowns[0], /session\.smooth\.inputs/);
+
+  const replaySmooth = EconomyShape.shapeReplayPostMatchSmoothing(slice6ReplaySmoothing);
+  assert.equal(replaySmooth.available, true);
+  assert.equal(replaySmooth.postMatch, true);
+  assert.equal(replaySmooth.causal, false);
+  assert.equal(replaySmooth.nonCausal, true);
+  assert.equal(replaySmooth.roundCount, 4);
+  assert.equal(replaySmooth.latestRound.round, 4);
+  assert.equal(replaySmooth.latestRound.preBuyMoney.point, 12000);
+  assert.equal(replaySmooth.exactPlayerCaps, true);
+  assert.equal(replaySmooth.unknownCount, 0);
+  const unavailable = EconomyShape.shapeReplayPostMatchSmoothing({
+    available: false,
+    postMatch: true,
+    causal: false,
+    reason: 'session has no completed recorded rounds'
+  });
+  assert.equal(unavailable.available, false);
+  assert.equal(unavailable.nonCausal, true);
+  assert.match(unavailable.reason, /no completed recorded rounds/);
+
+  const partial = EconomyShape.shapeSessionSmoothResult({
+    ...slice6Smooth,
+    knownPlayers: 2,
+    unknownSlots: 3,
+    distinctKnownPlayers: 2,
+    segments: [{ ...slice6Smooth.segments[0], knownPlayers: 2, unknownSlots: 3 }],
+    rounds: [
+      {
+        ...slice6Smooth.rounds[0],
+        players: [
+          ...slice6Smooth.rounds[0].players,
+          {
+            preBuyMoney: { point: 800, low: 700, high: 900 },
+            postBuyMoney: { point: 600, low: 500, high: 700 },
+            spent: { point: 200, low: 100, high: 300 },
+            endCash: { point: 2600, low: 2400, high: 2800 },
+            income: 2000,
+            hasObservation: false,
+            unknownSlot: true
+          }
+        ]
+      }
+    ]
+  });
+  assert.equal(partial.hasUnknownSlots, true);
+  assert.equal(partial.unknownSlots, 3);
+  assert.equal(partial.rounds[0].players.at(-1).unknownSlot, true);
+  assert.equal(partial.rounds[0].players.at(-1).label, 'Anonymous slot');
+
+  const { sessionSmooth, state } = loadLiveApi();
+  state.economyLive = { status: sessionSmoothStatus(), shaped: EconomyShape.shapeSnapshot(sampleSnapshot(), { now: NOW }) };
+  const built = sessionSmooth.buildRequest(state.economyLive);
+  assert.deepEqual(plain(built.payload), {
+    sessionId: 'sess-1',
+    options: {
+      useLedgerObservations: true,
+      useRawSnapshots: true,
+      includeManualObservations: true,
+      playerMode: 'auto',
+      playerAttribution: 'observed',
+      causalPrior: 'prefix'
+    },
+    config: { useIntervalCalibration: true }
+  });
+  state.economyLive.sessionSmooth = {
+    ...sessionSmooth.defaultState(),
+    side: 'CT',
+    roundsMode: 'range',
+    roundsFrom: '2',
+    roundsTo: '4',
+    playerMode: 'player',
+    playerAttribution: 'anonymous',
+    causalPrior: 'none',
+    useRawSnapshots: false,
+    useLedgerObservations: false,
+    includeManualObservations: false,
+    useCalibration: false,
+    teamObservationSigma: '500',
+    customJson: JSON.stringify({
+      priors: [{ round: 2, preBuyPrior: 19000, preBuyPriorSigma: 1500 }],
+      observations: [{ round: 2, teamPostBuy: 12000, teamSigma: 450 }],
+      config: { playerParticles: 64 }
+    })
+  };
+  const customBuilt = sessionSmooth.buildRequest(state.economyLive);
+  assert.equal(customBuilt.payload.side, 'CT');
+  assert.deepEqual(plain(customBuilt.payload.rounds), { from: 2, to: 4 });
+  assert.equal(customBuilt.payload.options.useRawSnapshots, false);
+  assert.equal(customBuilt.payload.options.useLedgerObservations, false);
+  assert.equal(customBuilt.payload.options.includeManualObservations, false);
+  assert.equal(customBuilt.payload.options.playerMode, 'player');
+  assert.equal(customBuilt.payload.options.playerAttribution, 'anonymous');
+  assert.equal(customBuilt.payload.options.causalPrior, 'none');
+  assert.equal(customBuilt.payload.options.teamObservationSigma, 500);
+  assert.deepEqual(plain(customBuilt.payload.priors), [{ round: 2, preBuyPrior: 19000, preBuyPriorSigma: 1500 }]);
+  assert.deepEqual(plain(customBuilt.payload.observations), [{ round: 2, teamPostBuy: 12000, teamSigma: 450 }]);
+  assert.deepEqual(plain(customBuilt.payload.config), { useIntervalCalibration: false, playerParticles: 64 });
+  state.economyLive.sessionSmooth.roundsMode = 'list';
+  state.economyLive.sessionSmooth.roundsList = '4, 2, 2';
+  assert.deepEqual(plain(sessionSmooth.buildRequest(state.economyLive).payload.rounds), [2, 4]);
+  state.economyLive.sessionSmooth.roundsList = '';
+  assert.equal(sessionSmooth.buildRequest(state.economyLive).error, 'error_round_list_empty');
+  state.economyLive.sessionSmooth.roundsMode = 'range';
+  state.economyLive.sessionSmooth.roundsFrom = '';
+  state.economyLive.sessionSmooth.roundsTo = '';
+  assert.equal(sessionSmooth.buildRequest(state.economyLive).error, 'error_round_range');
+  state.economyLive.sessionSmooth.roundsMode = 'all';
+  state.economyLive.sessionSmooth.customJson = '{bad';
+  assert.equal(sessionSmooth.buildRequest(state.economyLive).error, 'error_custom_json_invalid');
+  state.economyLive.sessionSmooth.customJson = JSON.stringify({ rounds: [] });
+  assert.equal(sessionSmooth.buildRequest(state.economyLive).error, 'error_custom_json_keys');
+  state.economyLive.sessionSmooth.customJson = '';
+  state.economyLive.sessionSmooth.teamObservationSigma = '-5';
+  assert.equal(sessionSmooth.buildRequest(state.economyLive).error, 'error_sigma');
+  state.economyLive.sessionSmooth.teamObservationSigma = '';
+  state.economyLive.sessionSmooth.sessionId = 'bad id';
+  assert.equal(sessionSmooth.buildRequest(state.economyLive).error, 'error_session_id');
+  assert.equal(sessionSmooth.isHistorical(state.economyLive, 'sess-old'), true);
+  assert.equal(sessionSmooth.isHistorical(state.economyLive, 'sess-1'), false);
+  assert.equal(sessionSmooth.parseRoundList('1, 2, 2, 4').rounds.join(','), '1,2,4');
+});
+
+test('EconomyLive renders saved-session post-match smoothing, drives session.smooth, unknown slots, replay summary and edge states', async () => {
+  const calls = [];
+  const sessions = {
+    sessions: [
+      { sessionId: 'sess-1', mapName: 'de_dust2', mode: 'competitive', endedAtMs: null, payloadCount: 12, roundsSeen: 4 },
+      { sessionId: 'sess-old', mapName: 'de_inferno', mode: 'competitive', endedAtMs: NOW - 1000, payloadCount: 8, roundsSeen: 3 }
+    ]
+  };
+  let nextSmooth = slice6Smooth;
+  const api = {
+    economyLiveStatus: async () => sessionSmoothStatus(),
+    economyLiveStart: async () => sessionSmoothStatus(),
+    economyLiveGetState: async () => sampleSnapshot(),
+    economyLiveManualGet: async () => ({ overrides: {}, snapshot: sampleSnapshot() }),
+    economyLiveSessionList: async () => sessions,
+    economyLivePopoutState: async () => ({ open: false, alwaysOnTop: true, bounds: null }),
+    economyLiveSessionSmooth: async input => {
+      calls.push(['sessionSmooth', input]);
+      return nextSmooth;
+    },
+    economyLiveSessionReplay: async input => {
+      calls.push(['replay', input]);
+      return { ...slice2Replay, postMatchSmoothing: slice6ReplaySmoothing };
+    }
+  };
+  const { live, state, toasts, sessionSmooth } = loadLiveApi({ api });
+  const status = sessionSmoothStatus();
+  live.handleUpdate({ type: 'snapshot', status, snapshot: sampleSnapshot() });
+  state.economyLive.sessions = sessions.sessions;
+  state.economyLive.sessionsLoaded = true;
+  live.activate();
+  await flushAsync(8);
+  let text = treeText(live.view());
+  for (const expected of [
+    'Saved-session post-match smoothing (non-causal)',
+    'post-match · non-causal',
+    'Post-match (non-causal) saved-session smoothing',
+    'Read-only deterministic path',
+    'Active session: smoothing is deterministic and read-only',
+    'Session id (blank = active current session)',
+    'Target side',
+    'Round selection',
+    'Player mode',
+    'Player attribution',
+    'Causal priors',
+    'Use raw GSI snapshots',
+    'Use ledger observations',
+    'Use manual override fallback',
+    'Apply saved-session interval calibration',
+    'Run saved-session smoothing',
+    'Reset form'
+  ]) {
+    assert.ok(text.includes(expected), `session smoothing card contains "${expected}"`);
+  }
+  assert.equal(sessionSmooth.featuresOf({ status: { ...status, economyFeatures: null } }).smoothing, true, 'fallback feature helper checks hello feature');
+  assert.equal(sessionSmooth.featuresOf({ status: { ...status, economyFeatures: null, hello: { features: ['gsi'] } } }).smoothing, false);
+
+  // Default run uses the active session id, no explicit side/rounds and default options/config.
+  state.economyLive.sessionSmooth.sessionId = '';
+  await live.sessionSmoothRun();
+  assert.deepEqual(plain(calls.find(call => call[0] === 'sessionSmooth')[1]), {
+    sessionId: 'sess-1',
+    options: {
+      useLedgerObservations: true,
+      useRawSnapshots: true,
+      includeManualObservations: true,
+      playerMode: 'auto',
+      playerAttribution: 'observed',
+      causalPrior: 'prefix'
+    },
+    config: { useIntervalCalibration: true }
+  });
+  text = treeText(live.view());
+  for (const expected of [
+    'Post-match saved-session smoothing result',
+    'postMatch · causal=false',
+    'deterministic replay',
+    'Player-aware',
+    'Exact $16k player caps',
+    'Interval calibration smoothing-interval-conformal-2025.12.2',
+    'player_factored_grid_smoother_v1',
+    'Segments (reset-bounded)',
+    'Segment 1: rounds 1–4',
+    'Derived roster',
+    'alice',
+    'ledger_scoreboard',
+    'Team-total bands',
+    'Pre-buy cash band',
+    '$4,000 ($4,000 – $4,000)',
+    'Per-player bands',
+    'snapshot observation',
+    'Class: observed',
+    'Smoothing assumptions',
+    'Explicit unknowns',
+    'session.smooth.inputs'
+  ]) {
+    assert.ok(text.includes(expected), `session smoothing result contains "${expected}"`);
+  }
+  assert.ok(toasts.some(toast => /Saved-session smoothing completed/.test(toast.message)));
+
+  // Options/range/custom JSON/sigmas and unknown-slot player rows.
+  const partialResult = {
+    ...slice6Smooth,
+    side: 'T',
+    knownPlayers: 2,
+    unknownSlots: 3,
+    distinctKnownPlayers: 2,
+    segments: [{ ...slice6Smooth.segments[0], knownPlayers: 2, unknownSlots: 3 }],
+    rounds: [
+      {
+        ...slice6Smooth.rounds[0],
+        players: [
+          ...slice6Smooth.rounds[0].players,
+          {
+            preBuyMoney: { point: 800, low: 700, high: 900 },
+            postBuyMoney: { point: 600, low: 500, high: 700 },
+            spent: { point: 200, low: 100, high: 300 },
+            endCash: { point: 2600, low: 2400, high: 2800 },
+            income: 2000,
+            hasObservation: false,
+            unknownSlot: true
+          }
+        ]
+      }
+    ],
+    unknowns: [
+      { path: 'session.smooth.inputs', reason: 'round 1: 3 of 5 roster slots are unknown; anonymous slots share residual team income' }
+    ]
+  };
+  nextSmooth = partialResult;
+  Object.assign(state.economyLive.sessionSmooth, {
+    sessionId: 'sess-old',
+    side: 'T',
+    roundsMode: 'range',
+    roundsFrom: '1',
+    roundsTo: '3',
+    playerMode: 'player',
+    playerAttribution: 'anonymous',
+    causalPrior: 'none',
+    useRawSnapshots: false,
+    useLedgerObservations: false,
+    includeManualObservations: false,
+    useCalibration: false,
+    teamObservationSigma: '500',
+    customJson: JSON.stringify({
+      priors: [{ round: 2, preBuyPrior: 19000, preBuyPriorSigma: 1500 }],
+      observations: [{ round: 2, teamPostBuy: 12000, teamSigma: 450 }],
+      config: { playerParticles: 64 }
+    })
+  });
+  text = treeText(live.view());
+  assert.ok(text.includes('Saved/historical session selected'));
+  await live.sessionSmoothRun();
+  const customCall = plain(calls.filter(call => call[0] === 'sessionSmooth').at(-1)[1]);
+  assert.equal(customCall.sessionId, 'sess-old');
+  assert.equal(customCall.side, 'T');
+  assert.deepEqual(customCall.rounds, { from: 1, to: 3 });
+  assert.equal(customCall.options.useRawSnapshots, false);
+  assert.equal(customCall.options.useLedgerObservations, false);
+  assert.equal(customCall.options.includeManualObservations, false);
+  assert.equal(customCall.options.playerMode, 'player');
+  assert.equal(customCall.options.playerAttribution, 'anonymous');
+  assert.equal(customCall.options.causalPrior, 'none');
+  assert.equal(customCall.options.teamObservationSigma, 500);
+  assert.deepEqual(customCall.priors, [{ round: 2, preBuyPrior: 19000, preBuyPriorSigma: 1500 }]);
+  assert.deepEqual(customCall.observations, [{ round: 2, teamPostBuy: 12000, teamSigma: 450 }]);
+  assert.deepEqual(customCall.config, { useIntervalCalibration: false, playerParticles: 64 });
+  text = treeText(live.view());
+  for (const expected of ['3 unknown slot(s)', 'Anonymous slot', 'Unknown slot (anonymous)']) {
+    assert.ok(text.includes(expected), `partial roster result contains "${expected}"`);
+  }
+
+  // Client-side validation errors never reach IPC.
+  const callCount = calls.length;
+  state.economyLive.sessionSmooth.roundsFrom = '3';
+  state.economyLive.sessionSmooth.roundsTo = '1';
+  await live.sessionSmoothRun();
+  assert.equal(calls.length, callCount);
+  assert.match(state.economyLive.sessionSmooth.error, /From round must be less than or equal/);
+  assert.ok(treeText(live.view()).includes('From round must be less than or equal'));
+  state.economyLive.sessionSmooth.roundsMode = 'list';
+  state.economyLive.sessionSmooth.roundsList = 'abc';
+  await live.sessionSmoothRun();
+  assert.equal(calls.length, callCount);
+  assert.match(state.economyLive.sessionSmooth.error, /Round numbers must be positive integers/);
+  state.economyLive.sessionSmooth.roundsMode = 'all';
+  state.economyLive.sessionSmooth.customJson = '{not json';
+  await live.sessionSmoothRun();
+  assert.equal(calls.length, callCount);
+  assert.match(state.economyLive.sessionSmooth.error, /not valid JSON/);
+  state.economyLive.sessionSmooth.customJson = JSON.stringify({ rounds: [] });
+  await live.sessionSmoothRun();
+  assert.match(state.economyLive.sessionSmooth.error, /only accepts priors, observations and config/);
+  state.economyLive.sessionSmooth.customJson = '';
+  state.economyLive.sessionSmooth.teamObservationSigma = '0';
+  await live.sessionSmoothRun();
+  assert.equal(calls.length, callCount);
+  assert.match(state.economyLive.sessionSmooth.error, /positive numbers/);
+  state.economyLive.sessionSmooth.teamObservationSigma = '';
+
+  // Replay summary integrates postMatchSmoothing and the "Use this session" action.
+  await live.openReplay('sess-1');
+  await flushAsync(4);
+  text = treeText(live.view());
+  for (const expected of [
+    'Saved-session post-match smoothing summary',
+    'Read-only non-causal summary',
+    'Summary side',
+    'Summary rounds',
+    'Summary method',
+    'Use this session'
+  ]) {
+    assert.ok(text.includes(expected), `replay summary contains "${expected}"`);
+  }
+  const useButton = descendants(live.view()).find(
+    node => node.tag === 'button' && typeof node.attrs?.onclick === 'function' && treeText(node).includes('Use this session')
+  );
+  assert.ok(useButton, 'replay summary use-session button exists');
+  useButton.attrs.onclick();
+  assert.equal(state.economyLive.sessionSmooth.sessionId, 'sess-1');
+
+  // Reset clears the result and form state.
+  live.sessionSmoothReset();
+  assert.equal(state.economyLive.sessionSmooth.result, null);
+  assert.equal(state.economyLive.sessionSmooth.sessionId, '');
+  assert.equal(treeText(live.view()).includes('Post-match saved-session smoothing result'), false);
+
+  // Feature missing is gated without calling IPC.
+  const missingStatus = sessionSmoothStatus({
+    hello: {
+      engine: 'gegenschlag-engine',
+      engineVersion: '0.1.0',
+      protocol: 0,
+      rulesetVersion: 'cs2-2025.12',
+      features: ['gsi', 'sessions', 'economy-foundation']
+    },
+    economyFeatures: { foundation: true, forecast: true, observations: true, adaptive: true, smooth: true, smoothing: false }
+  });
+  live.handleUpdate({ type: 'state', status: missingStatus, snapshot: sampleSnapshot() });
+  text = treeText(live.view());
+  assert.ok(text.includes('Feature missing'));
+  assert.ok(text.includes('does not advertise economy-smoothing'));
+  const beforeMissing = calls.length;
+  await live.sessionSmoothRun();
+  assert.equal(calls.length, beforeMissing);
+  assert.match(state.economyLive.sessionSmooth.error, /does not advertise economy-smoothing/);
+
+  // No-session state is explained and refused client-side.
+  live.closeReplay();
+  live.handleUpdate({
+    type: 'state',
+    status: sessionSmoothStatus({ sessionId: null, economyFeatures: { foundation: true, smoothing: true } }),
+    snapshot: null
+  });
+  state.economyLive.sessions = [];
+  state.economyLive.sessionSmooth.sessionId = '';
+  live.sessionSmoothReset();
+  text = treeText(live.view());
+  assert.ok(text.includes('No active or stored session available yet'));
+  const beforeNoSession = calls.length;
+  await live.sessionSmoothRun();
+  assert.equal(calls.length, beforeNoSession);
+  assert.match(state.economyLive.sessionSmooth.error, /No active or stored session available/);
+});
+

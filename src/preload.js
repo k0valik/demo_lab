@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld('api', {
   economyLiveForecast: input => call('economyLive:forecast', input || {}),
   economyLiveObserve: input => call('economyLive:observe', input || {}),
   economyLiveSmooth: input => call('economyLive:smooth', input || {}),
+  economyLiveSessionSmooth: input => call('economyLive:sessionSmooth', input || {}),
   onEconomyLiveUpdate: on('economyLive:update'),
   onEconomyLivePopoutState: on('economyLive:popoutState'),
   onEconomyLiveCaptureStatus: on('economyLive:captureStatus'),

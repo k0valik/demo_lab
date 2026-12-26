@@ -775,6 +775,12 @@ const EconomyShapeSnapshot = (() => {
     const snapshot = snapshotRaw ? shapeSnapshot(snapshotRaw, options) : null;
     const roundsRaw = raw.rounds ?? snapshotRaw?.projection?.ledger ?? snapshotRaw?.roundHistory ?? [];
     const rounds = normalizeRoundHistory(roundsRaw);
+    const postMatchSmoothing =
+      raw.postMatchSmoothing && typeof raw.postMatchSmoothing === 'object' && !Array.isArray(raw.postMatchSmoothing)
+        ? Foundation.shapeReplayPostMatchSmoothing
+          ? Foundation.shapeReplayPostMatchSmoothing(raw.postMatchSmoothing)
+          : raw.postMatchSmoothing
+        : null;
     return {
       sessionId: cleanString(raw.sessionId ?? raw.meta?.sessionId, 100),
       meta: normalizeReplayMeta(raw.meta),
@@ -783,6 +789,7 @@ const EconomyShapeSnapshot = (() => {
       frames: Array.isArray(raw.frames) ? raw.frames.slice(0, 5000).map(normalizeReplayFrame) : [],
       events: Array.isArray(raw.events) ? raw.events.slice(0, 10000).map(normalizeReplayEvent) : [],
       rounds,
+      postMatchSmoothing,
       snapshot,
       rawSnapshot: snapshotRaw
     };

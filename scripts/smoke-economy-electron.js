@@ -64,7 +64,7 @@ function main() {
         path.join(root, 'scripts', 'screenshots.js'),
         '--direct',
         '--pages',
-        'economy,economy-detail,economy-replay,economy-capture,economy-foundation,economy-foundation-forecast,economy-foundation-smooth,economy-adaptive',
+        'economy,economy-detail,economy-replay,economy-capture,economy-foundation,economy-foundation-forecast,economy-foundation-smooth,economy-session-smooth,economy-adaptive',
         '--economy-fixture',
         fixture,
         '--out',
@@ -78,7 +78,7 @@ function main() {
     );
     fs.writeFileSync(path.join(dir, 'screenshots.log'), log);
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-    if (!manifest.pages || manifest.pages.length !== 8) throw new Error(`screenshots ${size} did not produce all pages`);
+    if (!manifest.pages || manifest.pages.length !== 9) throw new Error(`screenshots ${size} did not produce all pages`);
     for (const page of manifest.pages) {
       if (!page.bytes) throw new Error(`missing screenshot ${size} ${page.name}`);
     }
@@ -89,6 +89,35 @@ function main() {
     };
     console.log(`PASS ${size} Economy screenshots (${manifest.pages.map(p => p.name).join(', ')})`);
   }
+
+  const huDir = path.join(outDir, '1100x680-hu');
+  const huLog = run(
+    process.execPath,
+    [
+      path.join(root, 'scripts', 'screenshots.js'),
+      '--direct',
+      '--pages',
+      'economy-replay,economy-session-smooth',
+      '--economy-fixture',
+      fixture,
+      '--out',
+      huDir,
+      '--size',
+      '1100x680',
+      '--lang',
+      'hu'
+    ],
+    { label: 'screenshots 1100x680-hu' }
+  );
+  fs.writeFileSync(path.join(huDir, 'screenshots.log'), huLog);
+  const huManifest = JSON.parse(fs.readFileSync(path.join(huDir, 'manifest.json'), 'utf8'));
+  if (!huManifest.pages || huManifest.pages.length !== 2) throw new Error('screenshots 1100x680-hu did not produce Hungarian pages');
+  summary.screenshots['1100x680-hu'] = {
+    dir: path.relative(root, huDir),
+    manifest: JSON.parse(JSON.stringify(huManifest)),
+    log: path.relative(root, path.join(huDir, 'screenshots.log'))
+  };
+  console.log(`PASS 1100x680-hu Economy screenshots (${huManifest.pages.map(p => p.name).join(', ')})`);
 
   const popoutDir = path.join(outDir, 'popout');
   const popoutLog = run(

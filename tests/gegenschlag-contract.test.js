@@ -498,10 +498,12 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     if (historicalList) compare('session.list.sessions[0]', historicalList.sessions[0], list.sessions[0]);
     const sessionId = list.sessions[0].sessionId;
     const replay = await client.sessionReplay({ sessionId });
+    const replayForCompare = withoutAdditiveSnapshotFields(replay);
+    delete replayForCompare.postMatchSmoothing;
     compare(
       'session.replay.result (slice-1/2/3 fields)',
       { ...first('session.replay').response.result, captureFrames: [] },
-      withoutAdditiveSnapshotFields(replay)
+      replayForCompare
     );
 
     compare('vision.status.result', first('vision.status').response.result, await client.visionStatus({}));
@@ -808,12 +810,177 @@ test('fake Gegenschlag engine responses match the checked-in protocol fixture sc
     assert.equal(particleSmooth.method, 'player_particle_smoother_v1');
     assert.equal(EconomyShape.shapeSmoothResult(particleSmooth).intervalCalibrationVersion, '');
 
+    // Slice 6 saved-session smoothing (session.smooth) + session.replay.postMatchSmoothing summary.
+    const slice6Pairs = findFixturePairs(loadFixture('slice6.jsonl'));
+    const slice6SmoothRequest = slice6Pairs.byMethod.get('session.smooth')[0].request.params;
+    const slice6SmoothExpected = slice6Pairs.byMethod.get('session.smooth')[0].response.result;
+    const fakeSmoothRequest = {
+      ...slice6SmoothRequest,
+      sessionId,
+      rounds: { from: 1, to: 4 }
+    };
+    const fakeSessionSmooth = await client.sessionSmooth(fakeSmoothRequest);
+    compare('session.smooth.result', slice6SmoothExpected, fakeSessionSmooth);
+    const shapedFakeSmooth = EconomyShape.shapeSessionSmoothResult(fakeSessionSmooth);
+    assert.equal(shapedFakeSmooth.nonCausal, true);
+    assert.equal(shapedFakeSmooth.causal, false);
+    assert.equal(shapedFakeSmooth.deterministic, true);
+    assert.equal(shapedFakeSmooth.method, 'player_factored_grid_smoother_v1');
+    assert.equal(shapedFakeSmooth.playerMode, true);
+    assert.equal(shapedFakeSmooth.exactPlayerCaps, true);
+    assert.equal(shapedFakeSmooth.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+    assert.equal(shapedFakeSmooth.selection.mode, 'range');
+    assert.equal(shapedFakeSmooth.segments.length, 1);
+    assert.equal(shapedFakeSmooth.rounds[0].players[0].unknownSlot, false);
+    assert.equal(shapedFakeSmooth.unknowns.length >= 1, true);
+    const slice6ReplayExpected = slice6Pairs.byMethod.get('session.replay')[0].response.result;
+    const fakeReplayForSlice6 = await client.sessionReplay({ sessionId });
+    compare(
+      'session.replay.postMatchSmoothing',
+      slice6ReplayExpected.postMatchSmoothing,
+      fakeReplayForSlice6.postMatchSmoothing
+    );
+    const shapedFakeReplaySmoothing = EconomyShape.shapeReplayPostMatchSmoothing(fakeReplayForSlice6.postMatchSmoothing);
+    assert.equal(shapedFakeReplaySmoothing.available, true);
+    assert.equal(shapedFakeReplaySmoothing.postMatch, true);
+    assert.equal(shapedFakeReplaySmoothing.causal, false);
+    assert.equal(shapedFakeReplaySmoothing.roundCount, 4);
+    assert.equal(shapedFakeReplaySmoothing.latestRound.round, 4);
+    // Partial roster / unknown-slot and replay-unavailable edge shapes.
+    const partialSmooth = await client.sessionSmooth({
+      ...fakeSmoothRequest,
+      options: { ...slice6SmoothRequest.options, playerMode: 'auto' }
+    });
+    assert.equal(partialSmooth.unknownSlots, 0);
+
     assert.deepEqual(diffs, [], `fake engine drifted from protocol fixture:\n${diffs.join('\n')}`);
   } finally {
     await client.shutdown().catch(() => {});
     client.kill?.();
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+test('protocol slice 6 saved-session smoothing fixtures and replay summary shape with explicit non-causal/unknown-slot provenance', () => {
+  const slice6 = loadFixture('slice6.jsonl');
+  const { byMethod, events } = findFixturePairs(slice6);
+  const hello = byMethod.get('hello')[0].response.result;
+  assert.ok(hello.features.includes('economy-smoothing'), 'slice6 hello advertises economy-smoothing');
+  const smooth = byMethod.get('session.smooth')[0].response.result;
+  assert.equal(smooth.postMatch, true);
+  assert.equal(smooth.causal, false);
+  assert.equal(smooth.deterministic, true);
+  assert.equal(smooth.side, 'CT');
+  assert.equal(smooth.method, 'player_factored_grid_smoother_v1');
+  assert.equal(smooth.playerMode, true);
+  assert.equal(smooth.exactPlayerCaps, true);
+  assert.equal(smooth.roster.length, 2);
+  assert.deepEqual(smooth.roster[0].sources, ['raw_gsi', 'ledger_scoreboard']);
+  assert.equal(smooth.knownPlayers, 5);
+  assert.equal(smooth.unknownSlots, 0);
+  assert.equal(smooth.segments[0].fromRound, 1);
+  assert.equal(smooth.segments[0].toRound, 4);
+  assert.deepEqual(smooth.selection, { mode: 'range', from: 1, to: 4, rounds: [1, 2, 3, 4] });
+  assert.deepEqual(smooth.availableRounds, [1, 2, 3, 4]);
+  assert.equal(smooth.causalPriorSource, 'prefix_rules');
+  assert.equal(smooth.versions.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+  assert.equal(smooth.evidence.rawPayloadCount, 12);
+  assert.equal(smooth.evidence.recordedRounds, 4);
+  assert.equal(smooth.evidence.callerPriorRounds, 0);
+  assert.equal(smooth.inputs[0].round, 1);
+  assert.equal(smooth.inputs[0].playerObservations[0].source, 'raw_gsi');
+  assert.equal(smooth.rounds[0].players[0].unknownSlot, false);
+  assert.equal(smooth.unknowns[0].path, 'session.smooth.inputs');
+
+  const shaped = EconomyShape.shapeSessionSmoothResult(smooth);
+  assert.equal(shaped.postMatch, true);
+  assert.equal(shaped.causal, false);
+  assert.equal(shaped.nonCausal, true);
+  assert.equal(shaped.deterministic, true);
+  assert.equal(shaped.playerMode, true);
+  assert.equal(shaped.exactPlayerCaps, true);
+  assert.equal(shaped.knownPlayers, 5);
+  assert.equal(shaped.unknownSlots, 0);
+  assert.equal(shaped.hasUnknownSlots, false);
+  assert.equal(shaped.segments[0].roundCount, 4);
+  assert.equal(shaped.selection.mode, 'range');
+  assert.equal(shaped.selection.from, 1);
+  assert.equal(shaped.selection.to, 4);
+  assert.deepEqual(shaped.availableRounds, [1, 2, 3, 4]);
+  assert.equal(shaped.versions.smoothingMethod, 'player_factored_grid_smoother_v1');
+  assert.equal(shaped.versions.rulesetVersion, 'cs2-2025.12');
+  assert.equal(shaped.evidence.sources.length, 4);
+  assert.equal(shaped.evidence.manualOverrideActive, true);
+  assert.equal(shaped.intervalCalibrationVersion, 'smoothing-interval-conformal-2025.12.2');
+  assert.equal(shaped.inputs[0].prior.source, 'prefix_rules');
+  assert.equal(shaped.rounds[0].preBuyMoney.point, 4000);
+  assert.equal(shaped.rounds[0].players[0].label, 'alice');
+  assert.equal(shaped.rounds[0].players[0].unknownSlot, false);
+  assert.equal(shaped.rounds[0].evidenceClass, 'observed');
+  assert.equal(shaped.rounds[0].statePrior, true);
+  assert.ok(shaped.assumptions.length >= 1);
+  assert.equal(shaped.unknowns.length, 1);
+
+  const replay = byMethod.get('session.replay')[0].response.result;
+  const replayShaped = EconomyShape.shapeReplayPostMatchSmoothing(replay.postMatchSmoothing);
+  assert.equal(replayShaped.available, true);
+  assert.equal(replayShaped.postMatch, true);
+  assert.equal(replayShaped.causal, false);
+  assert.equal(replayShaped.nonCausal, true);
+  assert.equal(replayShaped.roundCount, 4);
+  assert.equal(replayShaped.method, 'player_factored_grid_smoother_v1');
+  assert.equal(replayShaped.side, 'CT');
+  assert.equal(replayShaped.playerMode, true);
+  assert.equal(replayShaped.exactPlayerCaps, true);
+  assert.equal(replayShaped.latestRound.round, 4);
+  assert.equal(replayShaped.latestRound.preBuyMoney.point, 12000);
+  assert.equal(replayShaped.versions.rulesetVersion, 'cs2-2025.12');
+  assert.equal(replayShaped.unknownCount, 0);
+  const shapedReplay = EconomyShape.shapeReplay({ ...replay, meta: {}, summary: {} });
+  assert.equal(shapedReplay.postMatchSmoothing.available, true);
+  assert.equal(shapedReplay.postMatchSmoothing.latestRound.endCash.point, 13000);
+
+  // Partial roster / unknown slots and unavailable summary edge shapes stay explicit.
+  const partialShaped = EconomyShape.shapeSessionSmoothResult({
+    ...smooth,
+    playerMode: true,
+    exactPlayerCaps: true,
+    knownPlayers: 2,
+    unknownSlots: 3,
+    roster: smooth.roster,
+    rounds: [
+      {
+        ...smooth.rounds[0],
+        players: [
+          ...smooth.rounds[0].players,
+          {
+            preBuyMoney: { point: 800, low: 700, high: 900 },
+            postBuyMoney: { point: 600, low: 500, high: 700 },
+            spent: { point: 200, low: 100, high: 300 },
+            endCash: { point: 2600, low: 2400, high: 2800 },
+            income: 2000,
+            hasObservation: false,
+            unknownSlot: true
+          }
+        ]
+      }
+    ]
+  });
+  assert.equal(partialShaped.hasUnknownSlots, true);
+  assert.equal(partialShaped.unknownSlots, 3);
+  assert.equal(partialShaped.rounds[0].players.at(-1).unknownSlot, true);
+  assert.equal(partialShaped.rounds[0].players.at(-1).label, 'Anonymous slot');
+  const unavailable = EconomyShape.shapeReplayPostMatchSmoothing({
+    available: false,
+    postMatch: true,
+    causal: false,
+    reason: 'session has no completed recorded rounds'
+  });
+  assert.equal(unavailable.available, false);
+  assert.equal(unavailable.nonCausal, true);
+  assert.match(unavailable.reason, /no completed recorded rounds/);
+  assert.equal(unavailable.latestRound, null);
+  assert.ok(events.length >= 0);
 });
 
 test('iteration 3/4 static UI/smoke fixtures shape calibrated forecasts and player-aware smoothing', () => {

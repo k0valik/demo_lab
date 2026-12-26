@@ -16703,5 +16703,527 @@
       "en": "Calibrated outcome model probabilities are causal corpus-calibrated estimates, not match odds or observed future outcomes.",
       "hu": "A kalibrált kimeneti modell valószínűségei kauzális, korpuszon kalibrált becslések, nem meccsoddsok és nem megfigyelt jövőbeli kimenetek."
     }
+  },
+  "economySessionSmooth": {
+    "popout_note": {
+      "en": "Saved-session post-match smoothing runs from the main Economy page (deterministic, read-only, non-causal).",
+      "hu": "A mentett munkamenet utólagos simítása a fő Economy oldalról fut (determinisztikus, csak olvasható, nem kauzális)."
+    },
+    "title": {
+      "en": "Saved-session post-match smoothing (non-causal)",
+      "hu": "Mentett munkamenet utólagos simítása (nem kauzális)"
+    },
+    "non_causal_tag": {
+      "en": "post-match · non-causal",
+      "hu": "meccs utáni · nem kauzális"
+    },
+    "feature_missing_pill": {
+      "en": "Feature missing",
+      "hu": "Funkció hiányzik"
+    },
+    "feature_missing": {
+      "en": "This sidecar build does not advertise economy-smoothing (session.smooth / replay post-match smoothing summary unavailable). Update the sidecar; live causal estimates and replay frames still work.",
+      "hu": "Ez a sidecar build nem hirdeti az economy-smoothing funkciót (session.smooth / replay utólagos simítás összegzés nem érhető el). Frissítsd a sidecart; az élő kauzális becslések és a replay frame-ek továbbra is működnek."
+    },
+    "non_causal_warning": {
+      "en": "Post-match (non-causal) saved-session smoothing: deterministic replay over stored payloads, ledger observations and manual overrides. It never mutates live state, never feeds causal estimates/suggestions, and deliberately uses future/current-round observations within reset-bounded segments.",
+      "hu": "Meccs utáni (nem kauzális) mentett munkamenet simítás: determinisztikus visszajátszás tárolt payloadokból, ledger megfigyelésekből és kézi felülírásokból. Sosem módosít élő állapotot, sosem táplál kauzális becsléseket/javaslatokat, és szándékosan használ jövőbeli/aktuális round megfigyeléseket reset-határolt szegmenseken belül."
+    },
+    "limits_note": {
+      "en": "Read-only deterministic path: historical sessions can be smoothed; manual overrides are session-level; player-mode team totals use a factored independence approximation; missing killfeed/T-death facts remain explicit unknowns; modeled observation sigmas are assumptions, not accuracy claims.",
+      "hu": "Csak olvasható determinisztikus útvonal: történelmi munkamenetek simíthatók; a kézi felülírások munkamenet szintűek; a játékos módú csapatösszegek faktoriált függetlenségi közelítést használnak; a hiányzó killfeed/T-halál tények explicit ismeretlenek maradnak; a modellezett megfigyelési sigmák feltételezések, nem pontossági állítások."
+    },
+    "no_session_hint": {
+      "en": "No active or stored session available yet. Wait for a GSI payload/session or enter a stored session id.",
+      "hu": "Még nincs aktív vagy tárolt munkamenet. Várj GSI payloadra/munkamenetre, vagy adj meg egy tárolt munkamenet azonosítót."
+    },
+    "read_only_active": {
+      "en": "Active session: smoothing is deterministic and read-only; it does not modify the live snapshot or stored session files.",
+      "hu": "Aktív munkamenet: a simítás determinisztikus és csak olvasható; nem módosítja az élő pillanatképet vagy a tárolt munkamenet fájlokat."
+    },
+    "read_only_historical": {
+      "en": "Saved/historical session selected: read-only smoothing is allowed; it never mutates the session or live state.",
+      "hu": "Tárolt/történelmi munkamenet kiválasztva: a csak olvasható simítás engedélyezett; sosem módosítja a munkamenetet vagy az élő állapotot."
+    },
+    "session_label": {
+      "en": "Session id (blank = active current session)",
+      "hu": "Munkamenet azonosító (üres = aktív jelenlegi munkamenet)"
+    },
+    "session_placeholder": {
+      "en": "Blank uses active session {sessionId}",
+      "hu": "Üresen az aktív munkamenetet használja: {sessionId}"
+    },
+    "side_label": {
+      "en": "Target side",
+      "hu": "Cél oldal"
+    },
+    "side_auto": {
+      "en": "Auto (own team side)",
+      "hu": "Automatikus (saját csapat oldala)"
+    },
+    "side_ct": {
+      "en": "CT",
+      "hu": "CT"
+    },
+    "side_t": {
+      "en": "T",
+      "hu": "T"
+    },
+    "rounds_label": {
+      "en": "Round selection",
+      "hu": "Round kiválasztás"
+    },
+    "rounds_mode_all": {
+      "en": "All completed rounds",
+      "hu": "Minden befejezett round"
+    },
+    "rounds_mode_range": {
+      "en": "Range (from – to)",
+      "hu": "Tartomány (tól – ig)"
+    },
+    "rounds_mode_list": {
+      "en": "Round list",
+      "hu": "Round lista"
+    },
+    "rounds_from_label": {
+      "en": "From round",
+      "hu": "Round-tól"
+    },
+    "rounds_to_label": {
+      "en": "To round",
+      "hu": "Round-ig"
+    },
+    "rounds_list_label": {
+      "en": "Rounds (comma separated, e.g. 1,3,4)",
+      "hu": "Roundok (vesszővel elválasztva, pl. 1,3,4)"
+    },
+    "rounds_list_placeholder": {
+      "en": "e.g. 1, 2, 4",
+      "hu": "pl. 1, 2, 4"
+    },
+    "player_mode_label": {
+      "en": "Player mode",
+      "hu": "Játékos mód"
+    },
+    "player_mode_auto": {
+      "en": "Auto (roster/evidence)",
+      "hu": "Automatikus (roster/bizonyíték)"
+    },
+    "player_mode_team": {
+      "en": "Team grid",
+      "hu": "Csapat grid"
+    },
+    "player_mode_player": {
+      "en": "Player-aware",
+      "hu": "Játékos-tudatos"
+    },
+    "attribution_label": {
+      "en": "Player attribution",
+      "hu": "Játékos hozzárendelés"
+    },
+    "attribution_observed": {
+      "en": "Observed attribution",
+      "hu": "Megfigyelt hozzárendelés"
+    },
+    "attribution_anonymous": {
+      "en": "Anonymous equal split",
+      "hu": "Névtelen egyenlő felosztás"
+    },
+    "causal_prior_label": {
+      "en": "Causal priors",
+      "hu": "Kauzális priorok"
+    },
+    "causal_prior_prefix": {
+      "en": "Causal prefix priors",
+      "hu": "Kauzális előtag priorok"
+    },
+    "causal_prior_none": {
+      "en": "None (caller/static only)",
+      "hu": "Nincs (csak hívó/statikus)"
+    },
+    "causal_prior_caller": {
+      "en": "Caller priors only",
+      "hu": "Csak hívó priorok"
+    },
+    "ev_raw_label": {
+      "en": "Use raw GSI snapshots",
+      "hu": "Nyers GSI pillanatképek használata"
+    },
+    "ev_ledger_label": {
+      "en": "Use ledger observations",
+      "hu": "Ledger megfigyelések használata"
+    },
+    "ev_manual_label": {
+      "en": "Use manual override fallback",
+      "hu": "Kézi felülírás tartalék használata"
+    },
+    "interval_calibration_label": {
+      "en": "Apply saved-session interval calibration",
+      "hu": "Mentett munkamenet intervallum kalibrálás alkalmazása"
+    },
+    "advanced_title": {
+      "en": "Optional observation sigmas & caller JSON",
+      "hu": "Opcionális megfigyelési sigmák és hívó JSON"
+    },
+    "sigma_team_label": {
+      "en": "Team snapshot sigma ($)",
+      "hu": "Csapat pillanatkép sigma ($)"
+    },
+    "sigma_player_label": {
+      "en": "Player snapshot sigma ($)",
+      "hu": "Játékos pillanatkép sigma ($)"
+    },
+    "sigma_manual_label": {
+      "en": "Manual fallback sigma ($)",
+      "hu": "Kézi tartalék sigma ($)"
+    },
+    "sigma_caller_label": {
+      "en": "Caller sigma ($)",
+      "hu": "Hívó sigma ($)"
+    },
+    "sigma_caller_placeholder": {
+      "en": "defaults to team/player sigma",
+      "hu": "alapértelmezés: csapat/játékos sigma"
+    },
+    "custom_json_label": {
+      "en": "Caller priors / observations / config JSON (optional)",
+      "hu": "Hívó priorok / megfigyelések / config JSON (opcionális)"
+    },
+    "custom_json_placeholder": {
+      "en": "{\"priors\":[...],\"observations\":[...],\"config\":{\"useIntervalCalibration\":true}}",
+      "hu": "{\"priors\":[...],\"observations\":[...],\"config\":{\"useIntervalCalibration\":true}}"
+    },
+    "run_button": {
+      "en": "Run saved-session smoothing",
+      "hu": "Mentett munkamenet simítása"
+    },
+    "reset_button": {
+      "en": "Reset form",
+      "hu": "Űrlap visszaállítása"
+    },
+    "notice_done": {
+      "en": "Saved-session smoothing completed · {rounds} round(s) · session {sessionId}",
+      "hu": "Mentett munkamenet simítás kész · {rounds} round · munkamenet {sessionId}"
+    },
+    "result_title": {
+      "en": "Post-match saved-session smoothing result",
+      "hu": "Meccs utáni mentett munkamenet simítás eredménye"
+    },
+    "result_chip_non_causal": {
+      "en": "postMatch · causal=false",
+      "hu": "postMatch · causal=false"
+    },
+    "result_chip_deterministic": {
+      "en": "deterministic replay",
+      "hu": "determinisztikus visszajátszás"
+    },
+    "result_chip_player": {
+      "en": "Player-aware",
+      "hu": "Játékos-tudatos"
+    },
+    "result_chip_team": {
+      "en": "Team grid",
+      "hu": "Csapat grid"
+    },
+    "result_chip_exact_caps": {
+      "en": "Exact $16k player caps",
+      "hu": "Pontos $16k játékos plafon"
+    },
+    "result_chip_unknown_slots": {
+      "en": "{count} unknown slot(s)",
+      "hu": "{count} ismeretlen slot"
+    },
+    "result_chip_mixed": {
+      "en": "Mixed segment methods",
+      "hu": "Vegyes szegmens módszerek"
+    },
+    "result_chip_calibrated": {
+      "en": "Interval calibration {version}",
+      "hu": "Intervallum kalibráció {version}"
+    },
+    "meta_session": {
+      "en": "Source session",
+      "hu": "Forrás munkamenet"
+    },
+    "meta_side": {
+      "en": "Resolved side",
+      "hu": "Feloldott oldal"
+    },
+    "meta_selection": {
+      "en": "Round selection used",
+      "hu": "Használt round kiválasztás"
+    },
+    "meta_available": {
+      "en": "Available rounds",
+      "hu": "Elérhető roundok"
+    },
+    "meta_roster": {
+      "en": "Roster slots",
+      "hu": "Roster slotok"
+    },
+    "meta_roster_value": {
+      "en": "{known} known / {distinct} distinct · {unknown} unknown slots",
+      "hu": "{known} ismert / {distinct} különböző · {unknown} ismeretlen slot"
+    },
+    "meta_causal_prior": {
+      "en": "Causal prior source",
+      "hu": "Kauzális prior forrása"
+    },
+    "meta_method": {
+      "en": "Smoothing method",
+      "hu": "Simítási módszer"
+    },
+    "meta_method_value": {
+      "en": "{method} · {version}",
+      "hu": "{method} · {version}"
+    },
+    "evidence_sources": {
+      "en": "Evidence sources",
+      "hu": "Bizonyíték források"
+    },
+    "evidence_counts": {
+      "en": "Evidence counts",
+      "hu": "Bizonyíték darabszámok"
+    },
+    "evidence_counts_value": {
+      "en": "payloads {payloads} · ledger batches {batches} · recorded {recorded} · selected {selected} · prefix prior rounds {prior} · caller priors {caller}",
+      "hu": "payloadok {payloads} · ledger batch-ek {batches} · rögzített {recorded} · kiválasztott {selected} · előtag prior roundok {prior} · hívó priorok {caller}"
+    },
+    "evidence_manual_label": {
+      "en": "Manual override evidence",
+      "hu": "Kézi felülírás bizonyíték"
+    },
+    "evidence_manual_active": {
+      "en": "Manual override active",
+      "hu": "Kézi felülírás aktív"
+    },
+    "evidence_manual_inactive": {
+      "en": "Manual override inactive",
+      "hu": "Kézi felülírás inaktív"
+    },
+    "version_label": {
+      "en": "Version metadata",
+      "hu": "Verzió metaadatok"
+    },
+    "version_value": {
+      "en": "ruleset {ruleset} · calibration {calibration} · behavior {behavior} · model {model}",
+      "hu": "szabálykészlet {ruleset} · kalibráció {calibration} · viselkedés {behavior} · modell {model}"
+    },
+    "segments_title": {
+      "en": "Segments (reset-bounded)",
+      "hu": "Szegmensek (reset-határolt)"
+    },
+    "segment_label": {
+      "en": "Segment {index}: rounds {from}–{to} · {roundCount} round(s)",
+      "hu": "{index}. szegmens: {from}–{to}. round · {roundCount} round"
+    },
+    "segment_meta": {
+      "en": "{method} · known {known} · unknown slots {unknown}",
+      "hu": "{method} · ismert {known} · ismeretlen slotok {unknown}"
+    },
+    "roster_title": {
+      "en": "Derived roster",
+      "hu": "Származtatott roster"
+    },
+    "roster_empty": {
+      "en": "No reliable roster identities were derived for this selection/segment; team grid or anonymous slots are used.",
+      "hu": "Ehhez a kiválasztáshoz/szegmenshez nem származott megbízható roster azonosság; csapat grid vagy névtelen slotok vannak használva."
+    },
+    "roster_entry": {
+      "en": "{label} · sources: {sources}",
+      "hu": "{label} · források: {sources}"
+    },
+    "rounds_title": {
+      "en": "Smoothed rounds",
+      "hu": "Simított roundok"
+    },
+    "round_label": {
+      "en": "Round {round}",
+      "hu": "{round}. round"
+    },
+    "team_channel": {
+      "en": "Team-total bands",
+      "hu": "Csapatössz sávok"
+    },
+    "player_channel": {
+      "en": "Per-player bands",
+      "hu": "Játékosonkénti sávok"
+    },
+    "metric_pre_buy": {
+      "en": "Pre-buy cash band",
+      "hu": "Vásárlás előtti készpénz sáv"
+    },
+    "metric_post_buy": {
+      "en": "Post-buy cash band",
+      "hu": "Vásárlás utáni készpénz sáv"
+    },
+    "metric_spent": {
+      "en": "Spent cash band",
+      "hu": "Elköltött készpénz sáv"
+    },
+    "metric_end_cash": {
+      "en": "Round-end cash band",
+      "hu": "Round végi készpénz sáv"
+    },
+    "evidence_prior_only": {
+      "en": "Class: prior only",
+      "hu": "Osztály: csak prior"
+    },
+    "evidence_observed": {
+      "en": "Class: observed",
+      "hu": "Osztály: megfigyelt"
+    },
+    "evidence_interpolated": {
+      "en": "Class: interpolated",
+      "hu": "Osztály: interpolált"
+    },
+    "state_prior_chip": {
+      "en": "state prior",
+      "hu": "állapot prior"
+    },
+    "observation_chip": {
+      "en": "snapshot observation",
+      "hu": "pillanatkép megfigyelés"
+    },
+    "player_income": {
+      "en": "income {amount}",
+      "hu": "jövedelem {amount}"
+    },
+    "unknown_slot_chip": {
+      "en": "Unknown slot (anonymous)",
+      "hu": "Ismeretlen slot (névtelen)"
+    },
+    "unknown_slot_label": {
+      "en": "Anonymous slot",
+      "hu": "Névtelen slot"
+    },
+    "assumptions_title": {
+      "en": "Smoothing assumptions",
+      "hu": "Simítási feltételezések"
+    },
+    "unknowns_title": {
+      "en": "Explicit unknowns",
+      "hu": "Explicit ismeretlenek"
+    },
+    "unknowns_empty": {
+      "en": "No explicit unknowns reported.",
+      "hu": "Nincsenek explicit ismeretlenek."
+    },
+    "selection_mode_all": {
+      "en": "all",
+      "hu": "összes"
+    },
+    "selection_mode_list": {
+      "en": "list",
+      "hu": "lista"
+    },
+    "selection_mode_range": {
+      "en": "range",
+      "hu": "tartomány"
+    },
+    "unknown": {
+      "en": "unknown",
+      "hu": "ismeretlen"
+    },
+    "none": {
+      "en": "none",
+      "hu": "nincs"
+    },
+    "replay_summary_title": {
+      "en": "Saved-session post-match smoothing summary",
+      "hu": "Mentett munkamenet utólagos simítás összegzés"
+    },
+    "replay_summary_available": {
+      "en": "available",
+      "hu": "elérhető"
+    },
+    "replay_summary_unavailable": {
+      "en": "not available",
+      "hu": "nem elérhető"
+    },
+    "replay_summary_none": {
+      "en": "No post-match smoothing summary for this replay.",
+      "hu": "Ehhez a replayhez nincs utólagos simítás összegzés."
+    },
+    "replay_summary_note": {
+      "en": "Read-only non-causal summary from the same saved-session path; run the smoothing form below for full per-player bands.",
+      "hu": "Csak olvasható nem kauzális összegzés ugyanabból a mentett munkamenet útvonalból; a teljes játékosonkénti sávokhoz futtasd az alábbi simítás űrlapot."
+    },
+    "replay_use_button": {
+      "en": "Use this session",
+      "hu": "Munkamenet használata"
+    },
+    "replay_side": {
+      "en": "Summary side",
+      "hu": "Összegzés oldala"
+    },
+    "replay_rounds": {
+      "en": "Summary rounds",
+      "hu": "Összegzés roundjai"
+    },
+    "replay_unknowns": {
+      "en": "Summary unknowns",
+      "hu": "Összegzés ismeretlenei"
+    },
+    "replay_method": {
+      "en": "Summary method",
+      "hu": "Összegzés módszere"
+    },
+    "error_feature_missing": {
+      "en": "This Gegenschlag sidecar build does not advertise economy-smoothing (session.smooth unavailable). Update the sidecar to enable saved-session smoothing.",
+      "hu": "Ez a Gegenschlag sidecar build nem hirdeti az economy-smoothing funkciót (a session.smooth nem elérhető). Frissítsd a sidecart a mentett munkamenet simításához."
+    },
+    "error_unavailable": {
+      "en": "Saved-session smoothing IPC is not available in this build.",
+      "hu": "A mentett munkamenet simítás IPC nem érhető el ebben a buildben."
+    },
+    "error_no_session": {
+      "en": "No active or stored session available. Wait for a GSI payload/session or enter a stored session id.",
+      "hu": "Nincs aktív vagy tárolt munkamenet. Várj GSI payloadra/munkamenetre, vagy adj meg egy tárolt munkamenet azonosítót."
+    },
+    "error_session_id": {
+      "en": "Session id may only contain letters, digits, underscores and hyphens (max 100 characters).",
+      "hu": "A munkamenet azonosító csak betűket, számokat, aláhúzást és kötőjelet tartalmazhat (max 100 karakter)."
+    },
+    "error_side": {
+      "en": "Side must be Auto, CT or T.",
+      "hu": "Az oldal Automatikus, CT vagy T lehet."
+    },
+    "error_round_range": {
+      "en": "Enter a from and/or to round for range selection.",
+      "hu": "Adj meg legalább egy round-tól vagy round-ig értéket a tartományos kiválasztáshoz."
+    },
+    "error_round_number": {
+      "en": "Round numbers must be positive integers between 1 and 10000.",
+      "hu": "A round számok pozitív egész számok legyenek 1 és 10000 között."
+    },
+    "error_round_order": {
+      "en": "From round must be less than or equal to To round.",
+      "hu": "A round-tól érték legyen kisebb vagy egyenlő, mint a round-ig."
+    },
+    "error_round_list_empty": {
+      "en": "Enter at least one comma-separated round number.",
+      "hu": "Adj meg legalább egy vesszővel elválasztott round számot."
+    },
+    "error_too_many_rounds": {
+      "en": "Too many rounds selected (max 500).",
+      "hu": "Túl sok round kiválasztva (max 500)."
+    },
+    "error_sigma": {
+      "en": "Observation sigmas must be positive numbers no larger than 1000000.",
+      "hu": "A megfigyelési sigmák pozitív számok legyenek, legfeljebb 1000000."
+    },
+    "error_custom_json_invalid": {
+      "en": "Custom priors/observations/config JSON is not valid JSON.",
+      "hu": "A hívó priorok/megfigyelések/config JSON nem érvényes JSON."
+    },
+    "error_custom_json_object": {
+      "en": "Custom JSON must be an object with priors array, observations array and/or config object.",
+      "hu": "A hívó JSON objektum legyen priors tömbbel, observations tömbbel és/vagy config objektummal."
+    },
+    "error_custom_json_keys": {
+      "en": "Custom JSON only accepts priors, observations and config keys (other fields come from the form).",
+      "hu": "A hívó JSON csak priors, observations és config kulcsokat fogad el (a többi mezőt az űrlap adja)."
+    }
   }
 }

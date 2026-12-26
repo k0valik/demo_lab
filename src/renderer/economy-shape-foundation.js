@@ -821,16 +821,18 @@ const EconomyShapeFoundation = (() => {
     const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const playerId = cleanString(src.playerId ?? src.player_id, 64);
     const name = cleanString(src.name, 80);
+    const unknownSlot = src.unknownSlot === true || src.unknown_slot === true;
     return {
       playerId,
       name,
-      label: name || playerId || 'Player',
+      label: name || playerId || (unknownSlot ? 'Anonymous slot' : 'Player'),
       preBuyMoney: shapeSmoothingBand(src.preBuyMoney),
       postBuyMoney: shapeSmoothingBand(src.postBuyMoney),
       spent: shapeSmoothingBand(src.spent),
       endCash: shapeSmoothingBand(src.endCash),
       income: pickNumber(src.income),
-      hasObservation: src.hasObservation === true
+      hasObservation: src.hasObservation === true,
+      unknownSlot
     };
   }
 
@@ -887,6 +889,242 @@ const EconomyShapeFoundation = (() => {
       intervalCalibrationVersion: calibrationVersion,
       rounds,
       nonCausal: src.causal !== true
+    };
+  }
+
+  function shapeSmoothRosterEntry(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const playerId = cleanString(src.playerId, 64);
+    const name = cleanString(src.name, 80);
+    return {
+      playerId,
+      name,
+      label: name || playerId || 'Anonymous slot',
+      sources: normalizeAssumptions(src.sources, 12)
+    };
+  }
+
+  function shapeSmoothSegment(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return {
+      index: pickNumber(src.index) ?? 0,
+      fromRound: pickNumber(src.fromRound),
+      toRound: pickNumber(src.toRound),
+      roundCount: pickNumber(src.roundCount) ?? 0,
+      playerMode: src.playerMode === true,
+      exactPlayerCaps: src.exactPlayerCaps === true,
+      method: cleanString(src.method, 80),
+      version: cleanString(src.version, 100),
+      knownPlayers: pickNumber(src.knownPlayers) ?? 0,
+      unknownSlots: pickNumber(src.unknownSlots) ?? 0,
+      roster: Array.isArray(src.roster) ? src.roster.map(shapeSmoothRosterEntry) : []
+    };
+  }
+
+  function shapeSmoothSelection(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const rounds = Array.isArray(src.rounds)
+      ? src.rounds.map(round => pickNumber(round)).filter(round => round !== null)
+      : [];
+    return {
+      mode: cleanString(src.mode, 20) || 'all',
+      from: pickNumber(src.from),
+      to: pickNumber(src.to),
+      rounds
+    };
+  }
+
+  function shapeSmoothObservation(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return {
+      slot: pickNumber(src.slot),
+      playerId: cleanString(src.playerId, 64),
+      name: cleanString(src.name, 80),
+      known: src.known === true,
+      unknownSlot: src.unknownSlot === true || src.known === false,
+      postBuyMoney: pickNumber(src.postBuyMoney),
+      sigma: pickNumber(src.sigma),
+      source: normalizeSource(src.source),
+      confidence: pickNumber(src.confidence),
+      moment: cleanString(src.moment, 40)
+    };
+  }
+
+  function shapeSmoothInput(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const priorSrc = src.prior && typeof src.prior === 'object' && !Array.isArray(src.prior) ? src.prior : {};
+    const teamObsSrc = src.teamObservation && typeof src.teamObservation === 'object' && !Array.isArray(src.teamObservation) ? src.teamObservation : null;
+    return {
+      round: pickNumber(src.round),
+      teamIncome: pickNumber(src.teamIncome),
+      incomeSigma: pickNumber(src.incomeSigma),
+      incomeBasis: normalizeAssumptions(src.incomeBasis, 10),
+      preReset: pickNumber(src.preReset),
+      teamObservation: teamObsSrc
+        ? {
+            postBuyMoney: pickNumber(teamObsSrc.postBuyMoney),
+            sigma: pickNumber(teamObsSrc.sigma),
+            source: normalizeSource(teamObsSrc.source),
+            confidence: pickNumber(teamObsSrc.confidence),
+            moment: cleanString(teamObsSrc.moment, 40)
+          }
+        : null,
+      playerObservations: Array.isArray(src.playerObservations)
+        ? src.playerObservations.map(shapeSmoothObservation)
+        : [],
+      prior: {
+        source: cleanString(priorSrc.source, 40) || 'none',
+        preBuyPrior: pickNumber(priorSrc.preBuyPrior),
+        preBuyPriorSigma: pickNumber(priorSrc.preBuyPriorSigma),
+        postBuyPrior: pickNumber(priorSrc.postBuyPrior),
+        postBuyPriorSigma: pickNumber(priorSrc.postBuyPriorSigma),
+        spentPrior: pickNumber(priorSrc.spentPrior),
+        spentPriorSigma: pickNumber(priorSrc.spentPriorSigma)
+      },
+      spendRatioMean: pickNumber(src.spendRatioMean),
+      spendRatioSigma: pickNumber(src.spendRatioSigma),
+      playerMode: src.playerMode === true
+    };
+  }
+
+  function shapeSessionSmoothVersions(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const interval = cleanString(src.intervalCalibrationVersion, 100);
+    return {
+      smoothingMethod: cleanString(src.smoothingMethod, 80),
+      smoothingVersion: cleanString(src.smoothingVersion, 100),
+      intervalCalibrationVersion: interval === 'none' ? '' : interval,
+      rulesetVersion: cleanString(src.rulesetVersion, 60),
+      calibrationVersion: cleanString(src.calibrationVersion, 100),
+      behaviorVersion: cleanString(src.behaviorVersion, 100),
+      modelSource: cleanString(src.modelSource, 80)
+    };
+  }
+
+  function smoothingCalibrationFromRounds(rounds, versions) {
+    let version = versions?.intervalCalibrationVersion || '';
+    if (version === 'none') version = '';
+    if (version) return version;
+    for (const round of rounds || []) {
+      for (const assumption of round.assumptions || []) {
+        const match = assumption.match(SMOOTHING_CALIBRATION_RE);
+        if (match && match[1]) return match[1];
+      }
+    }
+    return '';
+  }
+
+  function shapeSessionSmoothResult(raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const rounds = Array.isArray(src.rounds) ? src.rounds.map(shapeSmoothRound) : [];
+    const roster = Array.isArray(src.roster) ? src.roster.map(shapeSmoothRosterEntry) : [];
+    const segments = Array.isArray(src.segments) ? src.segments.map(shapeSmoothSegment) : [];
+    const versions = shapeSessionSmoothVersions(src.versions);
+    const calibrationVersion = smoothingCalibrationFromRounds(rounds, versions);
+    if (calibrationVersion) versions.intervalCalibrationVersion = calibrationVersion;
+    const evidenceSrc = src.evidence && typeof src.evidence === 'object' && !Array.isArray(src.evidence) ? src.evidence : {};
+    const selection = shapeSmoothSelection(src.selection);
+    const availableRounds = Array.isArray(src.availableRounds)
+      ? src.availableRounds.map(round => pickNumber(round)).filter(round => round !== null)
+      : [];
+    const knownPlayers = pickNumber(src.knownPlayers) ?? roster.length;
+    const unknownSlots = pickNumber(src.unknownSlots) ?? 0;
+    const distinctKnownPlayers = pickNumber(src.distinctKnownPlayers) ?? roster.length;
+    const playerMode = src.playerMode === true || rounds.some(round => round.hasPlayers);
+    const exactPlayerCaps = src.exactPlayerCaps === true || rounds.some(round => round.exactPlayerCaps);
+    const method = cleanString(src.method, 80);
+    const version = cleanString(src.version, 100);
+    const hasUnknownSlots =
+      unknownSlots > 0 ||
+      segments.some(segment => segment.unknownSlots > 0) ||
+      rounds.some(round => round.players.some(player => player.unknownSlot));
+    const causalPriorSource = cleanString(src.causalPriorSource, 40) || 'none';
+    return {
+      sessionId: cleanString(src.sessionId, 100),
+      postMatch: src.postMatch !== false,
+      causal: src.causal === true,
+      deterministic: src.deterministic === true,
+      nonCausal: src.causal !== true,
+      side: normalizeSide(src.side) || cleanString(src.side, 4),
+      method,
+      version,
+      mixedSegments: method === 'mixed_segment_methods' || version === 'mixed_segment_versions',
+      playerMode,
+      exactPlayerCaps,
+      roster,
+      knownPlayers,
+      unknownSlots,
+      distinctKnownPlayers,
+      hasUnknownSlots,
+      segments,
+      selection,
+      availableRounds,
+      causalPriorSource,
+      causalPriorEnabled: causalPriorSource !== 'none',
+      versions,
+      intervalCalibrationVersion: calibrationVersion,
+      evidence: {
+        sources: normalizeAssumptions(evidenceSrc.sources, 20),
+        rawPayloadCount: pickNumber(evidenceSrc.rawPayloadCount) ?? 0,
+        ledgerBatchCount: pickNumber(evidenceSrc.ledgerBatchCount) ?? 0,
+        recordedRounds: pickNumber(evidenceSrc.recordedRounds) ?? availableRounds.length,
+        selectedRounds: pickNumber(evidenceSrc.selectedRounds) ?? rounds.length,
+        causalPriorRounds: pickNumber(evidenceSrc.causalPriorRounds) ?? 0,
+        callerPriorRounds: pickNumber(evidenceSrc.callerPriorRounds) ?? 0,
+        manualOverrideActive: evidenceSrc.manualOverrideActive === true
+      },
+      inputs: Array.isArray(src.inputs) ? src.inputs.map(shapeSmoothInput) : [],
+      rounds,
+      assumptions: normalizeAssumptions(src.assumptions, 30),
+      unknowns: normalizeUnknowns(src.unknowns),
+      hasPlayers: rounds.some(round => round.hasPlayers),
+      evidenceClasses: [...new Set(rounds.map(round => round.evidenceClass).filter(Boolean))]
+    };
+  }
+
+  function shapeReplayPostMatchSmoothing(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const available = raw.available === true;
+    const versions = shapeSessionSmoothVersions(raw.versions);
+    if (!available) {
+      return {
+        available: false,
+        postMatch: raw.postMatch !== false,
+        causal: raw.causal === true,
+        nonCausal: raw.causal !== true,
+        reason: cleanString(raw.reason, 300),
+        method: '',
+        version: '',
+        side: '',
+        playerMode: false,
+        exactPlayerCaps: false,
+        roundCount: pickNumber(raw.roundCount) ?? 0,
+        latestRound: null,
+        versions,
+        unknownCount: pickNumber(raw.unknownCount) ?? 0
+      };
+    }
+    const latestRound = raw.latestRound && typeof raw.latestRound === 'object' && !Array.isArray(raw.latestRound)
+      ? shapeSmoothRound(raw.latestRound)
+      : null;
+    const calibrationVersion = smoothingCalibrationFromRounds(latestRound ? [latestRound] : [], versions);
+    if (calibrationVersion) versions.intervalCalibrationVersion = calibrationVersion;
+    return {
+      available: true,
+      postMatch: raw.postMatch !== false,
+      causal: raw.causal === true,
+      nonCausal: raw.causal !== true,
+      reason: '',
+      method: cleanString(raw.method, 80),
+      version: cleanString(raw.version, 100),
+      side: normalizeSide(raw.side) || cleanString(raw.side, 4),
+      playerMode: raw.playerMode === true,
+      exactPlayerCaps: raw.exactPlayerCaps === true,
+      roundCount: pickNumber(raw.roundCount) ?? 0,
+      latestRound,
+      versions,
+      intervalCalibrationVersion: calibrationVersion,
+      unknownCount: pickNumber(raw.unknownCount) ?? 0
     };
   }
 
@@ -1012,6 +1250,13 @@ const EconomyShapeFoundation = (() => {
     shapeSmoothedPlayer,
     shapeSmoothRound,
     shapeSmoothResult,
+    shapeSmoothRosterEntry,
+    shapeSmoothSegment,
+    shapeSmoothSelection,
+    shapeSmoothInput,
+    shapeSessionSmoothVersions,
+    shapeSessionSmoothResult,
+    shapeReplayPostMatchSmoothing,
     shapeVisionStatus,
     shapeLegacyEnemyMoney,
     shapeLegacyEnemyEconomy,

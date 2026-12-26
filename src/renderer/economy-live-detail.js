@@ -1,12 +1,13 @@
-/* global h, icon, spinner, EconomyShape */
+/* global h, icon, spinner, EconomyShape, trKey */
 'use strict';
 // Economy live page detailed sections: projections/ledger summary, per-round/player round history,
 // session replay frames/events, buy/force/drop suggestions, enemy estimates/priors and unknowns.
 const EconomyLiveDetail = (() => {
   const Shape = typeof EconomyShape !== 'undefined' ? EconomyShape : null;
+  const L = (key, vars) => (typeof trKey === 'function' ? trKey(key, vars) : key);
 
   function create(ctx) {
-    const { badges, kvRow, displayMap, openReplay, closeReplay } = ctx;
+    const { badges, kvRow, displayMap, openReplay, closeReplay, useForSmooth } = ctx;
 
     function lineBadges(info) {
       if (!info) return null;
@@ -838,6 +839,79 @@ const EconomyLiveDetail = (() => {
           : null,
         replay?.rounds?.length
           ? h('div', { class: 'hint' }, `${replay.rounds.length} replayed round ledger entr${replay.rounds.length === 1 ? 'y' : 'ies'} available below in Round history.`)
+          : null,
+        replay?.postMatchSmoothing
+          ? h(
+              'div',
+              { class: 'econ-replay-section econ-replay-smoothing' },
+              h(
+                'div',
+                { class: 'econ-suggestion-head' },
+                h('h4', {}, L('economySessionSmooth.replay_summary_title')),
+                h('span', { class: 'econ-basis basis-speculative' }, L('economySessionSmooth.result_chip_non_causal')),
+                replay.postMatchSmoothing.available
+                  ? h('span', { class: 'econ-round-tag' }, L('economySessionSmooth.replay_summary_available'))
+                  : h('span', { class: 'econ-round-tag warn' }, L('economySessionSmooth.replay_summary_unavailable')),
+                replay.postMatchSmoothing.available && replay.postMatchSmoothing.playerMode
+                  ? h('span', { class: 'econ-round-tag' }, L('economySessionSmooth.result_chip_player'))
+                  : null,
+                replay.postMatchSmoothing.available && replay.postMatchSmoothing.exactPlayerCaps
+                  ? h('span', { class: 'econ-round-tag' }, L('economySessionSmooth.result_chip_exact_caps'))
+                  : null,
+                target && typeof useForSmooth === 'function'
+                  ? h(
+                      'button',
+                      { class: 'btn sm', type: 'button', onclick: () => useForSmooth(target) },
+                      L('economySessionSmooth.replay_use_button')
+                    )
+                  : null
+              ),
+              !replay.postMatchSmoothing.available
+                ? h('div', { class: 'hint' }, replay.postMatchSmoothing.reason || L('economySessionSmooth.replay_summary_none'))
+                : h(
+                    'div',
+                    {},
+                    h(
+                      'div',
+                      { class: 'econ-kv-grid' },
+                      kvRow(L('economySessionSmooth.replay_side'), replay.postMatchSmoothing.side || '—', null),
+                      kvRow(L('economySessionSmooth.replay_rounds'), String(replay.postMatchSmoothing.roundCount ?? 0), null),
+                      kvRow(L('economySessionSmooth.replay_unknowns'), String(replay.postMatchSmoothing.unknownCount ?? 0), null),
+                      kvRow(
+                        L('economySessionSmooth.replay_method'),
+                        [replay.postMatchSmoothing.method, replay.postMatchSmoothing.version].filter(Boolean).join(' · ') || '—',
+                        null
+                      )
+                    ),
+                    replay.postMatchSmoothing.latestRound
+                      ? h(
+                          'div',
+                          { class: 'econ-kv-grid' },
+                          kvRow(
+                            L('economySessionSmooth.metric_pre_buy'),
+                            `${Shape.formatMoney(replay.postMatchSmoothing.latestRound.preBuyMoney.point)} (${Shape.formatMoney(replay.postMatchSmoothing.latestRound.preBuyMoney.low)} – ${Shape.formatMoney(replay.postMatchSmoothing.latestRound.preBuyMoney.high)})`,
+                            null
+                          ),
+                          kvRow(
+                            L('economySessionSmooth.metric_post_buy'),
+                            `${Shape.formatMoney(replay.postMatchSmoothing.latestRound.postBuyMoney.point)} (${Shape.formatMoney(replay.postMatchSmoothing.latestRound.postBuyMoney.low)} – ${Shape.formatMoney(replay.postMatchSmoothing.latestRound.postBuyMoney.high)})`,
+                            null
+                          ),
+                          kvRow(
+                            L('economySessionSmooth.metric_spent'),
+                            `${Shape.formatMoney(replay.postMatchSmoothing.latestRound.spent.point)} (${Shape.formatMoney(replay.postMatchSmoothing.latestRound.spent.low)} – ${Shape.formatMoney(replay.postMatchSmoothing.latestRound.spent.high)})`,
+                            null
+                          ),
+                          kvRow(
+                            L('economySessionSmooth.metric_end_cash'),
+                            `${Shape.formatMoney(replay.postMatchSmoothing.latestRound.endCash.point)} (${Shape.formatMoney(replay.postMatchSmoothing.latestRound.endCash.low)} – ${Shape.formatMoney(replay.postMatchSmoothing.latestRound.endCash.high)})`,
+                            null
+                          )
+                        )
+                      : null,
+                    h('div', { class: 'hint' }, L('economySessionSmooth.replay_summary_note'))
+                  )
+            )
           : null
       );
     }

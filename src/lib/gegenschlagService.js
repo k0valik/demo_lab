@@ -28,7 +28,8 @@ const {
   normalizeForecastInput,
   normalizeObserveInput,
   normalizeStrategyInput,
-  normalizeSmoothInput
+  normalizeSmoothInput,
+  normalizeSessionSmoothInput
 } = require('./gegenschlagEconomy');
 
 const DATA_DIR_NAME = 'gegenschlag';
@@ -1312,6 +1313,18 @@ class GegenschlagService {
       return await this._inflight(key, async () => sanitizeValue(await client.economySmooth(clean)));
     } catch (error) {
       throw this._economyFailure(error, 'economy.smooth');
+    }
+  }
+
+  async sessionSmooth(raw = {}) {
+    const clean = normalizeSessionSmoothInput(raw);
+    const client = await this._ensureRunning();
+    this._requireEconomyFeature('smoothing', 'session.smooth');
+    const key = `sessionSmooth:${JSON.stringify(clean)}`;
+    try {
+      return await this._inflight(key, async () => sanitizeValue(await client.sessionSmooth(clean)));
+    } catch (error) {
+      throw this._economyFailure(error, 'session.smooth');
     }
   }
 

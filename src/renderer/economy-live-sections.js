@@ -1,4 +1,4 @@
-/* global h, icon, spinner, EconomyShape, EconomyCapture, EconomyFoundation */
+/* global h, icon, spinner, EconomyShape, EconomyCapture, EconomyFoundation, EconomySessionSmooth */
 'use strict';
 // Economy live page section/card builders. Pure DOM view code (no fs/process access); state and
 // actions live in economy-live.js. Split out to keep the page composition small and testable.
@@ -25,7 +25,8 @@ const EconomyLiveSections = (() => {
       openMemberEditor,
       openDependencies,
       capture,
-      foundation
+      foundation,
+      sessionSmooth
     } = ctx;
     const depLabel = key => (typeof trKey === 'function' ? trKey(key) : 'Dependencies');
     const openDeps = feature => {
@@ -36,6 +37,10 @@ const EconomyLiveSections = (() => {
     const FoundationUI =
       typeof EconomyFoundation !== 'undefined' && foundation
         ? EconomyFoundation.createUI({ controller: foundation, store, paint })
+        : null;
+    const SessionSmoothUI =
+      typeof EconomySessionSmooth !== 'undefined' && sessionSmooth
+        ? EconomySessionSmooth.createUI({ controller: sessionSmooth, store, paint })
         : null;
 
   function badges(info) {
@@ -869,6 +874,7 @@ const EconomyLiveSections = (() => {
         Detail.projectionsCard(st),
         Detail.roundHistoryCard(st),
         Detail.replayCard(st),
+        SessionSmoothUI ? SessionSmoothUI.card(st) : null,
         Detail.suggestionsCard(st),
         Detail.enemyEstimatesCard(st),
         FoundationUI ? FoundationUI.adaptiveCard(st) : null,
@@ -893,7 +899,8 @@ const EconomyLiveSections = (() => {
       displayMap,
       openReplay,
       closeReplay,
-      openMemberEditor
+      openMemberEditor,
+      useForSmooth: sessionId => sessionSmooth?.setSession?.(sessionId)
     });
 
     return {
