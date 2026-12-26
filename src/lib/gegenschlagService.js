@@ -1251,14 +1251,12 @@ class GegenschlagService {
 
   economyObserve(raw = {}) {
     const clean = normalizeObserveInput(raw);
-    const pending = (async () => {
+    const pending = this.observeChain.then(async () => {
       const client = await this._ensureRunning();
       this._requireEconomyFeature('observations', 'economy.observe');
-      return this.observeChain.then(
-        () => this._runObserve(client, clean),
-        () => this._runObserve(client, clean)
-      );
-    })();
+      return this._runObserve(client, clean);
+    });
+    this.observeChain = pending.catch(() => {});
     this.observePending += 1;
     pending.finally(() => {
       this.observePending = Math.max(0, this.observePending - 1);

@@ -465,7 +465,10 @@ test('service exposes foundation methods, caches observation events, dedupes in-
 
 test('service serializes overlapping observe requests and exposes in-flight handling safely', async t => {
   const setup = setupService({ env: { FAKE_GEGENSCHLAG_OBSERVE_DELAY_MS: '80' } });
-  t.after(() => fs.rmSync(setup.dir, { recursive: true, force: true }));
+  t.after(async () => {
+    await setup.svc.stop().catch(() => {});
+    fs.rmSync(setup.dir, { recursive: true, force: true });
+  });
   await setup.svc.start();
   const secondBatch = {
     batches: [
