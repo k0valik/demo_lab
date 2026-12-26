@@ -39,7 +39,7 @@ test('store writes sanitized install records atomically under userData and ignor
     assert.equal(raw.schema, 1);
     assert.equal(raw.records.hlae.version, 'v2.193.2');
     assert.equal(fs.readdirSync(path.dirname(store.recordsFile)).some(name => name.endsWith('.tmp')), false);
-    assert.equal(fs.statSync(store.recordsFile).mode & 0o077, 0, 'records file is private to the user');
+    if (process.platform !== 'win32') assert.equal(fs.statSync(store.recordsFile).mode & 0o077, 0, 'records file is private to the user');
 
     const partial = sanitizeRecord({ version: 'bad version!', sha256: 'not-hex', size: -1, installedAt: 0, path: '' });
     assert.equal(partial, null);

@@ -123,14 +123,16 @@ function makeProbeFixture() {
 }
 
 test('probe helpers resolve bundled resources and parse local version strings', () => {
-  assert.deepEqual(bundledCandidates('vendor/demoparser2/x.node', { root: '/repo', resourcesPath: '/res' }), ['/repo/vendor/demoparser2/x.node']);
+  assert.deepEqual(bundledCandidates('vendor/demoparser2/x.node', { root: '/repo', resourcesPath: '/res' }), [
+    path.join('/repo', 'vendor', 'demoparser2', 'x.node')
+  ]);
   assert.deepEqual(bundledCandidates('resources/recording-engine/a.exe', { root: '/repo', resourcesPath: '/res' }), [
-    '/res/recording-engine/a.exe',
-    '/repo/build/recording-engine/a.exe'
+    path.join('/res', 'recording-engine', 'a.exe'),
+    path.join('/repo', 'build', 'recording-engine', 'a.exe')
   ]);
   assert.deepEqual(bundledCandidates('resources/replay/dust-replay', { root: '/repo', resourcesPath: '/res' }), [
-    '/res/replay/dust-replay',
-    '/repo/replay/target/release/dust-replay'
+    path.join('/res', 'replay', 'dust-replay'),
+    path.join('/repo', 'replay', 'target', 'release', 'dust-replay')
   ]);
   assert.equal(parseFfmpegVersion('ffmpeg version 8.0.1 Copyright'), '8.0.1');
   assert.equal(parseFfmpegVersion('nonsense'), '');
