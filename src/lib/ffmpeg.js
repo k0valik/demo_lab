@@ -1,42 +1,42 @@
 // Thin wrappers around ffmpeg: muxing HLAE recordings, joining segments, montages.
-const { spawn, execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { resolveRuntimePath } = require('./runtimePaths');
 
 let ffmpegPath = 'ffmpeg';
 
-function resolve(custom) {
-  const windows = process.platform === 'win32';
-  const candidates = [];
-  if (custom) candidates.push(custom);
-  // The installer ships ffmpeg in resources/ffmpeg (package.json → build.extraResources).
-  if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
-  // Source runs can use the extracted build from scripts/dist.js without installing ffmpeg globally.
-  candidates.push(path.join(__dirname, '..', '..', 'build', 'ffmpeg', windows ? 'ffmpeg.exe' : 'ffmpeg'));
-  if (windows) {
-    try {
-      const out = execFileSync('where', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
-      candidates.push(...out.split(/\r?\n/).filter(Boolean));
-    } catch {}
-    candidates.push('C:\\ffmpeg\\ffmpeg.exe', 'C:\\ffmpeg\\bin\\ffmpeg.exe');
-  } else {
-    const names = ['ffmpeg'];
-    for (const dir of (process.env.PATH || '').split(path.delimiter)) {
-      if (!dir) continue;
-      for (const name of names) candidates.push(path.join(dir, name));
-    }
-    candidates.push('/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg');
-  }
-  for (const c of candidates) {
-    if (!c) continue;
-    try {
-      const p = path.resolve(c);
-      fs.accessSync(p, windows ? fs.constants.F_OK : fs.constants.X_OK);
-      if (fs.statSync(p).isFile()) {
-        ffmpegPath = p;
-        return p;
-      }
-    } catch {}
+// Resolution order: explicit developer override (env `DEMOLAB_FFMPEG_PATH`, passed by main as
+// `custom`; normal users never manage paths), the sidecar-managed
+// <userData>/ffmpeg/bin/ffmpeg(.exe) folder (with legacy flattened managed path as fallback), then
+// local dev build/ffmpeg and PATH/known locations. The packaged app never bundles FFmpeg; it is
+// installed/updated into the managed folder on explicit user action and used immediately.
+function resolveInfo(custom, opts = {}) {
+  return resolveRuntimePath('ffmpeg', {
+    platform: opts.platform || process.platform,
+    userData: opts.userData,
+    repoRoot: opts.repoRoot || path.join(__dirname, '..', '..'),
+    resourcesPath: opts.resourcesPath,
+    settings: opts.settings,
+    env: opts.env || process.env,
+    envOverride: custom === undefined || custom === null ? undefined : String(custom).trim(),
+    pathEnv: opts.pathEnv,
+    skipPath: opts.skipPath,
+    extraSystemCandidates: opts.systemCandidates,
+    arch: opts.arch,
+    exists: opts.exists,
+    isFile: opts.isFile,
+    isDir: opts.isDir,
+    isExecutable: opts.isExecutable,
+    isValid: opts.isValid
+  });
+}
+
+function resolve(custom, opts = {}) {
+  const info = resolveInfo(custom, opts);
+  if (info.path) {
+    ffmpegPath = info.path;
+    return info.path;
   }
   return null;
 }
@@ -465,8 +465,17 @@ function thumbnail(input, output, at = 1) {
   ]);
 }
 
+// Explains developer/legacy overrides to the UI without ever applying a hidden normal-user path
+// override: only DEMOLAB_FFMPEG_PATH is honored by resolve() (main passes it as `custom`); a saved
+// settings.ffmpegPath from older builds is ignored and reported as a warning.
+function overrideWarning({ settings = {}, env = {}, userData, platform = process.platform } = {}) {
+  return resolveRuntimePath('ffmpeg', { settings, env, userData, platform }).warning || '';
+}
+
 module.exports = {
   resolve,
+  resolveInfo,
+  overrideWarning,
   probe,
   pickEncoder,
   mux,

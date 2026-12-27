@@ -1,12 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-const source = fs.readFileSync(path.join(__dirname, '../src/lib/hlae.js'), 'utf8');
-const start = source.indexOf('  async quit(');
-const method = source.slice(start, source.indexOf('\n}', start));
+const { HlaeSession } = require('../src/lib/hlaeSession');
 
 async function shutdown(hung) {
   let now = 0,
@@ -14,19 +8,25 @@ async function shutdown(hung) {
     destroyed = false;
   const commands = [],
     killed = [];
-  const ctx = vm.createContext({
-    Date: { now: () => now },
+  const session = new HlaeSession({
+    dir: 'C:\\hlae',
+    cs2Dir: 'C:\\CS2',
+    port: 2121,
+    width: 1280,
+    height: 720,
+    ffmpegPath: 'ffmpeg',
+    platform: 'win32',
+    missingFiles: () => [],
+    now: () => now,
     sleep: async ms => {
       now += ms;
     },
-    cs2Pids: () => (++queries === 1 ? [42] : hung ? [42, 99] : []),
+    pids: () => (++queries === 1 ? [42] : hung ? [42, 99] : []),
     execFileSync: (exe, args) => {
       assert.equal(exe, 'taskkill');
       killed.push(args[1]);
     }
   });
-  vm.runInContext(`globalThis.Session = class { ${method} };`, ctx);
-  const session = new ctx.Session();
   session.sock = {
     destroy: () => {
       destroyed = true;

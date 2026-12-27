@@ -54,6 +54,7 @@ This fork starts at version `1.0.0`.
 | Feature                 | What you get                                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 📊 **Overview**         | Customizable dashboard with ≈ HLTV 2.0 rating, stat histograms, recent form, opening duels, clutches, maps, weapons and teammates                      |
+| 📡 **Economy live**     | Top-level Economy tab + always-on-top pop-out: local GSI economy with provenance/confidence, manual overrides, buy/force/drop suggestions, enemy estimates/priors, round ledger/history and session replay (Gegenschlag sidecar) |
 | 🧾 **Match pages**      | Filterable match list; scoreboard, duels, economy, deaths, aim, weapons, heatmap, 2D replay and an integrity check for every match                     |
 | 🎥 **2D replay**        | Every round with players, view directions, utility, the bomb and a kill feed                                                                           |
 | 🗺️ **Maps**             | Zoomable heatmaps of kills, deaths, damage and grenades over all your matches on a map                                                                 |
@@ -105,9 +106,9 @@ and **Customize overview**; the lineup library lives under **Training → Utilit
 ### Installer (recommended)
 
 1. Download the latest Windows installer from the [k0valik/demo_lab releases page](https://github.com/k0valik/demo_lab/releases/latest) (first release: [v1.0.0](https://github.com/k0valik/demo_lab/releases/tag/v1.0.0)); upstream installers are not fork builds.
-   The installer installs for your Windows account only (no admin rights), with the pinned ffmpeg and HLAE archive included. If you prefer, use the source-run steps below.
-2. Open the **player card → Settings → Recording** and use **Check installed version → Install HLAE** to install the bundled HLAE.
-3. Hover the status dots in the top bar to check **CS2**, **ffmpeg** and **Recorder** (HLAE).
+   The installer installs for your Windows account only (no admin rights) and ships the app, recording sidecar, optional helper and the vetted asset manifest; HLAE and FFmpeg are **not** bundled. If you prefer, use the source-run steps below.
+2. Open **Settings → Dependencies** (or the top-bar **Deps** chip) and click **Install / update** for the pinned, verified HLAE and FFmpeg to install them into DemoLab's managed app-data folder. They are used by the next recording immediately.
+3. Hover the dependency chips in the top bar (**CS2**, **Parser**, **Rec**, **Eco**, **OBS**, **3D**, **Deps**) to check status.
    CS2 shows amber when installed but closed; ffmpeg and Recorder should be green.
 
 > [!NOTE]
@@ -127,29 +128,30 @@ You need:
 
 - **Windows 10/11 (64-bit)** with **Steam** and **CS2** (start CS2 once so its folders exist)
 - **[Node.js](https://nodejs.org) 22.12+** (LTS) and **pnpm** (`corepack enable` or [pnpm install](https://pnpm.io/installation))
-- **ffmpeg**, for example the [gyan.dev essentials build](https://www.gyan.dev/ffmpeg/builds/)
-  or `winget install Gyan.FFmpeg`. DemoLab looks on your `PATH`, in `C:\ffmpeg\bin` and in `C:\ffmpeg`;
-  anywhere else, set it in **Settings → Output → ffmpeg**.
+- **ffmpeg** and **HLAE** are installed from **Settings → Dependencies** using the
+  exact pins in `vendor/recording-assets/PIN.json` (size and SHA-256 verified before extraction). Source runs
+  may also fall back to the dev `build/ffmpeg` / `tools/hlae` folders or PATH; there is no normal-user path override.
 - The **[Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)**, used by the demo parser
 
 Then:
 
 1. Double-click **`Start DemoLab.bat`**. The first launch runs `pnpm install` and downloads Electron, which
    takes a few minutes. (Or run `pnpm install` then `pnpm start`.)
-2. Install HLAE from **Settings → Recording**, as above.
+2. Install the pinned HLAE and FFmpeg from **Settings → Dependencies**, as above.
 
-To build the Windows installer yourself: `pnpm run dist`. It downloads, SHA-256-verifies and extracts the
-pinned FFmpeg archive (`vendor/ffmpeg/PIN.json`), stages the pinned HLAE archive, and writes the installer to `dist\`.
-`electron-builder` is pinned in `devDependencies`.
+To build the Windows installer yourself: `pnpm run dist`. It stages/ensures the pinned FragLight sidecar
+and optional recording helper, packages `vendor/recording-assets/**` (vetted manifest + licenses) in app files,
+and writes the installer to `dist\`. It does not bundle or build-time download HLAE/FFmpeg; the sidecar
+downloads exactly the manifest-pinned targets at runtime on explicit user Install/Update. `electron-builder`
+is pinned in `devDependencies`.
 
 **Linux validation build:** `pnpm install`, then `pnpm start` (or `pnpm run dist` for an AppImage, or
 `pnpm run dist -- --dir` for `dist/linux-unpacked`). Linux auto-detects native, Flatpak and Snap Steam/CS2
 installations (or set `Settings → Counter-Strike 2 → CS2 folder`), scans the CS2 `replays` folder and extra
 demo folders, and supports parsing, analysis, 2D replay, Highlights, clip library/montage and Steam Community
 downloads. HLAE recording, Valve GC match list, 3D viewer, self-updates and Steam storage units are
-Windows-only and gated. `pnpm run dist` downloads, verifies and bundles the pinned FFmpeg archive from its upstream
-pin; for a source run, use the extracted `build/ffmpeg/ffmpeg` (created by `pnpm run dist -- --dir`) or an ffmpeg
-from `PATH` / `Settings → Output`.
+Windows-only and gated. `pnpm run dist` does not bundle/download HLAE or FFmpeg; for a Linux source run, use an
+FFmpeg from `PATH` or a local `build/ffmpeg` fallback (Linux recording itself stays Windows-gated).
 
 **Visual check (Linux):** `pnpm run screenshots` builds `dist/linux-unpacked`, starts it headless against
 `demos/`, and saves page screenshots plus `manifest.json`/logs to the gitignored
@@ -295,7 +297,7 @@ Thresholds were checked on 1,015 deaths from 14 matches. The positions it needs 
 <br>
 
 Open **Training** for four ways to practise: **Utility**, **My scenarios**, **Warm-up** and **Procedural map**.
-Close your normal CS2 session first and install HLAE from **Settings → Recording**.
+Close your normal CS2 session first and install HLAE from **Settings → Dependencies**.
 
 - **Warm-up** opens Aim Botz on a private server. Use **Subscribe in the Workshop** if it is not installed,
   let Steam finish downloading it, then choose **Start in CS2**. Set the bots and weapons with the map's buttons.
@@ -315,7 +317,7 @@ press **F6** at your own start spot. **F7** removes the last bot, **F8** tests y
 finishes recording so you can edit and save. Crouching and the weapon in your hands are captured for each bot.
 
 The 2D editor lets you place and adjust the same spots on the radar. Heights come from downloaded map
-geometry or your parsed matches; opening a match's **Integrity** tab downloads the geometry if needed.
+geometry or your parsed matches; opening a match's **Integrity** or **Aim** tab asks once for explicit consent before installing the pinned map geometry pack (skipping uses the radar fallback).
 The app includes **100 built-in scenarios across 10 maps**, available individually or in map mixes.
 Built-in scenarios cannot be edited or deleted; custom scenarios remain editable.
 
@@ -398,9 +400,9 @@ priority on fewer cores. **Settings → New matches** turns any of it off.
 | Problem                                                    | Fix                                                                                   |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | "CS2 is already running normally"                          | Close CS2 completely (check Steam says it isn't running), then click **Record** again |
-| CS2 opens but never records, or crashes after a CS2 update | Update HLAE in **Settings → Recording**                                               |
+| CS2 opens but never records, or crashes after a CS2 update | Update HLAE in **Settings → Dependencies**                                            |
 | The first clip fails right after CS2 opens                 | Raise **CS2 startup wait** in **Settings → Advanced timing & commands**               |
-| "HLAE did not produce a video file"                        | Check the ffmpeg path in **Settings → Output**                                        |
+| "HLAE did not produce a video file"                        | Check/install the recording components in **Settings → Dependencies**                 |
 | Clips cut long pauses during clutches                      | Raise **Cut gaps longer than** in **Settings → Highlights** (e.g. 60 s)               |
 | Steam Community sign-in doesn't stick                      | Look at `%APPDATA%\cs2-demolab\demolab.log`                                           |
 
@@ -418,9 +420,11 @@ Demos from game modes newer than the demo parser may not be readable.
 - HLAE's `mirv_streams` records frames straight from the engine at a fixed frame rate (60 fps by default) and
   encodes them with ffmpeg; `mirv_cmd` starts and stops each recording on the exact demo tick.
 - CS2 is **always closed** when recording ends. Never use an HLAE / `-insecure` CS2 session to join matches.
-- HLAE has to match the installed CS2 version. DemoLab uses a pinned, checksum-verified HLAE release;
-  if a newer release is needed after a CS2 update, update the pin in `src/lib/hlae.js` and install it from **Settings → Recording**.
-- HLAE is looked for in `%APPDATA%\cs2-demolab\hlae`, then in the project's `tools\hlae` (**Browse** picks another folder).
+- HLAE has to match the installed CS2 version. DemoLab uses the pinned, checksum-verified HLAE release
+  from `vendor/recording-assets/PIN.json`; after a CS2-update fix the maintainer bumps the manifest and ships
+  a DemoLab release, then the user clicks Install/Update in **Settings → Dependencies**.
+- HLAE is installed/used from the managed `%APPDATA%\cs2-demolab\hlae` folder; source runs may fall back to
+  the project's `tools\hlae` / `build\hlae`. There is no normal-user Browse/path override.
 
 </details>
 
@@ -440,8 +444,7 @@ An "unknown" enemy is behind a wall, not seen by anyone on the team or on the ra
 - **Wall hits**: hits through walls on unknown enemies.
 
 Thresholds come from 532 player-matches; about 1 in 70 normal players gets "unusual". Line of sight uses each
-map's collision mesh from [awpy-data](https://github.com/pnxenopoulos/awpy-data) (47 MB, downloaded once and
-checked against the pinned release's SHA-256); without it the game's radar spotting is used, which lags behind quick
+map's collision mesh from [awpy-data](https://github.com/pnxenopoulos/awpy-data) (pinned release 2000955, ~45 MB, installed only after explicit consent from the first-use dialog or Settings → Dependencies and checked against the pinned SHA-256); without it the game's radar spotting is used, which lags behind quick
 peeks. Smokes and doors aren't taken into account. The first time a match's Integrity tab opens, every tick is
 read (under a minute). Information-only cheats (radar hacks) usually don't show in a single match.
 
@@ -526,10 +529,10 @@ src/lib/botBrains.js     Bot behaviour trees for drills and scenarios
 src/lib/drillStats.js    Training demo analysis and scores
 src/lib/track.js         Sampled player positions for the 2D replay
 src/lib/integrity.js     Aim/visibility anomalies per player (Integrity tab) and their scoring
-src/lib/geometry.js      Map collision meshes (awpy-data download) and line-of-sight ray casts
+src/lib/geometry.js      Map collision mesh loader from the local cache (explicit consent install) and ray casts
 src/lib/parser.js        Loads the vendored demo parser (or the npm package one)
 src/lib/highlights.js    Multi-kill / clutch / special-kill detection, clip segments
-src/lib/hlae.js          Starting CS2 through HLAE, console port, HLAE updates
+src/lib/hlae.js          Local HLAE file/version/process helpers
 src/lib/recorder.js      Playback + recording orchestration
 src/lib/ffmpeg.js        Mux, join, montage, thumbnails
 src/lib/matches.js       Match downloads (gcWorker.js: Valve's list, community.js: Steam Community)

@@ -63,6 +63,11 @@
       "hu": "Highlights",
       "note": "Top bar navigation; kept in English on purpose (see glossary)"
     },
+    "economy": {
+      "en": "Economy",
+      "hu": "Gazdaság",
+      "note": "Top bar navigation: live Economy companion (distinct from the match Economy tab)"
+    },
     "matches": {
       "en": "Matches",
       "hu": "Meccsek",
@@ -608,8 +613,8 @@
       "hu": "Frissítés HLAE {version}-ra"
     },
     "pinned_hlae_var_is_available_install_it_in_settings_": {
-      "en": "Pinned HLAE {version} is available — install it in Settings → Recording.",
-      "hu": "Rögzített HLAE {version} elérhető — telepítsd a Beállítások → Felvétel alatt."
+      "en": "Pinned HLAE {version} is available — install it in Settings → Dependencies.",
+      "hu": "Rögzített HLAE {version} elérhető — telepítsd a Beállítások → Függőségek alatt."
     },
     "updates": {
       "en": "Updates",
@@ -1508,8 +1513,8 @@
       "hu": "0.85 alatt"
     },
     "rounds_with_a_kill_assist_survival_or_trade": {
-      "en": "Rounds with a Kill, Assist, Survival or Trade",
-      "hu": "Roundok kill-lel, assziszttal, túléléssel vagy trade-del"
+      "en": "Rounds with a Kill, Regular Assist, Survival or Traded Death (flash assists count separately)",
+      "hu": "Roundok kill-lel, normál assziszttal, túléléssel vagy trade-elt halállal (a flash asszisztok külön számolódnak)"
     },
     "kills": {
       "en": "Kills",
@@ -1540,8 +1545,8 @@
       "hu": "A killek mekkora része volt headshot"
     },
     "approximation_of_hltv_rating_2_0_hltv_does_not_publi": {
-      "en": "Approximation of HLTV Rating 2.0 (HLTV does not publish its formula; usually within ±0.02)",
-      "hu": "A HLTV Rating 2.0 közelítése (a HLTV nem publikálja a képletet; általában ±0.02-n belül)"
+      "en": "Community reconstruction of HLTV Rating 2.0 (flashed.gg formula; 1.00 = average; current HLTV uses Rating 3.0)",
+      "hu": "A HLTV Rating 2.0 közösségi helyreállítása (flashed.gg képlet; 1.00 = átlag; a HLTV jelenleg Rating 3.0-t használ)"
     },
     "first_kills_opening_duels_won": {
       "en": "First kills (opening duels won)",
@@ -2533,6 +2538,234 @@
     "suggested_from_teammates_on_your_side_in_3_of_your_matches": {
       "en": "Suggested from teammates on your side in 3+ of your matches. Click players to edit the stack.",
       "hu": "Javaslat azokból a csapattársakból, akik a meccseid 3+ alkalmával az oldaladon voltak. Kattints a játékosokra a stack szerkesztéséhez."
+    },
+    "tag_bomb_pressure": {
+      "en": "Bomb pressure",
+      "hu": "Bomba nyomás"
+    },
+    "clutch_label_won": {
+      "en": "{me}v{enemies} clutch",
+      "hu": "{me}v{enemies} clutch"
+    },
+    "clutch_label_lost": {
+      "en": "{me}v{enemies} clutch lost",
+      "hu": "{me}v{enemies} clutch elveszítve"
+    },
+    "var_rounds": {
+      "en": "{n} rounds",
+      "hu": "{n} round"
+    },
+    "var_match_var_players": {
+      "en": "{m} match · {p} players",
+      "hu": "{m} meccs · {p} játékos"
+    },
+    "var_matches_var_player": {
+      "en": "{m} matches · {p} player",
+      "hu": "{m} meccs · {p} játékos"
+    },
+    "var_matches_together_with_var": {
+      "en": "{name}: {count} matches together with {anchor}",
+      "hu": "{name}: {count} közös meccs ({anchor})"
+    },
+    "noun_matches": {
+      "en": "matches",
+      "hu": "meccs"
+    },
+    "noun_queued": {
+      "en": "queued",
+      "hu": "queue-ban"
+    },
+    "reason_lane_sequence": {
+      "en": "sequence",
+      "hu": "szekvencia"
+    },
+    "reason_lane_pressure": {
+      "en": "pressure",
+      "hu": "nyomás"
+    },
+    "reason_lane_execution": {
+      "en": "execution",
+      "hu": "kivitel"
+    },
+    "reason_lane_impact": {
+      "en": "impact",
+      "hu": "hatás"
+    },
+    "reason_sequence": {
+      "en": "{n}K sequence",
+      "hu": "{n}K szekvencia"
+    },
+    "reason_fast_multikill": {
+      "en": "fast multikill",
+      "hu": "gyors multikill"
+    },
+    "reason_very_fast_followup": {
+      "en": "very fast follow-up",
+      "hu": "nagyon gyors follow-up"
+    },
+    "reason_clutch_enemies": {
+      "en": "1v{enemies} clutch",
+      "hu": "1v{enemies} clutch"
+    },
+    "reason_kills_in_clutch": {
+      "en": "{n}K in clutch",
+      "hu": "{n}K clutchban"
+    },
+    "reason_clutch_won": {
+      "en": "clutch won",
+      "hu": "clutch megnyerve"
+    },
+    "reason_clutch_lost_kills": {
+      "en": "clutch lost with kills",
+      "hu": "clutch elveszítve killekkel"
+    },
+    "reason_critical_hp": {
+      "en": "critical HP ({hp})",
+      "hu": "kritikus HP ({hp})"
+    },
+    "reason_low_hp": {
+      "en": "low HP ({hp})",
+      "hu": "alacsony HP ({hp})"
+    },
+    "reason_bomb_pressure": {
+      "en": "bomb pressure ({sec}s)",
+      "hu": "bomba nyomás ({sec}s)"
+    },
+    "reason_retake": {
+      "en": "retake",
+      "hu": "retake"
+    },
+    "reason_no_defuse_kit": {
+      "en": "no defuse kit",
+      "hu": "nincs defuse kit"
+    },
+    "reason_post_plant": {
+      "en": "post-plant",
+      "hu": "post-plant"
+    },
+    "reason_equipment_disadvantage": {
+      "en": "equipment disadvantage",
+      "hu": "felszerelés-hátrány"
+    },
+    "reason_outnumbered": {
+      "en": "outnumbered",
+      "hu": "emberhátrány"
+    },
+    "reason_last_alive": {
+      "en": "last alive",
+      "hu": "utolsó élő"
+    },
+    "reason_jumpshot": {
+      "en": "jumpshot",
+      "hu": "jumpshot"
+    },
+    "reason_headshot_one": {
+      "en": "{n} headshot",
+      "hu": "{n} headshot"
+    },
+    "reason_headshots": {
+      "en": "{n} headshots",
+      "hu": "{n} headshot"
+    },
+    "reason_flick": {
+      "en": "flick {deg}",
+      "hu": "flick {deg}"
+    },
+    "reason_fast_reaction": {
+      "en": "fast reaction ({ms}ms)",
+      "hu": "gyors reakció ({ms}ms)"
+    },
+    "reason_first_shot_headshot": {
+      "en": "first-shot headshot",
+      "hu": "első lövéses headshot"
+    },
+    "reason_first_shot_headshots": {
+      "en": "{n} first-shot headshots",
+      "hu": "{n} első lövéses headshot"
+    },
+    "reason_first_shot_body_kill": {
+      "en": "first-shot body kill",
+      "hu": "első lövéses test kill"
+    },
+    "reason_first_shot_body_kills": {
+      "en": "{n} first-shot body kills",
+      "hu": "{n} első lövéses test kill"
+    },
+    "reason_first_shot_hit": {
+      "en": "first-shot hit",
+      "hu": "első lövés találat"
+    },
+    "reason_first_bullet_kill": {
+      "en": "first-bullet kill",
+      "hu": "első lövedékes kill"
+    },
+    "reason_first_bullet_kills": {
+      "en": "{n} first-bullet kills",
+      "hu": "{n} első lövedékes kill"
+    },
+    "reason_first_bullet_headshot": {
+      "en": "first-bullet headshot",
+      "hu": "első lövedékes headshot"
+    },
+    "reason_first_bullet_headshots": {
+      "en": "{n} first-bullet headshots",
+      "hu": "{n} első lövedékes headshot"
+    },
+    "reason_surfaces_penetrated": {
+      "en": "{n} surfaces penetrated",
+      "hu": "{n} felület átütve"
+    },
+    "reason_lucky_spread": {
+      "en": "lucky/spread kill",
+      "hu": "lucky/spread kill"
+    },
+    "reason_extreme_range": {
+      "en": "extreme-range {weapon} ({distance}m)",
+      "hu": "extrém távolság: {weapon} ({distance}m)"
+    },
+    "reason_long_range": {
+      "en": "long-range {weapon} ({distance}m)",
+      "hu": "hosszú távolság: {weapon} ({distance}m)"
+    },
+    "reason_spray_transfer": {
+      "en": "spray transfer",
+      "hu": "spray átvitel"
+    },
+    "reason_opening_kill": {
+      "en": "opening kill",
+      "hu": "nyitó kill"
+    },
+    "reason_opening_traded": {
+      "en": "opening traded",
+      "hu": "nyitó kill trade-elve"
+    },
+    "reason_immediate_trade": {
+      "en": "immediate trade",
+      "hu": "azonnali trade"
+    },
+    "reason_fast_trade": {
+      "en": "fast trade",
+      "hu": "fast trade"
+    },
+    "reason_standard_trade": {
+      "en": "standard trade",
+      "hu": "standard trade"
+    },
+    "reason_round_winning_kill": {
+      "en": "round-winning kill",
+      "hu": "roundot nyerő kill"
+    },
+    "reason_closing_kill": {
+      "en": "closing kill",
+      "hu": "záró kill"
+    },
+    "reason_flash_assisted_kill": {
+      "en": "flash-assisted kill",
+      "hu": "flash-asszisztos kill"
+    },
+    "reason_blinded_kill": {
+      "en": "blinded kill",
+      "hu": "vak kill"
     }
   },
   "overview": {
@@ -3005,8 +3238,8 @@
       "hu": "{n} sebzés {rounds} roundban"
     },
     "rounds_with_a_kill_assist_survival_or_trade": {
-      "en": "Rounds with a kill, assist, survival or trade",
-      "hu": "Roundok kill-lel, assziszttal, túléléssel vagy trade-del"
+      "en": "Rounds with a kill, regular assist, survival or traded death (flash assists count separately)",
+      "hu": "Roundok kill-lel, normál assziszttal, túléléssel vagy trade-elt halállal (a flash asszisztok külön számolódnak)"
     },
     "var_headshot_kills": {
       "en": "{n} headshot kills",
@@ -4471,6 +4704,18 @@
     "opens_the_match_in_cs2_through_hlae_in_the_thrower_s": {
       "en": "Opens the match in CS2 (through HLAE) in the thrower's eyes, 5 s before the throw, and pauses when the grenade leaves the hand",
       "hu": "Megnyitja a meccset a CS2-ben (HLAE-n keresztül) a dobó szemével, 5 s-mal a dobás előtt, és megállítja, amikor a gránát elhagyja a kezet"
+    },
+    "hs_pct": {
+      "en": "HS %",
+      "hu": "HS %"
+    },
+    "stars3_or_better": {
+      "en": "★★★ or better",
+      "hu": "★★★ vagy jobb"
+    },
+    "this_player": {
+      "en": "this player",
+      "hu": "ez a játékos"
     }
   },
   "clips": {
@@ -4835,8 +5080,8 @@
       "hu": "Indítás…"
     },
     "downloading_the_pinned_hlae_release_from_advancedfx_": {
-      "en": "Installing the bundled pinned HLAE release…",
-      "hu": "A csomagolt rögzített HLAE kiadás telepítése…"
+      "en": "Installing the pinned recording components…",
+      "hu": "A rögzített felvételi komponensek telepítése…"
     },
     "hlae_var_installed": {
       "en": "HLAE {version} installed",
@@ -4965,6 +5210,42 @@
     "maps": {
       "en": "maps",
       "hu": "térkép"
+    },
+    "best_quality_chip": {
+      "en": "Best quality",
+      "hu": "Legjobb minőség"
+    },
+    "failed": {
+      "en": "Failed",
+      "hu": "Sikertelen"
+    },
+    "done_var_clip": {
+      "en": "Done – {n} clip saved",
+      "hu": "Kész – {n} klip elmentve"
+    },
+    "done_var_clips": {
+      "en": "Done – {n} clips saved",
+      "hu": "Kész – {n} klip elmentve"
+    },
+    "processing_clip_var_var": {
+      "en": "Processing clip {index}/{total}…",
+      "hu": "Klip feldolgozása: {index}/{total}…"
+    },
+    "encoding_var": {
+      "en": "Encoding \"{title}\"…",
+      "hu": "Kódolás: „{title}”…"
+    },
+    "fitting_var_var": {
+      "en": "Fitting \"{title}\" into {mb} MB…",
+      "hu": "„{title}” belesűrítése {mb} MB-ba…"
+    },
+    "cs2_will_play_demo_minute": {
+      "en": "CS2 will play the demo in the background and HLAE will record each highlight frame by frame. This takes about {min} minute.",
+      "hu": "A CS2 háttérben lejátssza a demót, a HLAE pedig képkockánként rögzíti az egyes highlightokat. Ez kb. {min} percet vesz igénybe."
+    },
+    "montage_badge": {
+      "en": "MONTAGE",
+      "hu": "MONTÁZS"
     }
   },
   "gallery": {
@@ -10231,8 +10512,8 @@
       "hu": "alacsony HP-n harcolt"
     },
     "the_3d_replay_is_only_supported_on_windows": {
-      "en": "The 3D replay is only supported on Windows.",
-      "hu": "A 3D replay csak Windowson támogatott."
+      "en": "The 3D replay is only supported on Windows and Linux.",
+      "hu": "A 3D replay csak Windowson és Linuxon támogatott."
     },
     "the_3d_replay_covers_dust_ii_only_for_now": {
       "en": "The 3D replay covers Dust II only for now",
@@ -10573,6 +10854,38 @@
     "unexpected_answer_from_the_steam_helper": {
       "en": "Unexpected answer from the Steam helper.",
       "hu": "Váratlan válasz a Steam segédtől."
+    },
+    "ffmpeg_missing_recording_template": {
+      "en": "FFMPEG_MISSING: FFmpeg is not installed or incomplete in {path}. Click \"Install recording components\" in Settings → Dependencies or the recording prompt to install the pinned FFmpeg build.",
+      "hu": "FFMPEG_MISSING: Az FFmpeg nincs telepítve vagy hiányos itt: {path}. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Függőségek alatt vagy a felvételi ablakban a rögzített FFmpeg build telepítéséhez."
+    },
+    "hlae_missing_recording_template": {
+      "en": "HLAE_MISSING: HLAE is not installed or incomplete in {path} (missing or unreadable: {missing}). If it was installed before, an antivirus may have removed or locked it. Click \"Install recording components\" in Settings → Dependencies or the recording prompt to install the pinned HLAE build.",
+      "hu": "HLAE_MISSING: A HLAE nincs telepítve vagy hiányos itt: {path} (hiányzik vagy olvashatatlan: {missing}). Ha korábban telepítve volt, egy vírusirtó eltávolíthatta vagy zárolhatta. Kattints a „Felvételi komponensek telepítése / frissítése” gombra a Beállítások → Függőségek alatt vagy a felvételi ablakban a rögzített HLAE build telepítéséhez."
+    },
+    "recording_output_folder_not_set": {
+      "en": "Output folder is not set.",
+      "hu": "A kimeneti mappa nincs beállítva."
+    },
+    "no_rendered_clip_parts": {
+      "en": "No rendered clip parts were provided.",
+      "hu": "Nem érkezett renderelt kliprész."
+    },
+    "unsupported_recording_engine_protocol": {
+      "en": "Unsupported recording engine protocol: {protocol}",
+      "hu": "Nem támogatott felvételi motor protokoll: {protocol}"
+    },
+    "recording_engine_exited_before_finishing": {
+      "en": "Recording engine exited before finishing ({detail}).",
+      "hu": "A felvételi motor kilépett, mielőtt befejeződött volna ({detail})."
+    },
+    "recording_engine_failed": {
+      "en": "Recording engine failed.",
+      "hu": "A felvételi motor hibázott."
+    },
+    "recording_engine_was_not_found": {
+      "en": "Recording engine was not found.",
+      "hu": "A felvételi motor nem található."
     }
   },
   "fixes": {
@@ -12149,6 +12462,4768 @@
     "clip_overlap_warning": {
       "en": "Some clips from the same match overlap or are closer than the recorder’s 3 s lead-in. Recording may target the wrong player — shorten the timing or record them separately.",
       "hu": "Ugyanabból a meccsből származó klipek átfedik egymást, vagy közelebb vannak, mint a felvevő 3 s-os előfutása. A felvétel rossz játékost vehet célba — csökkentsd az időzítést, vagy vedd fel őket külön."
+    }
+  },
+  "recordingPresets": {
+    "pov_only_name": {
+      "en": "POV only",
+      "hu": "Csak POV",
+      "note": "Default recording look: the highlighted player's POV with no extra effects (keeps POV per glossary)"
+    },
+    "pov_only_desc": {
+      "en": "The current recording: the highlighted player's POV with no extra look.",
+      "hu": "A jelenlegi felvétel: a kiemelt játékos POV-ja extra effektek nélkül."
+    },
+    "victim_pov_name": {
+      "en": "Victim POV replay",
+      "hu": "Áldozat POV replay",
+      "note": "Cut to each victim's POV replay after the kill"
+    },
+    "victim_pov_desc": {
+      "en": "Cuts to each victim's POV replay after the kill with the REC viewfinder mark.",
+      "hu": "A kill után minden áldozat POV-jából mutat visszajátszást a REC keresőjelöléssel."
+    },
+    "frag_pop_name": {
+      "en": "Slow-mo kill flash",
+      "hu": "Slow-mo kill flash",
+      "note": "Slow motion around kills with kill flash and headshot zoom"
+    },
+    "frag_pop_desc": {
+      "en": "Slow motion around kills with a pink kill flash and a headshot punch-in zoom.",
+      "hu": "Slow-mo a killek körül rózsaszín kill flash-sel és headshot zoommal."
+    },
+    "clean_killfeed_name": {
+      "en": "Clean killfeed",
+      "hu": "Tiszta killfeed",
+      "note": "HUD mode showing only the killfeed"
+    },
+    "clean_killfeed_desc": {
+      "en": "Hides the rest of the HUD, leaving only the killfeed for a cleaner edit.",
+      "hu": "Elrejti a HUD többi részét, csak a killfeed marad a tisztább vágáshoz."
+    },
+    "clean_plate_name": {
+      "en": "Clean plate",
+      "hu": "Tiszta lemez",
+      "note": "HUD-less clean plate for editing overlays in post"
+    },
+    "clean_plate_desc": {
+      "en": "Hides the whole HUD (clean plate) for a clean background plate to edit in post.",
+      "hu": "Elrejti a teljes HUD-ot (tiszta lemez), hogy utómunka alá tiszta hátteret kapj."
+    },
+    "match_hud_name": {
+      "en": "Match HUD + keys",
+      "hu": "Match HUD + keys",
+      "note": "Match-style player HUD with damage numbers and key/speed overlay"
+    },
+    "match_hud_desc": {
+      "en": "Match-style player HUD with damage numbers and the pressed-keys/speed overlay.",
+      "hu": "Meccs stílusú játékos HUD sebzésszámokkal és billentyű-/sebességkijelzővel."
+    },
+    "cinematic_pop_name": {
+      "en": "Cinematic pop",
+      "hu": "Cinematic pop",
+      "note": "Slow motion + kill flash + cinematic motion blur with a closer viewmodel FOV"
+    },
+    "cinematic_pop_desc": {
+      "en": "Slow-motion kills with kill flash, cinematic motion blur and a 60 viewmodel FOV.",
+      "hu": "Slow-mo killek kill flash-sel, cinematic motion blurral és 60-as viewmodel FOV-val."
+    },
+    "potato_pop_name": {
+      "en": "Potato mode",
+      "hu": "Potato mód",
+      "note": "Low-detail potato look with boosted contrast and saturation"
+    },
+    "potato_pop_desc": {
+      "en": "Low-detail potato look with boosted contrast and saturation for a crunchy retro style.",
+      "hu": "Alacsony részletességű potato kinézet fokozott kontraszttal és telítettséggel, retro „krumplis” stílusban."
+    },
+    "death_orbit_name": {
+      "en": "Death orbit",
+      "hu": "Death orbit"
+    },
+    "death_orbit_desc": {
+      "en": "Slowly orbits and pulls back around the victim's death position after the kill.",
+      "hu": "A kill után lassan körbeforog és hátrahúz az áldozat halálhelyzete körül."
+    },
+    "death_pan_name": {
+      "en": "Pan to death",
+      "hu": "Pan a halálhoz"
+    },
+    "death_pan_desc": {
+      "en": "Sweeps from your view to the victim's death position after the kill.",
+      "hu": "A kill után a nézetedből az áldozat halálhelyzete felé söpör."
+    },
+    "kill_zoom_name": {
+      "en": "Kill zoom",
+      "hu": "Kill zoom"
+    },
+    "kill_zoom_desc": {
+      "en": "Zooms in on the victim at the last kill in the clip.",
+      "hu": "Ráközelít az áldozatra a klip utolsó killjénél."
+    },
+    "static_angle_name": {
+      "en": "Static angle",
+      "hu": "Statikus szög"
+    },
+    "static_angle_desc": {
+      "en": "Cuts to a fixed third-person angle on the victim's death position.",
+      "hu": "Vág egy fix külső nézetre az áldozat halálhelyzetén."
+    },
+    "killer_chase_name": {
+      "en": "Chase killer",
+      "hu": "Killer követése"
+    },
+    "killer_chase_desc": {
+      "en": "Briefly follows the killer's track after the last kill in the clip.",
+      "hu": "Röviden követi a killer pályáját a klip utolsó killje után."
+    }
+  },
+  "recordingDirector": {
+    "open": {
+      "en": "Recording director",
+      "hu": "Felvétel rendező"
+    },
+    "open_title": {
+      "en": "Choose camera and effect presets for queued clips",
+      "hu": "Kamera- és effektpresetek választása a sorba állított klipekhez"
+    },
+    "back": {
+      "en": "Back to Highlight studio",
+      "hu": "Vissza a Highlight stúdióba"
+    },
+    "back_title": {
+      "en": "Return to Highlight studio without losing the queue or filters",
+      "hu": "Vissza a Highlight stúdióba a sor és a szűrők elvesztése nélkül"
+    },
+    "subtitle": {
+      "en": "Choose camera and effect presets for queued clips, or create your own looks.",
+      "hu": "Válassz kamera- és effektpresetet a sorba állított klipekhez, vagy készíts saját megjelenést."
+    },
+    "refresh": {
+      "en": "Refresh presets",
+      "hu": "Presetek frissítése"
+    },
+    "loading": {
+      "en": "Loading recording presets…",
+      "hu": "Felvétel presetek betöltése…"
+    },
+    "load_error": {
+      "en": "Could not load recording presets: {message}",
+      "hu": "Nem sikerült betölteni a felvétel preseteket: {message}"
+    },
+    "queue_title": {
+      "en": "Queue presets",
+      "hu": "Sor presetjei"
+    },
+    "queue_hint": {
+      "en": "Pick a look for each queued clip, or set the default for new clips.",
+      "hu": "Válassz megjelenést minden sorba állított klipekhez, vagy állítsd be az új klipek alapértelmezését."
+    },
+    "queue_count": {
+      "en": "In queue: {n}",
+      "hu": "Sorban: {n}"
+    },
+    "queue_empty_title": {
+      "en": "Clip queue is empty",
+      "hu": "A klipsor üres"
+    },
+    "queue_empty": {
+      "en": "Add highlights to the queue in Highlight studio, then pick a look for each clip here.",
+      "hu": "Adj hozzá highlightokat a sorhoz a Highlight stúdióban, majd itt válassz megjelenést mindegyikhez."
+    },
+    "default_label": {
+      "en": "Default for new clips",
+      "hu": "Alapértelmezés új klipekhez"
+    },
+    "default_hint": {
+      "en": "New highlights you queue use this look until you pick another preset.",
+      "hu": "Az újonnan sorba állított highlightok ezt a megjelenést kapják, amíg más preset nem választasz."
+    },
+    "apply_all": {
+      "en": "Apply to all queued",
+      "hu": "Alkalmazás minden sorba állított klipre"
+    },
+    "apply_all_title": {
+      "en": "Assign the default preset to every queued clip",
+      "hu": "Az alapértelmezett preset hozzárendelése minden sorba állított kliphez"
+    },
+    "applied_all": {
+      "en": "Applied the default look to all queued clips.",
+      "hu": "Az alapértelmezett megjelenés minden sorba állított klipre alkalmazva."
+    },
+    "clip_preset": {
+      "en": "Preset",
+      "hu": "Preset"
+    },
+    "clip_preset_title": {
+      "en": "Preset for this clip",
+      "hu": "Preset ehhez a kliphez"
+    },
+    "library": {
+      "en": "Preset library",
+      "hu": "Preset könyvtár"
+    },
+    "library_hint": {
+      "en": "Built-in looks are read-only. Custom looks are saved locally in camera-presets.json.",
+      "hu": "A beépített megjelenések csak olvashatók. A saját megjelenések helyben, a camera-presets.json fájlban tárolódnak."
+    },
+    "new_preset": {
+      "en": "New custom preset",
+      "hu": "Új saját preset"
+    },
+    "builtin_presets": {
+      "en": "Built-in presets",
+      "hu": "Beépített presetek"
+    },
+    "builtin_hint": {
+      "en": "Read-only looks that ship with DemoLab.",
+      "hu": "Csak olvasható megjelenések, amelyek a DemoLabbal érkeznek."
+    },
+    "custom_presets": {
+      "en": "Custom presets",
+      "hu": "Saját presetek"
+    },
+    "custom_hint": {
+      "en": "Your own local looks. Edit or delete them any time.",
+      "hu": "A saját helyi megjelenéseid. Bármikor szerkesztheted vagy törölheted őket."
+    },
+    "custom_empty": {
+      "en": "No custom presets yet.",
+      "hu": "Még nincs saját preset."
+    },
+    "custom_empty_hint": {
+      "en": "Create one with New custom preset.",
+      "hu": "Készíts egyet az Új saját preset gombbal."
+    },
+    "badge_builtin": {
+      "en": "Built-in",
+      "hu": "Beépített"
+    },
+    "badge_custom": {
+      "en": "Custom",
+      "hu": "Saját"
+    },
+    "badge_default": {
+      "en": "Default",
+      "hu": "Alapértelmezett"
+    },
+    "set_default": {
+      "en": "Set as default",
+      "hu": "Beállítás alapértelmezettként"
+    },
+    "is_default": {
+      "en": "Default look for new clips",
+      "hu": "Alapértelmezett megjelenés új klipekhez"
+    },
+    "apply_queue": {
+      "en": "Apply to queue",
+      "hu": "Alkalmazás a sorra"
+    },
+    "apply_queue_title": {
+      "en": "Assign this preset to every queued clip",
+      "hu": "Ez a preset hozzárendelése minden sorba állított kliphez"
+    },
+    "applied_preset": {
+      "en": "Applied \"{name}\" to all queued clips.",
+      "hu": "„{name}” alkalmazva minden sorba állított klipre."
+    },
+    "read_only": {
+      "en": "Read-only",
+      "hu": "Csak olvasható"
+    },
+    "builtin_readonly_title": {
+      "en": "Built-in presets cannot be edited or deleted.",
+      "hu": "A beépített presetek nem szerkeszthetők és nem törölhetők."
+    },
+    "no_description": {
+      "en": "No description.",
+      "hu": "Nincs leírás."
+    },
+    "no_extra_effects": {
+      "en": "No extra effects — the highlighted player's POV.",
+      "hu": "Nincs extra effekt — a kiemelt játékos POV-ja."
+    },
+    "delete_title": {
+      "en": "Delete custom preset?",
+      "hu": "Törlöd a saját presetet?"
+    },
+    "delete_body": {
+      "en": "Delete \"{name}\"? Clips already recorded keep their saved look. Queued clips using it switch back to the default preset.",
+      "hu": "Törlöd a(z) „{name}” presetet? A már felvett klipek megtartják a mentett megjelenésüket. A sorban lévő klipek, amelyek használták, visszaállnak az alapértelmezett presetre."
+    },
+    "deleted": {
+      "en": "Preset deleted.",
+      "hu": "Preset törölve."
+    },
+    "saved": {
+      "en": "Preset saved.",
+      "hu": "Preset mentve."
+    },
+    "editor_new_title": {
+      "en": "Create custom preset",
+      "hu": "Saját preset létrehozása"
+    },
+    "editor_edit_title": {
+      "en": "Edit custom preset",
+      "hu": "Saját preset szerkesztése"
+    },
+    "editor_id": {
+      "en": "Preset ID",
+      "hu": "Preset azonosító"
+    },
+    "editor_id_placeholder": {
+      "en": "my-look",
+      "hu": "my-look"
+    },
+    "editor_id_hint": {
+      "en": "Lowercase letters, numbers, dashes or underscores. Built-in IDs cannot be overwritten.",
+      "hu": "Kisbetűk, számok, kötőjelek vagy aláhúzások. Beépített azonosítót nem lehet felülírni."
+    },
+    "editor_id_locked": {
+      "en": "Preset ID cannot be changed after saving.",
+      "hu": "A preset azonosító mentés után nem módosítható."
+    },
+    "editor_name": {
+      "en": "Name",
+      "hu": "Név"
+    },
+    "editor_name_placeholder": {
+      "en": "My look",
+      "hu": "Saját megjelenés"
+    },
+    "editor_description": {
+      "en": "Description",
+      "hu": "Leírás"
+    },
+    "editor_description_placeholder": {
+      "en": "What this look does",
+      "hu": "Mit csinál ez a megjelenés"
+    },
+    "editor_effects": {
+      "en": "Effects",
+      "hu": "Effektek"
+    },
+    "editor_effects_hint": {
+      "en": "Only whitelisted recording effects are applied; custom console commands are never sent.",
+      "hu": "Csak az engedélyezett felvételi effektek kerülnek alkalmazásra; egyedi konzolparancsok soha nem kerülnek elküldésre."
+    },
+    "editor_fov_hint": {
+      "en": "Field of view in degrees, clamped to 60–120.",
+      "hu": "Látómező fokban, 60–120 közé vágva."
+    },
+    "editor_fov_placeholder": {
+      "en": "Default (90)",
+      "hu": "Alapértelmezett (90)"
+    },
+    "editor_potato_hint": {
+      "en": "Low-detail potato look. Applied per clip; mixed jobs restore normal visuals for the following clips.",
+      "hu": "Alacsony részletességű potato kinézet. Klippenként kerül alkalmazásra; vegyes felvételnél a következő klipek visszakapják a normál látványt."
+    },
+    "editor_motionBlur_hint": {
+      "en": "Off is the default. Smooth and cinematic record extra subframes (capped at 960 FPS); cinematic uses 12 samples and costs the most render time and disk space.",
+      "hu": "Alapértelmezésben kikapcsolva. A Smooth és a Cinematic extra részidőpontokat rögzít (legfeljebb 960 FPS); a Cinematic 12 mintát használ, és ez igényli a legtöbb renderelési időt és lemezterületet."
+    },
+    "editor_viewmodelFov_hint": {
+      "en": "First-person viewmodel FOV in degrees, clamped to 54–68. Default is 68.",
+      "hu": "Első személyű viewmodel FOV fokban, 54–68 közé vágva. Az alapértelmezett érték a 68."
+    },
+    "editor_viewmodelFov_placeholder": {
+      "en": "Default (68)",
+      "hu": "Alapértelmezett (68)"
+    },
+    "editor_hud_hint": {
+      "en": "Full shows the normal HUD. None records a clean plate (no HUD) with cl_drawhud 0; keys still overlay when requested and the HUD is restored for the next clip.",
+      "hu": "A Full a normál HUD-ot mutatja. A None tiszta lemezt (HUD nélkül) rögzít cl_drawhud 0-val; a keys kérésre továbbra is rávetül, és a következő klipnél a HUD visszaáll."
+    },
+    "option_default": {
+      "en": "Default",
+      "hu": "Alapértelmezett"
+    },
+    "option_default_off": {
+      "en": "Default (off)",
+      "hu": "Alapértelmezett (kikapcsolva)"
+    },
+    "save": {
+      "en": "Save preset",
+      "hu": "Preset mentése"
+    },
+    "saving": {
+      "en": "Saving…",
+      "hu": "Mentés…"
+    },
+    "preset_invalid": {
+      "en": "Preset data is invalid.",
+      "hu": "A preset adatok érvénytelenek."
+    },
+    "preset_id_invalid": {
+      "en": "Choose a preset ID using lowercase letters, numbers, dashes or underscores.",
+      "hu": "Válassz preset azonosítót kisbetűkkel, számokkal, kötőjelekkel vagy aláhúzásokkal."
+    },
+    "preset_name_required": {
+      "en": "Give the preset a name.",
+      "hu": "Adj nevet a presetnek."
+    },
+    "builtin_readonly": {
+      "en": "Built-in presets are read-only.",
+      "hu": "A beépített presetek csak olvashatók."
+    },
+    "builtin_overwrite": {
+      "en": "Built-in presets cannot be overwritten.",
+      "hu": "A beépített presetek nem írhatók felül."
+    },
+    "builtin_delete": {
+      "en": "Built-in presets cannot be deleted.",
+      "hu": "A beépített presetek nem törölhetők."
+    },
+    "storage_required": {
+      "en": "A preset storage folder is required.",
+      "hu": "Preset tárolási mappa szükséges."
+    },
+    "save_failed": {
+      "en": "Could not save the preset.",
+      "hu": "Nem sikerült menteni a preset."
+    },
+    "delete_failed": {
+      "en": "Could not delete the preset.",
+      "hu": "Nem sikerült törölni a preset."
+    },
+    "effect_slowmo": {
+      "en": "Slow motion",
+      "hu": "Lassítás"
+    },
+    "effect_damage": {
+      "en": "Damage numbers",
+      "hu": "Sebzésszámok"
+    },
+    "effect_xray": {
+      "en": "X-ray",
+      "hu": "Röntgen"
+    },
+    "effect_hud": {
+      "en": "HUD",
+      "hu": "HUD"
+    },
+    "effect_keys": {
+      "en": "Keys overlay",
+      "hu": "Billentyűkijelző"
+    },
+    "effect_camVictim": {
+      "en": "Victim POV cut",
+      "hu": "Áldozat POV vágás"
+    },
+    "effect_replayMark": {
+      "en": "REC replay mark",
+      "hu": "REC visszajátszás jelölés"
+    },
+    "effect_replayVoice": {
+      "en": "Replay voice",
+      "hu": "Visszajátszás hang"
+    },
+    "effect_voiceTail": {
+      "en": "Voice tail",
+      "hu": "Hang kifutás"
+    },
+    "effect_killFlash": {
+      "en": "Kill flash",
+      "hu": "Kill flash"
+    },
+    "effect_flashColor": {
+      "en": "Kill flash colour",
+      "hu": "Kill flash szín"
+    },
+    "effect_hsZoom": {
+      "en": "Headshot zoom",
+      "hu": "Headshot zoom"
+    },
+    "effect_editFx": {
+      "en": "Edit effects",
+      "hu": "Vágó effektek"
+    },
+    "effect_voice": {
+      "en": "Voice",
+      "hu": "Hang"
+    },
+    "effect_fov": {
+      "en": "Field of view",
+      "hu": "Látómező"
+    },
+    "effect_potato": {
+      "en": "Potato look",
+      "hu": "Potato kinézet"
+    },
+    "effect_motionBlur": {
+      "en": "Motion blur",
+      "hu": "Mozgásmosás"
+    },
+    "effect_viewmodelFov": {
+      "en": "Viewmodel FOV",
+      "hu": "Viewmodel FOV"
+    },
+    "value_hud_full": {
+      "en": "Full HUD",
+      "hu": "Teljes HUD"
+    },
+    "value_hud_killfeed": {
+      "en": "Killfeed only",
+      "hu": "Csak killfeed"
+    },
+    "value_hud_match": {
+      "en": "Match HUD",
+      "hu": "Meccs HUD"
+    },
+    "value_hud_game": {
+      "en": "Game HUD",
+      "hu": "Játék HUD"
+    },
+    "value_hud_none": {
+      "en": "No HUD (clean plate)",
+      "hu": "Nincs HUD (tiszta lemez)"
+    },
+    "value_flash_pink": {
+      "en": "Pink",
+      "hu": "Rózsaszín"
+    },
+    "value_flash_white": {
+      "en": "White",
+      "hu": "Fehér"
+    },
+    "value_flash_gold": {
+      "en": "Gold",
+      "hu": "Arany"
+    },
+    "value_voice_none": {
+      "en": "None",
+      "hu": "Nincs"
+    },
+    "value_voice_all": {
+      "en": "All voices",
+      "hu": "Minden hang"
+    },
+    "value_voice_team": {
+      "en": "Team only",
+      "hu": "Csak csapat"
+    },
+    "value_voice_enemy": {
+      "en": "Enemy only",
+      "hu": "Csak ellenfél"
+    },
+    "value_motionBlur_off": {
+      "en": "Off",
+      "hu": "Kikapcsolva"
+    },
+    "value_motionBlur_smooth": {
+      "en": "Smooth",
+      "hu": "Sima"
+    },
+    "value_motionBlur_cinematic": {
+      "en": "Cinematic",
+      "hu": "Filmszerű"
+    },
+    "camera_mode": {
+      "en": "Camera mode",
+      "hu": "Kamera mód"
+    },
+    "camera_mode_hint": {
+      "en": "Pick a camera move or keep POV only.",
+      "hu": "Válassz kameramozgást, vagy maradj a Csak POV-nál."
+    },
+    "camera_use_phases": {
+      "en": "Multi-phase camera",
+      "hu": "Többfázisú kamera"
+    },
+    "camera_use_phases_title": {
+      "en": "Switch to 1–3 independent camera phases mapped to sequential in-clip inserts.",
+      "hu": "Váltás 1–3 független kamerafázisra, amelyek egymás utáni klipen belüli betétekké válnak."
+    },
+    "camera_use_single": {
+      "en": "Use single camera",
+      "hu": "Egyszerű kamera használata"
+    },
+    "camera_use_single_title": {
+      "en": "Collapse back to the single-phase camera editor using the first phase.",
+      "hu": "Visszaváltás az egyfázisú kameraszerkesztőre az első fázis használatával."
+    },
+    "camera_phases_hint": {
+      "en": "1–3 independent camera phases, each with its own whitelisted fields; overlapping phase windows fall back with a warning. Raw XML or console commands are never included.",
+      "hu": "1–3 független kamerafázis, mindegyik saját engedélyezett mezőkkel; az átfedő fázisablakok figyelmeztetéssel visszaesnek. Nyers XML vagy konzolparancs soha nem kerül bele."
+    },
+    "camera_phases_count": {
+      "en": "Camera phases: {n}",
+      "hu": "Kamerafázisok: {n}"
+    },
+    "camera_phase_n": {
+      "en": "Phase {n}",
+      "hu": "{n}. fázis"
+    },
+    "camera_phase_mode_hint": {
+      "en": "Each phase keeps its own defaults; no inheritance from other phases.",
+      "hu": "Minden fázis megtartja saját alapértékeit; nincs öröklés más fázisokból."
+    },
+    "camera_phase_add": {
+      "en": "Add phase",
+      "hu": "Fázis hozzáadása"
+    },
+    "camera_phase_add_title": {
+      "en": "Add another camera phase (maximum 3).",
+      "hu": "Újabb kamerafázis hozzáadása (legfeljebb 3)."
+    },
+    "camera_phase_remove": {
+      "en": "Remove phase",
+      "hu": "Fázis eltávolítása"
+    },
+    "camera_phase_remove_title": {
+      "en": "Remove this camera phase.",
+      "hu": "Ennek a kamerafázisnak az eltávolítása."
+    },
+    "camera_none": {
+      "en": "POV only (no camera)",
+      "hu": "Csak POV (nincs kamera)"
+    },
+    "camera_none_title": {
+      "en": "Use the highlighted player's POV with no camera move.",
+      "hu": "A kiemelt játékos POV-ja kamera mozgás nélkül."
+    },
+    "camera_anchor": {
+      "en": "Camera anchor",
+      "hu": "Kamera horgony"
+    },
+    "camera_target": {
+      "en": "Camera target",
+      "hu": "Kamera célpont"
+    },
+    "camera_startDelaySec": {
+      "en": "Start delay (s)",
+      "hu": "Kezdési késleltetés (s)"
+    },
+    "camera_durationSec": {
+      "en": "Duration (s)",
+      "hu": "Hossz (s)"
+    },
+    "camera_distance": {
+      "en": "Distance",
+      "hu": "Távolság"
+    },
+    "camera_height": {
+      "en": "Height",
+      "hu": "Magasság"
+    },
+    "camera_orbitDeg": {
+      "en": "Orbit (degrees)",
+      "hu": "Körbeforgás (fok)"
+    },
+    "camera_yawOffsetDeg": {
+      "en": "Yaw offset (degrees)",
+      "hu": "Yaw eltolás (fok)"
+    },
+    "camera_panDeg": {
+      "en": "Pan (degrees)",
+      "hu": "Pan (fok)"
+    },
+    "camera_fovStart": {
+      "en": "Start FOV",
+      "hu": "Kezdő FOV"
+    },
+    "camera_fovEnd": {
+      "en": "End FOV",
+      "hu": "Záró FOV"
+    },
+    "camera_easing": {
+      "en": "Easing",
+      "hu": "Lágyítás"
+    },
+    "camera_speed": {
+      "en": "Speed",
+      "hu": "Sebesség"
+    },
+    "camera_pushIn": {
+      "en": "Push-in",
+      "hu": "Ráközelítés"
+    },
+    "camera_fov": {
+      "en": "FOV",
+      "hu": "FOV"
+    },
+    "camera_fov_range": {
+      "en": "{start} → {end}",
+      "hu": "{start} → {end}"
+    },
+    "camera_seconds": {
+      "en": "{value} s",
+      "hu": "{value} s"
+    },
+    "editor_camera": {
+      "en": "Camera",
+      "hu": "Kamera"
+    },
+    "editor_camera_hint": {
+      "en": "Only whitelisted camera parameters are sent; raw XML or console commands are never included. Camera modes need valid demo anchors at recording time.",
+      "hu": "Csak az engedélyezett kamera paraméterek kerülnek elküldésre; nyers XML vagy konzolparancs soha nem kerül bele. A kameramódokhoz érvényes demó horgony kell a felvételkor."
+    },
+    "value_camera_mode_orbit": {
+      "en": "Orbit",
+      "hu": "Orbit"
+    },
+    "value_camera_mode_pan": {
+      "en": "Pan",
+      "hu": "Pan"
+    },
+    "value_camera_mode_zoom": {
+      "en": "Zoom",
+      "hu": "Zoom"
+    },
+    "value_camera_mode_static": {
+      "en": "Static",
+      "hu": "Statikus"
+    },
+    "value_camera_mode_chase": {
+      "en": "Chase",
+      "hu": "Követés"
+    },
+    "value_camera_anchor_last_kill": {
+      "en": "Last kill",
+      "hu": "Utolsó kill"
+    },
+    "value_camera_anchor_victim_death": {
+      "en": "Victim death",
+      "hu": "Áldozat halála"
+    },
+    "value_camera_anchor_target_death": {
+      "en": "Target death",
+      "hu": "Célpont halála"
+    },
+    "value_camera_anchor_clip_end": {
+      "en": "Clip end",
+      "hu": "Klip vége"
+    },
+    "value_camera_anchor_round_end": {
+      "en": "Round end",
+      "hu": "Round vége"
+    },
+    "value_camera_anchor_respawn": {
+      "en": "Respawn",
+      "hu": "Respawn"
+    },
+    "value_camera_target_victim": {
+      "en": "Victim",
+      "hu": "Áldozat"
+    },
+    "value_camera_target_killer": {
+      "en": "Killer",
+      "hu": "Killer"
+    },
+    "value_camera_target_pov_player": {
+      "en": "POV player",
+      "hu": "POV játékos"
+    },
+    "value_camera_target_world": {
+      "en": "World point",
+      "hu": "Világpont"
+    },
+    "value_camera_easing_linear": {
+      "en": "Linear",
+      "hu": "Lineáris"
+    },
+    "value_camera_easing_ease_in": {
+      "en": "Ease in",
+      "hu": "Ease in"
+    },
+    "value_camera_easing_ease_out": {
+      "en": "Ease out",
+      "hu": "Ease out"
+    },
+    "value_camera_easing_ease_in_out": {
+      "en": "Ease in-out",
+      "hu": "Ease in-out"
+    },
+    "preview": {
+      "en": "Preview",
+      "hu": "Előnézet"
+    },
+    "preview_title": {
+      "en": "Open the animated blockout preview for this queued clip",
+      "hu": "Animált blockout előnézet megnyitása ehhez a sorba állított kliphez"
+    }
+  },
+  "recordingEngine": {
+    "effects_v2_unsupported": {
+      "en": "The recording engine sidecar does not support Slice 5 effects (potato, motionBlur, viewmodelFov) (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja a Slice 5 effekteket (potato, motionBlur, viewmodelFov) (funkciók: {features}). Frissítsd a FragLight sidecarját."
+    },
+    "camera_v2_unsupported": {
+      "en": "The recording engine sidecar does not support Slice 6 camera playback (camera.phases, per-insert speed) (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja a Slice 6 kameralejátszást (camera.phases, betétenkénti sebesség) (funkciók: {features}). Frissítsd a FragLight sidecarját."
+    },
+    "hud_none_unsupported": {
+      "en": "The recording engine sidecar does not support the Slice 6 clean-plate HUD mode (hud: \"none\") (features: {features}). Update the FragLight sidecar.",
+      "hu": "A felvételi motor sidecarja nem támogatja a Slice 6 tiszta lemez HUD módot (hud: \"none\") (funkciók: {features}). Frissítsd a FragLight sidecarját."
+    }
+  },
+  "clipPreview": {
+    "kicker": {
+      "en": "Clip preview",
+      "hu": "Klip előnézet"
+    },
+    "title": {
+      "en": "Animated blockout look-ahead",
+      "hu": "Animált blockout előnézet"
+    },
+    "subtitle": {
+      "en": "Approximate 3D blockout of how this clip plays under the selected preset. Preview only; actual HLAE/CS2 framing still needs Windows validation.",
+      "hu": "Hozzávetőleges 3D blockout arról, hogyan játszódik le a klip a kiválasztott presettel. Csak előnézet; a valódi HLAE/CS2 kamerázás Windows validációt igényel."
+    },
+    "open": {
+      "en": "Preview",
+      "hu": "Előnézet"
+    },
+    "open_title": {
+      "en": "Open the animated blockout preview",
+      "hu": "Animált blockout előnézet megnyitása"
+    },
+    "close": {
+      "en": "Close",
+      "hu": "Bezárás"
+    },
+    "loading": {
+      "en": "Building preview…",
+      "hu": "Előnézet készítése…"
+    },
+    "load_error": {
+      "en": "Could not build the preview: {message}",
+      "hu": "Nem sikerült elkészíteni az előnézetet: {message}"
+    },
+    "apply": {
+      "en": "Apply to queue",
+      "hu": "Alkalmazás a sorra"
+    },
+    "applied": {
+      "en": "Applied \"{name}\" to the queued clip.",
+      "hu": "„{name}” alkalmazva a sorba állított klipre."
+    },
+    "play": {
+      "en": "Play",
+      "hu": "Lejátszás"
+    },
+    "pause": {
+      "en": "Pause",
+      "hu": "Szünet"
+    },
+    "restart": {
+      "en": "Restart",
+      "hu": "Újraindítás"
+    },
+    "timeline_label": {
+      "en": "Preview frame",
+      "hu": "Előnézeti képkocka"
+    },
+    "frame_status": {
+      "en": "Frame {frame} / {total} · {time} s / {duration} s",
+      "hu": "Képkocka {frame} / {total} · {time} s / {duration} s"
+    },
+    "preset_label": {
+      "en": "Preset",
+      "hu": "Preset"
+    },
+    "preset_hint": {
+      "en": "Changing the preset regenerates the preview. Apply to queue saves it for recording.",
+      "hu": "A preset váltása újragenerálja az előnézetet. Az Alkalmazás a sorra gomb menti a felvételhez."
+    },
+    "summary_title": {
+      "en": "Preset summary",
+      "hu": "Preset összefoglaló"
+    },
+    "camera_mode": {
+      "en": "Camera mode: {mode}",
+      "hu": "Kamera mód: {mode}"
+    },
+    "camera_window": {
+      "en": "Camera window: {start}–{end} ticks ({startSec}–{endSec} s)",
+      "hu": "Kameraablak: {start}–{end} tick ({startSec}–{endSec} s)"
+    },
+    "camera_fov": {
+      "en": "FOV: {start}° → {end}°",
+      "hu": "Látómező: {start}° → {end}°"
+    },
+    "camera_pov": {
+      "en": "POV baseline",
+      "hu": "POV alapnézet"
+    },
+    "camera_preset": {
+      "en": "Preset camera ({mode})",
+      "hu": "Preset kamera ({mode})"
+    },
+    "camera_fallback": {
+      "en": "POV fallback",
+      "hu": "POV tartalék"
+    },
+    "warnings_title": {
+      "en": "Warnings & fallback",
+      "hu": "Figyelmeztetések és tartalék"
+    },
+    "notices_title": {
+      "en": "Blockout notes",
+      "hu": "Blockout megjegyzések"
+    },
+    "warnings_count": {
+      "en": "{n} warning(s)",
+      "hu": "{n} figyelmeztetés"
+    },
+    "no_warnings": {
+      "en": "No camera fallback warnings.",
+      "hu": "Nincs kameratartalék figyelmeztetés."
+    },
+    "approx_badge": {
+      "en": "Approximate blockout",
+      "hu": "Hozzávetőleges blockout"
+    },
+    "read_only_note": {
+      "en": "Preview only — does not start recording, CS2 or HLAE.",
+      "hu": "Csak előnézet — nem indít felvételt, CS2-t vagy HLAE-t."
+    },
+    "stats": {
+      "en": "{frames} frames · {players} players · {kills} kills · {shots} shots · {nades} grenades",
+      "hu": "{frames} képkocka · {players} játékos · {kills} kill · {shots} lövés · {nades} gránát"
+    },
+    "warn_anchors_missing": {
+      "en": "Camera anchors are missing — preview falls back to POV.",
+      "hu": "Hiányoznak a kamera anchorok — az előnézet POV-ra esik vissza."
+    },
+    "warn_anchors_invalid": {
+      "en": "Camera anchors are invalid — preview falls back to POV.",
+      "hu": "A kamera anchorok érvénytelenek — az előnézet POV-ra esik vissza."
+    },
+    "warn_missing_game_time_offset": {
+      "en": "Camera gameTimeOffset is missing — preview falls back to POV.",
+      "hu": "Hiányzik a kamera gameTimeOffset — az előnézet POV-ra esik vissza."
+    },
+    "warn_focus_missing": {
+      "en": "The camera target role is missing from the anchors — preview falls back to POV.",
+      "hu": "A kameracél szerep hiányzik az anchorokból — az előnézet POV-ra esik vissza."
+    },
+    "warn_anchor_tick_missing": {
+      "en": "The camera anchor tick could not be resolved — preview falls back to POV.",
+      "hu": "A kamera anchor tick nem oldható fel — az előnézet POV-ra esik vissza."
+    },
+    "warn_window_empty": {
+      "en": "The camera window is empty after clamping — preview falls back to POV.",
+      "hu": "A kameraablak üres a levágás után — az előnézet POV-ra esik vissza."
+    },
+    "warn_window_short": {
+      "en": "The camera window is too short ({secs}s) — preview falls back to POV.",
+      "hu": "A kameraablak túl rövid ({secs} s) — az előnézet POV-ra esik vissza."
+    },
+    "warn_coverage_gap": {
+      "en": "Anchor samples do not cover the camera window — preview falls back to POV.",
+      "hu": "Az anchor minták nem fedik le a kameraablakot — az előnézet POV-ra esik vissza."
+    },
+    "warn_path_failed": {
+      "en": "Camera path planning failed — preview falls back to POV.",
+      "hu": "A kamerapálya tervezése nem sikerült — az előnézet POV-ra esik vissza."
+    },
+    "warn_camera_fallback_pov": {
+      "en": "The selected camera preset falls back to POV for this clip.",
+      "hu": "A kiválasztott kamerapreset ehhez a kliphez POV-ra esik vissza."
+    },
+    "warn_map_missing": {
+      "en": "Map name is missing — using the synthetic blockout map.",
+      "hu": "Hiányzik a térkép neve — a szintetikus blockout térkép lesz használva."
+    },
+    "warn_track_missing": {
+      "en": "Player position track is missing — using anchors/fallback poses.",
+      "hu": "Hiányzik a játékos pozíció sáv — anchorokra/tartalék pózokra váltás."
+    },
+    "warn_no_pov_track": {
+      "en": "The POV player track is missing — using a fallback POV pose.",
+      "hu": "Hiányzik a POV játékos sávja — tartalék POV póz használva."
+    },
+    "warn_clip_window_approximate": {
+      "en": "The clip window was missing or invalid — using a fallback window.",
+      "hu": "A klipablak hiányzott vagy érvénytelen volt — tartalék ablak használva."
+    },
+    "warn_synthetic_map": {
+      "en": "Synthetic 3D blockout map (no CS2 map mesh loaded).",
+      "hu": "Szintetikus 3D blockout térkép (nincs CS2 térkép mesh betöltve)."
+    },
+    "warn_local_map_loaded": {
+      "en": "Local cached CS2 map mesh loaded from map.bin ({map}: {vertices} vertices, {triangles} rendered triangles).",
+      "hu": "Helyi gyorsítótárazott CS2 térkép mesh betöltve a map.bin fájlból ({map}: {vertices} csúcs, {triangles} megjelenített háromszög)."
+    },
+    "warn_local_map_missing": {
+      "en": "No cached map.bin found for {map} under maps3d — using the synthetic blockout map.",
+      "hu": "Nem található gyorsítótárazott map.bin a(z) {map} térképhez a maps3d mappában — a szintetikus blockout térkép lesz használva."
+    },
+    "warn_local_map_invalid": {
+      "en": "Cached map.bin is invalid ({reason}) — using the synthetic blockout map.",
+      "hu": "A gyorsítótárazott map.bin érvénytelen ({reason}) — a szintetikus blockout térkép lesz használva."
+    },
+    "warn_preview_approximation": {
+      "en": "Preview-only camera math mirrors the sidecar preset fields but is approximate and not the authoritative recording plan.",
+      "hu": "A csak előnézetes kameramatek a sidecar preset mezőit követi, de hozzávetőleges, és nem a hivatalos felvételi terv."
+    },
+    "warn_geometry_cached": {
+      "en": "Cached map geometry is present; the local preview still uses the synthetic blockout map.",
+      "hu": "Van gyorsítótárazott térkép geometria; a helyi előnézet mégis a szintetikus blockout térképet használja."
+    },
+    "no_frames_generated": {
+      "en": "No preview frames were generated.",
+      "hu": "Nem készültek előnézeti képkockák."
+    }
+  },
+  "dependencies": {
+    "group_core": {
+      "en": "Demos & analysis",
+      "hu": "Demók és elemzés"
+    },
+    "group_recording": {
+      "en": "Recording",
+      "hu": "Felvétel"
+    },
+    "group_economy": {
+      "en": "Live economy & vision",
+      "hu": "Élő gazdaság és látás"
+    },
+    "group_replay": {
+      "en": "Replay & 3D",
+      "hu": "Visszajátszás és 3D"
+    },
+    "group_other": {
+      "en": "Other",
+      "hu": "Egyéb"
+    },
+    "chip_cs2": {
+      "en": "CS2",
+      "hu": "CS2"
+    },
+    "chip_parser": {
+      "en": "Parser",
+      "hu": "Parser"
+    },
+    "chip_rec": {
+      "en": "Rec",
+      "hu": "Felv"
+    },
+    "chip_eco": {
+      "en": "Eco",
+      "hu": "Gazd"
+    },
+    "chip_obs": {
+      "en": "OBS",
+      "hu": "OBS"
+    },
+    "chip_replay": {
+      "en": "3D",
+      "hu": "3D"
+    },
+    "chip_deps": {
+      "en": "Deps",
+      "hu": "Függ."
+    },
+    "chips_label": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "chip_ready": {
+      "en": "{name}: ready",
+      "hu": "{name}: rendben"
+    },
+    "chip_attention": {
+      "en": "{name}: {count} need attention",
+      "hu": "{name}: {count} figyelmet igényel"
+    },
+    "chip_blocked": {
+      "en": "{name}: blocked ({reason})",
+      "hu": "{name}: blokkolva ({reason})"
+    },
+    "chip_updating": {
+      "en": "{name}: updating…",
+      "hu": "{name}: frissítés…"
+    },
+    "chip_unknown": {
+      "en": "{name}: checking…",
+      "hu": "{name}: ellenőrzés…"
+    },
+    "item_demoparser2": {
+      "en": "Demo parser (demoparser2)",
+      "hu": "Demó parser (demoparser2)"
+    },
+    "item_fraglight": {
+      "en": "FragLight recording engine",
+      "hu": "FragLight felvételi motor"
+    },
+    "item_fraglight_engine": {
+      "en": "FragLight recording engine",
+      "hu": "FragLight felvételi motor"
+    },
+    "item_pov_hook": {
+      "en": "Patched HLAE POV hook",
+      "hu": "Patchelt HLAE POV hook"
+    },
+    "item_pov_hook_dash": {
+      "en": "Patched HLAE POV hook",
+      "hu": "Patchelt HLAE POV hook"
+    },
+    "item_hlae": {
+      "en": "HLAE (Windows recording injector)",
+      "hu": "HLAE (Windows felvételi injector)"
+    },
+    "item_ffmpeg": {
+      "en": "FFmpeg (FFmpeg-Builds)",
+      "hu": "FFmpeg (FFmpeg-Builds)"
+    },
+    "item_recording_helper": {
+      "en": "Recording helper (Node.js + hud.cjs + parser shim)",
+      "hu": "Felvételi segéd (Node.js + hud.cjs + parser shim)"
+    },
+    "item_replay3d": {
+      "en": "First-party 3D replay viewer",
+      "hu": "Első féltől származó 3D visszajátszó"
+    },
+    "item_geometry": {
+      "en": "Map collision geometry (awpy-data)",
+      "hu": "Térképütközés-geometria (awpy-data)"
+    },
+    "item_gegenschlag_engine": {
+      "en": "Gegenschlag live economy engine",
+      "hu": "Gegenschlag élő gazdasági motor"
+    },
+    "item_obs": {
+      "en": "OBS Studio (display capture)",
+      "hu": "OBS Studio (képernyőfelvétel)"
+    },
+    "item_ocr_small": {
+      "en": "PP-OCRv6 small OCR models",
+      "hu": "PP-OCRv6 kicsi OCR modellek"
+    },
+    "item_ocr_medium": {
+      "en": "PP-OCRv6 medium OCR models",
+      "hu": "PP-OCRv6 közepes OCR modellek"
+    },
+    "item_ocr_mnn": {
+      "en": "MNN runtime (static OCR inference)",
+      "hu": "MNN futtatókörnyezet (statikus OCR következtetés)"
+    },
+    "item_cs2": {
+      "en": "Counter-Strike 2 game files",
+      "hu": "Counter-Strike 2 játékfájlok"
+    },
+    "status_ready": {
+      "en": "Ready",
+      "hu": "Rendben"
+    },
+    "status_bundled": {
+      "en": "Bundled with DemoLab",
+      "hu": "A DemoLabbal csomagolva"
+    },
+    "status_managed": {
+      "en": "Managed install",
+      "hu": "Kezelt telepítés"
+    },
+    "status_external": {
+      "en": "External installation",
+      "hu": "Külső telepítés"
+    },
+    "status_prerequisite": {
+      "en": "Prerequisite ready",
+      "hu": "Előfeltétel rendben"
+    },
+    "status_missing": {
+      "en": "Missing",
+      "hu": "Hiányzik"
+    },
+    "status_optional_missing": {
+      "en": "Optional · not installed",
+      "hu": "Opcionális · nincs telepítve"
+    },
+    "status_update_available": {
+      "en": "Update available: {current} → {pinned}",
+      "hu": "Frissítés elérhető: {current} → {pinned}"
+    },
+    "status_install_available": {
+      "en": "Install available: {pinned}",
+      "hu": "Telepíthető: {pinned}"
+    },
+    "status_incompatible": {
+      "en": "Incompatible: {reason}",
+      "hu": "Nem kompatibilis: {reason}"
+    },
+    "status_unsupported": {
+      "en": "Not needed on this OS",
+      "hu": "Ezen az operációs rendszeren nem szükséges"
+    },
+    "status_declined": {
+      "en": "Skipped",
+      "hu": "Kihagyva"
+    },
+    "status_blocked": {
+      "en": "Blocked: {reason}",
+      "hu": "Blokkolva: {reason}"
+    },
+    "status_updating": {
+      "en": "Updating… {percent}%",
+      "hu": "Frissítés… {percent}%"
+    },
+    "status_updating_step": {
+      "en": "Updating: {step}",
+      "hu": "Frissítés: {step}"
+    },
+    "status_error": {
+      "en": "Error: {error}",
+      "hu": "Hiba: {error}"
+    },
+    "status_unknown": {
+      "en": "Not checked",
+      "hu": "Nincs ellenőrizve"
+    },
+    "status_unknown_version": {
+      "en": "Present · version unverified",
+      "hu": "Jelen van · verzió nem ellenőrzött"
+    },
+    "provenance_bundled": {
+      "en": "Included with DemoLab",
+      "hu": "A DemoLabbal együtt érkezik"
+    },
+    "provenance_managed": {
+      "en": "Sidecar-managed download",
+      "hu": "Sidecarral kezelt letöltés"
+    },
+    "provenance_external": {
+      "en": "External installation",
+      "hu": "Külső telepítés"
+    },
+    "provenance_prerequisite": {
+      "en": "Environment prerequisite",
+      "hu": "Környezeti előfeltétel"
+    },
+    "provenance_unknown": {
+      "en": "Not installed",
+      "hu": "Nincs telepítve"
+    },
+    "label_pinned": {
+      "en": "Pinned {version}",
+      "hu": "Rögzített: {version}"
+    },
+    "label_installed": {
+      "en": "Installed {version}",
+      "hu": "Telepített: {version}"
+    },
+    "label_optional": {
+      "en": "Optional",
+      "hu": "Opcionális"
+    },
+    "label_size": {
+      "en": "{size} MB",
+      "hu": "{size} MB"
+    },
+    "label_license": {
+      "en": "License: {license}",
+      "hu": "Licenc: {license}"
+    },
+    "label_features": {
+      "en": "Features: {features}",
+      "hu": "Funkciók: {features}"
+    },
+    "label_source": {
+      "en": "Source",
+      "hu": "Forrás"
+    },
+    "label_path": {
+      "en": "Path",
+      "hu": "Útvonal"
+    },
+    "label_pinned_by": {
+      "en": "Pinned by DemoLab {version}",
+      "hu": "A DemoLab {version} rögzíti"
+    },
+    "label_group_summary": {
+      "en": "{ready} ready · {attention} need attention",
+      "hu": "{ready} rendben · {attention} figyelmet igényel"
+    },
+    "action_check": {
+      "en": "Check again (local)",
+      "hu": "Újraellenőrzés (helyi)"
+    },
+    "action_checking": {
+      "en": "Checking…",
+      "hu": "Ellenőrzés…"
+    },
+    "action_install": {
+      "en": "Install {version}",
+      "hu": "Telepítés: {version}"
+    },
+    "action_update": {
+      "en": "Update to {version}",
+      "hu": "Frissítés: {version}"
+    },
+    "action_repair": {
+      "en": "Repair",
+      "hu": "Javítás"
+    },
+    "action_retry": {
+      "en": "Retry",
+      "hu": "Újra"
+    },
+    "action_install_update_short": {
+      "en": "Update components",
+      "hu": "Komponensek frissítése"
+    },
+    "action_verify": {
+      "en": "Verify locally",
+      "hu": "Helyi ellenőrzés"
+    },
+    "action_blocked": {
+      "en": "Blocked: {reason}",
+      "hu": "Blokkolva: {reason}"
+    },
+    "action_bundled_note": {
+      "en": "Included with DemoLab — update or reinstall the app to repair.",
+      "hu": "A DemoLabbal együtt érkezik — javításhoz frissítsd vagy telepítsd újra az alkalmazást."
+    },
+    "action_external_note": {
+      "en": "Not downloaded by DemoLab; install or configure it externally.",
+      "hu": "A DemoLab nem tölti le; telepítsd vagy állítsd be külsőleg."
+    },
+    "action_future_note": {
+      "en": "Automatic download is not available yet; no network request is made.",
+      "hu": "Az automatikus letöltés még nem érhető el; hálózati kérés nem történik."
+    },
+    "center_title": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "center_release": {
+      "en": "Pinned by DemoLab {version}",
+      "hu": "A DemoLab {version} rögzíti"
+    },
+    "center_checked_at": {
+      "en": "Last local check: {time}",
+      "hu": "Utolsó helyi ellenőrzés: {time}"
+    },
+    "center_overall_ready": {
+      "en": "Dependencies ready",
+      "hu": "Minden függőség rendben"
+    },
+    "center_overall_attention": {
+      "en": "{count} need attention",
+      "hu": "{count} figyelmet igényel"
+    },
+    "center_overall_updating": {
+      "en": "Updating…",
+      "hu": "Frissítés…"
+    },
+    "center_loading": {
+      "en": "Checking local dependencies…",
+      "hu": "Helyi függőségek ellenőrzése…"
+    },
+    "center_error": {
+      "en": "Dependency status unavailable: {error}",
+      "hu": "A függőségi állapot nem érhető el: {error}"
+    },
+    "center_empty": {
+      "en": "No dependency status yet.",
+      "hu": "Még nincs függőségi állapot."
+    },
+    "center_close": {
+      "en": "Close",
+      "hu": "Bezárás"
+    },
+    "consent_note": {
+      "en": "Dependencies are checked locally. Downloads happen only after you click an Install/Update button and only from the exact pinned sources shown here, verified by size and SHA-256 into DemoLab's managed app-data folder. Nothing is downloaded automatically.",
+      "hu": "A függőségek ellenőrzése helyben történik. Letöltés csak a Telepítés/Frissítés gomb megnyomása után indul, kizárólag az itt látható rögzített forrásokból, méret- és SHA-256-ellenőrzéssel a DemoLab kezelt alkalmazásadat mappájába. Semmi sem töltődik le automatikusan."
+    },
+    "consent_modal_title": {
+      "en": "Update selected dependencies?",
+      "hu": "Frissítsük a kijelölt függőségeket?"
+    },
+    "consent_modal_confirm": {
+      "en": "Update selected",
+      "hu": "Kijelöltek frissítése"
+    },
+    "consent_modal_cancel": {
+      "en": "Cancel",
+      "hu": "Mégse"
+    },
+    "progress_updating_var": {
+      "en": "Updating {title}…",
+      "hu": "{title} frissítése…"
+    },
+    "toast_updated": {
+      "en": "Dependencies updated: {items}",
+      "hu": "Függőségek frissítve: {items}"
+    },
+    "toast_failed": {
+      "en": "Dependency update failed: {error}",
+      "hu": "A függőség frissítése sikertelen: {error}"
+    },
+    "toast_check_failed": {
+      "en": "Local dependency check failed: {error}",
+      "hu": "A helyi függőségellenőrzés sikertelen: {error}"
+    },
+    "toast_nothing_to_update": {
+      "en": "No downloadable updates are available yet.",
+      "hu": "Még nincs elérhető letölthető frissítés."
+    },
+    "log_title": {
+      "en": "Update log",
+      "hu": "Frissítési napló"
+    },
+    "progress_label": {
+      "en": "Progress",
+      "hu": "Állapot"
+    },
+    "error_label": {
+      "en": "Error",
+      "hu": "Hiba"
+    },
+    "warning_label": {
+      "en": "Override",
+      "hu": "Felülírás"
+    },
+    "settings_title": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "settings_desc": {
+      "en": "All runtime prerequisites and components pinned by this DemoLab release, checked locally.",
+      "hu": "A DemoLab kiadás által rögzített összes futásidejű előfeltétel és komponens, helyben ellenőrizve."
+    },
+    "settings_open": {
+      "en": "Open Dependency Center",
+      "hu": "Függőségközpont megnyitása"
+    },
+    "settings_recording_note": {
+      "en": "Recording components (FragLight, HLAE, FFmpeg, helper) are managed in Dependencies.",
+      "hu": "A felvételi komponensek (FragLight, HLAE, FFmpeg, segéd) a Függőségek alatt kezelhetők."
+    },
+    "reason_version_mismatch": {
+      "en": "version mismatch",
+      "hu": "verzióeltérés"
+    },
+    "reason_sha256_mismatch": {
+      "en": "SHA-256 mismatch",
+      "hu": "SHA-256 eltérés"
+    },
+    "reason_size_mismatch": {
+      "en": "size mismatch",
+      "hu": "méreteltérés"
+    },
+    "reason_protocol_mismatch": {
+      "en": "protocol mismatch",
+      "hu": "protokoll eltérés"
+    },
+    "reason_feature_missing": {
+      "en": "missing sidecar features: {features}",
+      "hu": "hiányzó sidecar funkciók: {features}"
+    },
+    "reason_incomplete_install": {
+      "en": "incomplete installation",
+      "hu": "hiányos telepítés"
+    },
+    "reason_not_installed": {
+      "en": "not installed",
+      "hu": "nincs telepítve"
+    },
+    "reason_not_probed": {
+      "en": "not checked yet",
+      "hu": "még nincs ellenőrizve"
+    },
+    "reason_probe_failed": {
+      "en": "local check failed",
+      "hu": "helyi ellenőrzés sikertelen"
+    },
+    "reason_platform_unsupported": {
+      "en": "not available on this OS",
+      "hu": "ezen az operációs rendszeren nem elérhető"
+    },
+    "reason_user_declined": {
+      "en": "skipped by user",
+      "hu": "a felhasználó kihagyta"
+    },
+    "reason_version_unknown": {
+      "en": "version could not be verified",
+      "hu": "a verzió nem ellenőrizhető"
+    },
+    "reason_hud_mismatch": {
+      "en": "hud.cjs hash mismatch",
+      "hu": "hud.cjs hash eltérés"
+    },
+    "reason_hello_failed": {
+      "en": "handshake failed",
+      "hu": "kézfogás sikertelen"
+    },
+    "reason_hello_invalid": {
+      "en": "invalid handshake",
+      "hu": "érvénytelen kézfogás"
+    },
+    "reason_staged_mismatch": {
+      "en": "staged manifest hash mismatch",
+      "hu": "staged manifest hash eltérés"
+    },
+    "error_no_selection": {
+      "en": "Choose at least one runtime dependency to update.",
+      "hu": "Válassz legalább egy frissítendő futásidejű függőséget."
+    },
+    "error_update_in_progress": {
+      "en": "Another dependency update is already running.",
+      "hu": "Már fut egy másik függőségfrissítés."
+    },
+    "error_unknown_dependency": {
+      "en": "Unknown runtime dependency: {id}",
+      "hu": "Ismeretlen futásidejű függőség: {id}"
+    },
+    "error_download_not_available": {
+      "en": "Automatic downloads for {title} are not implemented yet; no network request was made.",
+      "hu": "A(z) {title} automatikus letöltése még nem érhető el; hálózati kérés nem történt."
+    },
+    "error_sidecar_required": {
+      "en": "Recording engine sidecar is required to update {title}.",
+      "hu": "A(z) {title} frissítéséhez a felvételi motor sidecarja szükséges."
+    },
+    "error_no_action": {
+      "en": "No update action is available for {title}.",
+      "hu": "A(z) {title} esetében nincs elérhető frissítési művelet."
+    },
+    "error_unavailable_os": {
+      "en": "{title} is not available on this OS.",
+      "hu": "A(z) {title} ezen az operációs rendszeren nem érhető el."
+    },
+    "message_bundled": {
+      "en": "{title} is included with DemoLab; update or reinstall the DemoLab release to repair it.",
+      "hu": "A(z) {title} a DemoLabbal együtt érkezik; javításhoz frissítsd vagy telepítsd újra a DemoLab kiadást."
+    },
+    "message_external": {
+      "en": "{title} is an external prerequisite and is not downloaded by DemoLab.",
+      "hu": "A(z) {title} külső előfeltétel, a DemoLab nem tölti le."
+    },
+    "label_download": {
+      "en": "Download URL",
+      "hu": "Letöltési URL"
+    },
+    "label_missing_files": {
+      "en": "Missing files",
+      "hu": "Hiányzó fájlok"
+    },
+    "progress_with_percent": {
+      "en": "{step} ({percent}%)",
+      "hu": "{step} ({percent}%)"
+    },
+    "label_sha256": {
+      "en": "SHA-256",
+      "hu": "SHA-256"
+    },
+    "label_required": {
+      "en": "Required component",
+      "hu": "Kötelező komponens"
+    },
+    "label_new": {
+      "en": "New in this release",
+      "hu": "Új ebben a kiadásban"
+    },
+    "provenance_download": {
+      "en": "Downloaded from the pinned release",
+      "hu": "Rögzített kiadásból letöltve"
+    },
+    "action_enable": {
+      "en": "Enable download",
+      "hu": "Letöltés engedélyezése"
+    },
+    "action_enable_title": {
+      "en": "Allow this optional dependency to be downloaded again",
+      "hu": "Opcionális függőség engedélyezése ismételt letöltésre"
+    },
+    "action_skip": {
+      "en": "Skip this item",
+      "hu": "Elem kihagyása"
+    },
+    "action_skip_title": {
+      "en": "Do not offer this optional download; you can enable it again here later",
+      "hu": "Az opcionális letöltés kihagyása; később itt újra engedélyezhető"
+    },
+    "action_unavailable": {
+      "en": "No verified download transport is available in this build; no network request can be made.",
+      "hu": "Ebben a buildben nincs ellenőrzött letöltési csatorna; hálózati kérés nem lehetséges."
+    },
+    "action_release_notes": {
+      "en": "What changed in {version}",
+      "hu": "Mi változott a(z) {version} kiadásban"
+    },
+    "action_copy_diagnostics": {
+      "en": "Copy diagnostics",
+      "hu": "Diagnosztika másolása"
+    },
+    "toast_diagnostics_copied": {
+      "en": "Dependency diagnostics copied",
+      "hu": "Függőségi diagnosztika másolva"
+    },
+    "onboarding_title": {
+      "en": "Set up DemoLab {version}",
+      "hu": "DemoLab {version} beállítása"
+    },
+    "onboarding_desc": {
+      "en": "These pinned runtime components are not installed yet. Required components are preselected; optional ones are unchecked and stay off until you choose them. Nothing is downloaded automatically.",
+      "hu": "Ezek a rögzített futásidejű komponensek még nincsenek telepítve. A kötelezők előre ki vannak jelölve, az opcionálisak nincsenek bejelölve, és kikapcsolva maradnak, amíg nem választod őket. Semmi sem töltődik le automatikusan."
+    },
+    "onboarding_available": {
+      "en": "Components available to install",
+      "hu": "Telepíthető komponensek"
+    },
+    "onboarding_nothing": {
+      "en": "Everything bundled or already installed is ready.",
+      "hu": "Minden csomagolt vagy már telepített komponens rendben van."
+    },
+    "onboarding_selected": {
+      "en": "{count} selected · {size}",
+      "hu": "{count} kijelölve · {size}"
+    },
+    "onboarding_skip": {
+      "en": "Skip for now",
+      "hu": "Kihagyás most"
+    },
+    "onboarding_confirm": {
+      "en": "Install selected",
+      "hu": "Kijelöltek telepítése"
+    },
+    "release_title": {
+      "en": "DemoLab {from} → {to}: pinned component changes",
+      "hu": "DemoLab {from} → {to}: rögzített komponens változások"
+    },
+    "release_desc": {
+      "en": "Bundled components are already updated with this DemoLab release. Downloadable components need your confirmation and are never downloaded automatically.",
+      "hu": "A csomagolt komponensek már ezzel a DemoLab kiadással frissültek. A letölthető komponensek megerősítést igényelnek, és soha nem töltődnek le automatikusan."
+    },
+    "release_bundled_title": {
+      "en": "Included in this DemoLab release",
+      "hu": "Ebben a DemoLab kiadásban benne van"
+    },
+    "release_download_title": {
+      "en": "Pinned downloads",
+      "hu": "Rögzített letöltések"
+    },
+    "release_external_title": {
+      "en": "External or system components",
+      "hu": "Külső vagy rendszerkomponensek"
+    },
+    "release_removed_title": {
+      "en": "No longer pinned",
+      "hu": "Már nincs rögzítve"
+    },
+    "release_removed_note": {
+      "en": "Removed from the pinned manifest (was {version}); existing files are not deleted automatically.",
+      "hu": "Eltávolítva a rögzített manifestből (korábban {version}); a meglévő fájlok nem törlődnek automatikusan."
+    },
+    "release_later": {
+      "en": "Later",
+      "hu": "Később"
+    },
+    "release_dismiss": {
+      "en": "Don’t remind me for this release",
+      "hu": "Ne emlékeztess erre a kiadásra"
+    },
+    "release_confirm": {
+      "en": "Update selected",
+      "hu": "Kijelöltek frissítése"
+    },
+    "geometry_consent_title": {
+      "en": "Install map collision geometry?",
+      "hu": "Telepítsük a térképütközés-geometriát?"
+    },
+    "geometry_consent_desc": {
+      "en": "Integrity, Aim and community-baseline accuracy use map collision meshes for line-of-sight checks. Without them DemoLab falls back to the radar-based estimate.",
+      "hu": "Az Integrity, Aim és közösségi alapvonal pontossága térképütközés-hálókat használ a rálátás ellenőrzéséhez. Ezek nélkül a DemoLab a radar alapú becslésre vált."
+    },
+    "geometry_consent_note": {
+      "en": "The pack is downloaded once from the exact pinned release below and verified by size and SHA-256 before use; an existing local cache is kept. If you skip it, analysis continues with the radar fallback and you can install it later from Settings → Dependencies.",
+      "hu": "A csomag egyszer töltődik le az alábbi rögzített kiadásból, és használat előtt méret- és SHA-256-ellenőrzésen esik át; a meglévő helyi gyorsítótár megmarad. Kihagyás esetén az elemzés a radar alapú becsléssel folytatódik, és később a Beállítások → Függőségek alatt telepíthető."
+    },
+    "geometry_consent_later": {
+      "en": "Not now",
+      "hu": "Most nem"
+    },
+    "geometry_consent_decline": {
+      "en": "Don’t ask again",
+      "hu": "Ne kérdezze többé"
+    },
+    "geometry_consent_download": {
+      "en": "Download geometry ({size})",
+      "hu": "Geometria letöltése ({size})"
+    },
+    "geometry_radar_fallback": {
+      "en": "No map geometry installed — using the radar fallback.",
+      "hu": "Nincs telepített térképgeometria — radar alapú becslés használata."
+    },
+    "geometry_unavailable_integrity": {
+      "en": "No map geometry is installed for this map, so who could see whom comes from the in-game radar, which lags behind quick peeks. The wall-related numbers are rougher than usual. You can install map geometry from Settings → Dependencies.",
+      "hu": "Ehhez a térképhez nincs telepített térképgeometria, ezért az, hogy ki kit láthatott, a játékbeli radarból származik, ami lemarad a gyors peekek mögött. A falhoz kapcsolódó számok szokásosnál durvábbak. Térképgeometria a Beállítások → Függőségek alatt telepíthető."
+    },
+    "geometry_unavailable_aim": {
+      "en": "No map geometry is installed for this map, so who could see whom comes from the in-game radar, which mostly updates when an enemy is shot. Reaction time, time to damage, crosshair placement, first-bullet and spray numbers are rough estimates; anomaly warnings are off until map geometry is available. You can install map geometry from Settings → Dependencies.",
+      "hu": "Ehhez a térképhez nincs telepített térképgeometria, ezért az, hogy ki kit láthatott, a játékbeli radarból származik, ami többnyire akkor frissül, amikor egy ellenfelet meglőnek. A reakcióidő, a sebzésig eltelt idő, a crosshair elhelyezés, az első golyó és a spray számok durva becslések; az anomáliák figyelmeztetései kikapcsoltak, amíg nincs térképgeometria. Térképgeometria a Beállítások → Függőségek alatt telepíthető."
+    },
+    "release_bundled_note": {
+      "en": "Included in this DemoLab release — updated automatically, no download needed.",
+      "hu": "Ebben a DemoLab kiadásban benne van — automatikusan frissült, letöltés nem szükséges."
+    },
+    "geometry_consent_downloading": {
+      "en": "Downloading and verifying map geometry…",
+      "hu": "Térképgeometria letöltése és ellenőrzése…"
+    },
+    "geometry_consent_downloading_hint": {
+      "en": "The archive is checked against the pinned size and SHA-256 before it is unpacked into DemoLab’s app-data folder.",
+      "hu": "Az archívum a rögzített méret- és SHA-256-ellenőrzés után kerül kicsomagolásra a DemoLab alkalmazásadat mappájába."
+    },
+    "preflight_recording_title": {
+      "en": "Recording setup needs attention",
+      "hu": "A felvétel beállítása figyelmet igényel"
+    },
+    "preflight_recording_desc": {
+      "en": "Highlight recording uses the FragLight sidecar, the patched POV hook, HLAE, FFmpeg and your CS2 game files. Required components must be ready before recording starts; optional components only affect extras.",
+      "hu": "A highlight-felvétel a FragLight sidecarra, a patchelt POV hookra, a HLAE-ra, az FFmpeg-re és a CS2 játékfájlokra épül. A kötelező komponenseknek készen kell lenniük a felvétel indítása előtt; az opcionálisak csak a kiegészítőket érintik."
+    },
+    "preflight_economy_title": {
+      "en": "Live Economy setup needs attention",
+      "hu": "Az élő gazdaság beállítása figyelmet igényel"
+    },
+    "preflight_economy_desc": {
+      "en": "The Live Economy page uses the Gegenschlag sidecar engine (and optionally OBS Studio for display capture). Engine version, protocol and feature compatibility are checked locally.",
+      "hu": "Az Élő gazdaság oldal a Gegenschlag sidecar motort használja (és opcionálisan az OBS Studio-t a képernyőfelvételhez). A motor verzióját, protokollját és funkciókompatibilitását helyben ellenőrizzük."
+    },
+    "preflight_capture_title": {
+      "en": "OBS display capture setup needs attention",
+      "hu": "Az OBS képernyőfelvétel beállítása figyelmet igényel"
+    },
+    "preflight_capture_desc": {
+      "en": "OBS display capture needs the Gegenschlag sidecar with the obs-capture feature and an external or managed OBS Studio installation.",
+      "hu": "Az OBS képernyőfelvételhez a Gegenschlag sidecar obs-capture funkciójára és külső vagy kezelt OBS Studio telepítésre van szükség."
+    },
+    "preflight_geometry_title": {
+      "en": "Map geometry is not installed",
+      "hu": "A térképgeometria nincs telepítve"
+    },
+    "preflight_geometry_desc": {
+      "en": "Integrity, Aim and community-baseline accuracy use the optional map collision mesh pack. Without it analysis continues with the radar fallback.",
+      "hu": "Az Integrity, az Aim és a közösségi alapvonal pontossága az opcionális térképütközés-háló csomagot használja. Nélküle az elemzés a radar alapú becsléssel folytatódik."
+    },
+    "preflight_replay3d_title": {
+      "en": "3D replay setup needs attention",
+      "hu": "A 3D visszajátszás beállítása figyelmet igényel"
+    },
+    "preflight_replay3d_desc": {
+      "en": "The first-party 3D replay viewer needs its bundled binary and your CS2 game files. Map geometry is optional for preview accuracy.",
+      "hu": "Az első féltől származó 3D visszajátszóhoz a csomagolt bináris és a CS2 játékfájlok szükségesek. A térképgeometria opcionális az előnézet pontosságához."
+    },
+    "preflight_ocr_title": {
+      "en": "OCR / vision dependencies (future)",
+      "hu": "OCR / látás függőségek (jövőbeli)"
+    },
+    "preflight_ocr_desc": {
+      "en": "PP-OCRv6 models and the MNN runtime are pinned for the future vision pipeline. OCR/vision inference is not enabled yet; nothing can be downloaded or started here.",
+      "hu": "A PP-OCRv6 modellek és az MNN futtatókörnyezet a jövőbeli látásfolyamathoz vannak rögzítve. Az OCR/látás következtetés még nincs engedélyezve; itt semmi sem tölthető le vagy indítható."
+    },
+    "preflight_ocr_note": {
+      "en": "Interfaces and stubs only today — no OCR pipeline or inference runtime is active. These optional entries are shown for transparency and future consent.",
+      "hu": "Ma csak interfészek és csonkok vannak — OCR folyamat vagy következtetési futtatókörnyezet nem aktív. Ezek az opcionális elemek az átláthatóság és a jövőbeli hozzájárulás miatt látszanak."
+    },
+    "preflight_required_title": {
+      "en": "Required for this feature",
+      "hu": "Ehhez a funkcióhoz kötelező"
+    },
+    "preflight_optional_title": {
+      "en": "Optional components",
+      "hu": "Opcionális komponensek"
+    },
+    "preflight_ready": {
+      "en": "All required dependencies are ready.",
+      "hu": "Minden kötelező függőség rendben van."
+    },
+    "preflight_ready_continue": {
+      "en": "Continue to feature",
+      "hu": "Folytatás a funkcióhoz"
+    },
+    "preflight_blocked_summary": {
+      "en": "{count} required component(s) need action · {size}",
+      "hu": "{count} kötelező komponens igényel műveletet · {size}"
+    },
+    "preflight_install_required": {
+      "en": "Install/update required ({count} · {size})",
+      "hu": "Kötelező telepítése/frissítése ({count} · {size})"
+    },
+    "preflight_install_required_title": {
+      "en": "Install or update the required pinned components after you confirm the exact sources shown above",
+      "hu": "A fent látható pontos források megerősítése után telepítsd vagy frissítsd a kötelező rögzített komponenseket"
+    },
+    "preflight_updating": {
+      "en": "Installing or updating required components…",
+      "hu": "Kötelező komponensek telepítése vagy frissítése…"
+    },
+    "preflight_waiting": {
+      "en": "Waiting for an update to finish…",
+      "hu": "Várakozás a frissítés befejezésére…"
+    },
+    "preflight_open_center": {
+      "en": "Open Dependency Center",
+      "hu": "Függőségközpont megnyitása"
+    },
+    "preflight_close": {
+      "en": "Close",
+      "hu": "Bezárás"
+    },
+    "preflight_use_existing": {
+      "en": "Use existing (re-check local)",
+      "hu": "Meglévő használata (helyi újraellenőrzés)"
+    },
+    "preflight_use_existing_title": {
+      "en": "Re-check existing local or system installations without downloading",
+      "hu": "Meglévő helyi vagy rendszertelepítések újraellenőrzése letöltés nélkül"
+    },
+    "preflight_open_button": {
+      "en": "Dependencies",
+      "hu": "Függőségek"
+    },
+    "preflight_error_prefix": {
+      "en": "Dependency check failed: {error}",
+      "hu": "A függőségellenőrzés sikertelen: {error}"
+    },
+    "preflight_optional_note": {
+      "en": "Optional components do not block this feature. Install or enable them here or in the Dependency Center.",
+      "hu": "Az opcionális komponensek nem blokkolják a funkciót. Telepítsd vagy engedélyezd őket itt vagy a Függőségközpontban."
+    }
+  },
+  "editorHandoff": {
+    "export_button": {
+      "en": "Export editor handoff",
+      "hu": "Szerkesztői átadás exportálása"
+    },
+    "export_title": {
+      "en": "Export an editor-oriented edit sheet + JSON/CSV handoff for the recorded clips",
+      "hu": "Szerkesztőorientált vágólap + JSON/CSV átadás exportálása a rögzített klipekhez"
+    },
+    "pick_folder_title": {
+      "en": "Where to export the editor handoff",
+      "hu": "Hová exportáljuk a szerkesztői átadást"
+    },
+    "no_clips": {
+      "en": "Record at least one clip before exporting the editor handoff.",
+      "hu": "Rögzíts legalább egy klipet a szerkesztői átadás exportálása előtt."
+    },
+    "exported_toast": {
+      "en": "Editor handoff exported · {clips} clip(s)",
+      "hu": "Szerkesztői átadás exportálva · {clips} klip"
+    },
+    "export_failed": {
+      "en": "Could not export the editor handoff: {message}",
+      "hu": "Nem sikerült exportálni a szerkesztői átadást: {message}"
+    },
+    "exported_title": {
+      "en": "Editor handoff exported",
+      "hu": "Szerkesztői átadás exportálva"
+    },
+    "exported_summary": {
+      "en": "{clips} clip(s) · {duration} · {folder}",
+      "hu": "{clips} klip · {duration} · {folder}"
+    },
+    "file_markdown": {
+      "en": "Edit sheet (Markdown)",
+      "hu": "Vágólap (Markdown)"
+    },
+    "file_html": {
+      "en": "Edit sheet (HTML)",
+      "hu": "Vágólap (HTML)"
+    },
+    "file_json": {
+      "en": "Manifest (JSON)",
+      "hu": "Manifeszt (JSON)"
+    },
+    "file_csv": {
+      "en": "Clip table (CSV)",
+      "hu": "Kliptáblázat (CSV)"
+    },
+    "no_recorded_clips": {
+      "en": "No recorded clips to export.",
+      "hu": "Nincs exportálható rögzített klip."
+    },
+    "choose_folder_error": {
+      "en": "Choose a folder for the editor handoff.",
+      "hu": "Válassz mappát a szerkesztői átadáshoz."
+    },
+    "not_a_folder": {
+      "en": "The editor handoff export path is not a folder.",
+      "hu": "A szerkesztői átadás exportútvonala nem mappa."
+    }
+  },
+  "communityBaseline": {
+    "metric_reaction": {
+      "en": "Reaction time",
+      "hu": "Reakcióidő"
+    },
+    "metric_ttd": {
+      "en": "Time to damage",
+      "hu": "Time to damage"
+    },
+    "metric_crosshair": {
+      "en": "Crosshair placement",
+      "hu": "Crosshair elhelyezés"
+    },
+    "metric_fast_reactions": {
+      "en": "Fast reactions",
+      "hu": "Gyors reakciók"
+    },
+    "metric_flick": {
+      "en": "Flick size",
+      "hu": "Flick méret"
+    },
+    "metric_peak_turn": {
+      "en": "Peak turn speed",
+      "hu": "Csúcs fordulási sebesség"
+    },
+    "metric_peak_accel": {
+      "en": "Peak turn acceleration",
+      "hu": "Csúcs fordulási gyorsulás"
+    },
+    "metric_settle": {
+      "en": "Settle time",
+      "hu": "Megállási idő"
+    },
+    "metric_steady": {
+      "en": "Steady aim share",
+      "hu": "Stabil aim arány"
+    },
+    "metric_reversals": {
+      "en": "Aim reversals",
+      "hu": "Aim irányváltások"
+    },
+    "metric_shot_error": {
+      "en": "Shot head error",
+      "hu": "Lövés fejhiba"
+    },
+    "metric_turn_mouse": {
+      "en": "Turn / mouse ratio",
+      "hu": "Fordulás / egér arány"
+    },
+    "dir_faster": {
+      "en": "faster than {dir}% of local pool",
+      "hu": "gyorsabb, mint a helyi pool {dir}%-a"
+    },
+    "dir_closer": {
+      "en": "closer than {dir}% of local pool",
+      "hu": "pontosabb, mint a helyi pool {dir}%-a"
+    },
+    "dir_higher": {
+      "en": "higher than {dir}% of local pool",
+      "hu": "magasabb, mint a helyi pool {dir}%-a"
+    },
+    "dir_lower": {
+      "en": "lower than {dir}% of local pool",
+      "hu": "alacsonyabb, mint a helyi pool {dir}%-a"
+    },
+    "level_outlier": {
+      "en": "Outlier",
+      "hu": "Outlier"
+    },
+    "level_watch": {
+      "en": "Watch",
+      "hu": "Figyelendő"
+    },
+    "level_typical": {
+      "en": "Typical",
+      "hu": "Tipikus"
+    },
+    "level_insufficient": {
+      "en": "Insufficient",
+      "hu": "Kevés minta"
+    },
+    "conf_high": {
+      "en": "High confidence",
+      "hu": "Magas megbízhatóság"
+    },
+    "conf_medium": {
+      "en": "Medium confidence",
+      "hu": "Közepes megbízhatóság"
+    },
+    "conf_low": {
+      "en": "Low confidence",
+      "hu": "Alacsony megbízhatóság"
+    },
+    "conf_insufficient": {
+      "en": "Insufficient samples",
+      "hu": "Kevés minta"
+    },
+    "caveat_local_pool": {
+      "en": "Local pool only: every parsed local demo with geometry-backed aim facts is pooled; this is not a global or pro benchmark.",
+      "hu": "Csak helyi pool: minden beolvasott helyi demo geometria-alapú aim adata egy poolba kerül; ez nem globális vagy pro benchmark."
+    },
+    "caveat_pro_skill": {
+      "en": "Pro/high-skill lobbies legitimately exceed old AIM_ODD thresholds; fast reactions and clean aim are normal at that level.",
+      "hu": "A pro/magas szintű lobbyk jogosan lógnak ki a régi AIM_ODD küszöbökből; ezen a szinten a gyors reakció és a tiszta aim normális."
+    },
+    "caveat_weapon_distance": {
+      "en": "Weapon class, distance and engagement type shift timing and crosshair numbers; use the per-weapon context rows.",
+      "hu": "A fegyverosztály, a távolság és a helyzet típusa eltolja az időzítést és a crosshair számokat; használd a fegyver-kontextus sorokat."
+    },
+    "caveat_sample_size": {
+      "en": "Small samples are noisy; metrics below the minimum sample gate are not flagged.",
+      "hu": "A kis minták zajosak; a minimum mintaszám alatti metrikák nincsenek megjelölve."
+    },
+    "caveat_static_mesh": {
+      "en": "Visibility uses the static collision mesh only; smokes, doors, penetration and player collision are not modelled.",
+      "hu": "A láthatóság csak a statikus ütközési mesh-t használja; a füst, ajtók, átlövés és játékos-ütközés nincs modellezve."
+    },
+    "caveat_smoke_doors": {
+      "en": "Smoke/door states and lag-compensated positions can shift appearance timing by a few ticks.",
+      "hu": "A füst/ajtó állapotok és a lag-kompenzált pozíciók néhány tickkel eltolhatják a megjelenés időzítését."
+    },
+    "caveat_not_proof": {
+      "en": "Not proof: a review flag is a local-pool outlier worth inspecting, never an automatic accusation.",
+      "hu": "Nem bizonyíték: a review flag egy helyi pool outlier, amit érdemes megnézni, soha nem automatikus vád."
+    },
+    "caveat_visible": {
+      "en": "Local pool only · not proof. Pro skill, weapon/distance, sample size, static-mesh visibility and smoke/door limits can shift these numbers.",
+      "hu": "Csak helyi pool · nem bizonyíték. A pro szint, fegyver/távolság, mintaszám, statikus mesh láthatóság és füst/ajtó korlátok eltolhatják ezeket a számokat."
+    },
+    "caveats_title": {
+      "en": "What outlier means and caveats",
+      "hu": "Mit jelent az outlier és a korlátok"
+    },
+    "class_rifle": {
+      "en": "Rifle",
+      "hu": "Rifle"
+    },
+    "class_sniper": {
+      "en": "Sniper",
+      "hu": "Sniper"
+    },
+    "class_pistol": {
+      "en": "Pistol",
+      "hu": "Pistol"
+    },
+    "class_smg": {
+      "en": "SMG",
+      "hu": "SMG"
+    },
+    "class_shotgun": {
+      "en": "Shotgun",
+      "hu": "Shotgun"
+    },
+    "class_heavy": {
+      "en": "Heavy",
+      "hu": "Nehéz"
+    },
+    "not_available": {
+      "en": "Not available",
+      "hu": "Nem elérhető"
+    },
+    "needs_samples": {
+      "en": "Needs at least {n} samples",
+      "hu": "Legalább {n} minta kell"
+    },
+    "pool_too_small": {
+      "en": "Local pool too small",
+      "hu": "A helyi pool túl kicsi"
+    },
+    "tooltip_metric": {
+      "en": "Value {value} · {n} samples · local p{p} · robust z {z} · pool n={pool}",
+      "hu": "Érték {value} · {n} minta · helyi p{p} · robusztus z {z} · pool n={pool}"
+    },
+    "tooltip_pool": {
+      "en": "Local pool median {median} (p25 {p25} – p75 {p75})",
+      "hu": "Helyi pool medián {median} (p25 {p25} – p75 {p75})"
+    },
+    "samples_n": {
+      "en": "{n} samples",
+      "hu": "{n} minta"
+    },
+    "local_p": {
+      "en": "local p{p}",
+      "hu": "helyi p{p}"
+    },
+    "weapon_contexts": {
+      "en": "Weapon contexts",
+      "hu": "Fegyver-kontextusok"
+    },
+    "local_pool_comparison": {
+      "en": "Local pool comparison",
+      "hu": "Helyi pool összehasonlítás"
+    },
+    "card_samples": {
+      "en": "{reaction} reaction · {ttd} TTD · {crosshair} crosshair samples",
+      "hu": "{reaction} reakció · {ttd} TTD · {crosshair} crosshair minta"
+    },
+    "outlier_count": {
+      "en": "{n} outlier",
+      "hu": "{n} outlier"
+    },
+    "watch_count": {
+      "en": "{n} watch",
+      "hu": "{n} figyelendő"
+    },
+    "snap_aim_lock": {
+      "en": "Snap & aim-lock",
+      "hu": "Snap és aim-lock"
+    },
+    "local_only_not_proof": {
+      "en": "Local pool only · not proof",
+      "hu": "Csak helyi pool · nem bizonyíték"
+    },
+    "provenance_line": {
+      "en": "Baseline v{baseline} · AIM v{aim} · {demos} geometry demos",
+      "hu": "Baseline v{baseline} · AIM v{aim} · {demos} geometria demo"
+    },
+    "baseline_line": {
+      "en": "{geometry}/{total} geometry demos · {playerMatches} player-matches · {reaction} reaction, {ttd} TTD, {crosshair} crosshair samples",
+      "hu": "{geometry}/{total} geometria demo · {playerMatches} játékos-meccs · {reaction} reakció, {ttd} TTD, {crosshair} crosshair minta"
+    },
+    "no_aim": {
+      "en": "No aim facts yet for these matches. Run Aim analysis on the matches to compare with the local pool.",
+      "hu": "Még nincs aim adat ezekhez a meccsekhez. Futtasd az Aim elemzést a meccseken a helyi pool összehasonlításhoz."
+    },
+    "no_geometry": {
+      "en": "These matches were measured with radar fallback (no map geometry); timing/crosshair comparisons need geometry.",
+      "hu": "Ezek a meccsek radar fallbackkel lettek mérve (nincs térkép geometria); az időzítés/crosshair összehasonlításhoz geometria kell."
+    },
+    "no_baseline": {
+      "en": "No local baseline yet.",
+      "hu": "Még nincs helyi baseline."
+    },
+    "radar_excluded": {
+      "en": "{n} measured match(es) excluded: radar fallback (no map geometry)",
+      "hu": "{n} mért meccs kihagyva: radar fallback (nincs térkép geometria)"
+    },
+    "match_section_title": {
+      "en": "Local pool comparison",
+      "hu": "Helyi pool összehasonlítás"
+    },
+    "match_section_hint": {
+      "en": "Geometry-backed aim vs your local demo pool · not proof",
+      "hu": "Geometria-alapú aim a helyi demo poolhoz képest · nem bizonyíték"
+    },
+    "loading": {
+      "en": "Loading local pool comparison…",
+      "hu": "Helyi pool összehasonlítás betöltése…"
+    },
+    "load_error": {
+      "en": "Could not load local pool comparison: {error}",
+      "hu": "Nem sikerült betölteni a helyi pool összehasonlítást: {error}"
+    },
+    "match_no_aim": {
+      "en": "This match has no aim facts yet. Run Aim analysis to compare it with the local pool.",
+      "hu": "Ennek a meccsnek még nincs aim adata. Futtasd az Aim elemzést a helyi pool összehasonlításhoz."
+    },
+    "open_aim_tab": {
+      "en": "Open Aim tab",
+      "hu": "Aim fül megnyitása"
+    },
+    "match_radar_fallback": {
+      "en": "This match was measured with radar fallback (no map geometry); timing/crosshair comparison is excluded.",
+      "hu": "Ez a meccs radar fallbackkel lett mérve (nincs térkép geometria); az időzítés/crosshair összehasonlítás kimarad."
+    },
+    "compare_section_title": {
+      "en": "Local pool comparison",
+      "hu": "Helyi pool összehasonlítás"
+    },
+    "compare_section_hint": {
+      "en": "Geometry-backed aim vs your local demo pool · not proof",
+      "hu": "Geometria-alapú aim a helyi demo poolhoz képest · nem bizonyíték"
+    },
+    "benchmark_not_local": {
+      "en": "The benchmark side is not a local player; local pool comparison is shown for the player side only.",
+      "hu": "A benchmark oldal nem helyi játékos; a helyi pool összehasonlítás csak a játékos oldalra látszik."
+    },
+    "flag_badge_title": {
+      "en": "Local-pool review flag (not proof): {summary}",
+      "hu": "Helyi pool review flag (nem bizonyíték): {summary}"
+    },
+    "flag_badge": {
+      "en": "Review flag",
+      "hu": "Review flag"
+    },
+    "flag_badge_count": {
+      "en": "{n} review flags",
+      "hu": "{n} review flag"
+    },
+    "signal_very_fast_reaction": {
+      "en": "Very fast reaction {ms} ms",
+      "hu": "Nagyon gyors reakció {ms} ms"
+    },
+    "signal_fast_reaction": {
+      "en": "Fast reaction {ms} ms",
+      "hu": "Gyors reakció {ms} ms"
+    },
+    "signal_snap": {
+      "en": "Snap {value}{unit}",
+      "hu": "Snap {value}{unit}"
+    },
+    "signal_mouse_mismatch": {
+      "en": "Turn/mouse {value}×",
+      "hu": "Fordulás/egér {value}×"
+    },
+    "signal_low_head_error": {
+      "en": "Head error {value}°",
+      "hu": "Fejhiba {value}°"
+    },
+    "signal_aim_lock": {
+      "en": "Steady aim {pct}%",
+      "hu": "Stabil aim {pct}%"
+    },
+    "signal_headshot_hit": {
+      "en": "Headshot hit",
+      "hu": "Headshot találat"
+    },
+    "signal_hit": {
+      "en": "Hit",
+      "hu": "Találat"
+    },
+    "signal_repeated": {
+      "en": "Repeated pattern ({n} in match)",
+      "hu": "Ismétlődő minta ({n} a meccsben)"
+    },
+    "flag_review": {
+      "en": "Review flag",
+      "hu": "Review flag"
+    },
+    "flag_note": {
+      "en": "Baseline v{baseline} · AIM v{aim} · geometry-backed · not proof",
+      "hu": "Baseline v{baseline} · AIM v{aim} · geometria-alapú · nem bizonyíték"
+    },
+    "flag_replay_title": {
+      "en": "Open this flagged engagement in the 2D replay",
+      "hu": "Ennek a megjelölt helyzetnek a megnyitása a 2D replayben"
+    },
+    "flag_replay": {
+      "en": "Replay",
+      "hu": "Replay"
+    },
+    "tag_fast_reaction_flag": {
+      "en": "Fast reaction flag",
+      "hu": "Gyors reakció flag"
+    },
+    "tag_snap_aim_flag": {
+      "en": "Snap aim flag",
+      "hu": "Snap aim flag"
+    },
+    "tag_aim_lock_flag": {
+      "en": "Aim-lock flag",
+      "hu": "Aim-lock flag"
+    },
+    "tag_mouse_mismatch_flag": {
+      "en": "Mouse mismatch flag",
+      "hu": "Egér-eltérés flag"
+    },
+    "tag_tip_review_flag": {
+      "en": "Local-pool review flag: aligned timing/snap/aim-lock signals worth a look. Not proof.",
+      "hu": "Helyi pool review flag: összehangolt timing/snap/aim-lock jelek, érdemes megnézni. Nem bizonyíték."
+    },
+    "tag_tip_fast_reaction_flag": {
+      "en": "Review flag with a very fast reaction signal.",
+      "hu": "Review flag nagyon gyors reakció jellel."
+    },
+    "tag_tip_snap_aim_flag": {
+      "en": "Review flag with snap kinematics.",
+      "hu": "Review flag snap kinematikával."
+    },
+    "tag_tip_aim_lock_flag": {
+      "en": "Review flag with low head error / steady aim-lock kinematics.",
+      "hu": "Review flag alacsony fejhibával / stabil aim-lock kinematikával."
+    },
+    "tag_tip_mouse_mismatch_flag": {
+      "en": "Review flag with more view turn than recorded mouse movement.",
+      "hu": "Review flag több nézetfordulással, mint a rögzített egérmozgás."
+    }
+  },
+  "aim_metrics": {
+    "counter_strafe_velocity_tip": {
+      "en": "First bullets (rifles, snipers and pistols, after half a second without shooting) fired while nearly standing still: at or below 34% of the weapon’s running speed, using the player’s actual velocity at the shot tick. Tap the opposite movement key before you shoot.",
+      "hu": "Az első lövedékek (puskák, mesterlövészek és pisztolyok, fél másodperc lövés nélkül után) szinte álló helyzetből, elég pontosan: a fegyver futási sebességének legfeljebb 34%-a alatt, a játékos tényleges sebességével a lövés tickjében. Lövés előtt koppints az ellenkező mozgásgombra."
+    },
+    "first_bullet_body_tip": {
+      "en": "First bullets fired at a visible enemy (crosshair within 8° of the enemy’s head or body) that hit. Gun hits on the same tick as the shot are matched to it.",
+      "hu": "Látható ellenfélre (a crosshair az ellenfél fejétől vagy testétől 8°-on belül) kilőtt első lövedékek, amelyek találtak. A lövéssel azonos ticken történő fegyveres találatokat a lövéshez rendeljük."
+    },
+    "reaction_geometry_tip": {
+      "en": "From an enemy coming out of cover into your field of view (map-geometry line of sight) to your first fresh shot aimed at that enemy (within 1.5 s), median. Ongoing sprays don’t count. Faster than 150 ms is quicker than a human reacts to what they see: pre-fires, or aim assistance.",
+      "hu": "Attól, hogy egy ellenfél fedezékből a látóteredbe kerül (térkép-geometria szerinti rálátás), addig, hogy friss lövést adsz rá célzottan (1.5 s-en belül), medián. A folyamatban lévő spray-k nem számítanak. A 150 ms-nál gyorsabb emberi reakciónál gyorsabb: prefire vagy aim assist."
+    },
+    "ttd_gun_tip": {
+      "en": "From an enemy coming into view to your first gun damage on them, when your bullet damage landed strictly before theirs (within 1.5 s). Utility damage and same-tick trades don’t count. Reaction plus aim.",
+      "hu": "Egy ellenfél látótérbe kerülésétől az első fegyveres sebzésig, ha a te lövedéksebzésed szigorúan előbb érkezett, mint az övé (1.5 s-en belül). A utility sebzés és az azonos tickes trade-ek nem számítanak. Reakció plusz aim."
+    },
+    "fallback_visibility_note": {
+      "en": "No map geometry for this map, so who could see whom comes from the in-game radar, which mostly updates when an enemy is shot. Reaction time, time to damage, crosshair placement, first-bullet and spray numbers are rough estimates; anomaly warnings are off until map geometry is available.",
+      "hu": "Nincs térkép geometria ehhez a térképhez, ezért az, hogy ki kit láthatott, a játékbeli radarból származik, ami leginkább akkor frissül, amikor egy ellenfelet meglőnek. A reakcióidő, time to damage, crosshair elhelyezés, első lövedék és spray számok durva becslések; a szokatlan értékek figyelmeztetései kikapcsolva, amíg a térkép geometria elérhető nem lesz."
+    },
+    "good_le_samples": {
+      "en": "good ≤ {value} · {n} samples",
+      "hu": "jó ≤ {value} · {n} minta"
+    },
+    "good_ge_samples": {
+      "en": "good ≥ {value} · {n} samples",
+      "hu": "jó ≥ {value} · {n} minta"
+    },
+    "overview_reaction_tip": {
+      "en": "Median time from an enemy entering your view (map-geometry line of sight) to your first fresh shot aimed at that enemy (within 1.5 s). Ongoing sprays don’t count; matches measured with radar fallback are excluded.",
+      "hu": "Medián idő attól, hogy egy ellenfél a látóteredbe kerül (térkép-geometria szerinti rálátás), addig, hogy friss lövést adsz rá célzottan (1.5 s-en belül). A folyamatban lévő spray-k nem számítanak; a radar fallback-kel mért meccsek nincsenek benne."
+    },
+    "overview_ttd_tip": {
+      "en": "Median time from an enemy entering your view to your first gun damage on them, when your bullet damage landed strictly before theirs (within 1.5 s). Utility damage and same-tick trades don’t count; radar-fallback matches are excluded.",
+      "hu": "Medián idő attól, hogy egy ellenfél a látóteredbe kerül, az első fegyveres sebzésig, ha a te lövedéksebzésed szigorúan előbb érkezett, mint az övé (1.5 s-en belül). A utility sebzés és az azonos tickes trade-ek nem számítanak; a radar fallback-es meccsek nincsenek benne."
+    },
+    "n_samples": {
+      "en": "{n} samples",
+      "hu": "{n} minta"
+    },
+    "fallback_excluded_one": {
+      "en": "{n} measured match excluded: radar fallback (no map geometry)",
+      "hu": "{n} mért meccs kihagyva: radar fallback (nincs térkép geometria)"
+    },
+    "fallback_excluded_many": {
+      "en": "{n} measured matches excluded: radar fallback (no map geometry)",
+      "hu": "{n} mért meccs kihagyva: radar fallback (nincs térkép geometria)"
+    },
+    "instant_reactions_tip": {
+      "en": "Share of the first shots at an enemy who had just come into view that were fired within 150 ms, quicker than a human can react to what they see (players usually take 300–700 ms). Pre-firing a known angle gives some; a trigger bot or aim assistance gives many. Needs 15 such shots and map geometry.",
+      "hu": "Azon első lövések aránya, amelyeket egy épp látótérbe került ellenfélre 150 ms-on belül adtak le, gyorsabban, mint ahogy emberi reakcióval látni lehet (a játékosok általában 300–700 ms-ot vesznek igénybe). Egy ismert szög prefire-je néhányat ad; egy trigger bot vagy aim assist sokkal többet. 15 ilyen lövés és térkép geometria kell hozzá."
+    }
+  },
+  "economyCapture": {
+    "preflight": {
+      "en": "Preflight",
+      "hu": "Előellenőrzés"
+    },
+    "preflight_warnings": {
+      "en": "Preflight warnings",
+      "hu": "Előellenőrzési figyelmeztetések"
+    },
+    "preflight_complete__review_the_guard_report_befo": {
+      "en": "Preflight complete. Review the guard report before starting capture.",
+      "hu": "Előellenőrzés kész. Rögzítés előtt nézd át az ellenőrzési jelentést."
+    },
+    "preflight_complete__no_known_hlae_markers_detect": {
+      "en": "Preflight complete: no known HLAE markers detected (best-effort check only).",
+      "hu": "Előellenőrzés kész: nem található ismert HLAE-jelölés (csak best-effort ellenőrzés)."
+    },
+    "preflight_detected_hlae_markers__close_hlae_and": {
+      "en": "Preflight detected HLAE markers; close HLAE and start CS2 cleanly before capture.",
+      "hu": "Az előellenőrzés HLAE-jelöléseket talált; zárd be a HLAE-t és indítsd tisztán a CS2-t rögzítés előtt."
+    },
+    "preflight_detected_hlae_markers__close_hlae_and_2": {
+      "en": "Preflight detected HLAE markers; close HLAE and start CS2 cleanly.",
+      "hu": "Az előellenőrzés HLAE-jelöléseket talált; zárd be a HLAE-t és indítsd tisztán a CS2-t."
+    },
+    "preflight__clean_game_guard_ok__best_effort": {
+      "en": "Preflight: clean-game guard OK (best effort).",
+      "hu": "Előellenőrzés: tiszta játék ellenőrzés rendben (best effort)."
+    },
+    "preflight__hlae_markers_detected___close_hlae_an": {
+      "en": "Preflight: HLAE markers detected — close HLAE and start CS2 cleanly.",
+      "hu": "Előellenőrzés: HLAE-jelölések találhatók — zárd be a HLAE-t és indítsd tisztán a CS2-t."
+    },
+    "preflight__review_guard_report_in_the_economy_ta": {
+      "en": "Preflight: review guard report in the Economy tab.",
+      "hu": "Előellenőrzés: nézd át az ellenőrzési jelentést a Gazdaság fülön."
+    },
+    "refresh_capture": {
+      "en": "Refresh capture",
+      "hu": "Rögzítés frissítése"
+    },
+    "refresh_obs_capture_status_and_frame_list": {
+      "en": "Refresh OBS capture status and frame list.",
+      "hu": "Az OBS rögzítés állapotának és a képkockák listájának frissítése."
+    },
+    "run_clean_game_hlae_guard_and_obs_launch_plan_pr": {
+      "en": "Run clean-game HLAE guard and OBS launch-plan preflight without starting OBS.",
+      "hu": "Tiszta játék HLAE-ellenőrzés és OBS indítási terv előellenőrzés futtatása OBS indítása nélkül."
+    },
+    "run_clean_game_preflight_without_starting_obs": {
+      "en": "Run clean-game preflight without starting OBS.",
+      "hu": "Tiszta játék előellenőrzés futtatása OBS indítása nélkül."
+    },
+    "obs_display_capture": {
+      "en": "OBS display capture",
+      "hu": "OBS képernyőrögzítés"
+    },
+    "obs_capture": {
+      "en": "OBS capture",
+      "hu": "OBS rögzítés"
+    },
+    "local_only_obs_display_capture_through_an_extern": {
+      "en": "Local-only OBS display capture through an external OBS process (no game injection, no HLAE, no Game Capture). Frames are stored locally under the sidecar data folder and never uploaded. VAC/Trusted Mode safety is not formally guaranteed and real Windows/CS2/OBS validation is still pending.",
+      "hu": "Csak helyi OBS képernyőrögzítés külső OBS folyamattal (nincs játék-injektálás, nincs HLAE, nincs Game Capture). A képkockák helyben, a sidecar adatmappájában tárolódnak, és soha nem kerülnek feltöltésre. A VAC/Trusted Mode biztonság nincs formálisan garantálva, és a valós Windows/CS2/OBS validáció még várat magára."
+    },
+    "this_gegenschlag_sidecar_build_does_not_advertis": {
+      "en": "This Gegenschlag sidecar build does not advertise the obs-capture feature. Update the sidecar to enable OBS display capture.",
+      "hu": "Ez a Gegenschlag sidecar build nem hirdeti az obs-capture funkciót. Frissítsd a sidecart az OBS képernyőrögzítés engedélyezéséhez."
+    },
+    "not_supported_by_this_sidecar_build__obs_capture": {
+      "en": "Not supported by this sidecar build (obs-capture missing).",
+      "hu": "Ez a sidecar build nem támogatja (hiányzik az obs-capture)."
+    },
+    "obs_capture_is_unsupported_by_this_sidecar_build": {
+      "en": "OBS capture is unsupported by this sidecar build.",
+      "hu": "Ez a sidecar build nem támogatja az OBS rögzítést."
+    },
+    "obs_capture_is_not_supported_by_this_sidecar_bui": {
+      "en": "OBS capture is not supported by this sidecar build (obs-capture feature missing).",
+      "hu": "Ez a sidecar build nem támogatja az OBS rögzítést (hiányzik az obs-capture funkció)."
+    },
+    "obs_capture_is_not_supported_by_this_gegenschlag": {
+      "en": "OBS capture is not supported by this Gegenschlag engine build (missing obs-capture feature).",
+      "hu": "Ez a Gegenschlag engine build nem támogatja az OBS rögzítést (hiányzik az obs-capture funkció)."
+    },
+    "captured_frames": {
+      "en": "Captured frames",
+      "hu": "Rögzített képkockák"
+    },
+    "captured_frames_timeline": {
+      "en": "Captured frames timeline",
+      "hu": "Rögzített képkockák idővonala"
+    },
+    "capture_status": {
+      "en": "Capture status",
+      "hu": "Rögzítés állapota"
+    },
+    "capture_settings": {
+      "en": "Capture settings",
+      "hu": "Rögzítési beállítások"
+    },
+    "preflight___clean_game_guard": {
+      "en": "Preflight / clean-game guard",
+      "hu": "Előellenőrzés / tiszta játék ellenőrzés"
+    },
+    "start_capture": {
+      "en": "Start capture",
+      "hu": "Rögzítés indítása"
+    },
+    "stop_capture": {
+      "en": "Stop capture",
+      "hu": "Rögzítés leállítása"
+    },
+    "take_screenshot": {
+      "en": "Take screenshot",
+      "hu": "Képernyőkép készítése"
+    },
+    "capture_on_transitions": {
+      "en": "Capture on transitions",
+      "hu": "Rögzítés átmenetekkor"
+    },
+    "clean": {
+      "en": "Clean",
+      "hu": "Tiszta"
+    },
+    "clean_game": {
+      "en": "Clean game",
+      "hu": "Tiszta játék"
+    },
+    "clean_game_guard": {
+      "en": "Clean-game guard",
+      "hu": "Tiszta játék ellenőrzés"
+    },
+    "hlae_detected": {
+      "en": "HLAE detected",
+      "hu": "HLAE észlelve"
+    },
+    "hlae_integration": {
+      "en": "HLAE integration",
+      "hu": "HLAE integráció"
+    },
+    "game_injection": {
+      "en": "Game injection",
+      "hu": "Játék-injektálás"
+    },
+    "display_capture_only": {
+      "en": "Display-capture only",
+      "hu": "Csak képernyőrögzítés"
+    },
+    "guard_method": {
+      "en": "Guard method",
+      "hu": "Ellenőrzési módszer"
+    },
+    "guard_limitations": {
+      "en": "Guard limitations",
+      "hu": "Ellenőrzés korlátai"
+    },
+    "detected_markers": {
+      "en": "Detected markers",
+      "hu": "Észlelt jelölések"
+    },
+    "launch_mode": {
+      "en": "Launch mode",
+      "hu": "Indítási mód"
+    },
+    "launch_plan_error": {
+      "en": "Launch plan error",
+      "hu": "Indítási terv hiba"
+    },
+    "obs_executable": {
+      "en": "OBS executable",
+      "hu": "OBS futtatható fájl"
+    },
+    "obs_executable__optional": {
+      "en": "OBS executable (optional)",
+      "hu": "OBS futtatható fájl (opcionális)"
+    },
+    "obs_executable_path": {
+      "en": "OBS executable path",
+      "hu": "OBS futtatható fájl útvonala"
+    },
+    "obs_config_root": {
+      "en": "OBS config root",
+      "hu": "OBS konfig gyökér"
+    },
+    "obs_running": {
+      "en": "OBS running",
+      "hu": "OBS fut"
+    },
+    "obs_connected": {
+      "en": "OBS connected",
+      "hu": "OBS csatlakozva"
+    },
+    "obs_version": {
+      "en": "OBS version",
+      "hu": "OBS verzió"
+    },
+    "obs_websocket": {
+      "en": "obs-websocket",
+      "hu": "obs-websocket"
+    },
+    "obs_websocket_version": {
+      "en": "obs-websocket version",
+      "hu": "obs-websocket verzió"
+    },
+    "obs_websocket_endpoint": {
+      "en": "OBS WebSocket endpoint",
+      "hu": "OBS WebSocket végpont"
+    },
+    "websocket_endpoint": {
+      "en": "WebSocket endpoint",
+      "hu": "WebSocket végpont"
+    },
+    "obs_websocket_password": {
+      "en": "OBS WebSocket password",
+      "hu": "OBS WebSocket jelszó"
+    },
+    "obs_websocket_port": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "configured__write_only": {
+      "en": "Configured (write-only)",
+      "hu": "Beállítva (csak írható)"
+    },
+    "not_configured": {
+      "en": "Not configured",
+      "hu": "Nincs beállítva"
+    },
+    "not_prepared_yet": {
+      "en": "Not prepared yet",
+      "hu": "Még nincs előkészítve"
+    },
+    "auto_discover": {
+      "en": "Auto-discover",
+      "hu": "Automatikus felismerés"
+    },
+    "auto_discover__portable_obs64_exe_on_windows": {
+      "en": "Auto-discover (portable obs64.exe on Windows)",
+      "hu": "Automatikus felismerés (Windows-on hordozható obs64.exe)"
+    },
+    "unknown": {
+      "en": "Unknown",
+      "hu": "Ismeretlen"
+    },
+    "idle": {
+      "en": "Idle",
+      "hu": "Tétlen"
+    },
+    "stopping": {
+      "en": "Stopping…",
+      "hu": "Leállítás…"
+    },
+    "stopped": {
+      "en": "Stopped",
+      "hu": "Leállítva"
+    },
+    "blocked": {
+      "en": "Blocked",
+      "hu": "Blokkolva"
+    },
+    "unavailable": {
+      "en": "Unavailable",
+      "hu": "Nem érhető el"
+    },
+    "display_index": {
+      "en": "Display index",
+      "hu": "Kijelző index"
+    },
+    "state": {
+      "en": "State",
+      "hu": "Állapot"
+    },
+    "source_kind": {
+      "en": "Source kind",
+      "hu": "Forrás típusa"
+    },
+    "source_kind__optional": {
+      "en": "Source kind (optional)",
+      "hu": "Forrás típusa (opcionális)"
+    },
+    "source_name": {
+      "en": "Source name",
+      "hu": "Forrás neve"
+    },
+    "interval": {
+      "en": "Interval",
+      "hu": "Intervallum"
+    },
+    "interval__ms": {
+      "en": "Interval (ms)",
+      "hu": "Intervallum (ms)"
+    },
+    "image_format": {
+      "en": "Image format",
+      "hu": "Képformátum"
+    },
+    "image_width": {
+      "en": "Image width",
+      "hu": "Képszélesség"
+    },
+    "image_width__px": {
+      "en": "Image width (px)",
+      "hu": "Képszélesség (px)"
+    },
+    "image_quality": {
+      "en": "Image quality",
+      "hu": "Képminőség"
+    },
+    "max_frames": {
+      "en": "Max frames",
+      "hu": "Max képkockák"
+    },
+    "max_frames__retention": {
+      "en": "Max frames (retention)",
+      "hu": "Max képkockák (megőrzés)"
+    },
+    "max_frames___retention": {
+      "en": "Max frames / retention",
+      "hu": "Max képkockák / megőrzés"
+    },
+    "skew_tolerance": {
+      "en": "Skew tolerance",
+      "hu": "Eltérés-tűrés"
+    },
+    "skew_tolerance__ms": {
+      "en": "Skew tolerance (ms)",
+      "hu": "Eltérés-tűrés (ms)"
+    },
+    "require_clean_game": {
+      "en": "Require clean game",
+      "hu": "Tiszta játék megkövetelése"
+    },
+    "require_clean_game__hlae_guard": {
+      "en": "Require clean game (HLAE guard)",
+      "hu": "Tiszta játék megkövetelése (HLAE ellenőrzés)"
+    },
+    "capture_session": {
+      "en": "Capture session",
+      "hu": "Rögzítési munkamenet"
+    },
+    "session": {
+      "en": "Session",
+      "hu": "Munkamenet"
+    },
+    "frames_captured___evicted___skipped": {
+      "en": "Frames captured / evicted / skipped",
+      "hu": "Rögzített / törölt / kihagyott képkockák"
+    },
+    "frames___max": {
+      "en": "Frames / max",
+      "hu": "Képkockák / max"
+    },
+    "last_error": {
+      "en": "Last error",
+      "hu": "Utolsó hiba"
+    },
+    "capture_warnings": {
+      "en": "Capture warnings",
+      "hu": "Rögzítési figyelmeztetések"
+    },
+    "capture_is_already_running": {
+      "en": "Capture is already running.",
+      "hu": "A rögzítés már fut."
+    },
+    "connect_to_the_sidecar_first": {
+      "en": "Connect to the sidecar first.",
+      "hu": "Előbb csatlakozz a sidecarhoz."
+    },
+    "connect_to_the_sidecar_to_edit_settings": {
+      "en": "Connect to the sidecar to edit settings.",
+      "hu": "A beállítások szerkesztéséhez csatlakozz a sidecarhoz."
+    },
+    "connect_to_the_economy_sidecar_to_inspect_obs_di": {
+      "en": "Connect to the Economy sidecar to inspect OBS display capture status.",
+      "hu": "Csatlakozz a Gazdaság sidecarhoz az OBS képernyőrögzítés állapotának megtekintéséhez."
+    },
+    "no_capture_status_yet__run_refresh_capture": {
+      "en": "No capture status yet. Run Refresh capture.",
+      "hu": "Még nincs rögzítési állapot. Futtass rögzítés frissítést."
+    },
+    "no_capture_status_yet": {
+      "en": "No capture status yet.",
+      "hu": "Még nincs rögzítési állapot."
+    },
+    "connect_to_the_sidecar_in_the_economy_tab_to_con": {
+      "en": "Connect to the sidecar in the Economy tab to control OBS capture.",
+      "hu": "Az OBS rögzítés vezérléséhez csatlakozz a sidecarhoz a Gazdaság fülön."
+    },
+    "stop_capture_before_changing_configuration": {
+      "en": "Stop capture before changing configuration.",
+      "hu": "Konfiguráció módosítása előtt állítsd le a rögzítést."
+    },
+    "stop_capture_to_change_settings": {
+      "en": "Stop capture to change settings.",
+      "hu": "A beállítások módosításához állítsd le a rögzítést."
+    },
+    "start_capture_first__then_take_a_screenshot": {
+      "en": "Start capture first, then take a screenshot.",
+      "hu": "Előbb indítsd el a rögzítést, aztán készíts képernyőképet."
+    },
+    "start_obs_display_capture__asks_for_confirmation": {
+      "en": "Start OBS display capture (asks for confirmation).",
+      "hu": "OBS képernyőrögzítés indítása (megerősítést kér)."
+    },
+    "stop_obs_display_capture_and_close_managed_obs": {
+      "en": "Stop OBS display capture and close managed OBS (asks for confirmation).",
+      "hu": "OBS képernyőrögzítés leállítása és a kezelt OBS bezárása (megerősítést kér)."
+    },
+    "stop_obs_display_capture__asks_for_confirmation": {
+      "en": "Stop OBS display capture (asks for confirmation).",
+      "hu": "OBS képernyőrögzítés leállítása (megerősítést kér)."
+    },
+    "capture_an_on_demand_screenshot_frame__asks_for": {
+      "en": "Capture an on-demand screenshot frame (asks for confirmation).",
+      "hu": "Igény szerinti képernyőkép-kocka rögzítése (megerősítést kér)."
+    },
+    "capture_an_on_demand_obs_screenshot__asks_for_co": {
+      "en": "Capture an on-demand OBS screenshot (asks for confirmation).",
+      "hu": "Igény szerinti OBS képernyőkép rögzítése (megerősítést kér)."
+    },
+    "start_obs_display_capture__the_sidecar_will_laun": {
+      "en": "Start OBS display capture? The sidecar will launch or connect to OBS and capture display frames locally.",
+      "hu": "Elindítod az OBS képernyőrögzítést? A sidecar elindítja vagy csatlakozik az OBS-hez, és helyben rögzíti a kijelző képkockáit."
+    },
+    "stop_obs_display_capture__a_managed_obs_process": {
+      "en": "Stop OBS display capture? A managed OBS process will be closed by the sidecar.",
+      "hu": "Leállítod az OBS képernyőrögzítést? A sidecar bezárja a kezelt OBS folyamatot."
+    },
+    "capture_an_obs_screenshot_frame_now": {
+      "en": "Capture an OBS screenshot frame now?",
+      "hu": "Készíts most OBS képernyőkép-kockát?"
+    },
+    "confirm": {
+      "en": "Confirm",
+      "hu": "Megerősítés"
+    },
+    "confirm_capture_action": {
+      "en": "Confirm capture action",
+      "hu": "Rögzítési művelet megerősítése"
+    },
+    "confirm_start_capture": {
+      "en": "Confirm start capture",
+      "hu": "Rögzítés indításának megerősítése"
+    },
+    "confirm_stop_capture": {
+      "en": "Confirm stop capture",
+      "hu": "Rögzítés leállításának megerősítése"
+    },
+    "confirm_screenshot": {
+      "en": "Confirm screenshot",
+      "hu": "Képernyőkép megerősítése"
+    },
+    "save_capture_settings_to_the_sidecar": {
+      "en": "Save capture settings to the sidecar.",
+      "hu": "Rögzítési beállítások mentése a sidecarhoz."
+    },
+    "apply_capture_settings": {
+      "en": "Apply capture settings",
+      "hu": "Rögzítési beállítások alkalmazása"
+    },
+    "reload_frames": {
+      "en": "Reload frames",
+      "hu": "Képkockák újratöltése"
+    },
+    "obs_capture_configuration_saved": {
+      "en": "OBS capture configuration saved.",
+      "hu": "OBS rögzítési konfiguráció mentve."
+    },
+    "obs_capture_configuration_unchanged": {
+      "en": "OBS capture configuration unchanged.",
+      "hu": "OBS rögzítési konfiguráció változatlan."
+    },
+    "obs_screenshot_captured": {
+      "en": "OBS screenshot captured.",
+      "hu": "OBS képernyőkép elkészült."
+    },
+    "screenshot_captured": {
+      "en": "Screenshot captured.",
+      "hu": "Képernyőkép elkészült."
+    },
+    "obs_display_capture_started": {
+      "en": "OBS display capture started.",
+      "hu": "OBS képernyőrögzítés elindult."
+    },
+    "capture_started": {
+      "en": "Capture started.",
+      "hu": "Rögzítés elindult."
+    },
+    "obs_display_capture_stopped": {
+      "en": "OBS display capture stopped.",
+      "hu": "OBS képernyőrögzítés leállt."
+    },
+    "capture_stopped": {
+      "en": "Capture stopped.",
+      "hu": "Rögzítés leállt."
+    },
+    "captured_frame_image_data_is_missing_or_invalid": {
+      "en": "Captured frame image data is missing or invalid.",
+      "hu": "A rögzített képkocka képadat hiányzik vagy érvénytelen."
+    },
+    "captured_frame_image_is_invalid": {
+      "en": "Captured frame image is invalid.",
+      "hu": "A rögzített képkocka képe érvénytelen."
+    },
+    "loading_captured_frame_preview": {
+      "en": "Loading captured frame preview…",
+      "hu": "Rögzített képkocka előnézetének betöltése…"
+    },
+    "loading_captured_frames": {
+      "en": "Loading captured frames…",
+      "hu": "Rögzített képkockák betöltése…"
+    },
+    "preview_unavailable": {
+      "en": "Preview unavailable.",
+      "hu": "Az előnézet nem érhető el."
+    },
+    "preview_loading": {
+      "en": "Preview loading…",
+      "hu": "Előnézet betöltése…"
+    },
+    "no_captured_frames_yet__start_obs_capture_or_tak": {
+      "en": "No captured frames yet. Start OBS capture or take a screenshot while a GSI session is active.",
+      "hu": "Még nincs rögzített képkocka. Indítsd el az OBS rögzítést, vagy készíts képernyőképet aktív GSI-munkamenet alatt."
+    },
+    "no_captured_frames_yet": {
+      "en": "No captured frames yet.",
+      "hu": "Még nincs rögzített képkocka."
+    },
+    "captured_at": {
+      "en": "Captured at",
+      "hu": "Rögzítve"
+    },
+    "trigger": {
+      "en": "Trigger",
+      "hu": "Kiváltó ok"
+    },
+    "frame_size": {
+      "en": "Frame size",
+      "hu": "Képkocka mérete"
+    },
+    "request_latency": {
+      "en": "Request latency",
+      "hu": "Kérés késleltetése"
+    },
+    "gsi_correlation": {
+      "en": "GSI correlation",
+      "hu": "GSI korreláció"
+    },
+    "gsi_delta": {
+      "en": "GSI delta",
+      "hu": "GSI eltérés"
+    },
+    "gsi_payload": {
+      "en": "GSI payload",
+      "hu": "GSI payload"
+    },
+    "gsi_corr": {
+      "en": "GSI corr.",
+      "hu": "GSI korr."
+    },
+    "frame": {
+      "en": "Frame",
+      "hu": "Képkocka"
+    },
+    "storage": {
+      "en": "Storage",
+      "hu": "Tárolás"
+    },
+    "within_skew_tolerance": {
+      "en": "Within skew tolerance",
+      "hu": "Eltérés-tűrésen belül"
+    },
+    "within_tolerance": {
+      "en": "Within tolerance",
+      "hu": "Tűrésen belül"
+    },
+    "outside_skew_tolerance__uncorrelated": {
+      "en": "Outside skew tolerance (uncorrelated)",
+      "hu": "Eltérés-tűrésen kívül (nem korrelált)"
+    },
+    "outside_tolerance__uncorrelated": {
+      "en": "Outside tolerance (uncorrelated)",
+      "hu": "Tűrésen kívül (nem korrelált)"
+    },
+    "no_gsi_payload__uncorrelated": {
+      "en": "No GSI payload (uncorrelated)",
+      "hu": "Nincs GSI payload (nem korrelált)"
+    },
+    "correlated": {
+      "en": "Correlated",
+      "hu": "Korrelált"
+    },
+    "outside_tolerance": {
+      "en": "Outside tolerance",
+      "hu": "Tűrésen kívül"
+    },
+    "no_gsi_payload": {
+      "en": "No GSI payload",
+      "hu": "Nincs GSI payload"
+    },
+    "no_active_session": {
+      "en": "No active session",
+      "hu": "Nincs aktív munkamenet"
+    },
+    "assumption___text": {
+      "en": "Assumption: {text}",
+      "hu": "Feltételezés: {text}"
+    },
+    "frame___id_____trigger_____time": {
+      "en": "Frame #{id} · {trigger} · {time}",
+      "hu": "#{id} képkocka · {trigger} · {time}"
+    },
+    "frame___id_____trigger_____width___height": {
+      "en": "Frame #{id} · {trigger} · {width}×{height}",
+      "hu": "#{id} képkocka · {trigger} · {width}×{height}"
+    },
+    "session__id": {
+      "en": "Session {id}",
+      "hu": "{id} munkamenet"
+    },
+    "captured_obs_frame__id": {
+      "en": "Captured OBS frame {id}",
+      "hu": "Rögzített OBS képkocka {id}"
+    },
+    "captured_obs_frame__id__thumbnail": {
+      "en": "Captured OBS frame {id} thumbnail",
+      "hu": "Rögzített OBS képkocka {id} bélyegkép"
+    },
+    "frame__id__thumbnail": {
+      "en": "Frame {id} thumbnail",
+      "hu": "{id} képkocka bélyegkép"
+    },
+    "captured_frame__id__thumbnail": {
+      "en": "Captured frame {id} thumbnail",
+      "hu": "Rögzített {id} képkocka bélyegkép"
+    },
+    "select_captured_frame___id": {
+      "en": "Select captured frame #{id}",
+      "hu": "Válaszd ki a #{id} rögzített képkockát"
+    },
+    "select_captured_frame__id": {
+      "en": "Select captured frame {id}",
+      "hu": "Válaszd ki a {id} rögzített képkockát"
+    },
+    "id": {
+      "en": "#{id}",
+      "hu": "#{id}"
+    },
+    "version___version_warning": {
+      "en": "{version} (version warning)",
+      "hu": "{version} (verziófigyelmeztetés)"
+    },
+    "value__ms": {
+      "en": "{value} ms",
+      "hu": "{value} ms"
+    },
+    "value__px": {
+      "en": "{value} px",
+      "hu": "{value} px"
+    },
+    "value__per_session": {
+      "en": "{value} per session",
+      "hu": "{value} / munkamenet"
+    },
+    "method___best_effort": {
+      "en": "{method} (best effort)",
+      "hu": "{method} (legjobb erőfeszítés)"
+    },
+    "clock_____age": {
+      "en": "{clock} · {age}",
+      "hu": "{clock} · {age}"
+    },
+    "width___height_____format": {
+      "en": "{width}×{height} · {format}",
+      "hu": "{width}×{height} · {format}"
+    },
+    "delta__ms__tolerance__tolerance__ms": {
+      "en": "{delta} ms (tolerance {tolerance} ms)",
+      "hu": "{delta} ms (tűrés {tolerance} ms)"
+    },
+    "seq____r_round___phase_____map": {
+      "en": "#{seq} · R{round} {phase} · {map}",
+      "hu": "#{seq} · R{round} {phase} · {map}"
+    },
+    "seq____r_round___phase": {
+      "en": "#{seq} · R{round} {phase}",
+      "hu": "#{seq} · R{round} {phase}"
+    },
+    "seq____r_round": {
+      "en": "#{seq} · R{round}",
+      "hu": "#{seq} · R{round}"
+    },
+    "seq": {
+      "en": "#{seq}",
+      "hu": "#{seq}"
+    },
+    "kind__pid__pid_____name": {
+      "en": "{kind} PID {pid} · {name}",
+      "hu": "{kind} PID {pid} · {name}"
+    },
+    "format___width": {
+      "en": "Format / width",
+      "hu": "Formátum / szélesség"
+    },
+    "platform_default__display_capture_only": {
+      "en": "Platform default (display capture only)",
+      "hu": "Platform alapértelmezés (csak képernyőrögzítés)"
+    },
+    "managed__sidecar_launches_isolated_obs": {
+      "en": "Managed (sidecar launches isolated OBS)",
+      "hu": "Kezelt (a sidecar izolált OBS-t indít)"
+    },
+    "existing_obs_websocket_server": {
+      "en": "Existing OBS WebSocket server",
+      "hu": "Meglévő OBS WebSocket szerver"
+    },
+    "empty___auto_discover__managed_mode_uses_isolate": {
+      "en": "Empty = auto-discover; managed mode uses isolated portable config on Windows.",
+      "hu": "Üres = automatikus felismerés; kezelt módban izolált hordozható konfig Windows-on."
+    },
+    "loopback_endpoint_for_obs_websocket_v5__default": {
+      "en": "Loopback endpoint for OBS WebSocket v5 (default 4460).",
+      "hu": "Loopback végpont az OBS WebSocket v5-höz (alapértelmezés: 4460)."
+    },
+    "monitor_index_to_capture__obs_display_properties": {
+      "en": "Monitor index to capture (OBS display properties are enumerated by the sidecar).",
+      "hu": "Rögzítendő monitorkijelző indexe (az OBS kijelző-tulajdonságait a sidecar sorolja fel)."
+    },
+    "timed_capture_interval__250_60000_ms__default_10": {
+      "en": "Timed capture interval, 250–60000 ms (default 1000 ms).",
+      "hu": "Időzített rögzítési intervallum, 250–60000 ms (alapértelmezés: 1000 ms)."
+    },
+    "8_4096_px_or_0_for_full_source_resolution": {
+      "en": "8–4096 px or 0 for full source resolution.",
+      "hu": "8–4096 px vagy 0 a teljes forrásfelbontáshoz."
+    },
+    "obs_compression_quality__1_100__default_80": {
+      "en": "OBS compression quality -1–100 (default 80).",
+      "hu": "OBS tömörítési minőség -1–100 (alapértelmezés: 80)."
+    },
+    "per_session_retention_cap__oldest_frames_are_evi": {
+      "en": "Per-session retention cap; oldest frames are evicted first.",
+      "hu": "Munkamenetenkénti megőrzési korlát; a legrégebbi képkockák törlődnek először."
+    },
+    "maximum__frame_time___gsi_receipt_time__treated": {
+      "en": "Maximum |frame time − GSI receipt time| treated as correlated.",
+      "hu": "Maximális |képkocka idő − GSI érkezési idő|, ami korreláltnak számít."
+    },
+    "only_display_capture_source_kinds_are_allowed__g": {
+      "en": "Only display-capture source kinds are allowed; Game Capture/Window Capture are rejected.",
+      "hu": "Csak képernyőrögzítő forrástípusok engedélyezettek; a Game Capture/Window Capture elutasítva."
+    },
+    "configuration_is_persisted_by_the_sidecar_in_cap": {
+      "en": "Configuration is persisted by the sidecar in capture.json (owner-only on Unix). Changing settings requires capture to be stopped. The OBS WebSocket password is generated/stored by the sidecar and never shown or returned.",
+      "hu": "A konfigurációt a sidecar a capture.json fájlban tárolja (Unixon csak tulajdonosi joggal). A beállítások módosításához a rögzítésnek állnia kell. Az OBS WebSocket jelszót a sidecar generálja/tárolja, és soha nem jeleníti meg vagy adja vissza."
+    },
+    "take_an_extra_frame_on_gsi_round_phase_bomb_tran": {
+      "en": "Take an extra frame on GSI round/phase/bomb transitions.",
+      "hu": "Extra képkocka rögzítése GSI round/fázis/bomba átmenetekkor."
+    },
+    "refuse_capture_start_when_known_hlae_markers_are": {
+      "en": "Refuse capture start when known HLAE markers are detected. Best-effort heuristic, not an anti-cheat guarantee.",
+      "hu": "A rögzítés indításának elutasítása ismert HLAE-jelölések észlelésekor. Best-effort heurisztika, nem anti-cheat garancia."
+    },
+    "capture_on_transitions_2": {
+      "en": "Capture on transitions",
+      "hu": "Rögzítés átmenetekkor"
+    },
+    "configuration_is_persisted_by_the_sidecar_in_cap_2": {
+      "en": "Configuration is persisted by the sidecar in capture.json (owner-only on Unix). Changing settings requires capture to be stopped. The OBS WebSocket password is generated/stored by the sidecar and never shown or returned.",
+      "hu": "A konfigurációt a sidecar a capture.json fájlban tárolja (Unixon csak tulajdonosi joggal). A beállítások módosításához a rögzítésnek állnia kell. Az OBS WebSocket jelszót a sidecar generálja/tárolja, és soha nem jeleníti meg vagy adja vissza."
+    },
+    "capture_configuration_is_invalid": {
+      "en": "Capture configuration is invalid.",
+      "hu": "A rögzítési konfiguráció érvénytelen."
+    },
+    "invalid_capture_configuration": {
+      "en": "Invalid capture configuration.",
+      "hu": "Érvénytelen rögzítési konfiguráció."
+    },
+    "stop_obs_capture_before_changing_its_configurati": {
+      "en": "Stop OBS capture before changing its configuration.",
+      "hu": "Konfiguráció módosítása előtt állítsd le az OBS rögzítést."
+    },
+    "hlae_was_detected__close_hlae_and_start_cs2_clea": {
+      "en": "HLAE was detected; close HLAE and start CS2 cleanly before using OBS display capture.",
+      "hu": "HLAE-t észleltünk; zárd be a HLAE-t és indítsd tisztán a CS2-t az OBS képernyőrögzítés használata előtt."
+    },
+    "obs_executable_not_found__install_obs_or_set_the": {
+      "en": "OBS executable not found. Install OBS or set the OBS executable path in capture settings.",
+      "hu": "Az OBS futtatható fájl nem található. Telepítsd az OBS-t, vagy állítsd be az OBS futtatható fájl útvonalát a rögzítési beállításokban."
+    },
+    "could_not_prepare_the_isolated_obs_config_direct": {
+      "en": "Could not prepare the isolated OBS config directory. Use a writable portable OBS folder.",
+      "hu": "Nem sikerült előkészíteni az izolált OBS konfig mappát. Használj írható hordozható OBS mappát."
+    },
+    "obs_could_not_be_launched__check_the_obs_executa": {
+      "en": "OBS could not be launched. Check the OBS executable path and close other OBS instances.",
+      "hu": "Az OBS nem indult el. Ellenőrizd az OBS futtatható fájl útvonalát, és zárd be a többi OBS példányt."
+    },
+    "could_not_connect_to_the_obs_websocket_server": {
+      "en": "Could not connect to the OBS WebSocket server.",
+      "hu": "Nem sikerült csatlakozni az OBS WebSocket szerverhez."
+    },
+    "obs_websocket_authentication_failed__reconfigure": {
+      "en": "OBS WebSocket authentication failed. Reconfigure the sidecar capture password or launch mode.",
+      "hu": "Az OBS WebSocket hitelesítés sikertelen. Állítsd be újra a sidecar rögzítési jelszavát vagy az indítási módot."
+    },
+    "obs_websocket_protocol_error_or_timeout": {
+      "en": "OBS WebSocket protocol error or timeout.",
+      "hu": "OBS WebSocket protokollhiba vagy időtúllépés."
+    },
+    "obs_rejected_a_websocket_request": {
+      "en": "OBS rejected a WebSocket request.",
+      "hu": "Az OBS elutasított egy WebSocket kérést."
+    },
+    "obs_uses_a_non_display_capture_source__game_wind": {
+      "en": "OBS uses a non-display capture source (Game/Window Capture). Only display capture is allowed.",
+      "hu": "Az OBS nem képernyőrögzítő forrást használ (Game/Window Capture). Csak a képernyőrögzítés engedélyezett."
+    },
+    "the_configured_display_index_was_not_found_in_ob": {
+      "en": "The configured display index was not found in OBS.",
+      "hu": "A beállított kijelző index nem található az OBS-ben."
+    },
+    "the_configured_image_format_is_not_supported_by": {
+      "en": "The configured image format is not supported by OBS.",
+      "hu": "A beállított képformátumot az OBS nem támogatja."
+    },
+    "the_configured_display_capture_source_kind_is_no": {
+      "en": "The configured display-capture source kind is not available in this OBS build.",
+      "hu": "A beállított képernyőrögzítő forrástípus nem érhető el ebben az OBS buildben."
+    },
+    "managed_obs_launch_is_not_supported_on_this_plat": {
+      "en": "Managed OBS launch is not supported on this platform; use existing OBS WebSocket mode.",
+      "hu": "A kezelt OBS indítás ezen a platformon nem támogatott; használj meglévő OBS WebSocket módot."
+    },
+    "obs_capture_is_not_running": {
+      "en": "OBS capture is not running.",
+      "hu": "Az OBS rögzítés nem fut."
+    },
+    "no_active_gsi_session_yet__start_cs2_with_gsi_co": {
+      "en": "No active GSI session yet; start CS2 with GSI configured first.",
+      "hu": "Még nincs aktív GSI-munkamenet; előbb indítsd el a CS2-t beállított GSI-vel."
+    },
+    "obs_screenshot_request_failed": {
+      "en": "OBS screenshot request failed.",
+      "hu": "Az OBS képernyőkép-kérés sikertelen."
+    },
+    "obs_returned_an_invalid_screenshot_image": {
+      "en": "OBS returned an invalid screenshot image.",
+      "hu": "Az OBS érvénytelen képernyőképet adott vissza."
+    },
+    "could_not_store_the_captured_frame": {
+      "en": "Could not store the captured frame.",
+      "hu": "Nem sikerült tárolni a rögzített képkockát."
+    },
+    "the_selected_frame_was_not_found_in_the_session": {
+      "en": "The selected frame was not found in the session manifest.",
+      "hu": "A kiválasztott képkocka nem található a munkamenet manifesztjében."
+    },
+    "the_selected_frame_file_is_missing": {
+      "en": "The selected frame file is missing.",
+      "hu": "A kiválasztott képkocka fájlja hiányzik."
+    },
+    "capture_storage_i_o_failed": {
+      "en": "Capture storage I/O failed.",
+      "hu": "A rögzítési tárhely I/O-hibája."
+    },
+    "recording_is_active__stop_the_recording_before_s": {
+      "en": "Recording is active; stop the recording before starting OBS capture.",
+      "hu": "Felvétel fut; az OBS rögzítés indítása előtt állítsd le a felvételt."
+    },
+    "cs2_is_busy_with_another_hlae_recording_task__wa": {
+      "en": "CS2 is busy with another HLAE/recording task; wait until it is idle before starting OBS capture.",
+      "hu": "A CS2 más HLAE/felvételi feladatban van elfoglalva; várd meg, míg tétlen lesz, mielőtt elindítod az OBS rögzítést."
+    },
+    "obs_version_differs_from_the_pinned_target__33_0": {
+      "en": "OBS version differs from the pinned target (33.0.3).",
+      "hu": "Az OBS verzió eltér a rögzített céltól (33.0.3)."
+    },
+    "obs_websocket_version_differs_from_the_pinned_ta": {
+      "en": "obs-websocket version differs from the pinned target (5.7.6).",
+      "hu": "Az obs-websocket verzió eltér a rögzített céltól (5.7.6)."
+    },
+    "a_corrupt_capture_manifest_was_quarantined_and_r": {
+      "en": "A corrupt capture manifest was quarantined and reset.",
+      "hu": "A sérült rögzítési manifeszt karanténba került és visszaállt."
+    },
+    "the_capture_manifest_was_invalid__frames_are_una": {
+      "en": "The capture manifest was invalid; frames are unavailable for this session.",
+      "hu": "A rögzítési manifeszt érvénytelen; a képkockák nem érhetők el ehhez a munkamenethez."
+    },
+    "the_sidecar_request_timed_out": {
+      "en": "The sidecar request timed out.",
+      "hu": "A sidecar kérés időtúllépéssel lejárt."
+    },
+    "capture_request_failed": {
+      "en": "Capture request failed.",
+      "hu": "A rögzítési kérés sikertelen."
+    },
+    "capture_request_failed_2": {
+      "en": "Capture request failed.",
+      "hu": "A rögzítési kérés sikertelen."
+    },
+    "source_kind_must_be_an_allowed_display_capture_k": {
+      "en": "Source kind must be an allowed display-capture kind.",
+      "hu": "A forrás típusának engedélyezett képernyőrögzítő típusnak kell lennie."
+    },
+    "image_format_must_be_jpg__png__jpeg_or_bmp": {
+      "en": "Image format must be jpg, png, jpeg or bmp.",
+      "hu": "A képformátum jpg, png, jpeg vagy bmp kell legyen."
+    },
+    "image_width_must_be_8_4096_px_or_0_for_full_reso": {
+      "en": "Image width must be 8–4096 px or 0 for full resolution.",
+      "hu": "A képszélesség 8–4096 px vagy 0 kell legyen a teljes felbontáshoz."
+    },
+    "label__must_be_an_integer": {
+      "en": "{label} must be an integer.",
+      "hu": "{label} egész szám kell legyen."
+    },
+    "label__must_be_between__min__and__max": {
+      "en": "{label} must be between {min} and {max}.",
+      "hu": "{label} {min} és {max} közé kell essen."
+    },
+    "label__must_be_between__min__and__max_2": {
+      "en": "{label} must be between {min} and {max}.",
+      "hu": "{label} {min} és {max} közé kell essen."
+    },
+    "obs_websocket_port_2": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "display_index_2": {
+      "en": "Display index",
+      "hu": "Kijelző index"
+    },
+    "interval__ms_2": {
+      "en": "Interval (ms)",
+      "hu": "Intervallum (ms)"
+    },
+    "image_width__px_2": {
+      "en": "Image width (px)",
+      "hu": "Képszélesség (px)"
+    },
+    "image_quality_2": {
+      "en": "Image quality",
+      "hu": "Képminőség"
+    },
+    "max_frames_2": {
+      "en": "Max frames",
+      "hu": "Max képkockák"
+    },
+    "skew_tolerance__ms_2": {
+      "en": "Skew tolerance (ms)",
+      "hu": "Eltérés-tűrés (ms)"
+    },
+    "obs_websocket_port_3": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "obs_websocket_port_4": {
+      "en": "OBS WebSocket port",
+      "hu": "OBS WebSocket port"
+    },
+    "no_capture_status_yet__run_refresh_capture_2": {
+      "en": "No capture status yet. Run Refresh capture.",
+      "hu": "Még nincs rögzítési állapot. Futtass rögzítés frissítést."
+    },
+    "capture_is_already_running_2": {
+      "en": "Capture is already running.",
+      "hu": "A rögzítés már fut."
+    },
+    "windows_target__use_a_writable_portable_obs_33_0": {
+      "en": "Windows target: use a writable portable OBS 33.0.3 ZIP (obs64.exe) or an existing dedicated OBS WebSocket instance. Real Windows/CS2/VAC capture validation is still pending.",
+      "hu": "Windows cél: használj írható, hordozható OBS 33.0.3 ZIP-et (obs64.exe) vagy meglévő dedikált OBS WebSocket példányt. A valós Windows/CS2/VAC rögzítés validációja még várat magára."
+    },
+    "linux__managed_mode_uses_an_isolated_xdg_config": {
+      "en": "Linux: managed mode uses an isolated XDG_CONFIG_HOME OBS config. Validated locally on X11/Xvfb with apt OBS 32.1.0 (OBS 33.0.3 target pending); Wayland needs a preconfigured display source.",
+      "hu": "Linux: a kezelt mód izolált XDG_CONFIG_HOME OBS konfigot használ. Helyben X11/Xvfb alatt, apt OBS 32.1.0-val validálva (az OBS 33.0.3 cél még hátravan); Waylandhez előre beállított képernyőforrás kell."
+    },
+    "provider": {
+      "en": "Provider",
+      "hu": "Szolgáltató"
+    },
+    "method": {
+      "en": "Method",
+      "hu": "Módszer"
+    },
+    "frame_age": {
+      "en": "Frame age",
+      "hu": "Képkocka kora"
+    },
+    "timed": {
+      "en": "Timed",
+      "hu": "Időzített"
+    },
+    "manual": {
+      "en": "Manual",
+      "hu": "Kézi"
+    },
+    "transition": {
+      "en": "Transition",
+      "hu": "Átmenet"
+    },
+    "captured_frame___id": {
+      "en": "Captured frame #{id}",
+      "hu": "Rögzített #{id} képkocka"
+    },
+    "n_s_ago": {
+      "en": "{n}s ago",
+      "hu": "{n} mp"
+    },
+    "n_m_ago": {
+      "en": "{n}m ago",
+      "hu": "{n} perc"
+    },
+    "n_h_ago": {
+      "en": "{n}h ago",
+      "hu": "{n} óra"
+    },
+    "n_d_ago": {
+      "en": "{n}d ago",
+      "hu": "{n} nap"
+    },
+    "local_obs_display_capture_only__no_injection_hla": {
+      "en": "Local OBS display capture only (no injection/HLAE/Game Capture). VAC not formally guaranteed; Windows/CS2 validation pending. Settings live in the Economy tab.",
+      "hu": "Csak helyi OBS képernyőrögzítés (nincs injektálás/HLAE/Game Capture). A VAC nincs formálisan garantálva; a Windows/CS2 validáció még hátravan. A beállítások a Gazdaság fülön vannak."
+    }
+  },
+  "economyFoundation": {
+    "title": {
+      "en": "Generic estimates & forecast",
+      "hu": "Általános becslések és előrejelzés"
+    },
+    "feature_ready_pill": {
+      "en": "Foundation ready",
+      "hu": "Alap kész"
+    },
+    "feature_missing_pill": {
+      "en": "Feature missing",
+      "hu": "Funkció hiányzik"
+    },
+    "feature_missing_note": {
+      "en": "This Gegenschlag sidecar does not advertise economy-foundation/economy-forecast. Update the sidecar to use generic estimates and forecasts; snapshot/manual/suggestion data above still works.",
+      "hu": "Ez a Gegenschlag sidecar nem hirdeti az economy-foundation/economy-forecast funkciót. Frissítsd a sidecart az általános becslésekhez és előrejelzésekhez; a fenti pillanatkép/kézi/javaslat adatok továbbra is működnek."
+    },
+    "refresh_strategy": {
+      "en": "Refresh strategy",
+      "hu": "Stratégia frissítése"
+    },
+    "description": {
+      "en": "Generic own/enemy/player estimates and causal scenario forecasts from the sidecar. Exact deterministic rules, direct observations, calibrated priors and speculative guesswork are labelled separately; intervals stay explicit.",
+      "hu": "Általános saját/ellenséges/játékos becslések és kauzális forgatókönyv-előrejelzések a sidecartól. A pontos determinisztikus szabályok, közvetlen megfigyelések, kalibrált priorok és spekulatív találgatások külön címkét kapnak; az intervallumok explicit módon látszanak."
+    },
+    "basis_explainer": {
+      "en": "Basis labels: Deterministic rules = exact versioned CS2 rules; Direct observation = GSI/manual/vision fact; Calibrated prior = transparent statistical prior (not ground truth); Speculative = uncalibrated guess/example probability.",
+      "hu": "Alapcímkék: Determinista szabályok = pontos verziózott CS2 szabályok; Közvetlen megfigyelés = GSI/kézi/vision tény; Kalibrált prior = átlátható statisztikai prior (nem ground truth); Spekulatív = kalibrálatlan tipp/példa valószínűség."
+    },
+    "basis_deterministic_rules": {
+      "en": "Deterministic rules",
+      "hu": "Determinista szabályok"
+    },
+    "basis_direct_observation": {
+      "en": "Direct observation",
+      "hu": "Közvetlen megfigyelés"
+    },
+    "basis_calibrated_prior": {
+      "en": "Calibrated prior",
+      "hu": "Kalibrált prior"
+    },
+    "basis_speculative": {
+      "en": "Speculative",
+      "hu": "Spekulatív"
+    },
+    "basis_unknown": {
+      "en": "Unknown baseline",
+      "hu": "Ismeretlen alap"
+    },
+    "source_gsi": {
+      "en": "GSI",
+      "hu": "GSI"
+    },
+    "source_manual": {
+      "en": "Manual",
+      "hu": "Kézi"
+    },
+    "source_inferred": {
+      "en": "Estimated",
+      "hu": "Becsült"
+    },
+    "source_rules": {
+      "en": "Rules",
+      "hu": "Szabályok"
+    },
+    "source_vision": {
+      "en": "Vision",
+      "hu": "Vision"
+    },
+    "source_unknown": {
+      "en": "Unknown source",
+      "hu": "Ismeretlen forrás"
+    },
+    "confidence_high": {
+      "en": "High",
+      "hu": "Magas"
+    },
+    "confidence_medium": {
+      "en": "Medium",
+      "hu": "Közepes"
+    },
+    "confidence_low": {
+      "en": "Low",
+      "hu": "Alacsony"
+    },
+    "confidence_unknown": {
+      "en": "Unknown confidence",
+      "hu": "Ismeretlen megbízhatóság"
+    },
+    "subject_label": {
+      "en": "Subject",
+      "hu": "Alany"
+    },
+    "subject_both": {
+      "en": "Own + enemy teams",
+      "hu": "Saját + ellenséges csapat"
+    },
+    "subject_own_team": {
+      "en": "Own team",
+      "hu": "Saját csapat"
+    },
+    "subject_enemy_team": {
+      "en": "Enemy team",
+      "hu": "Ellenséges csapat"
+    },
+    "subject_local_player": {
+      "en": "Local player",
+      "hu": "Helyi játékos"
+    },
+    "subject_team": {
+      "en": "Team",
+      "hu": "Csapat"
+    },
+    "subject_player": {
+      "en": "Player",
+      "hu": "Játékos"
+    },
+    "subject_unknown": {
+      "en": "Unknown subject",
+      "hu": "Ismeretlen alany"
+    },
+    "strategy_label": {
+      "en": "Strategy",
+      "hu": "Stratégia"
+    },
+    "strategy_adaptive_default": {
+      "en": "Adaptive default",
+      "hu": "Adaptív alapértelmezés"
+    },
+    "estimate_now": {
+      "en": "Estimate now",
+      "hu": "Becslés most"
+    },
+    "snapshot_estimates": {
+      "en": "Snapshot estimates",
+      "hu": "Pillanatkép-becslések"
+    },
+    "no_snapshot_estimates": {
+      "en": "No generic estimates in the current snapshot yet. Use Estimate now or wait for the sidecar foundation cache.",
+      "hu": "Még nincs általános becslés a pillanatképben. Használd a Becslés most gombot, vagy várj a sidecar foundation cache-ére."
+    },
+    "requested_estimate": {
+      "en": "Requested estimate",
+      "hu": "Kért becslés"
+    },
+    "no_estimate_rows": {
+      "en": "The sidecar returned no estimate rows for the selected subject.",
+      "hu": "A sidecar nem adott vissza becslési sort a kiválasztott alanyra."
+    },
+    "metric_pre_buy_money": {
+      "en": "Pre-buy money",
+      "hu": "Vásárlás előtti pénz"
+    },
+    "metric_post_buy_money": {
+      "en": "Post-buy money",
+      "hu": "Vásárlás utáni pénz"
+    },
+    "metric_spent": {
+      "en": "Spent",
+      "hu": "Elköltve"
+    },
+    "metric_equip_value": {
+      "en": "Equipment value",
+      "hu": "Felszerelés értéke"
+    },
+    "metric_next_pre_buy_money": {
+      "en": "Next pre-buy money",
+      "hu": "Következő vásárlás előtti pénz"
+    },
+    "metric_next_post_buy_money": {
+      "en": "Next post-buy money",
+      "hu": "Következő vásárlás utáni pénz"
+    },
+    "metric_next_spent": {
+      "en": "Next spent",
+      "hu": "Következő költés"
+    },
+    "metric_next_equipment": {
+      "en": "Next equipment",
+      "hu": "Következő felszerelés"
+    },
+    "metric_round_end_cash": {
+      "en": "Round-end cash",
+      "hu": "Round végi készpénz"
+    },
+    "tag_team_buy": {
+      "en": "Team buy tag",
+      "hu": "Csapat vásárlási címke"
+    },
+    "tag_player_buy": {
+      "en": "Player buy tag",
+      "hu": "Játékos vásárlási címke"
+    },
+    "interval_range": {
+      "en": "{low} – {high}",
+      "hu": "{low} – {high}"
+    },
+    "interval_exact": {
+      "en": "exact",
+      "hu": "pontos"
+    },
+    "interval_unavailable": {
+      "en": "interval unavailable",
+      "hu": "intervallum nem elérhető"
+    },
+    "unknown": {
+      "en": "Unknown",
+      "hu": "Ismeretlen"
+    },
+    "unknown_line": {
+      "en": "Unknown: {text}",
+      "hu": "Ismeretlen: {text}"
+    },
+    "assumption_line": {
+      "en": "Assumption: {text}",
+      "hu": "Feltételezés: {text}"
+    },
+    "strategy_tag": {
+      "en": "strategy {id}",
+      "hu": "stratégia: {id}"
+    },
+    "nominal_coverage": {
+      "en": "nominal coverage {coverage}",
+      "hu": "névleges lefedettség {coverage}"
+    },
+    "horizon_option_one": {
+      "en": "+{n} round",
+      "hu": "+{n} round"
+    },
+    "horizon_option_many": {
+      "en": "+{n} rounds",
+      "hu": "+{n} round"
+    },
+    "smooth_round_label": {
+      "en": "Round {round}",
+      "hu": "{round}. round"
+    },
+    "scenario_fallback": {
+      "en": "scenario",
+      "hu": "forgatókönyv"
+    },
+    "players_breakdown": {
+      "en": "Per-player breakdown",
+      "hu": "Játékosonkénti bontás"
+    },
+    "evidence_line": {
+      "en": "Evidence: {accepted} accepted / {rejected} rejected / {conflicts} conflicts / {rounds} rounds / {kills} kills / {rows} scoreboard rows",
+      "hu": "Bizonyíték: {accepted} elfogadva / {rejected} elutasítva / {conflicts} konfliktus / {rounds} round / {kills} kill / {rows} scoreboard sor"
+    },
+    "forecast_title": {
+      "en": "Causal forecasts & scenarios",
+      "hu": "Kauzális előrejelzések és forgatókönyvek"
+    },
+    "forecast_explainer": {
+      "en": "Scenario branches for upcoming rounds. Observed outcomes use one exact branch; unobserved rounds use explicit speculative default probabilities or caller scenarios. Horizon > 1 recursively propagates rules and marks later steps speculative.",
+      "hu": "Forgatókönyv-ágak a következő roundokra. A megfigyelt kimenet egy pontos ágat használ; a nem megfigyelt roundok explicit spekulatív alapvalószínűséget vagy hívói forgatókönyveket használnak. A 1-nél nagyobb horizont rekurzívan továbbítja a szabályokat, és a későbbi lépéseket spekulatívként jelöli."
+    },
+    "horizon_label": {
+      "en": "Horizon",
+      "hu": "Horizont"
+    },
+    "win_probability_label": {
+      "en": "Default win probability",
+      "hu": "Alapértelmezett győzelmi valószínűség"
+    },
+    "objective_probability_label": {
+      "en": "Objective-win share",
+      "hu": "Célpontos győzelem aránya"
+    },
+    "forecast_now": {
+      "en": "Forecast now",
+      "hu": "Előrejelzés most"
+    },
+    "horizon_note": {
+      "en": "Horizon 2–4 always includes next-round purchases (includeNextBuy) and expands future unobserved rounds with transparent speculative branches. These default probabilities are not a learned win-probability model.",
+      "hu": "A 2–4 horizont mindig tartalmazza a következő round vásárlásait (includeNextBuy), és a jövőbeli nem megfigyelt roundokat átlátható spekulatív ágakkal bontja ki. Ezek az alapvalószínűségek nem tanult győzelmi modellből származnak."
+    },
+    "error_feature_foundation": {
+      "en": "This sidecar does not advertise economy-foundation (economy.estimate unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-foundation funkciót (az economy.estimate nem elérhető)."
+    },
+    "error_feature_forecast": {
+      "en": "This sidecar does not advertise economy-forecast (economy.forecast unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-forecast funkciót (az economy.forecast nem elérhető)."
+    },
+    "error_feature_observations": {
+      "en": "This sidecar does not advertise economy-observations (economy.observe unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-observations funkciót (az economy.observe nem elérhető)."
+    },
+    "error_feature_smooth": {
+      "en": "This sidecar does not support post-match smoothing (economy.smooth unavailable).",
+      "hu": "Ez a sidecar nem támogatja a meccs utáni simítást (az economy.smooth nem elérhető)."
+    },
+    "error_unavailable": {
+      "en": "The requested economy foundation method is not exposed by this build.",
+      "hu": "A kért gazdasági alap metódus nem érhető el ebben a buildben."
+    },
+    "error_horizon": {
+      "en": "Horizon must be an integer between 1 and 4.",
+      "hu": "A horizontnak 1 és 4 közötti egész számnak kell lennie."
+    },
+    "error_probability": {
+      "en": "Default probabilities must be numbers between 0 and 1.",
+      "hu": "Az alapvalószínűségeknek 0 és 1 közötti számnak kell lenniük."
+    },
+    "error_observe_round": {
+      "en": "Observation round must be an integer between 1 and 10000.",
+      "hu": "A megfigyelés roundjának 1 és 10000 közötti egész számnak kell lennie."
+    },
+    "error_observe_json_empty": {
+      "en": "Enter an observation batch JSON payload first.",
+      "hu": "Először adj meg egy megfigyelés-köteg JSON payloadot."
+    },
+    "error_observe_json_invalid": {
+      "en": "The observation payload is not valid JSON.",
+      "hu": "A megfigyelés payload nem érvényes JSON."
+    },
+    "error_observe_json_object": {
+      "en": "The observation payload must be a JSON object with batches or visionBatches.",
+      "hu": "A megfigyelés payloadnak olyan JSON objektumnak kell lennie, amely batches vagy visionBatches mezőt tartalmaz."
+    },
+    "requested_forecast": {
+      "en": "Requested forecast",
+      "hu": "Kért előrejelzés"
+    },
+    "snapshot_forecasts": {
+      "en": "Snapshot forecasts",
+      "hu": "Pillanatkép-előrejelzések"
+    },
+    "no_snapshot_forecasts": {
+      "en": "No cached generic forecasts in this snapshot yet. Use Forecast now to request branches and horizon steps.",
+      "hu": "Még nincs gyorsítótárazott általános előrejelzés ebben a pillanatképben. Használd az Előrejelzés most gombot ágak és horizont lépések kéréséhez."
+    },
+    "speculative_chip": {
+      "en": "Speculative",
+      "hu": "Spekulatív"
+    },
+    "observed_outcome_chip": {
+      "en": "Observed outcome",
+      "hu": "Megfigyelt kimenet"
+    },
+    "probability_unknown": {
+      "en": "probability unknown",
+      "hu": "valószínűség ismeretlen"
+    },
+    "forecast_range": {
+      "en": "R{from} → R{target} · horizon {horizon}",
+      "hu": "R{from} → R{target} · horizont {horizon}"
+    },
+    "expected_mixture": {
+      "en": "Expected (probability-weighted mixture)",
+      "hu": "Várható (valószínűséggel súlyozott keverék)"
+    },
+    "horizon_steps": {
+      "en": "Horizon steps",
+      "hu": "Horizont lépések"
+    },
+    "step_heading": {
+      "en": "Step {step} → Round {round}",
+      "hu": "{step}. lépés → {round}. round"
+    },
+    "step_branch_count": {
+      "en": "{count} branch(es)",
+      "hu": "{count} ág"
+    },
+    "scenario_branches": {
+      "en": "Scenario branches",
+      "hu": "Forgatókönyv-ágak"
+    },
+    "flag_planted": {
+      "en": "Planted",
+      "hu": "Bomba lerakva"
+    },
+    "flag_defused": {
+      "en": "Defused",
+      "hu": "Hatástalanítva"
+    },
+    "flag_exploded": {
+      "en": "Exploded",
+      "hu": "Felrobbant"
+    },
+    "smooth_title": {
+      "en": "Post-match smoothing (non-causal)",
+      "hu": "Meccs utáni simítás (nem kauzális)"
+    },
+    "smooth_non_causal_warning": {
+      "en": "Non-causal offline refinement preview: economy.smooth runs over supplied/saved rounds and never feeds live causal estimates or suggestions automatically.",
+      "hu": "Nem kauzális offline finomítás előnézet: az economy.smooth megadott/mentett roundokon fut, és soha nem táplálja automatikusan az élő kauzális becsléseket vagy javaslatokat."
+    },
+    "smooth_sample_button": {
+      "en": "Run sample smoothing preview",
+      "hu": "Minta simítás futtatása"
+    },
+    "smooth_result_title": {
+      "en": "Smoothed sample bands",
+      "hu": "Simított minta sávok"
+    },
+    "smooth_non_causal_chip": {
+      "en": "postMatch · causal=false",
+      "hu": "postMatch · causal=false"
+    },
+    "smooth_has_observation": {
+      "en": "has snapshot observation",
+      "hu": "van pillanatkép-megfigyelés"
+    },
+    "smooth_sample_label": {
+      "en": "sample preview inputs",
+      "hu": "minta előnézeti bemenetek"
+    },
+    "adaptive_title": {
+      "en": "Adaptive strategy, overlay & observations",
+      "hu": "Adaptív stratégia, overlay és megfigyelések"
+    },
+    "adaptive_description": {
+      "en": "Deterministic contextual bandit + bounded online behavior overlay summaries, observation ledger status and vision bridge info. Calibrated priors are transparent and not a guarantee; policy quality remains limited by available evidence.",
+      "hu": "Determinisztikus kontextuális bandit + korlátozott online viselkedés overlay összegzések, megfigyelés-napló állapot és vision híd információ. A kalibrált priorok átláthatók és nem garanciák; a szabályzat minőségét a rendelkezésre álló bizonyítékok korlátozzák."
+    },
+    "adaptive_feature_missing": {
+      "en": "This sidecar does not advertise economy-adaptive (economy.strategy unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-adaptive funkciót (az economy.strategy nem elérhető)."
+    },
+    "default_estimator": {
+      "en": "Default estimator",
+      "hu": "Alapértelmezett becslő"
+    },
+    "default_forecaster": {
+      "en": "Default forecaster",
+      "hu": "Alapértelmezett előrejelző"
+    },
+    "estimators_title": {
+      "en": "Registered estimators",
+      "hu": "Regisztrált becslők"
+    },
+    "forecasters_title": {
+      "en": "Registered forecasters",
+      "hu": "Regisztrált előrejelzők"
+    },
+    "adaptive_policy_title": {
+      "en": "Adaptive policy",
+      "hu": "Adaptív szabályzat"
+    },
+    "policy_version": {
+      "en": "Policy version",
+      "hu": "Szabályzat verziója"
+    },
+    "policy_updates": {
+      "en": "Online updates",
+      "hu": "Online frissítések"
+    },
+    "policy_contexts": {
+      "en": "Context buckets",
+      "hu": "Kontextus kosarak"
+    },
+    "policy_arms": {
+      "en": "Arms",
+      "hu": "Karok"
+    },
+    "arm_stats": {
+      "en": "count {count} · mean reward {reward}",
+      "hu": "darab {count} · átlag jutalom {reward}"
+    },
+    "adaptive_limitations": {
+      "en": "The adaptive bandit/overlay is deterministic and bounded; live default GSI feedback is sparse for enemy state and the policy is not a guarantee.",
+      "hu": "Az adaptív bandit/overlay determinisztikus és korlátozott; az élő alap GSI visszajelzés szűkös az ellenséges állapotra, és a szabályzat nem garancia."
+    },
+    "no_adaptive_policy": {
+      "en": "No adaptive policy summary yet; refresh strategy after the sidecar is running.",
+      "hu": "Még nincs adaptív szabályzat összegzés; frissítsd a stratégiát, miután a sidecar fut."
+    },
+    "overlay_title": {
+      "en": "Online behavior overlay",
+      "hu": "Online viselkedés overlay"
+    },
+    "overlay_inactive": {
+      "en": "Overlay inactive: it activates only from trusted observations exposing explicit pre-buy/spent fields (observer/vision/offline feed); live default GSI does not expose opponent spend.",
+      "hu": "Az overlay inaktív: csak olyan megbízható megfigyelésekből aktiválódik, amelyek explicit pre-buy/spent mezőket tartalmaznak (observer/vision/offline feed); az élő alap GSI nem fedi fel az ellenfél költését."
+    },
+    "overlay_observations": {
+      "en": "{count} accepted observation(s)",
+      "hu": "{count} elfogadott megfigyelés"
+    },
+    "overlay_bucket_stats": {
+      "en": "{observations} obs · spend ratio {spend} · equip ratio {equip}",
+      "hu": "{observations} megfigy. · költési arány {spend} · felszerelési arány {equip}"
+    },
+    "overlay_limitations": {
+      "en": "Overlay adaptation is bounded shrinkage toward observed ratios/local priors; it does not observe hidden purchases or guarantee accuracy.",
+      "hu": "Az overlay adaptáció korlátozott zsugorítás a megfigyelt arányok/felhasználói priorok felé; nem látja a rejtett vásárlásokat és nem garantál pontosságot."
+    },
+    "observations_title": {
+      "en": "Observation ledger status",
+      "hu": "Megfigyelés-napló állapota"
+    },
+    "obs_rounds": {
+      "en": "Rounds",
+      "hu": "Roundok"
+    },
+    "obs_batches": {
+      "en": "Batches",
+      "hu": "Kötegek"
+    },
+    "obs_conflicts": {
+      "en": "Conflicts",
+      "hu": "Konfliktusok"
+    },
+    "obs_rejections": {
+      "en": "Rejections",
+      "hu": "Elutasítások"
+    },
+    "obs_revision": {
+      "en": "Ledger revision",
+      "hu": "Napló revízió"
+    },
+    "obs_latest_round": {
+      "en": "Latest round",
+      "hu": "Legutóbbi round"
+    },
+    "obs_evidence_line": {
+      "en": "Evidence sources: {sources} · {ingested} ingested / {accepted} accepted / {rejected} rejected / {duplicates} duplicates / {conflicts} conflicts",
+      "hu": "Bizonyíték források: {sources} · {ingested} beérkezett / {accepted} elfogadva / {rejected} elutasítva / {duplicates} duplikátum / {conflicts} konfliktus"
+    },
+    "no_observations": {
+      "en": "No observation batches ingested for this session yet.",
+      "hu": "Ehhez a sessionhöz még nincs megfigyelés-köteg bevive."
+    },
+    "last_observation_event": {
+      "en": "Last observation event",
+      "hu": "Utolsó megfigyelés esemény"
+    },
+    "report_line": {
+      "en": "{accepted} accepted, {rejected} rejected, {duplicates} duplicate(s), {conflicts} conflict(s)",
+      "hu": "{accepted} elfogadva, {rejected} elutasítva, {duplicates} duplikátum, {conflicts} konfliktus"
+    },
+    "updates_scored_line": {
+      "en": "{count} online feedback update(s) scored",
+      "hu": "{count} online visszajelzés pontozva"
+    },
+    "vision_title": {
+      "en": "Vision bridge",
+      "hu": "Vision híd"
+    },
+    "vision_available": {
+      "en": "Available",
+      "hu": "Elérhető"
+    },
+    "vision_available_yes": {
+      "en": "Yes",
+      "hu": "Igen"
+    },
+    "vision_available_no": {
+      "en": "No (stub)",
+      "hu": "Nem (stub)"
+    },
+    "vision_provider": {
+      "en": "Provider",
+      "hu": "Szolgáltató"
+    },
+    "vision_capabilities": {
+      "en": "Capabilities",
+      "hu": "Képességek"
+    },
+    "vision_note": {
+      "en": "Vision/OCR runtime is not wired: this is the disabled stub. Observation ingestion accepts validated vision/killfeed/scoreboard batches locally (fixtures/offline bridge), with no hidden capture or network.",
+      "hu": "A Vision/OCR runtime nincs bekötve: ez a letiltott stub. A megfigyelés-bevitel helyben fogad érvényes vision/killfeed/scoreboard kötegeket (fixture/offline híd), rejtett rögzítés vagy hálózat nélkül."
+    },
+    "ingest_title": {
+      "en": "Observation ingestion (local vision / scoreboard / killfeed seam)",
+      "hu": "Megfigyelés-bevitel (helyi vision / scoreboard / killfeed réteg)"
+    },
+    "ingest_description": {
+      "en": "Submit bounded observation batches over IPC to the active sidecar session. Duplicates/conflicts are surfaced by the sidecar ledger; nothing leaves this machine.",
+      "hu": "Korlátozott megfigyelés-kötegek küldése IPC-n az aktív sidecar sessionnek. A duplikátumokat/konfliktusokat a sidecar napló felszínre hozza; semmi nem hagyja el a gépet."
+    },
+    "observe_round_label": {
+      "en": "Observation round",
+      "hu": "Megfigyelés roundja"
+    },
+    "observe_sample_scoreboard": {
+      "en": "Ingest sample scoreboard row",
+      "hu": "Minta scoreboard sor bevitele"
+    },
+    "observe_sample_vision": {
+      "en": "Ingest sample vision batch",
+      "hu": "Minta vision köteg bevitele"
+    },
+    "observations_feature_missing": {
+      "en": "This sidecar does not advertise economy-observations (economy.observe unavailable).",
+      "hu": "Ez a sidecar nem hirdeti az economy-observations funkciót (az economy.observe nem elérhető)."
+    },
+    "observe_json_label": {
+      "en": "Custom observation batch JSON",
+      "hu": "Egyedi megfigyelés-köteg JSON"
+    },
+    "observe_json_placeholder": {
+      "en": "{\"batches\":[{\"batchId\":\"...\",\"round\":5,\"moment\":\"freeze_end\",\"source\":\"vision\",\"channel\":\"gsi_scoreboard\",\"confidence\":0.9,\"observations\":[...]}]}",
+      "hu": "{\"batches\":[{\"batchId\":\"...\",\"round\":5,\"moment\":\"freeze_end\",\"source\":\"vision\",\"channel\":\"gsi_scoreboard\",\"confidence\":0.9,\"observations\":[...]}]}"
+    },
+    "observe_send_json": {
+      "en": "Send observation JSON",
+      "hu": "Megfigyelés JSON küldése"
+    },
+    "observe_custom_label": {
+      "en": "Custom observation payload",
+      "hu": "Egyedi megfigyelés payload"
+    },
+    "observe_notice_parts": {
+      "en": "{accepted} accepted, {rejected} rejected, {duplicates} duplicate(s), {updates} feedback update(s)",
+      "hu": "{accepted} elfogadva, {rejected} elutasítva, {duplicates} duplikátum, {updates} visszajelzés"
+    },
+    "local_only_note": {
+      "en": "Local-only sidecar methods: estimates/forecasts/observations/smoothing use the local stdio protocol; no hidden network calls or fake precision.",
+      "hu": "Csak helyi sidecar metódusok: a becslések/előrejelzések/megfigyelések/simítás a helyi stdio protokollt használják; nincs rejtett hálózati hívás vagy hamis pontosság."
+    },
+    "popout_speculative_note": {
+      "en": "Default scenario probabilities are speculative, not a learned win-probability model.",
+      "hu": "Az alapértelmezett forgatókönyv-valószínűségek spekulatívak, nem tanult győzelmi modellből származnak."
+    },
+    "popout_adaptive_note": {
+      "en": "Calibrated priors are transparent, not a guarantee.",
+      "hu": "A kalibrált priorok átláthatók, nem garanciák."
+    },
+    "popout_overlay_inactive": {
+      "en": "Overlay inactive: no trusted pre-buy/spent observations yet.",
+      "hu": "Az overlay inaktív: még nincs megbízható pre-buy/spent megfigyelés."
+    },
+    "forecast_model_label": {
+      "en": "Outcome probability model",
+      "hu": "Kimenet-valószínűségi modell"
+    },
+    "forecast_model_calibrated": {
+      "en": "Calibrated model (causal context)",
+      "hu": "Kalibrált modell (kauzális kontextus)"
+    },
+    "forecast_model_speculative": {
+      "en": "Speculative defaults",
+      "hu": "Spekulatív alapértékek"
+    },
+    "forecast_calibrated_hint": {
+      "en": "Calibrated mode computes unobserved future-round probabilities from the versioned outcome model using causal public context plus estimated target/opponent economy; it sends no default win/objective probabilities. These are corpus diagnostics, not match odds.",
+      "hu": "A kalibrált mód a verziózott kimeneti modellből számítja a nem megfigyelt jövőbeli roundok valószínűségeit kauzális nyilvános kontextus, valamint becsült saját/ellenséges gazdaság alapján; alapértelmezett győzelmi/célpontos valószínűségeket nem küld. Ezek korpusz-diagnosztikák, nem meccsoddsok."
+    },
+    "interval_mode_label": {
+      "en": "Expected interval mode",
+      "hu": "Várható intervallum mód"
+    },
+    "interval_mode_quantile_mixture": {
+      "en": "Quantile mixture",
+      "hu": "Kvantilis keverék"
+    },
+    "interval_mode_envelope": {
+      "en": "Conservative envelope",
+      "hu": "Konzervatív burkoló"
+    },
+    "forecast_interval_calibration_label": {
+      "en": "Apply forecast interval calibration",
+      "hu": "Előrejelzési intervallum kalibráció alkalmazása"
+    },
+    "outcome_model_chip": {
+      "en": "Outcome model {version}",
+      "hu": "Kimeneti modell {version}"
+    },
+    "interval_calibrated_chip": {
+      "en": "Interval calibration {version}",
+      "hu": "Intervallum kalibráció {version}"
+    },
+    "interval_uncalibrated_chip": {
+      "en": "Interval calibration off",
+      "hu": "Intervallum kalibráció kikapcsolva"
+    },
+    "mode_calibrated_chip": {
+      "en": "Calibrated probability mode",
+      "hu": "Kalibrált valószínűségi mód"
+    },
+    "mode_deterministic_chip": {
+      "en": "Deterministic rule mode",
+      "hu": "Determinista szabály mód"
+    },
+    "mode_observed_chip": {
+      "en": "Observed outcome mode",
+      "hu": "Megfigyelt kimenet mód"
+    },
+    "six_class_title": {
+      "en": "6-class outcome distribution",
+      "hu": "6 osztályú kimenet-eloszlás"
+    },
+    "six_class_partial": {
+      "en": "partial probabilities",
+      "hu": "részleges valószínűségek"
+    },
+    "six_class_observed_note": {
+      "en": "Observed outcome highlighted; class probabilities come from the observed branch.",
+      "hu": "A megfigyelt kimenet kiemelve; az osztályvalószínűségek a megfigyelt ágból származnak."
+    },
+    "six_win_objective": {
+      "en": "Win · objective",
+      "hu": "Győzelem · célpont"
+    },
+    "six_win_elim_planted": {
+      "en": "Win · elimination (planted)",
+      "hu": "Győzelem · elimináció (bomba lerakva)"
+    },
+    "six_win_elim_no_plant": {
+      "en": "Win · elimination (no plant)",
+      "hu": "Győzelem · elimináció (bomba nélkül)"
+    },
+    "six_loss_objective": {
+      "en": "Loss · objective",
+      "hu": "Vereség · célpont"
+    },
+    "six_loss_elim_planted": {
+      "en": "Loss · elimination (planted)",
+      "hu": "Vereség · elimináció (bomba lerakva)"
+    },
+    "six_loss_elim_no_plant": {
+      "en": "Loss · elimination (no plant)",
+      "hu": "Vereség · elimináció (bomba nélkül)"
+    },
+    "flag_no_plant": {
+      "en": "No plant",
+      "hu": "Bomba nélkül"
+    },
+    "step_expected_summary": {
+      "en": "{label}: {point} ({interval})",
+      "hu": "{label}: {point} ({interval})"
+    },
+    "evidence_prior_only": {
+      "en": "Evidence: prior only",
+      "hu": "Bizonyíték: csak prior"
+    },
+    "evidence_observed": {
+      "en": "Evidence: observed",
+      "hu": "Bizonyíték: megfigyelt"
+    },
+    "evidence_interpolated": {
+      "en": "Evidence: interpolated",
+      "hu": "Bizonyíték: interpolált"
+    },
+    "smooth_tradeoff_note": {
+      "en": "Per-player snapshots improve individual accuracy but can worsen team-total accuracy versus a single team snapshot; team bands are aggregate envelopes, per-player bands are clamped to exact $16k caps, and no fake precision is claimed.",
+      "hu": "A játékosonkénti pillanatképek javítják az egyéni pontosságot, de ronthatják a csapatössz pontosságát egyetlen csapat-snapshothez képest; a csapatsávok aggregált burkolók, a játékossávok pontos $16k plafonhoz vágva, hamis pontosság nélkül."
+    },
+    "smooth_mode_label": {
+      "en": "Smoothing input channel",
+      "hu": "Simítási bemeneti csatorna"
+    },
+    "smooth_mode_team": {
+      "en": "Team-level grid DP",
+      "hu": "Csapatszintű grid DP"
+    },
+    "smooth_mode_player_particle": {
+      "en": "Player-aware joint particle",
+      "hu": "Játékos-tudatos közös részecske"
+    },
+    "smooth_mode_player_factored": {
+      "en": "Player-aware factored grid (per-player snapshots)",
+      "hu": "Játékos-tudatos faktorált grid (játékosonkénti pillanatképek)"
+    },
+    "smooth_causal_priors_label": {
+      "en": "Include causal pre/post priors in sample",
+      "hu": "Kauzális pre/post priorok a mintában"
+    },
+    "smooth_interval_calibration_label": {
+      "en": "Apply smoothing interval calibration",
+      "hu": "Simítási intervallum kalibráció alkalmazása"
+    },
+    "smooth_particles_label": {
+      "en": "Player particles (16–4096)",
+      "hu": "Játékos részecskék (16–4096)"
+    },
+    "smooth_trajectories_label": {
+      "en": "Player trajectories (16–4096)",
+      "hu": "Játékos trajektóriák (16–4096)"
+    },
+    "smooth_cash_cap_label": {
+      "en": "Per-player cash cap ($)",
+      "hu": "Játékosonkénti készpénz plafon ($)"
+    },
+    "smooth_seed_label": {
+      "en": "Player seed (optional)",
+      "hu": "Játékos seed (opcionális)"
+    },
+    "smooth_seed_placeholder": {
+      "en": "deterministic default",
+      "hu": "determinisztikus alapértelmezés"
+    },
+    "smooth_json_label": {
+      "en": "Custom smoothing JSON (rounds + optional config)",
+      "hu": "Egyedi simítás JSON (rounds + opcionális config)"
+    },
+    "smooth_json_placeholder": {
+      "en": "{\"rounds\":[...],\"config\":{\"useIntervalCalibration\":true}}",
+      "hu": "{\"rounds\":[...],\"config\":{\"useIntervalCalibration\":true}}"
+    },
+    "smooth_send_json": {
+      "en": "Send custom smoothing JSON",
+      "hu": "Egyedi simítás JSON küldése"
+    },
+    "smooth_limits_note": {
+      "en": "Post-match only: smoothing never mutates live estimates/suggestions or feeds causal calculations; saved-session replay input remains caller-driven, and factored team bands are approximations.",
+      "hu": "Csak meccs utáni: a simítás soha nem módosít élő becsléseket/javaslatokat és nem táplál kauzális számításokat; a mentett session visszajátszás bemenete hívó-vezérelt, a faktorált csapatsávok pedig közelítések."
+    },
+    "smooth_custom_label": {
+      "en": "custom smoothing payload",
+      "hu": "egyedi simítási payload"
+    },
+    "smooth_mode_chip_player": {
+      "en": "Player-aware",
+      "hu": "Játékos-tudatos"
+    },
+    "smooth_mode_chip_team": {
+      "en": "Team grid",
+      "hu": "Csapat grid"
+    },
+    "smooth_exact_caps_chip": {
+      "en": "Exact $16k player caps",
+      "hu": "Pontos $16k játékos plafon"
+    },
+    "smooth_calibration_chip": {
+      "en": "Smoothing calibration {version}",
+      "hu": "Simítási kalibráció {version}"
+    },
+    "smooth_player_fallback_note": {
+      "en": "Player inputs were requested but the sidecar returned team-only bands; per-player rows are unavailable in this response.",
+      "hu": "Játékos-bemeneteket kértünk, de a sidecar csak csapatsávokat adott vissza; ebben a válaszban nincsenek játékosonkénti sorok."
+    },
+    "smooth_team_channel": {
+      "en": "Team total channel",
+      "hu": "Csapatössz csatorna"
+    },
+    "smooth_player_channel": {
+      "en": "Per-player channel",
+      "hu": "Játékosonkénti csatorna"
+    },
+    "smooth_player_observation_chip": {
+      "en": "player snapshot",
+      "hu": "játékos pillanatkép"
+    },
+    "smooth_player_income": {
+      "en": "income {amount}",
+      "hu": "jövedelem {amount}"
+    },
+    "smooth_state_prior_chip": {
+      "en": "state prior",
+      "hu": "állapot prior"
+    },
+    "error_smooth_particles": {
+      "en": "Player particles must be an integer between 16 and 4096.",
+      "hu": "A játékos részecskék száma 16 és 4096 közötti egész szám legyen."
+    },
+    "error_smooth_trajectories": {
+      "en": "Player trajectories must be an integer between 16 and 4096.",
+      "hu": "A játékos trajektóriák száma 16 és 4096 közötti egész szám legyen."
+    },
+    "error_smooth_cash_cap": {
+      "en": "Per-player cash cap must be greater than 0 and at most 5000000.",
+      "hu": "A játékosonkénti készpénz plafon nagyobb legyen 0-nál és legfeljebb 5000000."
+    },
+    "error_smooth_seed": {
+      "en": "Player seed must be a non-negative integer.",
+      "hu": "A játékos seed nemnegatív egész szám legyen."
+    },
+    "error_smooth_json_empty": {
+      "en": "Enter a smoothing request JSON payload first.",
+      "hu": "Először adj meg egy simítási kérés JSON payloadot."
+    },
+    "error_smooth_json_invalid": {
+      "en": "The smoothing payload is not valid JSON.",
+      "hu": "A simítási payload nem érvényes JSON."
+    },
+    "error_smooth_json_object": {
+      "en": "The smoothing payload must be a JSON object with a rounds array.",
+      "hu": "A simítási payloadnak olyan JSON objektumnak kell lennie, amely rounds tömböt tartalmaz."
+    },
+    "popout_outcome_model": {
+      "en": "Outcome model",
+      "hu": "Kimeneti modell"
+    },
+    "popout_expected_interval": {
+      "en": "Expected interval",
+      "hu": "Várt intervallum"
+    },
+    "popout_forecast_calibration": {
+      "en": "Forecast interval calibration",
+      "hu": "Előrejelzési intervallum kalibráció"
+    },
+    "popout_outcome_classes": {
+      "en": "Outcome class probabilities",
+      "hu": "Kimenet-osztály valószínűségek"
+    },
+    "popout_calibrated_note": {
+      "en": "Calibrated outcome model probabilities are causal corpus-calibrated estimates, not match odds or observed future outcomes.",
+      "hu": "A kalibrált kimeneti modell valószínűségei kauzális, korpuszon kalibrált becslések, nem meccsoddsok és nem megfigyelt jövőbeli kimenetek."
+    }
+  },
+  "economySessionSmooth": {
+    "popout_note": {
+      "en": "Saved-session post-match smoothing runs from the main Economy page (deterministic, read-only, non-causal).",
+      "hu": "A mentett munkamenet utólagos simítása a fő Economy oldalról fut (determinisztikus, csak olvasható, nem kauzális)."
+    },
+    "title": {
+      "en": "Saved-session post-match smoothing (non-causal)",
+      "hu": "Mentett munkamenet utólagos simítása (nem kauzális)"
+    },
+    "non_causal_tag": {
+      "en": "post-match · non-causal",
+      "hu": "meccs utáni · nem kauzális"
+    },
+    "feature_missing_pill": {
+      "en": "Feature missing",
+      "hu": "Funkció hiányzik"
+    },
+    "feature_missing": {
+      "en": "This sidecar build does not advertise economy-smoothing (session.smooth / replay post-match smoothing summary unavailable). Update the sidecar; live causal estimates and replay frames still work.",
+      "hu": "Ez a sidecar build nem hirdeti az economy-smoothing funkciót (session.smooth / replay utólagos simítás összegzés nem érhető el). Frissítsd a sidecart; az élő kauzális becslések és a replay frame-ek továbbra is működnek."
+    },
+    "non_causal_warning": {
+      "en": "Post-match (non-causal) saved-session smoothing: deterministic replay over stored payloads, ledger observations and manual overrides. It never mutates live state, never feeds causal estimates/suggestions, and deliberately uses future/current-round observations within reset-bounded segments.",
+      "hu": "Meccs utáni (nem kauzális) mentett munkamenet simítás: determinisztikus visszajátszás tárolt payloadokból, ledger megfigyelésekből és kézi felülírásokból. Sosem módosít élő állapotot, sosem táplál kauzális becsléseket/javaslatokat, és szándékosan használ jövőbeli/aktuális round megfigyeléseket reset-határolt szegmenseken belül."
+    },
+    "limits_note": {
+      "en": "Read-only deterministic path: historical sessions can be smoothed; manual overrides are session-level; player-mode team totals use a factored independence approximation; missing killfeed/T-death facts remain explicit unknowns; modeled observation sigmas are assumptions, not accuracy claims.",
+      "hu": "Csak olvasható determinisztikus útvonal: történelmi munkamenetek simíthatók; a kézi felülírások munkamenet szintűek; a játékos módú csapatösszegek faktoriált függetlenségi közelítést használnak; a hiányzó killfeed/T-halál tények explicit ismeretlenek maradnak; a modellezett megfigyelési sigmák feltételezések, nem pontossági állítások."
+    },
+    "no_session_hint": {
+      "en": "No active or stored session available yet. Wait for a GSI payload/session or enter a stored session id.",
+      "hu": "Még nincs aktív vagy tárolt munkamenet. Várj GSI payloadra/munkamenetre, vagy adj meg egy tárolt munkamenet azonosítót."
+    },
+    "read_only_active": {
+      "en": "Active session: smoothing is deterministic and read-only; it does not modify the live snapshot or stored session files.",
+      "hu": "Aktív munkamenet: a simítás determinisztikus és csak olvasható; nem módosítja az élő pillanatképet vagy a tárolt munkamenet fájlokat."
+    },
+    "read_only_historical": {
+      "en": "Saved/historical session selected: read-only smoothing is allowed; it never mutates the session or live state.",
+      "hu": "Tárolt/történelmi munkamenet kiválasztva: a csak olvasható simítás engedélyezett; sosem módosítja a munkamenetet vagy az élő állapotot."
+    },
+    "session_label": {
+      "en": "Session id (blank = active current session)",
+      "hu": "Munkamenet azonosító (üres = aktív jelenlegi munkamenet)"
+    },
+    "session_placeholder": {
+      "en": "Blank uses active session {sessionId}",
+      "hu": "Üresen az aktív munkamenetet használja: {sessionId}"
+    },
+    "side_label": {
+      "en": "Target side",
+      "hu": "Cél oldal"
+    },
+    "side_auto": {
+      "en": "Auto (own team side)",
+      "hu": "Automatikus (saját csapat oldala)"
+    },
+    "side_ct": {
+      "en": "CT",
+      "hu": "CT"
+    },
+    "side_t": {
+      "en": "T",
+      "hu": "T"
+    },
+    "rounds_label": {
+      "en": "Round selection",
+      "hu": "Round kiválasztás"
+    },
+    "rounds_mode_all": {
+      "en": "All completed rounds",
+      "hu": "Minden befejezett round"
+    },
+    "rounds_mode_range": {
+      "en": "Range (from – to)",
+      "hu": "Tartomány (tól – ig)"
+    },
+    "rounds_mode_list": {
+      "en": "Round list",
+      "hu": "Round lista"
+    },
+    "rounds_from_label": {
+      "en": "From round",
+      "hu": "Round-tól"
+    },
+    "rounds_to_label": {
+      "en": "To round",
+      "hu": "Round-ig"
+    },
+    "rounds_list_label": {
+      "en": "Rounds (comma separated, e.g. 1,3,4)",
+      "hu": "Roundok (vesszővel elválasztva, pl. 1,3,4)"
+    },
+    "rounds_list_placeholder": {
+      "en": "e.g. 1, 2, 4",
+      "hu": "pl. 1, 2, 4"
+    },
+    "player_mode_label": {
+      "en": "Player mode",
+      "hu": "Játékos mód"
+    },
+    "player_mode_auto": {
+      "en": "Auto (roster/evidence)",
+      "hu": "Automatikus (roster/bizonyíték)"
+    },
+    "player_mode_team": {
+      "en": "Team grid",
+      "hu": "Csapat grid"
+    },
+    "player_mode_player": {
+      "en": "Player-aware",
+      "hu": "Játékos-tudatos"
+    },
+    "attribution_label": {
+      "en": "Player attribution",
+      "hu": "Játékos hozzárendelés"
+    },
+    "attribution_observed": {
+      "en": "Observed attribution",
+      "hu": "Megfigyelt hozzárendelés"
+    },
+    "attribution_anonymous": {
+      "en": "Anonymous equal split",
+      "hu": "Névtelen egyenlő felosztás"
+    },
+    "causal_prior_label": {
+      "en": "Causal priors",
+      "hu": "Kauzális priorok"
+    },
+    "causal_prior_prefix": {
+      "en": "Causal prefix priors",
+      "hu": "Kauzális előtag priorok"
+    },
+    "causal_prior_none": {
+      "en": "None (caller/static only)",
+      "hu": "Nincs (csak hívó/statikus)"
+    },
+    "causal_prior_caller": {
+      "en": "Caller priors only",
+      "hu": "Csak hívó priorok"
+    },
+    "ev_raw_label": {
+      "en": "Use raw GSI snapshots",
+      "hu": "Nyers GSI pillanatképek használata"
+    },
+    "ev_ledger_label": {
+      "en": "Use ledger observations",
+      "hu": "Ledger megfigyelések használata"
+    },
+    "ev_manual_label": {
+      "en": "Use manual override fallback",
+      "hu": "Kézi felülírás tartalék használata"
+    },
+    "interval_calibration_label": {
+      "en": "Apply saved-session interval calibration",
+      "hu": "Mentett munkamenet intervallum kalibrálás alkalmazása"
+    },
+    "advanced_title": {
+      "en": "Optional observation sigmas & caller JSON",
+      "hu": "Opcionális megfigyelési sigmák és hívó JSON"
+    },
+    "sigma_team_label": {
+      "en": "Team snapshot sigma ($)",
+      "hu": "Csapat pillanatkép sigma ($)"
+    },
+    "sigma_player_label": {
+      "en": "Player snapshot sigma ($)",
+      "hu": "Játékos pillanatkép sigma ($)"
+    },
+    "sigma_manual_label": {
+      "en": "Manual fallback sigma ($)",
+      "hu": "Kézi tartalék sigma ($)"
+    },
+    "sigma_caller_label": {
+      "en": "Caller sigma ($)",
+      "hu": "Hívó sigma ($)"
+    },
+    "sigma_caller_placeholder": {
+      "en": "defaults to team/player sigma",
+      "hu": "alapértelmezés: csapat/játékos sigma"
+    },
+    "custom_json_label": {
+      "en": "Caller priors / observations / config JSON (optional)",
+      "hu": "Hívó priorok / megfigyelések / config JSON (opcionális)"
+    },
+    "custom_json_placeholder": {
+      "en": "{\"priors\":[...],\"observations\":[...],\"config\":{\"useIntervalCalibration\":true}}",
+      "hu": "{\"priors\":[...],\"observations\":[...],\"config\":{\"useIntervalCalibration\":true}}"
+    },
+    "run_button": {
+      "en": "Run saved-session smoothing",
+      "hu": "Mentett munkamenet simítása"
+    },
+    "reset_button": {
+      "en": "Reset form",
+      "hu": "Űrlap visszaállítása"
+    },
+    "notice_done": {
+      "en": "Saved-session smoothing completed · {rounds} round(s) · session {sessionId}",
+      "hu": "Mentett munkamenet simítás kész · {rounds} round · munkamenet {sessionId}"
+    },
+    "result_title": {
+      "en": "Post-match saved-session smoothing result",
+      "hu": "Meccs utáni mentett munkamenet simítás eredménye"
+    },
+    "result_chip_non_causal": {
+      "en": "postMatch · causal=false",
+      "hu": "postMatch · causal=false"
+    },
+    "result_chip_deterministic": {
+      "en": "deterministic replay",
+      "hu": "determinisztikus visszajátszás"
+    },
+    "result_chip_player": {
+      "en": "Player-aware",
+      "hu": "Játékos-tudatos"
+    },
+    "result_chip_team": {
+      "en": "Team grid",
+      "hu": "Csapat grid"
+    },
+    "result_chip_exact_caps": {
+      "en": "Exact $16k player caps",
+      "hu": "Pontos $16k játékos plafon"
+    },
+    "result_chip_unknown_slots": {
+      "en": "{count} unknown slot(s)",
+      "hu": "{count} ismeretlen slot"
+    },
+    "result_chip_mixed": {
+      "en": "Mixed segment methods",
+      "hu": "Vegyes szegmens módszerek"
+    },
+    "result_chip_calibrated": {
+      "en": "Interval calibration {version}",
+      "hu": "Intervallum kalibráció {version}"
+    },
+    "meta_session": {
+      "en": "Source session",
+      "hu": "Forrás munkamenet"
+    },
+    "meta_side": {
+      "en": "Resolved side",
+      "hu": "Feloldott oldal"
+    },
+    "meta_selection": {
+      "en": "Round selection used",
+      "hu": "Használt round kiválasztás"
+    },
+    "meta_available": {
+      "en": "Available rounds",
+      "hu": "Elérhető roundok"
+    },
+    "meta_roster": {
+      "en": "Roster slots",
+      "hu": "Roster slotok"
+    },
+    "meta_roster_value": {
+      "en": "{known} known / {distinct} distinct · {unknown} unknown slots",
+      "hu": "{known} ismert / {distinct} különböző · {unknown} ismeretlen slot"
+    },
+    "meta_causal_prior": {
+      "en": "Causal prior source",
+      "hu": "Kauzális prior forrása"
+    },
+    "meta_method": {
+      "en": "Smoothing method",
+      "hu": "Simítási módszer"
+    },
+    "meta_method_value": {
+      "en": "{method} · {version}",
+      "hu": "{method} · {version}"
+    },
+    "evidence_sources": {
+      "en": "Evidence sources",
+      "hu": "Bizonyíték források"
+    },
+    "evidence_counts": {
+      "en": "Evidence counts",
+      "hu": "Bizonyíték darabszámok"
+    },
+    "evidence_counts_value": {
+      "en": "payloads {payloads} · ledger batches {batches} · recorded {recorded} · selected {selected} · prefix prior rounds {prior} · caller priors {caller}",
+      "hu": "payloadok {payloads} · ledger batch-ek {batches} · rögzített {recorded} · kiválasztott {selected} · előtag prior roundok {prior} · hívó priorok {caller}"
+    },
+    "evidence_manual_label": {
+      "en": "Manual override evidence",
+      "hu": "Kézi felülírás bizonyíték"
+    },
+    "evidence_manual_active": {
+      "en": "Manual override active",
+      "hu": "Kézi felülírás aktív"
+    },
+    "evidence_manual_inactive": {
+      "en": "Manual override inactive",
+      "hu": "Kézi felülírás inaktív"
+    },
+    "version_label": {
+      "en": "Version metadata",
+      "hu": "Verzió metaadatok"
+    },
+    "version_value": {
+      "en": "ruleset {ruleset} · calibration {calibration} · behavior {behavior} · model {model}",
+      "hu": "szabálykészlet {ruleset} · kalibráció {calibration} · viselkedés {behavior} · modell {model}"
+    },
+    "segments_title": {
+      "en": "Segments (reset-bounded)",
+      "hu": "Szegmensek (reset-határolt)"
+    },
+    "segment_label": {
+      "en": "Segment {index}: rounds {from}–{to} · {roundCount} round(s)",
+      "hu": "{index}. szegmens: {from}–{to}. round · {roundCount} round"
+    },
+    "segment_meta": {
+      "en": "{method} · known {known} · unknown slots {unknown}",
+      "hu": "{method} · ismert {known} · ismeretlen slotok {unknown}"
+    },
+    "roster_title": {
+      "en": "Derived roster",
+      "hu": "Származtatott roster"
+    },
+    "roster_empty": {
+      "en": "No reliable roster identities were derived for this selection/segment; team grid or anonymous slots are used.",
+      "hu": "Ehhez a kiválasztáshoz/szegmenshez nem származott megbízható roster azonosság; csapat grid vagy névtelen slotok vannak használva."
+    },
+    "roster_entry": {
+      "en": "{label} · sources: {sources}",
+      "hu": "{label} · források: {sources}"
+    },
+    "rounds_title": {
+      "en": "Smoothed rounds",
+      "hu": "Simított roundok"
+    },
+    "round_label": {
+      "en": "Round {round}",
+      "hu": "{round}. round"
+    },
+    "team_channel": {
+      "en": "Team-total bands",
+      "hu": "Csapatössz sávok"
+    },
+    "player_channel": {
+      "en": "Per-player bands",
+      "hu": "Játékosonkénti sávok"
+    },
+    "metric_pre_buy": {
+      "en": "Pre-buy cash band",
+      "hu": "Vásárlás előtti készpénz sáv"
+    },
+    "metric_post_buy": {
+      "en": "Post-buy cash band",
+      "hu": "Vásárlás utáni készpénz sáv"
+    },
+    "metric_spent": {
+      "en": "Spent cash band",
+      "hu": "Elköltött készpénz sáv"
+    },
+    "metric_end_cash": {
+      "en": "Round-end cash band",
+      "hu": "Round végi készpénz sáv"
+    },
+    "evidence_prior_only": {
+      "en": "Class: prior only",
+      "hu": "Osztály: csak prior"
+    },
+    "evidence_observed": {
+      "en": "Class: observed",
+      "hu": "Osztály: megfigyelt"
+    },
+    "evidence_interpolated": {
+      "en": "Class: interpolated",
+      "hu": "Osztály: interpolált"
+    },
+    "state_prior_chip": {
+      "en": "state prior",
+      "hu": "állapot prior"
+    },
+    "observation_chip": {
+      "en": "snapshot observation",
+      "hu": "pillanatkép megfigyelés"
+    },
+    "player_income": {
+      "en": "income {amount}",
+      "hu": "jövedelem {amount}"
+    },
+    "unknown_slot_chip": {
+      "en": "Unknown slot (anonymous)",
+      "hu": "Ismeretlen slot (névtelen)"
+    },
+    "unknown_slot_label": {
+      "en": "Anonymous slot",
+      "hu": "Névtelen slot"
+    },
+    "assumptions_title": {
+      "en": "Smoothing assumptions",
+      "hu": "Simítási feltételezések"
+    },
+    "unknowns_title": {
+      "en": "Explicit unknowns",
+      "hu": "Explicit ismeretlenek"
+    },
+    "unknowns_empty": {
+      "en": "No explicit unknowns reported.",
+      "hu": "Nincsenek explicit ismeretlenek."
+    },
+    "selection_mode_all": {
+      "en": "all",
+      "hu": "összes"
+    },
+    "selection_mode_list": {
+      "en": "list",
+      "hu": "lista"
+    },
+    "selection_mode_range": {
+      "en": "range",
+      "hu": "tartomány"
+    },
+    "unknown": {
+      "en": "unknown",
+      "hu": "ismeretlen"
+    },
+    "none": {
+      "en": "none",
+      "hu": "nincs"
+    },
+    "replay_summary_title": {
+      "en": "Saved-session post-match smoothing summary",
+      "hu": "Mentett munkamenet utólagos simítás összegzés"
+    },
+    "replay_summary_available": {
+      "en": "available",
+      "hu": "elérhető"
+    },
+    "replay_summary_unavailable": {
+      "en": "not available",
+      "hu": "nem elérhető"
+    },
+    "replay_summary_none": {
+      "en": "No post-match smoothing summary for this replay.",
+      "hu": "Ehhez a replayhez nincs utólagos simítás összegzés."
+    },
+    "replay_summary_note": {
+      "en": "Read-only non-causal summary from the same saved-session path; run the smoothing form below for full per-player bands.",
+      "hu": "Csak olvasható nem kauzális összegzés ugyanabból a mentett munkamenet útvonalból; a teljes játékosonkénti sávokhoz futtasd az alábbi simítás űrlapot."
+    },
+    "replay_use_button": {
+      "en": "Use this session",
+      "hu": "Munkamenet használata"
+    },
+    "replay_side": {
+      "en": "Summary side",
+      "hu": "Összegzés oldala"
+    },
+    "replay_rounds": {
+      "en": "Summary rounds",
+      "hu": "Összegzés roundjai"
+    },
+    "replay_unknowns": {
+      "en": "Summary unknowns",
+      "hu": "Összegzés ismeretlenei"
+    },
+    "replay_method": {
+      "en": "Summary method",
+      "hu": "Összegzés módszere"
+    },
+    "error_feature_missing": {
+      "en": "This Gegenschlag sidecar build does not advertise economy-smoothing (session.smooth unavailable). Update the sidecar to enable saved-session smoothing.",
+      "hu": "Ez a Gegenschlag sidecar build nem hirdeti az economy-smoothing funkciót (a session.smooth nem elérhető). Frissítsd a sidecart a mentett munkamenet simításához."
+    },
+    "error_unavailable": {
+      "en": "Saved-session smoothing IPC is not available in this build.",
+      "hu": "A mentett munkamenet simítás IPC nem érhető el ebben a buildben."
+    },
+    "error_no_session": {
+      "en": "No active or stored session available. Wait for a GSI payload/session or enter a stored session id.",
+      "hu": "Nincs aktív vagy tárolt munkamenet. Várj GSI payloadra/munkamenetre, vagy adj meg egy tárolt munkamenet azonosítót."
+    },
+    "error_session_id": {
+      "en": "Session id may only contain letters, digits, underscores and hyphens (max 100 characters).",
+      "hu": "A munkamenet azonosító csak betűket, számokat, aláhúzást és kötőjelet tartalmazhat (max 100 karakter)."
+    },
+    "error_side": {
+      "en": "Side must be Auto, CT or T.",
+      "hu": "Az oldal Automatikus, CT vagy T lehet."
+    },
+    "error_round_range": {
+      "en": "Enter a from and/or to round for range selection.",
+      "hu": "Adj meg legalább egy round-tól vagy round-ig értéket a tartományos kiválasztáshoz."
+    },
+    "error_round_number": {
+      "en": "Round numbers must be positive integers between 1 and 10000.",
+      "hu": "A round számok pozitív egész számok legyenek 1 és 10000 között."
+    },
+    "error_round_order": {
+      "en": "From round must be less than or equal to To round.",
+      "hu": "A round-tól érték legyen kisebb vagy egyenlő, mint a round-ig."
+    },
+    "error_round_list_empty": {
+      "en": "Enter at least one comma-separated round number.",
+      "hu": "Adj meg legalább egy vesszővel elválasztott round számot."
+    },
+    "error_too_many_rounds": {
+      "en": "Too many rounds selected (max 500).",
+      "hu": "Túl sok round kiválasztva (max 500)."
+    },
+    "error_sigma": {
+      "en": "Observation sigmas must be positive numbers no larger than 1000000.",
+      "hu": "A megfigyelési sigmák pozitív számok legyenek, legfeljebb 1000000."
+    },
+    "error_custom_json_invalid": {
+      "en": "Custom priors/observations/config JSON is not valid JSON.",
+      "hu": "A hívó priorok/megfigyelések/config JSON nem érvényes JSON."
+    },
+    "error_custom_json_object": {
+      "en": "Custom JSON must be an object with priors array, observations array and/or config object.",
+      "hu": "A hívó JSON objektum legyen priors tömbbel, observations tömbbel és/vagy config objektummal."
+    },
+    "error_custom_json_keys": {
+      "en": "Custom JSON only accepts priors, observations and config keys (other fields come from the form).",
+      "hu": "A hívó JSON csak priors, observations és config kulcsokat fogad el (a többi mezőt az űrlap adja)."
     }
   }
 }

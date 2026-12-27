@@ -32,6 +32,7 @@ test('sweepOf measures the largest turn in the quarter second before the kill, a
 test('reactionsOf times the first fresh aimed shot after the victim came into view', () => {
   const core = { tickrate: 64, kills: [kill(1100, FOE), kill(2000, FOE2, { weapon: 'knife' })] };
   const aim = {
+    los: true,
     tickrate: 64,
     players: {
       [ME]: {
@@ -40,8 +41,8 @@ test('reactionsOf times the first fresh aimed shot after the victim came into vi
           [1000, FOE, 2, 800, 10, 1, 1]
         ],
         shots: [
-          [1004, 0, 10, 0, 255, 0],
-          [1008, 0, 10, 8, 255, 2]
+          [1004, 0, 10, 0, 255, 0, null],
+          [1008, 0, 10, 8, 255, 2, FOE]
         ] // the first isn't aimed at anyone
       }
     }

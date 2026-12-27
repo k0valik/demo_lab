@@ -1,7 +1,7 @@
 // Detects demos that parsed without throwing but look incomplete. A CS2 update can change event
 // names, field names or payload shapes without making the parser crash; these checks turn that
 // silent/partial breakage into a visible warning (see the parser health UI and diagnostics).
-function checkParseHealth({ header, rawEvents, core, events } = {}) {
+function checkParseHealth({ header, rawEvents, core, events, tickProbe } = {}) {
   const issues = [];
   const issueKey = issue => [issue.code, issue.event || '', (issue.fields || []).join(','), (issue.events || []).join(',')].join('|');
   const add = issue => {
@@ -45,8 +45,12 @@ function checkParseHealth({ header, rawEvents, core, events } = {}) {
     if (fields.length) add({ code: 'missing_kill_fields', fields });
   }
 
-  const missingArrays = ['damage', 'shots', 'throws', 'blinds', 'grenades', 'bomb'].filter(key => !Array.isArray(extracted[key]));
+  const missingArrays = ['damage', 'shots', 'throws', 'blinds', 'grenades', 'bomb', 'fireBullets'].filter(key => !Array.isArray(extracted[key]));
   if (missingArrays.length) add({ code: 'missing_event_shape', fields: missingArrays });
+
+  // player_blind and bullet_damage are intentionally not required: tested CS2 GOTV demos omit
+  // player_blind (client/game state carries flash duration) and use fire_bullets instead of the
+  // legacy bullet_damage event. Missing/empty fireBullets extraction is still checked below.
 
   const rawOf = name => raw.filter(event => event && event.event_name === name);
   const rawNames = new Set(raw.map(event => event && event.event_name).filter(Boolean));
@@ -83,8 +87,17 @@ function checkParseHealth({ header, rawEvents, core, events } = {}) {
   missingEventFields('round_freeze_end', ['tick'], absent);
   missingEventFields('round_end', ['tick', 'winner'], absent);
 
+  // parseTicks drops unknown property names silently; if the parser stops exposing a property the
+  // demo extraction relies on, report it even though the parse call itself succeeded.
+  if (tickProbe && Array.isArray(tickProbe.props) && Array.isArray(tickProbe.observed) && tickProbe.observed.length) {
+    const observed = new Set(tickProbe.observed);
+    const missingProps = tickProbe.props.filter(prop => !observed.has(prop));
+    if (missingProps.length) add({ code: 'missing_tick_props', fields: missingProps });
+  }
+
   if (rawOf('player_hurt').length && Array.isArray(extracted.damage) && !extracted.damage.length) add({ code: 'no_damage' });
   if (rawOf('weapon_fire').length && kills.length && Array.isArray(extracted.shots) && !extracted.shots.length) add({ code: 'no_shots' });
+  if (rawOf('fire_bullets').length && Array.isArray(extracted.fireBullets) && !extracted.fireBullets.length) add({ code: 'no_fire_bullets' });
 
   return {
     level: issues.length ? 'warn' : 'ok',

@@ -1,0 +1,3042 @@
+{
+  "note": "Static iteration 3/4 response fixtures generated from the DemoLab fake Gegenschlag engine; deterministic contract/UI/screenshot fixtures only.",
+  "calibratedForecastResult": {
+    "sessionId": "sess-fake-001",
+    "fromRound": 5,
+    "forecasts": [
+      {
+        "subject": {
+          "kind": "ownTeam"
+        },
+        "resolved": {
+          "kind": "team",
+          "side": "CT"
+        },
+        "fromRound": 5,
+        "targetRound": 6,
+        "horizon": 1,
+        "branches": [
+          {
+            "scenario": {
+              "label": "target_win_objective",
+              "probability": 0.186,
+              "winner": "CT",
+              "planted": true,
+              "defused": true,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_win_elimination_no_plant",
+              "probability": 0.434,
+              "winner": "CT",
+              "planted": false,
+              "defused": false,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_objective",
+              "probability": 0.095,
+              "winner": "T",
+              "planted": true,
+              "defused": false,
+              "exploded": true,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_elimination_planted",
+              "probability": 0.2394,
+              "winner": "T",
+              "planted": true,
+              "defused": false,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_elimination_no_plant",
+              "probability": 0.0456,
+              "winner": "T",
+              "planted": false,
+              "defused": false,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          }
+        ],
+        "expected": {
+          "scenario": {
+            "label": "expected",
+            "probability": 1,
+            "basis": "calibrated_prior"
+          },
+          "targetRound": 6,
+          "metrics": {
+            "nextRoundPreBuyMoney": {
+              "point": 16426,
+              "low": 11090,
+              "high": 18089,
+              "source": "inferred",
+              "confidence": "low",
+              "basis": "calibrated_prior",
+              "nominalCoverage": 0.8,
+              "assumptions": [
+                "forecast interval calibrated by forecast-interval-conformal-2025.12.2 step 1 regime public role own target pre width_bucket 0 (lower x0.800, upper x0.800)"
+              ]
+            }
+          },
+          "tags": {},
+          "source": "inferred",
+          "confidence": "low",
+          "basis": "calibrated_prior",
+          "assumptions": [
+            "probability-weighted quantile mixture of branch metric distributions at quantiles 0.10/0.90 (nominal coverage 0.80)",
+            "forecast interval calibrated by forecast-interval-conformal-2025.12.2 step 1 regime public role own target pre width_bucket 0 (lower x0.800, upper x0.800)",
+            "scenario probabilities use calibrated future-outcome model/context probabilities (causal estimates, not observed outcomes)"
+          ],
+          "unknowns": []
+        },
+        "source": "inferred",
+        "confidence": "low",
+        "basis": "calibrated_prior",
+        "outcomeModelVersion": "future-outcome-2025.12.2",
+        "evidence": {
+          "sources": [
+            "forecast_scenario"
+          ]
+        },
+        "method": "rule_scenario",
+        "versions": {
+          "strategyId": "scenario-rules",
+          "estimatorVersion": "economy-scenario-forecast-2025.12.1",
+          "calibrationVersion": "calibration-2025.12",
+          "rulesetVersion": "cs2-2025.12"
+        },
+        "assumptions": [
+          "current round outcome not observed",
+          "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+        ],
+        "unknowns": [],
+        "intervalNominalCoverage": 0.8,
+        "adaptiveContext": {
+          "side": "CT",
+          "roundBucket": "mid",
+          "scoreState": "tied",
+          "lossStreakBin": "0",
+          "subjectKind": "team",
+          "evidence": [
+            "forecast"
+          ],
+          "ownSide": true
+        }
+      },
+      {
+        "subject": {
+          "kind": "enemyTeam"
+        },
+        "resolved": {
+          "kind": "team",
+          "side": "T"
+        },
+        "fromRound": 5,
+        "targetRound": 6,
+        "horizon": 1,
+        "branches": [
+          {
+            "scenario": {
+              "label": "target_win_objective",
+              "probability": 0.248,
+              "winner": "T",
+              "planted": true,
+              "defused": false,
+              "exploded": true,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_win_elimination_planted",
+              "probability": 0.31248,
+              "winner": "T",
+              "planted": true,
+              "defused": false,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_win_elimination_no_plant",
+              "probability": 0.05952,
+              "winner": "T",
+              "planted": false,
+              "defused": false,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_objective",
+              "probability": 0.095,
+              "winner": "CT",
+              "planted": true,
+              "defused": true,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_elimination_no_plant",
+              "probability": 0.285,
+              "winner": "CT",
+              "planted": false,
+              "defused": false,
+              "exploded": false,
+              "basis": "calibrated_prior",
+              "assumptions": [
+                "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "calibrated_prior",
+            "assumptions": [
+              "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+            ],
+            "unknowns": []
+          }
+        ],
+        "expected": {
+          "scenario": {
+            "label": "expected",
+            "probability": 1,
+            "basis": "calibrated_prior"
+          },
+          "targetRound": 6,
+          "metrics": {
+            "nextRoundPreBuyMoney": {
+              "point": 16426,
+              "low": 11090,
+              "high": 18089,
+              "source": "inferred",
+              "confidence": "low",
+              "basis": "calibrated_prior",
+              "nominalCoverage": 0.8,
+              "assumptions": [
+                "forecast interval calibrated by forecast-interval-conformal-2025.12.2 step 1 regime public role enemy target pre width_bucket 0 (lower x0.800, upper x0.800)"
+              ]
+            }
+          },
+          "tags": {},
+          "source": "inferred",
+          "confidence": "low",
+          "basis": "calibrated_prior",
+          "assumptions": [
+            "probability-weighted quantile mixture of branch metric distributions at quantiles 0.10/0.90 (nominal coverage 0.80)",
+            "forecast interval calibrated by forecast-interval-conformal-2025.12.2 step 1 regime public role enemy target pre width_bucket 0 (lower x0.800, upper x0.800)",
+            "scenario probabilities use calibrated future-outcome model/context probabilities (causal estimates, not observed outcomes)"
+          ],
+          "unknowns": []
+        },
+        "source": "inferred",
+        "confidence": "low",
+        "basis": "calibrated_prior",
+        "outcomeModelVersion": "future-outcome-2025.12.2",
+        "evidence": {
+          "sources": [
+            "forecast_scenario"
+          ]
+        },
+        "method": "rule_scenario",
+        "versions": {
+          "strategyId": "scenario-rules",
+          "estimatorVersion": "economy-scenario-forecast-2025.12.1",
+          "calibrationVersion": "calibration-2025.12",
+          "rulesetVersion": "cs2-2025.12"
+        },
+        "assumptions": [
+          "current round outcome not observed",
+          "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+        ],
+        "unknowns": [],
+        "intervalNominalCoverage": 0.8,
+        "adaptiveContext": {
+          "side": "T",
+          "roundBucket": "mid",
+          "scoreState": "tied",
+          "lossStreakBin": "0",
+          "subjectKind": "team",
+          "evidence": [
+            "forecast"
+          ],
+          "ownSide": false
+        }
+      }
+    ],
+    "evidence": {
+      "sources": [
+        "forecast_scenario"
+      ]
+    },
+    "assumptions": [
+      "current round outcome not observed",
+      "probabilities from calibrated future-outcome model future-outcome-2025.12.2 using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)"
+    ],
+    "unknowns": [],
+    "versions": {
+      "strategyId": "scenario-rules",
+      "estimatorVersion": "economy-scenario-forecast-2025.12.1",
+      "calibrationVersion": "calibration-2025.12",
+      "rulesetVersion": "cs2-2025.12"
+    }
+  },
+  "speculativeForecastResult": {
+    "sessionId": "sess-fake-001",
+    "fromRound": 5,
+    "forecasts": [
+      {
+        "subject": {
+          "kind": "ownTeam"
+        },
+        "resolved": {
+          "kind": "team",
+          "side": "CT"
+        },
+        "fromRound": 5,
+        "targetRound": 6,
+        "horizon": 1,
+        "branches": [
+          {
+            "scenario": {
+              "label": "target_win_objective",
+              "probability": 0.15,
+              "winner": "CT",
+              "planted": true,
+              "defused": true,
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_win_objective' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_win_elimination",
+              "probability": 0.35,
+              "winner": "CT",
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_win_elimination' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_objective",
+              "probability": 0.15,
+              "winner": "T",
+              "planted": true,
+              "exploded": false,
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_loss_objective' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_elimination",
+              "probability": 0.35,
+              "winner": "T",
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_loss_elimination' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          }
+        ],
+        "expected": {
+          "scenario": {
+            "label": "expected",
+            "probability": 1,
+            "basis": "speculative"
+          },
+          "targetRound": 6,
+          "metrics": {
+            "nextRoundPreBuyMoney": {
+              "point": 15850,
+              "low": 9463,
+              "high": 18370,
+              "source": "inferred",
+              "confidence": "low",
+              "basis": "speculative"
+            }
+          },
+          "tags": {},
+          "source": "inferred",
+          "confidence": "low",
+          "basis": "speculative",
+          "assumptions": [
+            "probability-weighted mixture of scenario branch point estimates"
+          ],
+          "unknowns": []
+        },
+        "source": "inferred",
+        "confidence": "low",
+        "basis": "speculative",
+        "evidence": {
+          "sources": [
+            "forecast_scenario"
+          ]
+        },
+        "method": "rule_scenario",
+        "versions": {
+          "strategyId": "scenario-rules",
+          "estimatorVersion": "economy-scenario-forecast-2025.12.1",
+          "calibrationVersion": "calibration-2025.12",
+          "rulesetVersion": "cs2-2025.12"
+        },
+        "assumptions": [
+          "current round outcome not observed"
+        ],
+        "unknowns": [],
+        "intervalNominalCoverage": 0.8,
+        "adaptiveContext": {
+          "side": "CT",
+          "roundBucket": "mid",
+          "scoreState": "tied",
+          "lossStreakBin": "0",
+          "subjectKind": "team",
+          "evidence": [
+            "forecast"
+          ],
+          "ownSide": true
+        }
+      },
+      {
+        "subject": {
+          "kind": "enemyTeam"
+        },
+        "resolved": {
+          "kind": "team",
+          "side": "T"
+        },
+        "fromRound": 5,
+        "targetRound": 6,
+        "horizon": 1,
+        "branches": [
+          {
+            "scenario": {
+              "label": "target_win_objective",
+              "probability": 0.15,
+              "winner": "T",
+              "planted": true,
+              "defused": false,
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_win_objective' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_win_elimination",
+              "probability": 0.35,
+              "winner": "T",
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 6100,
+                "low": 3600,
+                "high": 8600,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 12150,
+                "low": 3000,
+                "high": 13950,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 16250,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 18250,
+                "low": 9125,
+                "high": 19450,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_win_elimination' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_objective",
+              "probability": 0.15,
+              "winner": "CT",
+              "planted": true,
+              "exploded": true,
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_loss_objective' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          },
+          {
+            "scenario": {
+              "label": "target_loss_elimination",
+              "probability": 0.35,
+              "winner": "CT",
+              "basis": "speculative",
+              "assumptions": [
+                "default transparent scenario probability"
+              ]
+            },
+            "targetRound": 6,
+            "metrics": {
+              "nextRoundPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundPostBuyMoney": {
+                "point": 4200,
+                "low": 1700,
+                "high": 6700,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundSpent": {
+                "point": 9250,
+                "low": 3000,
+                "high": 11050,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextRoundEquipValue": {
+                "point": 12500,
+                "low": 5000,
+                "high": 20000,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "nextPreBuyMoney": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              },
+              "roundEndCash": {
+                "point": 13450,
+                "low": 6725,
+                "high": 14650,
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "tags": {
+              "teamBuyTag": {
+                "point": "full",
+                "distribution": {
+                  "full": 0.6,
+                  "half": 0.2,
+                  "force": 0.1,
+                  "eco": 0.1
+                },
+                "source": "inferred",
+                "confidence": "low",
+                "basis": "calibrated_prior"
+              }
+            },
+            "source": "inferred",
+            "confidence": "low",
+            "basis": "speculative",
+            "assumptions": [
+              "scenario 'target_loss_elimination' uses speculative/transparent default assumptions"
+            ],
+            "unknowns": []
+          }
+        ],
+        "expected": {
+          "scenario": {
+            "label": "expected",
+            "probability": 1,
+            "basis": "speculative"
+          },
+          "targetRound": 6,
+          "metrics": {
+            "nextRoundPreBuyMoney": {
+              "point": 15850,
+              "low": 9463,
+              "high": 18370,
+              "source": "inferred",
+              "confidence": "low",
+              "basis": "speculative"
+            }
+          },
+          "tags": {},
+          "source": "inferred",
+          "confidence": "low",
+          "basis": "speculative",
+          "assumptions": [
+            "probability-weighted mixture of scenario branch point estimates"
+          ],
+          "unknowns": []
+        },
+        "source": "inferred",
+        "confidence": "low",
+        "basis": "speculative",
+        "evidence": {
+          "sources": [
+            "forecast_scenario"
+          ]
+        },
+        "method": "rule_scenario",
+        "versions": {
+          "strategyId": "scenario-rules",
+          "estimatorVersion": "economy-scenario-forecast-2025.12.1",
+          "calibrationVersion": "calibration-2025.12",
+          "rulesetVersion": "cs2-2025.12"
+        },
+        "assumptions": [
+          "current round outcome not observed"
+        ],
+        "unknowns": [],
+        "intervalNominalCoverage": 0.8,
+        "adaptiveContext": {
+          "side": "T",
+          "roundBucket": "mid",
+          "scoreState": "tied",
+          "lossStreakBin": "0",
+          "subjectKind": "team",
+          "evidence": [
+            "forecast"
+          ],
+          "ownSide": false
+        }
+      }
+    ],
+    "evidence": {
+      "sources": [
+        "forecast_scenario"
+      ]
+    },
+    "assumptions": [
+      "current round outcome not observed"
+    ],
+    "unknowns": [],
+    "versions": {
+      "strategyId": "scenario-rules",
+      "estimatorVersion": "economy-scenario-forecast-2025.12.1",
+      "calibrationVersion": "calibration-2025.12",
+      "rulesetVersion": "cs2-2025.12"
+    }
+  },
+  "playerSmoothingResult": {
+    "postMatch": true,
+    "causal": false,
+    "method": "player_factored_grid_smoother_v1",
+    "version": "economy-postmatch-player-factored-2025.12.1",
+    "playerMode": true,
+    "exactPlayerCaps": true,
+    "rounds": [
+      {
+        "round": 1,
+        "preBuyMoney": {
+          "point": 4000,
+          "low": 3700,
+          "high": 4300
+        },
+        "postBuyMoney": {
+          "point": 1800,
+          "low": 1317,
+          "high": 2283
+        },
+        "spent": {
+          "point": 2200,
+          "low": 1632,
+          "high": 2768
+        },
+        "endCash": {
+          "point": 5800,
+          "low": 4995,
+          "high": 6605
+        },
+        "teamIncome": 4000,
+        "hasObservation": true,
+        "postMatch": true,
+        "causal": false,
+        "method": "player_factored_grid_smoother_v1",
+        "version": "economy-postmatch-player-factored-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "observed",
+        "statePrior": false,
+        "assumptions": [
+          "post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment",
+          "player-aware factored independent per-player grid DP (5 players, exact per-player $16000 cap, player income/attribution; team bands aggregated by independence approximation)",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence observed state_prior false (targets player/team aggregates)"
+        ],
+        "players": [
+          {
+            "playerId": "sample-p1",
+            "name": "Sample P1",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 666,
+              "high": 934
+            },
+            "postBuyMoney": {
+              "point": 420,
+              "low": 204,
+              "high": 636
+            },
+            "spent": {
+              "point": 380,
+              "low": 126,
+              "high": 634
+            },
+            "endCash": {
+              "point": 1220,
+              "low": 860,
+              "high": 1580
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p2",
+            "name": "Sample P2",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 666,
+              "high": 934
+            },
+            "postBuyMoney": {
+              "point": 390,
+              "low": 174,
+              "high": 606
+            },
+            "spent": {
+              "point": 410,
+              "low": 156,
+              "high": 664
+            },
+            "endCash": {
+              "point": 1190,
+              "low": 830,
+              "high": 1550
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p3",
+            "name": "Sample P3",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 666,
+              "high": 934
+            },
+            "postBuyMoney": {
+              "point": 360,
+              "low": 144,
+              "high": 576
+            },
+            "spent": {
+              "point": 440,
+              "low": 186,
+              "high": 694
+            },
+            "endCash": {
+              "point": 1160,
+              "low": 800,
+              "high": 1520
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p4",
+            "name": "Sample P4",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 666,
+              "high": 934
+            },
+            "postBuyMoney": {
+              "point": 330,
+              "low": 114,
+              "high": 546
+            },
+            "spent": {
+              "point": 470,
+              "low": 216,
+              "high": 724
+            },
+            "endCash": {
+              "point": 1130,
+              "low": 770,
+              "high": 1490
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p5",
+            "name": "Sample P5",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 666,
+              "high": 934
+            },
+            "postBuyMoney": {
+              "point": 300,
+              "low": 84,
+              "high": 516
+            },
+            "spent": {
+              "point": 500,
+              "low": 246,
+              "high": 754
+            },
+            "endCash": {
+              "point": 1100,
+              "low": 740,
+              "high": 1460
+            },
+            "income": 800,
+            "hasObservation": true
+          }
+        ],
+        "exactPlayerCaps": true
+      },
+      {
+        "round": 2,
+        "preBuyMoney": {
+          "point": 8100,
+          "low": 7492,
+          "high": 8708
+        },
+        "postBuyMoney": {
+          "point": 2987,
+          "low": 2666,
+          "high": 3307
+        },
+        "spent": {
+          "point": 5114,
+          "low": 4426,
+          "high": 5802
+        },
+        "endCash": {
+          "point": 6987,
+          "low": 6267,
+          "high": 7707
+        },
+        "teamIncome": 4000,
+        "hasObservation": false,
+        "postMatch": true,
+        "causal": false,
+        "method": "player_factored_grid_smoother_v1",
+        "version": "economy-postmatch-player-factored-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "interpolated",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment",
+          "player-aware factored independent per-player grid DP (5 players, exact per-player $16000 cap, player income/attribution; team bands aggregated by independence approximation)",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence interpolated state_prior true (targets player/team aggregates)"
+        ],
+        "players": [
+          {
+            "playerId": "sample-p1",
+            "name": "Sample P1",
+            "preBuyMoney": {
+              "point": 1580,
+              "low": 1315,
+              "high": 1845
+            },
+            "postBuyMoney": {
+              "point": 605,
+              "low": 460,
+              "high": 750
+            },
+            "spent": {
+              "point": 975,
+              "low": 673,
+              "high": 1277
+            },
+            "endCash": {
+              "point": 1405,
+              "low": 1082,
+              "high": 1728
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p2",
+            "name": "Sample P2",
+            "preBuyMoney": {
+              "point": 1600,
+              "low": 1331,
+              "high": 1869
+            },
+            "postBuyMoney": {
+              "point": 602,
+              "low": 457,
+              "high": 746
+            },
+            "spent": {
+              "point": 999,
+              "low": 694,
+              "high": 1304
+            },
+            "endCash": {
+              "point": 1402,
+              "low": 1080,
+              "high": 1724
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p3",
+            "name": "Sample P3",
+            "preBuyMoney": {
+              "point": 1620,
+              "low": 1348,
+              "high": 1892
+            },
+            "postBuyMoney": {
+              "point": 598,
+              "low": 454,
+              "high": 741
+            },
+            "spent": {
+              "point": 1022,
+              "low": 714,
+              "high": 1330
+            },
+            "endCash": {
+              "point": 1398,
+              "low": 1076,
+              "high": 1720
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p4",
+            "name": "Sample P4",
+            "preBuyMoney": {
+              "point": 1640,
+              "low": 1364,
+              "high": 1916
+            },
+            "postBuyMoney": {
+              "point": 593,
+              "low": 451,
+              "high": 736
+            },
+            "spent": {
+              "point": 1047,
+              "low": 736,
+              "high": 1358
+            },
+            "endCash": {
+              "point": 1393,
+              "low": 1071,
+              "high": 1715
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p5",
+            "name": "Sample P5",
+            "preBuyMoney": {
+              "point": 1660,
+              "low": 1382,
+              "high": 1938
+            },
+            "postBuyMoney": {
+              "point": 589,
+              "low": 447,
+              "high": 729
+            },
+            "spent": {
+              "point": 1071,
+              "low": 759,
+              "high": 1383
+            },
+            "endCash": {
+              "point": 1389,
+              "low": 1069,
+              "high": 1709
+            },
+            "income": 800,
+            "hasObservation": false
+          }
+        ],
+        "exactPlayerCaps": true
+      },
+      {
+        "round": 3,
+        "preBuyMoney": {
+          "point": 8100,
+          "low": 7492,
+          "high": 8708
+        },
+        "postBuyMoney": {
+          "point": 3376,
+          "low": 2786,
+          "high": 3966
+        },
+        "spent": {
+          "point": 4726,
+          "low": 3878,
+          "high": 5574
+        },
+        "endCash": {
+          "point": 7376,
+          "low": 6502,
+          "high": 8250
+        },
+        "teamIncome": 4000,
+        "hasObservation": true,
+        "postMatch": true,
+        "causal": false,
+        "method": "player_factored_grid_smoother_v1",
+        "version": "economy-postmatch-player-factored-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "observed",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment",
+          "player-aware factored independent per-player grid DP (5 players, exact per-player $16000 cap, player income/attribution; team bands aggregated by independence approximation)",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence observed state_prior true (targets player/team aggregates)"
+        ],
+        "players": [
+          {
+            "playerId": "sample-p1",
+            "name": "Sample P1",
+            "preBuyMoney": {
+              "point": 1580,
+              "low": 1315,
+              "high": 1845
+            },
+            "postBuyMoney": {
+              "point": 700,
+              "low": 436,
+              "high": 964
+            },
+            "spent": {
+              "point": 880,
+              "low": 506,
+              "high": 1254
+            },
+            "endCash": {
+              "point": 1500,
+              "low": 1109,
+              "high": 1891
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p2",
+            "name": "Sample P2",
+            "preBuyMoney": {
+              "point": 1600,
+              "low": 1331,
+              "high": 1869
+            },
+            "postBuyMoney": {
+              "point": 688,
+              "low": 424,
+              "high": 952
+            },
+            "spent": {
+              "point": 913,
+              "low": 536,
+              "high": 1290
+            },
+            "endCash": {
+              "point": 1488,
+              "low": 1097,
+              "high": 1879
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p3",
+            "name": "Sample P3",
+            "preBuyMoney": {
+              "point": 1620,
+              "low": 1348,
+              "high": 1892
+            },
+            "postBuyMoney": {
+              "point": 675,
+              "low": 411,
+              "high": 939
+            },
+            "spent": {
+              "point": 945,
+              "low": 566,
+              "high": 1324
+            },
+            "endCash": {
+              "point": 1475,
+              "low": 1084,
+              "high": 1866
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p4",
+            "name": "Sample P4",
+            "preBuyMoney": {
+              "point": 1640,
+              "low": 1364,
+              "high": 1916
+            },
+            "postBuyMoney": {
+              "point": 663,
+              "low": 399,
+              "high": 927
+            },
+            "spent": {
+              "point": 978,
+              "low": 596,
+              "high": 1360
+            },
+            "endCash": {
+              "point": 1463,
+              "low": 1072,
+              "high": 1854
+            },
+            "income": 800,
+            "hasObservation": true
+          },
+          {
+            "playerId": "sample-p5",
+            "name": "Sample P5",
+            "preBuyMoney": {
+              "point": 1660,
+              "low": 1382,
+              "high": 1938
+            },
+            "postBuyMoney": {
+              "point": 650,
+              "low": 386,
+              "high": 914
+            },
+            "spent": {
+              "point": 1010,
+              "low": 626,
+              "high": 1394
+            },
+            "endCash": {
+              "point": 1450,
+              "low": 1059,
+              "high": 1841
+            },
+            "income": 800,
+            "hasObservation": true
+          }
+        ],
+        "exactPlayerCaps": true
+      }
+    ]
+  },
+  "playerParticleSmoothingResult": {
+    "postMatch": true,
+    "causal": false,
+    "method": "player_particle_smoother_v1",
+    "version": "economy-postmatch-player-smoothing-2025.12.1",
+    "playerMode": true,
+    "exactPlayerCaps": true,
+    "rounds": [
+      {
+        "round": 1,
+        "preBuyMoney": {
+          "point": 4000,
+          "low": 3662,
+          "high": 4338
+        },
+        "postBuyMoney": {
+          "point": 1840,
+          "low": 1599,
+          "high": 2081
+        },
+        "spent": {
+          "point": 2160,
+          "low": 1744,
+          "high": 2576
+        },
+        "endCash": {
+          "point": 5840,
+          "low": 5075,
+          "high": 6605
+        },
+        "teamIncome": 4000,
+        "hasObservation": true,
+        "postMatch": true,
+        "causal": false,
+        "method": "player_particle_smoother_v1",
+        "version": "economy-postmatch-player-smoothing-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "observed",
+        "statePrior": false,
+        "assumptions": [
+          "post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment",
+          "player-aware particle smoother (5 players, exact per-player $16000 cap, player income/attribution; 256 particles, 256 trajectories, seed 1195856453)",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence observed state_prior false (targets player/team aggregates)"
+        ],
+        "players": [
+          {
+            "playerId": "sample-p1",
+            "name": "Sample P1",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 649,
+              "high": 951
+            },
+            "postBuyMoney": {
+              "point": 400,
+              "low": 292,
+              "high": 508
+            },
+            "spent": {
+              "point": 400,
+              "low": 214,
+              "high": 586
+            },
+            "endCash": {
+              "point": 1200,
+              "low": 858,
+              "high": 1542
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p2",
+            "name": "Sample P2",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 649,
+              "high": 951
+            },
+            "postBuyMoney": {
+              "point": 384,
+              "low": 276,
+              "high": 492
+            },
+            "spent": {
+              "point": 416,
+              "low": 230,
+              "high": 602
+            },
+            "endCash": {
+              "point": 1184,
+              "low": 842,
+              "high": 1526
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p3",
+            "name": "Sample P3",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 649,
+              "high": 951
+            },
+            "postBuyMoney": {
+              "point": 368,
+              "low": 260,
+              "high": 476
+            },
+            "spent": {
+              "point": 432,
+              "low": 246,
+              "high": 618
+            },
+            "endCash": {
+              "point": 1168,
+              "low": 826,
+              "high": 1510
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p4",
+            "name": "Sample P4",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 649,
+              "high": 951
+            },
+            "postBuyMoney": {
+              "point": 352,
+              "low": 244,
+              "high": 460
+            },
+            "spent": {
+              "point": 448,
+              "low": 262,
+              "high": 634
+            },
+            "endCash": {
+              "point": 1152,
+              "low": 810,
+              "high": 1494
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p5",
+            "name": "Sample P5",
+            "preBuyMoney": {
+              "point": 800,
+              "low": 649,
+              "high": 951
+            },
+            "postBuyMoney": {
+              "point": 336,
+              "low": 228,
+              "high": 444
+            },
+            "spent": {
+              "point": 464,
+              "low": 278,
+              "high": 650
+            },
+            "endCash": {
+              "point": 1136,
+              "low": 794,
+              "high": 1478
+            },
+            "income": 800,
+            "hasObservation": false
+          }
+        ],
+        "exactPlayerCaps": true
+      },
+      {
+        "round": 2,
+        "preBuyMoney": {
+          "point": 8100,
+          "low": 7416,
+          "high": 8784
+        },
+        "postBuyMoney": {
+          "point": 2987,
+          "low": 2627,
+          "high": 3347
+        },
+        "spent": {
+          "point": 5114,
+          "low": 4340,
+          "high": 5888
+        },
+        "endCash": {
+          "point": 6987,
+          "low": 6178,
+          "high": 7796
+        },
+        "teamIncome": 4000,
+        "hasObservation": false,
+        "postMatch": true,
+        "causal": false,
+        "method": "player_particle_smoother_v1",
+        "version": "economy-postmatch-player-smoothing-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "interpolated",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment",
+          "player-aware particle smoother (5 players, exact per-player $16000 cap, player income/attribution; 256 particles, 256 trajectories, seed 1195856453)",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence interpolated state_prior true (targets player/team aggregates)"
+        ],
+        "players": [
+          {
+            "playerId": "sample-p1",
+            "name": "Sample P1",
+            "preBuyMoney": {
+              "point": 1580,
+              "low": 1282,
+              "high": 1878
+            },
+            "postBuyMoney": {
+              "point": 605,
+              "low": 442,
+              "high": 768
+            },
+            "spent": {
+              "point": 975,
+              "low": 635,
+              "high": 1315
+            },
+            "endCash": {
+              "point": 1405,
+              "low": 1042,
+              "high": 1768
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p2",
+            "name": "Sample P2",
+            "preBuyMoney": {
+              "point": 1600,
+              "low": 1298,
+              "high": 1902
+            },
+            "postBuyMoney": {
+              "point": 602,
+              "low": 439,
+              "high": 764
+            },
+            "spent": {
+              "point": 999,
+              "low": 656,
+              "high": 1342
+            },
+            "endCash": {
+              "point": 1402,
+              "low": 1040,
+              "high": 1764
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p3",
+            "name": "Sample P3",
+            "preBuyMoney": {
+              "point": 1620,
+              "low": 1314,
+              "high": 1926
+            },
+            "postBuyMoney": {
+              "point": 598,
+              "low": 436,
+              "high": 759
+            },
+            "spent": {
+              "point": 1022,
+              "low": 675,
+              "high": 1369
+            },
+            "endCash": {
+              "point": 1398,
+              "low": 1036,
+              "high": 1760
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p4",
+            "name": "Sample P4",
+            "preBuyMoney": {
+              "point": 1640,
+              "low": 1330,
+              "high": 1951
+            },
+            "postBuyMoney": {
+              "point": 593,
+              "low": 434,
+              "high": 754
+            },
+            "spent": {
+              "point": 1047,
+              "low": 697,
+              "high": 1397
+            },
+            "endCash": {
+              "point": 1393,
+              "low": 1031,
+              "high": 1755
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p5",
+            "name": "Sample P5",
+            "preBuyMoney": {
+              "point": 1660,
+              "low": 1347,
+              "high": 1973
+            },
+            "postBuyMoney": {
+              "point": 589,
+              "low": 430,
+              "high": 747
+            },
+            "spent": {
+              "point": 1071,
+              "low": 720,
+              "high": 1422
+            },
+            "endCash": {
+              "point": 1389,
+              "low": 1029,
+              "high": 1749
+            },
+            "income": 800,
+            "hasObservation": false
+          }
+        ],
+        "exactPlayerCaps": true
+      },
+      {
+        "round": 3,
+        "preBuyMoney": {
+          "point": 8100,
+          "low": 7416,
+          "high": 8784
+        },
+        "postBuyMoney": {
+          "point": 2987,
+          "low": 2627,
+          "high": 3347
+        },
+        "spent": {
+          "point": 5114,
+          "low": 4340,
+          "high": 5888
+        },
+        "endCash": {
+          "point": 6987,
+          "low": 6178,
+          "high": 7796
+        },
+        "teamIncome": 4000,
+        "hasObservation": true,
+        "postMatch": true,
+        "causal": false,
+        "method": "player_particle_smoother_v1",
+        "version": "economy-postmatch-player-smoothing-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "observed",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal smoothing uses the completed round sequence and future observations in the same half/OT segment",
+          "player-aware particle smoother (5 players, exact per-player $16000 cap, player income/attribution; 256 particles, 256 trajectories, seed 1195856453)",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence observed state_prior true (targets player/team aggregates)"
+        ],
+        "players": [
+          {
+            "playerId": "sample-p1",
+            "name": "Sample P1",
+            "preBuyMoney": {
+              "point": 1580,
+              "low": 1282,
+              "high": 1878
+            },
+            "postBuyMoney": {
+              "point": 605,
+              "low": 442,
+              "high": 768
+            },
+            "spent": {
+              "point": 975,
+              "low": 635,
+              "high": 1315
+            },
+            "endCash": {
+              "point": 1405,
+              "low": 1042,
+              "high": 1768
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p2",
+            "name": "Sample P2",
+            "preBuyMoney": {
+              "point": 1600,
+              "low": 1298,
+              "high": 1902
+            },
+            "postBuyMoney": {
+              "point": 602,
+              "low": 439,
+              "high": 764
+            },
+            "spent": {
+              "point": 999,
+              "low": 656,
+              "high": 1342
+            },
+            "endCash": {
+              "point": 1402,
+              "low": 1040,
+              "high": 1764
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p3",
+            "name": "Sample P3",
+            "preBuyMoney": {
+              "point": 1620,
+              "low": 1314,
+              "high": 1926
+            },
+            "postBuyMoney": {
+              "point": 598,
+              "low": 436,
+              "high": 759
+            },
+            "spent": {
+              "point": 1022,
+              "low": 675,
+              "high": 1369
+            },
+            "endCash": {
+              "point": 1398,
+              "low": 1036,
+              "high": 1760
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p4",
+            "name": "Sample P4",
+            "preBuyMoney": {
+              "point": 1640,
+              "low": 1330,
+              "high": 1951
+            },
+            "postBuyMoney": {
+              "point": 593,
+              "low": 434,
+              "high": 754
+            },
+            "spent": {
+              "point": 1047,
+              "low": 697,
+              "high": 1397
+            },
+            "endCash": {
+              "point": 1393,
+              "low": 1031,
+              "high": 1755
+            },
+            "income": 800,
+            "hasObservation": false
+          },
+          {
+            "playerId": "sample-p5",
+            "name": "Sample P5",
+            "preBuyMoney": {
+              "point": 1660,
+              "low": 1347,
+              "high": 1973
+            },
+            "postBuyMoney": {
+              "point": 589,
+              "low": 430,
+              "high": 747
+            },
+            "spent": {
+              "point": 1071,
+              "low": 720,
+              "high": 1422
+            },
+            "endCash": {
+              "point": 1389,
+              "low": 1029,
+              "high": 1749
+            },
+            "income": 800,
+            "hasObservation": false
+          }
+        ],
+        "exactPlayerCaps": true
+      }
+    ]
+  },
+  "teamSmoothingResult": {
+    "postMatch": true,
+    "causal": false,
+    "method": "team_grid_map_smoother_v1",
+    "version": "economy-postmatch-smoothing-2025.12.1",
+    "playerMode": false,
+    "exactPlayerCaps": false,
+    "rounds": [
+      {
+        "round": 1,
+        "preBuyMoney": {
+          "point": 4000,
+          "low": 2920,
+          "high": 5080
+        },
+        "postBuyMoney": {
+          "point": 2000,
+          "low": 1460,
+          "high": 2540
+        },
+        "spent": {
+          "point": 2000,
+          "low": 793,
+          "high": 3207
+        },
+        "endCash": {
+          "point": 6000,
+          "low": 5460,
+          "high": 6540
+        },
+        "teamIncome": 4000,
+        "hasObservation": true,
+        "postMatch": true,
+        "causal": false,
+        "method": "team_grid_map_smoother_v1",
+        "version": "economy-postmatch-smoothing-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "observed",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal team-level smoother; never feeds live causal estimates automatically",
+          "observed post-buy snapshot fused with supplied observation sigma",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence observed state_prior true (targets pre/post/spent/end_cash)"
+        ],
+        "exactPlayerCaps": false
+      },
+      {
+        "round": 2,
+        "preBuyMoney": {
+          "point": 5100,
+          "low": 3585,
+          "high": 6615
+        },
+        "postBuyMoney": {
+          "point": 2198,
+          "low": 1658,
+          "high": 2738
+        },
+        "spent": {
+          "point": 2903,
+          "low": 1295,
+          "high": 4511
+        },
+        "endCash": {
+          "point": 6398,
+          "low": 5858,
+          "high": 6938
+        },
+        "teamIncome": 4200,
+        "hasObservation": false,
+        "postMatch": true,
+        "causal": false,
+        "method": "team_grid_map_smoother_v1",
+        "version": "economy-postmatch-smoothing-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "interpolated",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal team-level smoother; never feeds live causal estimates automatically",
+          "no direct post-buy snapshot for this round; trajectory inferred between/prior to snapshots",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence interpolated state_prior true (targets pre/post/spent/end_cash)"
+        ],
+        "exactPlayerCaps": false
+      },
+      {
+        "round": 3,
+        "preBuyMoney": {
+          "point": 6398,
+          "low": 4239,
+          "high": 8557
+        },
+        "postBuyMoney": {
+          "point": 2300,
+          "low": 1693,
+          "high": 2908
+        },
+        "spent": {
+          "point": 4098,
+          "low": 1856,
+          "high": 6340
+        },
+        "endCash": {
+          "point": 6100,
+          "low": 5493,
+          "high": 6708
+        },
+        "teamIncome": 3800,
+        "hasObservation": true,
+        "postMatch": true,
+        "causal": false,
+        "method": "team_grid_map_smoother_v1",
+        "version": "economy-postmatch-smoothing-2025.12.1",
+        "intervalNominalCoverage": 0.8,
+        "evidenceClass": "observed",
+        "statePrior": true,
+        "assumptions": [
+          "post-match non-causal team-level smoother; never feeds live causal estimates automatically",
+          "observed post-buy snapshot fused with supplied observation sigma",
+          "smoothing interval calibrated by smoothing-interval-conformal-2025.12.2 evidence observed state_prior true (targets pre/post/spent/end_cash)"
+        ],
+        "exactPlayerCaps": false
+      }
+    ]
+  }
+}

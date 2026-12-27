@@ -38,6 +38,7 @@ const LAYOUT = [
   ['z', Float32Array, NaN],
   ['pitch', Float32Array, NaN],
   ['yaw', Float32Array, NaN],
+  ['speed', Float32Array, NaN],
   ['mouse', Float32Array, 0],
   ['flags', Uint8Array, 0],
   ['spottedBy', Uint32Array, 0]

@@ -15,7 +15,14 @@ Status: implemented pin + dual-OS CI build path (ADR-0006). Current state: `vend
 - `src/lib/parserAdapter.js` is the thin first slice of the seam: core extraction (`demo.js`) and worker header reads go through it. It normalizes the header (`map`, `server`, `patchVersion`, `gameDirectory`, `demoVersion`), exposes parser source/build (`vendor/demoparser2/BASE_COMMIT`), and forwards the raw `parseEvents`/`parseTicks`/`parsePlayerInfo` calls. Other lazy passes (`rounds.js`, `track.js`, `integrity.js`, `killMoves.js`, `playerMeta.js`, `drillStats.js`) still call `parser.js` directly and should migrate one at a time when touched; there is no big-bang rewrite.
 - `src/lib/parseHealth.js` checks extraction results for silent/partial breakage after a successful parse: missing core facts (players/rounds/kills/rosters), missing expected events (`round_start`, `round_freeze_end`, `round_end`, `player_death`, `player_hurt`, `weapon_fire`), missing/changed raw event fields, missing extracted event arrays, and empty normalized combat facts. Healthy demos pass; failures and warnings are keyed by extraction version + parser build in `demo-data/health.json`, so a parser bump invalidates old warnings just like failures.
 - Hard parse errors (including worker errors) and health warnings are combined in `parserHealthState` and surfaced in `src/renderer/parserHealth.js`: a persistent localized top-bar warning pill/popover listing affected demos, CS2 build fingerprint, parser build and issue details, a localized toast plus native notification when a new issue appears, and a “Copy diagnostics” report. Diagnostics are local-only; the app does not poll upstream demoparser or upload reports.
-- The first slice deliberately leaves `DATA_VERSION` unchanged (raw fact shapes are unchanged); health is separate metadata. A future schema change still follows the normal data-version bump.
+- The first slice left `DATA_VERSION` unchanged; the real-demo `fireBullets` extraction above bumps it to 5. Health stays separate metadata and schema changes follow normal data-version bumps.
+
+## Real-demo event findings (2026-12-24)
+
+Verified directly with the vendored Linux parser (`857808f`) on the three local ESL Pro League GOTV demos (`de_cache`, `de_inferno`, `de_dust2`) and cross-checked against prior-art GOTV notes:
+
+- **`player_blind`:** zero rows on all three demos (`parseEvent` and `parseEvents` both empty), and the demo event table does not include it. CS2 GOTV/SourceTV demos commonly omit `player_blind` while retaining pawn `flash_duration` state (prior-art `CS2-insight-agent` reconstructs flash starts from `m_flFlashDuration` transitions); `flashbang_detonate` events are present. This is expected demo/source behavior, not a parser gap; `demo.js` still requests `player_blind` so demos that carry it populate `events.blinds`, and `parseHealth` treats empty `blinds` as valid/optional.
+- **`bullet_damage`:** zero rows on all three demos; the event is legacy/not present in these CS2 demos. The CS2 server event is **`fire_bullets`** (present on all three: 2444 / 2731 / 3073 rows) with real fields `angles_x/y/z`, `origin_x/y/z`, `inaccuracy`, `spread`, `recoil_index`, `weapon_id`, `item_def_index`, `mode`, `attack_type`, `num_bullets_remaining`, `user_steamid`, `tick`, `round` (tested demos return `player_inair`/`player_scoped` as null; no victim/penetration/distance fields). `demo.js` now requests both events: legacy `bulletDamage` is still mapped when present, and CS2 firing facts are stored accurately as `events.fireBullets` (no fabricated penetration/distance/inaccuracy-component fields). `DATA_VERSION` bumped to 5; `parseHealth` requires the `fireBullets` array shape and warns `no_fire_bullets` when raw `fire_bullets` events exist but extraction drops all rows. `tests/demo-extraction.test.js` and `tests/parse-health.test.js` lock the behavior. Existing `highlightCandidates.js` `bulletDamage` fields (`penetrations`, `inaccuracy`, `recoil`, `distance`) remain optional/null on these CS2 GOTV demos until scoring explicitly adopts `fireBullets`.
 
 ## Decision: keep Rust NAPI initially, add an adapter seam
 
@@ -52,3 +59,44 @@ Real Steam/app/CS2 validation is delayed (ADR-0017). Clone `https://github.com/L
 - Rush support is dropped; the parser patch surface is gone.
 - The `.node` binary is built in Windows CI and its SHA-256 is pinned in `vendor/demoparser2/SHA256SUM`.
 - First slice landed around core extraction (`demo.js`) and worker header reads; remaining question: which normalized shapes to expose for the lazy passes (`rounds`, `track`, `integrity`, `moves`, `meta`, `drill`) as each is migrated behind `parserAdapter.js`.
+
+## Event/property contract audit (2026-12-26, local 12-demo corpus)
+
+Machine-readable diagnosis: `tests/fixtures/parser-contract/demoparser-contract.json` (schema
+`demolab.parser-contract` v1: 29 requested events, 44 tick properties, consumed fields with
+confirmed/nullable/absent-local statuses, 10 recorded discrepancies/bugs, aggregate local counts only).
+Reproducible checks: `node scripts/audit-parser-contract.js [--upstream <clone>] [--demo-dir <dir>] [--json] [--out <file>]`
+and `tests/parser-contract.test.js`; local probe run on all 12 demos is under gitignored
+`eval/local-corpus/parser-contract-12.json`. Static references: pinned upstream clone (`857808f`, `maps.rs`,
+`second_pass/game_events.rs`, `second_pass/collect_data.rs`, `e2e_test.rs`) and Valve/GameTracking-CS2
+`mod.gameevents` (fetched reference, not committed).
+
+- **Confirmed on all 12 local demos:** `player_death`, `player_hurt`, `weapon_fire`, `round_start`,
+  `round_freeze_end`, `round_end`, `bomb_planted/defused/exploded/dropped/pickup`, `fire_bullets`,
+  `smokegrenade_detonate/expired`, `flashbang_detonate`, `hegrenade_detonate`, `inferno_startburn/expire`,
+  `server_cvar`, `begin_new_match` (9/12), `decoy_started` (4/12), all 44 requested tick properties
+  (`X/Y/Z`, velocities, usercmd view/mouse/angle-change, `is_alive`, `team_num`, `duck_amount`,
+  `approximate_spotted_by` as SteamID array, `is_scoped`, `is_airborne`, `user_id`, `yaw`/`pitch`,
+  `health`, `active_weapon_name` via the `weapon_name` alias, economy/loadout/place fields, rank/
+  crosshair fields, `game_time`, buttons, `is_walking`) and `parsePlayerInfo` (`name/steamid/team_number`).
+- **Absent on all 12 local GOTV demos but source/reference-confirmed optional:** `player_blind`,
+  `bomb_beginplant`, `bomb_begindefuse`, `bomb_abortdefuse`, `player_footstep`, `player_jump`,
+  `weapon_reload`. Consequences: `events.blinds` empty; `integrity.js` footstep `audible()` only hears
+  shots; track jump/defuse-start/plant-start metadata empty (planted/defused/exploded states still come
+  from demo events); training-only blind/reload tracking inert on such demos. Extraction/health tolerate
+  absence; no events are fabricated. `bullet_damage` is legacy/passthrough-only (absent local, fields
+  match Valve `mod.gameevents`; not runtime-verified); `fire_bullets` is the real CS2 firing event
+  though `player_inair`/`player_scoped` are null in all 30,736 local rows.
+- **Bug found/mitigated — silent unknown `parseTicks` properties:** unknown property names are silently
+  omitted from rows (no throw), so a renamed/removed property would silently degrade extraction. `demo.js`
+  now passes the requested roster props (`team_num`, `is_alive`, `user_id`) and observed row columns to
+  `parseHealth`, which emits `missing_tick_props` when one disappears (`tests/demo-extraction.test.js`,
+  `tests/parse-health.test.js`). Other property lists are locked by the fixture/audit script.
+- **Other contract notes:** `listGameEvents` omitted parser-generated `round_start`/`round_end` on local
+  demos while `parseEvents` returned them (use source/fixture for custom events); `server_cvar` has
+  `tick=-1`/null `is_warmup_period` on early rows (track consumes only `name`/`value`); `game_time` source
+  is `net_tick as f32 / 64.0` and is linear with demo `tick/64` plus a constant per-demo offset
+  (`recordingAnchors` `gameTimeOffset` validated on all 12 demos); `attacker_*`/`weapon` fields are
+  nullable on world/self-damage rows and consumers handle null; `begin_new_match` absent demos had zero
+  warmup rows so the `matchStart` fallback is safe; `buildReplayPayload` now dedupes the overlapping
+  bomb pickup/drop events from demo and track facts (`tests/replay-data.test.js`).

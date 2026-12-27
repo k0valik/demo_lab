@@ -26,6 +26,16 @@ function accountIdOf(steamid) {
   }
 }
 
+// The sidecar protocol carries accountId as a JSON integer; demo data keeps the decimal string.
+function accountIdNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return Number.isInteger(value) && value >= 0 && value <= 0xffffffff ? value : null;
+  const raw = String(value).trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 0xffffffff ? parsed : null;
+}
+
 function normalizeUserId(value) {
   if (value === null || value === undefined || value === '') return null;
   const id = Number(value);
@@ -190,6 +200,7 @@ function resolvePlayerIdentity(core, selector = {}, roundNum = null) {
 module.exports = {
   STEAMID64_BASE,
   accountIdOf,
+  accountIdNumber,
   normalizeUserId,
   slotFromUserId,
   normalizeSlot,

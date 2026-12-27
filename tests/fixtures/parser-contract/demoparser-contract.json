@@ -1,0 +1,4058 @@
+{
+  "schema": "demolab.parser-contract",
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26",
+  "parser": {
+    "repo": "https://github.com/LaihoE/demoparser",
+    "npmPackage": "@laihoe/demoparser2@0.42.0",
+    "pinnedCommit": "857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17",
+    "baseCommitFile": "vendor/demoparser2/BASE_COMMIT",
+    "sourceReferences": [
+      "src/parser/src/maps.rs: CUSTOM_PLAYER_PROP_IDS, FRIENDLY_NAMES_MAPPING, TYPEHM, BUTTONMAP, NON_MULTITHREADABLE_PROPS",
+      "src/parser/src/second_pass/game_events.rs: custom round_start/round_end/fire_bullets/server_cvar and player extra-field resolution",
+      "src/parser/src/second_pass/collect_data.rs: PropType::GameTime => net_tick as f32 / 64.0",
+      "src/parser/src/e2e_test.rs: event fixtures incl. player_blind, weapon_reload, player_footstep, player_jump, bomb_begindefuse, bomb_beginplant",
+      "Valve/SteamTracking GameTracking-CS2 game/csgo/pak01_dir/resource/mod.gameevents (fetched reference; not committed)",
+      "Local 12-demo corpus aggregate event/tick probe (no names, SteamIDs, paths or raw rows committed)"
+    ]
+  },
+  "statusLegend": {
+    "confirmed-local": "present and non-null on all local demo rows (or column present in all 12 demos)",
+    "confirmed-local-optional": "present on some local demos/rows but not all (absence expected)",
+    "confirmed-nullable": "present with null values on some rows; consumers handle null",
+    "always-null-local": "column exists but all sampled local rows are null",
+    "absent-local-source-confirmed": "absent from local demos; upstream source/tests or Valve mod.gameevents confirm the event/field name",
+    "static-confirmed-absent-local": "absent local event; field name confirmed from upstream source/Valve reference, runtime not exercised locally",
+    "static-confirmed-legacy-absent-local": "legacy event absent local; field names confirmed only from Valve mod.gameevents reference"
+  },
+  "localCorpus": {
+    "demos": 12,
+    "maps": [
+      "de_ancient",
+      "de_anubis",
+      "de_cache",
+      "de_dust2",
+      "de_inferno",
+      "de_mirage",
+      "de_nuke"
+    ],
+    "probeNotes": "12 gitignored local CS2 GOTV demos; event fields requested with player extras X,Y,Z,team_num,pitch,yaw and other is_warmup_period; tick props sampled at 3 ticks per demo (360 player rows total).",
+    "eventRows": {
+      "player_death": 1661,
+      "player_hurt": 6755,
+      "weapon_fire": 37933,
+      "player_blind": 0,
+      "round_start": 258,
+      "round_freeze_end": 249,
+      "round_end": 253,
+      "begin_new_match": 9,
+      "bomb_planted": 134,
+      "bomb_defused": 29,
+      "bomb_exploded": 52,
+      "bomb_begindefuse": 0,
+      "bomb_abortdefuse": 0,
+      "bomb_dropped": 599,
+      "bomb_pickup": 686,
+      "bullet_damage": 0,
+      "fire_bullets": 30736,
+      "smokegrenade_detonate": 1640,
+      "flashbang_detonate": 1572,
+      "hegrenade_detonate": 955,
+      "inferno_startburn": 1234,
+      "decoy_started": 6,
+      "smokegrenade_expired": 1546,
+      "inferno_expire": 1231,
+      "player_footstep": 0,
+      "player_jump": 0,
+      "bomb_beginplant": 0,
+      "server_cvar": 756,
+      "weapon_reload": 0
+    },
+    "eventDemos": {
+      "player_death": 12,
+      "player_hurt": 12,
+      "weapon_fire": 12,
+      "player_blind": 0,
+      "round_start": 12,
+      "round_freeze_end": 12,
+      "round_end": 12,
+      "begin_new_match": 9,
+      "bomb_planted": 12,
+      "bomb_defused": 12,
+      "bomb_exploded": 12,
+      "bomb_begindefuse": 0,
+      "bomb_abortdefuse": 0,
+      "bomb_dropped": 12,
+      "bomb_pickup": 12,
+      "bullet_damage": 0,
+      "fire_bullets": 12,
+      "smokegrenade_detonate": 12,
+      "flashbang_detonate": 12,
+      "hegrenade_detonate": 12,
+      "inferno_startburn": 12,
+      "decoy_started": 4,
+      "smokegrenade_expired": 12,
+      "inferno_expire": 12,
+      "player_footstep": 0,
+      "player_jump": 0,
+      "bomb_beginplant": 0,
+      "server_cvar": 12,
+      "weapon_reload": 0
+    },
+    "tickPropRows": 360,
+    "unknownPropBehavior": "parseTicks silently omits unknown property names from rows (no error), returning only implicit columns (name, steamid, tick)."
+  },
+  "events": [
+    {
+      "name": "player_death",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds tick and player_* extra fields (attacker/user/assister prefixes)",
+      "local": {
+        "demos": 12,
+        "rows": 1661
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_steamid",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 1650,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "string"
+          ]
+        },
+        {
+          "name": "attacker_name",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 1650,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "string"
+          ]
+        },
+        {
+          "name": "attacker_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 1650,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_name",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "assister_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 582,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "string"
+          ]
+        },
+        {
+          "name": "assister_name",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 582,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "string"
+          ]
+        },
+        {
+          "name": "assister_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 582,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "assistedflash",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "weapon",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "headshot",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "noscope",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "penetrated",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "thrusmoke",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "attackerblind",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "attackerinair",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "distance",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 1650,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 1650,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 1650,
+          "localRows": 1661,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1661,
+          "localRows": 1661,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "attacker_* fields are null on world/suicide deaths; assister_* fields are null when there is no assist."
+    },
+    {
+      "name": "player_hurt",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_/attacker_ extra fields",
+      "local": {
+        "demos": 12,
+        "rows": 6755
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "attacker_steamid",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 6663,
+          "localRows": 6755,
+          "types": [
+            "null",
+            "string"
+          ]
+        },
+        {
+          "name": "attacker_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 6663,
+          "localRows": 6755,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "dmg_health",
+          "consumers": [
+            "demo.js",
+            "integrity.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "dmg_armor",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "weapon",
+          "consumers": [
+            "demo.js",
+            "integrity.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 6738,
+          "localRows": 6755,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "hitgroup",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "drillStats.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "health",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 6663,
+          "localRows": 6755,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 6663,
+          "localRows": 6755,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "attacker_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed-nullable",
+          "localNonnull": 6663,
+          "localRows": 6755,
+          "types": [
+            "null",
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6755,
+          "localRows": 6755,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "attacker_* fields are null on world/self/fall damage; weapon is null on some non-weapon hurt rows."
+    },
+    {
+      "name": "weapon_fire",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "track.js",
+        "drillStats.js",
+        "killMoves.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extra fields",
+      "local": {
+        "demos": 12,
+        "rows": 37933
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "track.js",
+            "drillStats.js",
+            "killMoves.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "track.js",
+            "drillStats.js",
+            "killMoves.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "weapon",
+          "consumers": [
+            "demo.js",
+            "integrity.js",
+            "track.js",
+            "drillStats.js",
+            "killMoves.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_pitch",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_yaw",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 37933,
+          "localRows": 37933,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "weapon values are prefixed weapon_*; DemoLab strips the prefix for comparisons."
+    },
+    {
+      "name": "player_blind",
+      "consumers": [
+        "demo.js",
+        "drillStats.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (mod.gameevents userid/attacker/entityid/blind_duration); upstream e2e_test.rs has a fixture; source parser supports attacker/user extras",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "drillStats.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "drillStats.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "attacker_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "attacker_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "blind_duration",
+          "consumers": [
+            "demo.js",
+            "drillStats.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local CS2 GOTV demos; extraction keeps it optional and parseHealth does not require it. Field names confirmed against upstream source/tests and Valve mod.gameevents."
+    },
+    {
+      "name": "round_start",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "parser-generated custom event (create_custom_event_round_start in second_pass/game_events.rs) with round + tick + non-player props",
+      "local": {
+        "demos": 12,
+        "rows": 258
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 258,
+          "localRows": 258,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "round",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 258,
+          "localRows": 258,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "Not reported by listGameEvents on local demos even though parseEvents returns rows; do not use listGameEvents as the custom-event contract."
+    },
+    {
+      "name": "round_freeze_end",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough",
+      "local": {
+        "demos": 12,
+        "rows": 249
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 249,
+          "localRows": 249,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "round_end",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "parser-generated custom event (create_custom_event_round_end) from game rules round count/win reason; adds winner/reason/round/tick",
+      "local": {
+        "demos": 12,
+        "rows": 253
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 253,
+          "localRows": 253,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "winner",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 253,
+          "localRows": 253,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "reason",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 253,
+          "localRows": 253,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "round",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 253,
+          "localRows": 253,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "winner is T/CT; reason is mapped via ROUND_WIN_REASON. Not listed by listGameEvents on local demos."
+    },
+    {
+      "name": "begin_new_match",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local-optional",
+      "source": "raw game event passthrough",
+      "local": {
+        "demos": 9,
+        "rows": 9
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 9,
+          "localRows": 9,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "Optional in local corpus (9/12 demos); absent demos had 0 warmup-event rows, so matchStart fallback 0 is safe there."
+    },
+    {
+      "name": "bomb_planted",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras (userid field is player_controller_and_pawn)",
+      "local": {
+        "demos": 12,
+        "rows": 134
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "site",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "c4",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 134,
+          "localRows": 134,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "site/c4 are parsed/passed but DemoLab does not consume them."
+    },
+    {
+      "name": "bomb_defused",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 29
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "site",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "c4",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 29,
+          "localRows": 29,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "bomb_exploded",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 52
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "site",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "c4",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 52,
+          "localRows": 52,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "bomb_begindefuse",
+      "consumers": [
+        "demo.js",
+        "track.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (userid/haskit); parser adds user_* extras; upstream e2e_test.rs has a fixture",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "haskit",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local GOTV demos; defuse progress cannot be shown from raw events there, but bomb_defused is present."
+    },
+    {
+      "name": "bomb_abortdefuse",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (userid); parser adds user_* extras",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local GOTV demos."
+    },
+    {
+      "name": "bomb_dropped",
+      "consumers": [
+        "demo.js",
+        "track.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event (userid/entindex); parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 599
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 599,
+          "localRows": 599,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 599,
+          "localRows": 599,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 599,
+          "localRows": 599,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 599,
+          "localRows": 599,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 599,
+          "localRows": 599,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 599,
+          "localRows": 599,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "Also requested by track.js; replayData now dedupes against demo.events.bomb."
+    },
+    {
+      "name": "bomb_pickup",
+      "consumers": [
+        "demo.js",
+        "track.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event (userid is player_pawn); parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 686
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 686,
+          "localRows": 686,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 686,
+          "localRows": 686,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 686,
+          "localRows": 686,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 686,
+          "localRows": 686,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 686,
+          "localRows": 686,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "demo.js",
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 686,
+          "localRows": 686,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "Also requested by track.js; replayData now dedupes."
+    },
+    {
+      "name": "bullet_damage",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "legacy game event (Valve mod.gameevents fields); passthrough only, no custom parser handler; absent from local demos and upstream e2e corpus",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "attacker_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "victim_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "distance",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "attack_tick_count",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "render_tick_count",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "shoot_ang_x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "shoot_ang_y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "shoot_ang_z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "aim_punch_x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "aim_punch_y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "aim_punch_z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "inaccuracy_total",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "inaccuracy_move",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "inaccuracy_air",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "recoil_index",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "num_penetrations",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "no_scope",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "in_air",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "static-confirmed-legacy-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Optional/legacy; extraction keeps bulletDamage rows if present, empty on all 12 local demos. Field names match Valve mod.gameevents but runtime passthrough is unverified on local demos."
+    },
+    {
+      "name": "fire_bullets",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "parser-generated custom event (create_custom_event_fire_bullets from CMsgTeFireBullets) with user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 30736
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "weapon_id",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "item_def_index",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "mode",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "attack_type",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "num_bullets_remaining",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "angles_x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "angles_y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "angles_z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "origin_x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "origin_y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "origin_z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "inaccuracy",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "spread",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "recoil_index",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "player_inair",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "always-null-local",
+          "localNonnull": 0,
+          "localRows": 30736,
+          "types": [
+            "null"
+          ]
+        },
+        {
+          "name": "player_scoped",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "always-null-local",
+          "localNonnull": 0,
+          "localRows": 30736,
+          "types": [
+            "null"
+          ]
+        },
+        {
+          "name": "round",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 30736,
+          "localRows": 30736,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "player_inair/player_scoped columns exist but are null in all 30,736 local rows; mapping keeps them null. No victim/penetration/distance fields exist in this event."
+    },
+    {
+      "name": "smokegrenade_detonate",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 1640
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1640,
+          "localRows": 1640,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "flashbang_detonate",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 1572
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1572,
+          "localRows": 1572,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "hegrenade_detonate",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 955
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 955,
+          "localRows": 955,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "inferno_startburn",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser resolves grenade owner from entityid and adds user_* extras (all local rows populated)",
+      "local": {
+        "demos": 12,
+        "rows": 1234
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1234,
+          "localRows": 1234,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "decoy_started",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local-optional",
+      "source": "raw game event passthrough (userid player_pawn); parser adds user_* extras",
+      "local": {
+        "demos": 4,
+        "rows": 6
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 6,
+          "localRows": 6,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "Optional: only 4/12 local demos emitted decoys (6 rows total)."
+    },
+    {
+      "name": "smokegrenade_expired",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 1546
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1546,
+          "localRows": 1546,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "inferno_expire",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed-local",
+      "source": "raw game event passthrough; parser adds user_* extras",
+      "local": {
+        "demos": 12,
+        "rows": 1231
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "entityid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "x",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "y",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "z",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "user_team_num",
+          "consumers": [
+            "demo.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 1231,
+          "localRows": 1231,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "name": "player_footstep",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (userid); upstream e2e_test.rs has a fixture",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "integrity.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "integrity.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local GOTV demos; integrity.js stepped[] stays empty and audible() falls back to shot noise only. No crash/degradation warning."
+    },
+    {
+      "name": "player_jump",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (userid); parser adds requested user_X/Y/Z extras; upstream e2e_test.rs has a fixture",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local GOTV demos; track jump metadata/throw jumpAgo stays null. Extra-field runtime not exercised locally."
+    },
+    {
+      "name": "bomb_beginplant",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (userid/site); upstream e2e_test.rs has a fixture",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_X",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Y",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_Z",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local GOTV demos; 2D replay plant progress animation is not available there (bomb_planted still provides the planted state)."
+    },
+    {
+      "name": "server_cvar",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed-local",
+      "source": "parser-generated custom event from CNetMsgSetConVar (name/value/tick + non-player props)",
+      "local": {
+        "demos": 12,
+        "rows": 756
+      },
+      "fields": [
+        {
+          "name": "name",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 756,
+          "localRows": 756,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "value",
+          "consumers": [
+            "track.js"
+          ],
+          "status": "confirmed",
+          "localNonnull": 756,
+          "localRows": 756,
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "tick",
+          "consumers": [],
+          "status": "confirmed",
+          "localNonnull": 756,
+          "localRows": 756,
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "notes": "tick can be -1 and is_warmup_period is null for early rows; track.js only reverses name/value for round-time/c4 timers. Not listed by listGameEvents."
+    },
+    {
+      "name": "weapon_reload",
+      "consumers": [
+        "drillStats.js"
+      ],
+      "status": "absent-local-source-confirmed",
+      "source": "raw game event (userid); upstream e2e_test.rs has a fixture",
+      "local": {
+        "demos": 0,
+        "rows": 0
+      },
+      "fields": [
+        {
+          "name": "tick",
+          "consumers": [
+            "drillStats.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        },
+        {
+          "name": "user_steamid",
+          "consumers": [
+            "drillStats.js"
+          ],
+          "status": "static-confirmed-absent-local",
+          "localNonnull": 0,
+          "localRows": 0,
+          "types": []
+        }
+      ],
+      "notes": "Absent from all 12 local GOTV demos; only used by training-session analysis."
+    }
+  ],
+  "tickProperties": [
+    {
+      "name": "X",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "track.js",
+        "rounds.js",
+        "killMoves.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed",
+      "source": "PLAYER_X_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "Y",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "track.js",
+        "rounds.js",
+        "killMoves.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed",
+      "source": "PLAYER_Y_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "Z",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "track.js",
+        "rounds.js",
+        "killMoves.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed",
+      "source": "PLAYER_Z_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "velocity_X",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "VELOCITY_X_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "velocity_Y",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "VELOCITY_Y_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "usercmd_viewangle_x",
+      "consumers": [
+        "integrity.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed",
+      "source": "USERCMD_VIEWANGLE_X",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "usercmd_viewangle_y",
+      "consumers": [
+        "integrity.js",
+        "drillStats.js"
+      ],
+      "status": "confirmed",
+      "source": "USERCMD_VIEWANGLE_Y",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "usercmd_mouse_dx",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "USERCMD_MOUSE_DX",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "usercmd_mouse_dy",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "USERCMD_MOUSE_DY",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "is_alive",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "track.js",
+        "rounds.js",
+        "drillStats.js",
+        "recordingAnchors.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "IS_ALIVE_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "team_num",
+      "consumers": [
+        "demo.js",
+        "integrity.js",
+        "track.js",
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_iTeamNum (FRIENDLY_NAMES_MAPPING)",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "duck_amount",
+      "consumers": [
+        "integrity.js",
+        "track.js",
+        "drillStats.js",
+        "killMoves.js",
+        "recordingAnchors.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.CCSPlayer_MovementServices.m_flDuckAmount",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "usercmd_consumed_server_angle_changes",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "USERCMD_CONSUMED_SERVER_ANGLE_CHANGES",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "approximate_spotted_by",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_bSpottedByMask -> steamid list",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "array"
+        ]
+      },
+      "notes": "Array of SteamID64 strings (may be empty); parser converts the m_bSpottedByMask bitmask."
+    },
+    {
+      "name": "is_scoped",
+      "consumers": [
+        "integrity.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_bIsScoped",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "is_airborne",
+      "consumers": [
+        "integrity.js",
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "IS_AIRBORNE_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "user_id",
+      "consumers": [
+        "demo.js"
+      ],
+      "status": "confirmed",
+      "source": "USERID_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": "0..63 userinfo slot; playerIdentity maps it to controller slot user_id+1."
+    },
+    {
+      "name": "yaw",
+      "consumers": [
+        "track.js",
+        "killMoves.js",
+        "drillStats.js",
+        "recordingAnchors.js"
+      ],
+      "status": "confirmed",
+      "source": "YAW_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "pitch",
+      "consumers": [
+        "killMoves.js",
+        "drillStats.js",
+        "recordingAnchors.js"
+      ],
+      "status": "confirmed",
+      "source": "PITCH_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "health",
+      "consumers": [
+        "track.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_iHealth",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "active_weapon_name",
+      "consumers": [
+        "track.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "FRIENDLY_NAMES_MAPPING: active_weapon_name -> weapon_name (WEAPON_NAME_ID)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 197,
+        "total": 360,
+        "types": [
+          "null",
+          "string"
+        ]
+      },
+      "notes": "Always present as a column; null on some sampled ticks (e.g. dead/observer rows). Maps through friendly alias weapon_name."
+    },
+    {
+      "name": "balance",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController_InGameMoneyServices.m_iAccount",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "current_equip_value",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_unCurrentEquipmentValue",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "cash_spent_this_round",
+      "consumers": [
+        "rounds.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController_InGameMoneyServices.m_iCashSpentThisRound",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "armor_value",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_ArmorValue",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "has_helmet",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.CCSPlayer_ItemServices.m_bHasHelmet",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "has_defuser",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.CCSPlayer_ItemServices.m_bHasDefuser",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "inventory",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "INVENTORY_ID (CUSTOM_PLAYER_PROP_IDS)",
+      "propType": "Custom",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "array"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "last_place_name",
+      "consumers": [
+        "rounds.js",
+        "highlightCandidates.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_szLastPlaceName",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "string"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "rank",
+      "consumers": [
+        "playerMeta.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController.m_iCompetitiveRanking",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "comp_rank_type",
+      "consumers": [
+        "playerMeta.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController.m_iCompetitiveRankType",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "comp_wins",
+      "consumers": [
+        "playerMeta.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController.m_iCompetitiveWins",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "rank_if_win",
+      "consumers": [
+        "playerMeta.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController.m_iCompetitiveRankingPredicted_Win",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "rank_if_loss",
+      "consumers": [
+        "playerMeta.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController.m_iCompetitiveRankingPredicted_Loss",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "crosshair_code",
+      "consumers": [
+        "playerMeta.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerController.m_szCrosshairCodes",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "string"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "game_time",
+      "consumers": [
+        "recordingAnchors.js"
+      ],
+      "status": "confirmed",
+      "source": "PropType::GameTime -> net_tick as f32 / 64.0 (second_pass/collect_data.rs)",
+      "propType": "GameTime",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "number"
+        ]
+      },
+      "notes": "Present on all local demos; game_time - tick/64 is a constant offset per demo (linear 1/64 slope), enabling recordingAnchors gameTimeOffset."
+    },
+    {
+      "name": "FIRE",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP FIRE / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "RIGHTCLICK",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP RIGHTCLICK / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "FORWARD",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP FORWARD / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "BACK",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP BACK / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "LEFT",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP LEFT / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "RIGHT",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP RIGHT / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "JUMP",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "BUTTONMAP JUMP / m_nButtonDownMaskPrev",
+      "propType": "Button",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "name": "is_walking",
+      "consumers": [
+        "track.js"
+      ],
+      "status": "confirmed",
+      "source": "CCSPlayerPawn.m_bIsWalking",
+      "propType": "Player",
+      "local": {
+        "demos": 12,
+        "nonnull": 360,
+        "total": 360,
+        "types": [
+          "boolean"
+        ]
+      },
+      "notes": ""
+    }
+  ],
+  "playerInfo": {
+    "fields": [
+      "name",
+      "steamid",
+      "team_number"
+    ],
+    "status": "confirmed",
+    "local": {
+      "demos": 12
+    },
+    "source": "parsePlayerInfo"
+  },
+  "discrepancies": [
+    {
+      "id": "parse-ticks-unknown-prop-silent",
+      "severity": "bug",
+      "area": "parseTicks property contract",
+      "observed": "parseTicks([...unknown]) returns only name/steamid/tick without throwing",
+      "impact": "A renamed/removed parser property silently degrades extraction (e.g. user_id null, roster slots missing).",
+      "fix": "demo.js passes tickProbe of requested roster props + observed row keys to parseHealth; new missing_tick_props warning (tests/demo-extraction.test.js, tests/parse-health.test.js). Other module property lists are locked by this fixture + audit script.",
+      "status": "mitigated"
+    },
+    {
+      "id": "gotv-events-absent-local",
+      "severity": "info",
+      "area": "local demo event availability",
+      "observed": "player_blind, bomb_beginplant, bomb_begindefuse, bomb_abortdefuse, player_footstep, player_jump, weapon_reload: 0 rows in all 12 local GOTV demos despite source/upstream test support",
+      "impact": "events.blinds empty; integrity footstep audible() falls back to shots; track jump/plant-defuse progress metadata empty; training drill blind/reload absent. Extraction/health tolerate absence; no fabricated events.",
+      "status": "documented"
+    },
+    {
+      "id": "legacy-bullet-damage",
+      "severity": "info",
+      "area": "legacy event",
+      "observed": "bullet_damage: 0 rows in all 12 local demos; upstream parser has no custom handler (passthrough only)",
+      "impact": "bulletDamage stays empty; fire_bullets (present) is the CS2 firing event. Field names match Valve mod.gameevents but runtime passthrough unverified locally.",
+      "status": "documented-optional"
+    },
+    {
+      "id": "fire-bullets-null-fields",
+      "severity": "info",
+      "area": "fire_bullets nullable fields",
+      "observed": "player_inair and player_scoped columns present but null in all 30,736 local rows",
+      "impact": "demo.js stores them as null; no consumer relies on them yet.",
+      "status": "documented"
+    },
+    {
+      "id": "list-game-events-custom-gaps",
+      "severity": "info",
+      "area": "listGameEvents",
+      "observed": "listGameEvents output omitted parser custom round_start/round_end on all local demos while parseEvents returned 258/253 rows",
+      "impact": "Use parseEvents/source + this fixture for custom event names, not listGameEvents.",
+      "status": "documented"
+    },
+    {
+      "id": "server-cvar-tick-null",
+      "severity": "info",
+      "area": "server_cvar custom event",
+      "observed": "server_cvar tick is -1 on early rows and is_warmup_period is null on 729/756 local rows",
+      "impact": "track.js consumes only name/value for round-time/c4 timers; other consumers must not rely on tick/is_warmup for server_cvar.",
+      "status": "documented"
+    },
+    {
+      "id": "game-time-semantics",
+      "severity": "info",
+      "area": "game_time tick property",
+      "observed": "game_time present in all 12 demos; exactly linear with tick/64 slope and constant per-demo offset equal to recordingAnchors deriveGameTimeOffset; source uses net_tick/64.0",
+      "impact": "recordingAnchors gameTimeOffset is well-defined on local corpus; sidecar/HLAE runtime timing remains Windows-deferred.",
+      "status": "confirmed-local"
+    },
+    {
+      "id": "nullable-attacker-and-weapon-fields",
+      "severity": "info",
+      "area": "player_death/player_hurt nullability",
+      "observed": "player_death attacker_* null in 11/1661 rows; player_hurt attacker_* null in 92/6755 rows and weapon null in 17/6755 rows",
+      "impact": "Extraction uses sid()/fallbacks and parseHealth only flags fields missing on every row.",
+      "status": "confirmed-nullable"
+    },
+    {
+      "id": "bomb-event-merge-duplicates",
+      "severity": "bug",
+      "area": "replay payload bomb events",
+      "observed": "demo.js requests bomb_pickup/bomb_dropped and track.js also requests them, so buildReplayPayload concatenated duplicates",
+      "impact": "Replay timeline listed duplicate bomb pickup/dropped events.",
+      "fix": "src/lib/replayData.js dedupes bomb facts by tick/type/player (tests/replay-data.test.js).",
+      "status": "fixed"
+    },
+    {
+      "id": "begin-new-match-optional",
+      "severity": "info",
+      "area": "begin_new_match presence",
+      "observed": "begin_new_match present in 9/12 local demos; absent demos had 0 warmup-period rows",
+      "impact": "demo.js matchStart fallback 0 is safe for these demos; a demo lacking begin_new_match but carrying warmup events would need a fallback.",
+      "status": "documented"
+    }
+  ],
+  "confidenceNotes": "Source-checked against pinned LaihoE/demoparser 857808f (local gitignored clone), upstream e2e tests, and Valve mod.gameevents reference; local behavior checked on 12 real CS2 GOTV demos. Runtime side (Electron/Windows/HLAE/recording) remains deferred per ADR-0017."
+}

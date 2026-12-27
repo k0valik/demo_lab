@@ -5,9 +5,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { toHighlightView } = require('../src/lib/highlightAnalysis');
 const ClipTiming = require('../src/lib/clipTiming');
+const { loadCatalog, createTranslator } = require('../src/lib/i18n');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 const app = read('src/renderer/app.js');
+const highlightsMatch = read('src/renderer/highlights-match.js');
+const recordingUi = read('src/renderer/recording-ui.js');
 const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat().filter(x => x != null) });
 const nodes = el => [el, ...(el.children || []).filter(x => typeof x === 'object').flatMap(nodes)];
 
@@ -30,10 +33,16 @@ function setup() {
   });
   let dialog;
   let size;
+  const translator = createTranslator({ catalog: loadCatalog(), language: 'en' });
   const ctx = vm.createContext({
     state: { settings: { timing: { startupWait: 35 }, clipTiming: { beforeSec: 2, afterSec: 2 } }, env: { outputDir: 'clips' } },
     ClipTiming,
     h,
+    hL: h,
+    loc: (key, vars) => translator.t(key, vars),
+    locFn: fn => fn(),
+    trKey: (key, vars) => translator.t(key, vars),
+    trText: (text, vars) => translator.tr(text, vars),
     modal: content => {
       dialog = h('div', {}, content);
     },
@@ -43,8 +52,14 @@ function setup() {
     clipsOf: () => [],
     ICONS: {}
   });
-  vm.runInContext(app.slice(app.indexOf('function estimateSeconds('), app.indexOf('function actionBar(')), ctx);
-  vm.runInContext(app.slice(app.indexOf('function confirmRecord('), app.indexOf('async function startRecord(')), ctx);
+  vm.runInContext(
+    highlightsMatch.slice(highlightsMatch.indexOf('function estimateSeconds('), highlightsMatch.indexOf('function actionBar(')),
+    ctx
+  );
+  vm.runInContext(
+    recordingUi.slice(recordingUi.indexOf('function confirmRecord('), recordingUi.indexOf('async function startRecord(')),
+    ctx
+  );
   return {
     ctx,
     full,
@@ -142,8 +157,116 @@ test('clipsOf matches candidate ids so multiple moments in one round stay distin
       ]
     }
   });
-  vm.runInContext(app.slice(app.indexOf('function clipsOf('), app.indexOf('\nfunction highlightCard(')), ctx);
+  vm.runInContext(
+    highlightsMatch.slice(highlightsMatch.indexOf('function clipsOf('), highlightsMatch.indexOf('\nfunction highlightCard(')),
+    ctx
+  );
   assert.equal(ctx.clipsOf({ id: 'cand-1', round: 1 }).length, 1);
   assert.equal(ctx.clipsOf({ id: 'cand-2', round: 1 }).length, 1);
   assert.equal(ctx.clipsOf({ id: 'cand-3', round: 1 }).length, 0);
+});
+
+test('highlight queue record items carry each clip preset and clear assignments on start', () => {
+  const RecordingDirector = require('../src/renderer/recording-director');
+  const highlights = read('src/renderer/highlights.js');
+  const itemA = {
+    demo: { id: 'demo-1', path: '/demos/a.dem', customName: null, date: 1 },
+    map: 'de_mirage',
+    score: null,
+    player: { steamid: 'p1', name: 'A' },
+    highlight: { id: 'cand-1', round: 1 }
+  };
+  const itemB = {
+    demo: { id: 'demo-2', path: '/demos/b.dem', customName: 'Custom', date: 2 },
+    map: 'de_inferno',
+    score: { mine: 13, enemy: 10 },
+    player: { steamid: 'p2', name: 'B' },
+    highlight: { id: 'cand-2', round: 5 }
+  };
+  const keyA = RecordingDirector.queueKey(itemA);
+  const keyB = RecordingDirector.queueKey(itemB);
+  const st = {
+    recording: null,
+    recordStarting: false,
+    view: 'highlights',
+    hl: {
+      queue: new Map([
+        [keyA, itemA],
+        [keyB, itemB]
+      ]),
+      presetByKey: new Map([
+        [keyA, 'frag-pop'],
+        [keyB, 'my-look']
+      ]),
+      defaultPresetId: 'pov-only',
+      presetCatalog: {
+        presets: [
+          { id: 'pov-only', effects: {} },
+          { id: 'frag-pop', effects: { slowmo: true } },
+          { id: 'my-look', name: 'My Look', effects: { slowmo: true } }
+        ],
+        builtinIds: ['pov-only', 'frag-pop'],
+        defaultPresetId: 'pov-only',
+        effectFields: {}
+      }
+    }
+  };
+  let captured;
+  const context = vm.createContext({
+    state: st,
+    RecordingDirector,
+    hlPresetFor: item => RecordingDirector.presetIdFor(st.hl, item),
+    hlQueueKey: item => RecordingDirector.queueKey(item),
+    hlClipKeys: () => new Set(),
+    hlIsClipped: () => false,
+    confirmRecord: (hls, ctx) => {
+      captured = { hls, context: ctx };
+    },
+    renderHighlights: () => {}
+  });
+  const start = highlights.indexOf('function hlRecordQueue() {');
+  const end = highlights.indexOf('function hlQueueBar() {');
+  assert.ok(start >= 0 && end > start, 'hlRecordQueue is present');
+  vm.runInContext(highlights.slice(start, end), context);
+  context.hlRecordQueue();
+  assert.ok(captured, 'confirmRecord receives the queue');
+  assert.deepEqual(
+    Array.from(captured.hls, hl => hl.id),
+    ['cand-1', 'cand-2']
+  );
+  const items = captured.context.itemsFor(captured.hls);
+  assert.deepEqual(
+    Array.from(items, item => [item.demoPath, item.candidateId, item.steamid, item.presetId]),
+    [
+      ['/demos/a.dem', 'cand-1', 'p1', 'frag-pop'],
+      ['/demos/b.dem', 'cand-2', 'p2', 'my-look']
+    ]
+  );
+  captured.context.onStarted(captured.hls);
+  assert.equal(st.hl.queue.size, 0);
+  assert.equal(st.hl.presetByKey.size, 0);
+
+  // The queued items are forwarded unchanged to api.record by startRecord.
+  assert.match(highlights, /presetId: hlPresetFor\(item\)/);
+  const startRecordSource = recordingUi.slice(
+    recordingUi.indexOf('async function startRecord('),
+    recordingUi.indexOf('function renderRecording(')
+  );
+  assert.match(startRecordSource, /const items = context\.itemsFor \? context\.itemsFor\(hls\)/);
+  assert.match(startRecordSource, /api\.record\(items, steamid, \{ mb, clipTiming \}\)/);
+});
+
+test('recording-ui.js loads as a classic page module after app.js and wires the record stream', () => {
+  const html = read('src/renderer/index.html');
+  assert.ok(html.indexOf('src="recording-ui.js"') > html.indexOf('src="app.js"'));
+  let handler = null;
+  const ctx = vm.createContext({ api: { onRecord: fn => (handler = fn) } });
+  vm.runInContext(
+    `${recordingUi}\nthis.__rec = { sizeDialog, confirmRecord, pickRecordSize, startRecord, renderRecording };`,
+    ctx
+  );
+  for (const name of ['sizeDialog', 'confirmRecord', 'pickRecordSize', 'startRecord', 'renderRecording']) {
+    assert.equal(typeof ctx.__rec[name], 'function', `${name} is a global function`);
+  }
+  assert.equal(typeof handler, 'function', 'api.onRecord is subscribed at module load');
 });

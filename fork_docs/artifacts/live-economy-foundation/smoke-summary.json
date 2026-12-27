@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-12-26T13:47:21.516Z",
+  "branch": "feature/recording-engine-handoff",
+  "fixtures": [
+    "tests/fixtures/gegenschlag-protocol/slice2.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice3.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice4.jsonl",
+    "tests/fixtures/gegenschlag-protocol/slice5.jsonl",
+    "tests/fixtures/gegenschlag-iteration4/fixtures.json",
+    "tests/fixtures/gegenschlag-capture/frame-sample.jpg"
+  ],
+  "tests": {
+    "command": "node scripts/test.js",
+    "result": "805 tests / 798 pass / 7 skipped / 0 fail"
+  },
+  "dependencyAndContractChecks": {
+    "commands": [
+      "node scripts/runtime-dependencies.js --validate",
+      "node scripts/check-cross-repo-contracts.js",
+      "node scripts/sync-gegenschlag-protocol.js --check --require"
+    ],
+    "result": "pass (Gegenschlag pin 02a9b513, mirror in sync)"
+  },
+  "electronXvfb": {
+    "command": "node scripts/smoke-economy-electron.js --out /tmp/econ-smoke-final",
+    "pages": [
+      "economy",
+      "economy-detail",
+      "economy-replay",
+      "economy-capture",
+      "economy-foundation",
+      "economy-foundation-forecast",
+      "economy-foundation-smooth",
+      "economy-adaptive"
+    ],
+    "sizes": [
+      "1100x680",
+      "1920x1080"
+    ],
+    "output": [
+      "PASS 1100x680 Economy screenshots (economy, economy-detail, economy-replay, economy-capture, economy-foundation, economy-foundation-forecast, economy-foundation-smooth, economy-adaptive)",
+      "PASS 1920x1080 Economy screenshots (economy, economy-detail, economy-replay, economy-capture, economy-foundation, economy-foundation-forecast, economy-foundation-smooth, economy-adaptive)",
+      "PASS real Electron pop-out smoke (always-on-top + pin toggle + bounds persistence)"
+    ],
+    "committedScreenshots": [
+      "1100x680/economy.png",
+      "1100x680/economy-detail.png",
+      "1100x680/economy-replay.png",
+      "1100x680/economy-capture.png",
+      "1100x680/economy-foundation.png",
+      "1100x680/economy-foundation-forecast.png",
+      "1100x680/economy-foundation-smooth.png",
+      "1100x680/economy-adaptive.png",
+      "1100x680/economy-foundation-hu.png",
+      "1100x680/economy-foundation-forecast-hu.png",
+      "1100x680/economy-foundation-smooth-hu.png",
+      "1100x680/economy-adaptive-hu.png",
+      "1920x1080/economy.png",
+      "1920x1080/economy-detail.png",
+      "1920x1080/economy-replay.png",
+      "1920x1080/economy-capture.png",
+      "1920x1080/economy-foundation.png",
+      "1920x1080/economy-foundation-forecast.png",
+      "1920x1080/economy-foundation-smooth.png",
+      "1920x1080/economy-adaptive.png"
+    ],
+    "note": "Deterministic protocol/iteration4 fixture injection into the real Electron renderer (slice 2/3/4/5 + calibrated forecast + player-aware smoothing fixtures); not a live CS2 claim."
+  },
+  "popout": {
+    "command": "node scripts/economy-popout-smoke.js --out <dir> (under xvfb-run)",
+    "screenshots": [
+      "popout/popout.png",
+      "popout/popout-foundation.png"
+    ],
+    "evidence": "popout/popout-evidence.json",
+    "checks": [
+      "compact capture card + calibrated iteration3/4 forecast metadata/6-class outcomes/planted-no-plant branches + shared EconomyShape rendering",
+      "always-on-top native true, pin toggle on/off/on, bounds 420x560 -> 480x620 persisted and restored",
+      "foundation card rendered and scrolled screenshot captured"
+    ]
+  },
+  "realEngineLinux": {
+    "command": "DEMOLAB_GEGENSCHLAG_ENGINE=/home/k0valik/projects/Gegenschlag/target/debug/gegenschlag-engine DEMOLAB_SMOKE_ALLOW_PRE_ITER2=1 node scripts/smoke-gegenschlag.js",
+    "engine": "local sibling Gegenschlag debug binary predating iteration2/4 (hello/status/slice5 available; horizon>1 reserved and economy.smooth unknown)",
+    "output": "real-engine-pre-iteration4-smoke.log",
+    "note": "Strict default smoke (no env flag) targets the pinned 02a9b51 binary and exercises calibrated horizon2/horizonSteps, planted/unplanted branches, speculative/envelope modes, causal-prior evidence classes and player factored/particle smoothing with caps/calibration. The local sibling binary cannot run those new checks (explicit SKIP lines in log); no sibling repo was modified or rebuilt."
+  },
+  "limitations": [
+    "Vision/OCR remains the sidecar stub; UI observation ingestion is a validated local IPC seam with sample/custom JSON batches only (no live capture/OCR pipeline).",
+    "Calibrated outcome probabilities are corpus-calibrated diagnostics (12 local demos), not match odds; planted/unplanted splits, opponent propagation and horizon>1 probabilities remain model approximations.",
+    "Post-match smoothing UI is explicitly postMatch/causal=false and caller-driven (sample/custom JSON); it never feeds live estimates/suggestions and is not automatically wired to saved-session replay; factored player team aggregates are approximations.",
+    "Windows/CS2/OBS 33.0.3/VAC real runtime validation and strict real-engine smoke against a freshly built pinned binary remain deferred to CI/Windows validation."
+  ]
+}

@@ -1,0 +1,6 @@
+[145117:1225/075535.386759:WARNING:components/dbus/xdg/portal.cc:126] Failed to register with org.freedesktop.host.portal.Registry
+libva error: /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so init failed
+[145144:1225/075535.481088:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+shot economy
+shot economy-detail
+shot economy-replay

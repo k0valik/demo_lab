@@ -50,8 +50,86 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check
         run: pnpm run check
+      - name: Validate runtime dependency manifest and offline pins
+        run: |
+          node scripts/runtime-dependencies.js --validate
+          node scripts/sync-gegenschlag-protocol.js --check
       - name: Audit dependencies
         run: pnpm audit --audit-level high
+      - name: Read pinned FragLight revision
+        id: fraglight
+        shell: bash
+        run: |
+          echo "repository=$(node -p "require('./vendor/fraglight/PIN.json').repository")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./vendor/fraglight/PIN.json').commit")" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$(node -p "require('./vendor/fraglight/PIN.json').rustToolchain")" >> "$GITHUB_OUTPUT"
+      - name: Check out pinned FragLight sidecar source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.fraglight.outputs.repository }}
+          ref: ${{ steps.fraglight.outputs.commit }}
+          path: _fraglight
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "${{ steps.fraglight.outputs.toolchain }}" --profile minimal --no-self-update
+          rustup default "${{ steps.fraglight.outputs.toolchain }}"
+          rustc --version
+          cargo --version
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: |
+            _fraglight -> target
+            replay -> target
+          cache-on-failure: true
+      - name: Verify pinned FragLight revision
+        shell: bash
+        run: test "$(git -C _fraglight rev-parse HEAD)" = "${{ steps.fraglight.outputs.commit }}"
+      - name: Verify FragLight cross-repo contract
+        shell: bash
+        run: node scripts/check-cross-repo-contracts.js --fraglight _fraglight --require
+      - name: Build recording engine sidecar
+        shell: bash
+        working-directory: _fraglight
+        run: cargo build --release -p fraglight-engine
+      - name: Stage recording engine sidecar
+        shell: bash
+        env:
+          FRAGLIGHT_DIR: ${{ github.workspace }}/_fraglight
+        run: node scripts/recording-engine.js --stage --platform win32
+      - name: Verify staged recording engine
+        shell: bash
+        run: node scripts/recording-engine.js --verify --platform win32
+      - name: Verify staged pov hook
+        shell: bash
+        run: |
+          test -s build/recording-engine/pov/AfxHookSource2.dll
+          test -s build/recording-engine/pov/LICENSE-HLAE.txt
+      - name: Stage recording helper
+        shell: bash
+        env:
+          FRAGLIGHT_DIR: ${{ github.workspace }}/_fraglight
+        run: node scripts/recording-helper.js --stage --platform win32
+      - name: Verify staged recording helper
+        shell: bash
+        run: node scripts/recording-helper.js --verify --platform win32
+      - name: Smoke test staged recording helper
+        shell: bash
+        run: |
+          node_version="$(./build/recording-helper/node.exe --version | tr -d '\r')"
+          test "$node_version" = "v$(node -p "require('./vendor/node/PIN.json').version")"
+          node --check build/recording-helper/scripts/hud.cjs
+          node -e "require('./build/recording-helper/node_modules/@laihoe/demoparser2'); console.log('staged helper parser load OK')"
+      - name: Build 3D replay viewer
+        shell: bash
+        working-directory: replay
+        run: cargo build --locked --release
+      - name: Verify 3D replay viewer
+        shell: bash
+        run: test -s replay/target/release/dust-replay.exe
       - name: Build Windows installer
         run: pnpm run dist
       - name: Create SHA256SUMS

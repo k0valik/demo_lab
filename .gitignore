@@ -5,10 +5,15 @@ build/ffmpeg/
 build/ffmpeg-cache/
 build/hlae/
 build/hlae-cache/
+build/recording-engine/
+build/recording-helper/
+build/node/
 /screenshots/
 replay/target/
+!replay/tools/
 .ai-jail
-
+__pycache__/
+*.py[cod]
 # Local CS2 demo corpus (user-provided; never commit real demos)
 /demos/
 *.dem
@@ -21,3 +26,9 @@ replay/target/
 # Local highlight evaluation artifacts, roster, labels and generated outputs (contains local demo
 # fingerprints/SteamIDs). Reusable evaluation tools live in scripts/.
 /eval/
+
+# Rust map-export helper build output
+scripts/map-export/target/
+
+# Local pi agent state
+.pi/

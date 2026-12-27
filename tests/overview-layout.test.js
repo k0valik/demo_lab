@@ -5,7 +5,27 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const OverviewLayout = require('../src/renderer/overview-layout');
+const { aggregate } = require('../src/renderer/overview-stats');
 const { Settings } = require('../src/lib/settings');
+const statsSource = fs.readFileSync(require.resolve('../src/renderer/overview-stats.js'), 'utf8');
+const overviewSource = fs.readFileSync(require.resolve('../src/renderer/overview.js'), 'utf8');
+
+function overviewContext(stubs = {}) {
+  const context = {
+    state: { ov: {} },
+    document: { body: { append() {} }, addEventListener() {}, querySelectorAll: () => [] },
+    api: { onAvatars() {} },
+    window: {},
+    clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+    pct: (a, b) => (b ? Math.round((100 * a) / b) : 0),
+    fmtNum: String,
+    ...stubs
+  };
+  vm.createContext(context);
+  vm.runInContext(statsSource, context);
+  vm.runInContext(overviewSource, context);
+  return context;
+}
 
 test('layouts recover unknown, duplicate and missing entries without losing saved choices', () => {
   const layout = OverviewLayout.normalize({
@@ -68,7 +88,6 @@ test('layout persists across settings reload and reset leaves other preferences 
 });
 
 function renderer(saved, ovEdit = null) {
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
   let page;
   const h = (tag, attrs = {}, ...children) => {
     const node = { tag, attrs, children: children.flat(Infinity).filter(x => x != null && x !== false) };
@@ -80,7 +99,7 @@ function renderer(saved, ovEdit = null) {
     return node;
   };
   const matches = [{ rounds: 10, kills: 5, deaths: 5, clutches: {}, multi: {}, weapons: {}, map: 'de_dust2' }];
-  const context = {
+  const stubs = {
     OverviewLayout,
     h,
     renderContent: (el, _key, ...nodes) => el.replaceChildren(...nodes),
@@ -112,14 +131,11 @@ function renderer(saved, ovEdit = null) {
     }
   };
   for (const name of ['scorePanel', 'trendCard', 'recentCard', 'clutchCard', 'entryCard', 'sidesCard', 'multiCard'])
-    context[name] = () => h(name);
-  vm.createContext(context);
-  vm.runInContext(
-    source.slice(source.indexOf('function aggregate(list)'), source.indexOf('// Small building blocks')) +
-      source.slice(source.indexOf('const per ='), source.indexOf('// Distribution of a stat')) +
-      source.slice(source.indexOf('function renderOverview()'), source.indexOf('\nfunction clutchCard')),
-    context
-  );
+    stubs[name] = () => h(name);
+  const context = overviewContext(stubs);
+  // The module defines globals for these names; keep the render-layout stubs in control for this test.
+  for (const name of ['filteredMatches', 'statTile', 'scorePanel', 'trendCard', 'recentCard', 'clutchCard', 'entryCard', 'sidesCard', 'multiCard', 'steamAvatar'])
+    context[name] = stubs[name];
   context.renderOverview();
   return page;
 }
@@ -371,9 +387,8 @@ test('rating breakdown add/remove controls stage changes, cancel, save and reset
 });
 
 test('rating panel renders selected stats and handles missing timing data and an empty breakdown', () => {
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
   const ui = editor(null);
-  const context = {
+  const context = overviewContext({
     OverviewLayout,
     OverviewEditor: ui.ed,
     state: ui.state,
@@ -381,15 +396,11 @@ test('rating panel renders selected stats and handles missing timing data and an
     pct: (a, b) => (b ? Math.round((a / b) * 100) : 0),
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
     qualityClass: () => 'good',
-    fmtNum: String
-  };
-  vm.createContext(context);
-  vm.runInContext(
-    source.slice(source.indexOf('const per ='), source.indexOf('// Distribution of a stat')) +
-      source.slice(source.indexOf('const RATING_LEVELS ='), source.indexOf('\nfunction renderOverview()')) +
-      '\nthis.scorePanel = scorePanel;',
-    context
-  );
+    fmtNum: String,
+    mapName: m => m,
+    fmtDate: d => String(d)
+  });
+  vm.runInContext('this.scorePanel = scorePanel;', context);
   const totals = {
     rating: 1.1,
     won: 1,
@@ -652,7 +663,6 @@ test('edit mode renders the draft, keeps empty sections editable and replaces th
 });
 
 test('every optional module renders from real-shaped totals, with and without data', () => {
-  const source = fs.readFileSync(require.resolve('../src/renderer/app.js'), 'utf8');
   const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: children.flat(Infinity).filter(x => x != null && x !== false) });
   const context = {
     h,
@@ -683,11 +693,11 @@ test('every optional module renders from real-shaped totals, with and without da
       [-Infinity, 'Poor']
     ]
   };
+  context.aggregate = aggregate;
   vm.createContext(context);
   vm.runInContext(
-    `${source.slice(source.indexOf('function aggregate(list)'), source.indexOf('// Small building blocks'))}
-${fs.readFileSync(require.resolve('../src/renderer/overview-modules.js'), 'utf8')}
-this.aggregate = aggregate; this.OverviewModules = OverviewModules;`,
+    `${fs.readFileSync(require.resolve('../src/renderer/overview-modules.js'), 'utf8')}
+this.OverviewModules = OverviewModules;`,
     context
   );
   const side = (rounds, won) => ({ rounds, won, fk: 1, fd: 1 });

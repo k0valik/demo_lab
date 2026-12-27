@@ -4,7 +4,7 @@ const { buildMatchStats, enemyKill } = require('./stats');
 const { weaponName } = require('./weaponNames');
 const { utilityStats } = require('./utilityStats');
 
-const PROFILE_VERSION = 2; // bump when the summary below changes
+const PROFILE_VERSION = 3; // bump when the summary below changes
 
 function gameMode(core) {
   if (/^rush/i.test(core.map || '')) return 'Rush';

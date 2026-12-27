@@ -2,6 +2,7 @@
 
 - **Status:** accepted direction — 2D replay stays; 3D viewer not an active target
 - **Date:** 2026-12-22
+- **Updated:** 2026-12-25 — 3D replay viewer unfrozen/first-party intended work: `origin/feat/linux-3d-replay` merged into the long-standing feature branch (branch retained); intended primitive base for first-party 3D replay/preview, with Linux+Windows Cargo CI and packaging validation to follow.
 - **Updated:** 2026-12-22 — inherited 3D viewer retained but not iterated (ADR-0015)
 
 ## Context
@@ -16,14 +17,14 @@ The friend's review workflow needs reliable match review and clip selection; 2D 
 ## Decision
 
 - **Keep the standard 2D radar replay** as the review replay and treat it as map-independent. Extend map coverage by running `scripts/extract-radars.js` on a CS2 install and verifying metadata/alignment against real demos; do not build per-map replay logic.
-- **Leave the 3D viewer untouched/out of active development.** Keep `replay/`, `replay3d.js`, `Start 3D Replay.bat` and the packaging hook as inherited features; do not expand, fix or add Cargo CI unless it becomes necessary for the core workflow or a security issue. Removing it is not part of the current scope.
+- **3D replay is now unfrozen/first-party intended work (2026-12-25).** Keep the vendored `replay/` viewer (merged from `origin/feat/linux-3d-replay`, branch retained), `replay3d.js`, launchers and packaging hook; maintain and extend it as the primitive base for first-party 3D replay/preview integration. Make it buildable and tested in Linux and Windows Cargo CI; multi-map/data-extraction work follows. Do not remove it.
 - **Visibility and aim estimates stay caveated.** `geometry.js`/`sight.js` use static map collision meshes from awpy-data; they do not model smokes, moving doors or bullet penetration. Without a mesh, radar spotting is a fallback. Reaction, time-to-damage and flick metrics are estimates with confidence, not ground truth.
 - **Geometry downloads stay explicit and cached.** The app downloads a geometry archive on demand (checksum verified when the manifest provides one). Future hardening should pin/record the exact geometry release/hash; offline review should fall back gracefully.
 
 ## Consequences
 
 - 2D replay remains useful across the friend group's map pool with low marginal effort per map.
-- No 3D maintenance work is planned; its Cargo dependency/security surface stays as an inherited, frozen feature.
+- 3D replay becomes active first-party work: keep its Cargo dependencies pinned/audited and validate builds/tests on Linux and Windows CI; runtime GPU/CS2 asset replay validation remains environment-dependent.
 - Visibility-based metrics remain estimates and should be labeled as such in the review UI.
 - Map coverage still needs validation against the actual friendly demo corpus (especially any map missing from `maps.json`).
 

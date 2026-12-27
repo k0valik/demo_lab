@@ -1,0 +1,153 @@
+{
+  "ok": true,
+  "platform": "linux",
+  "electron": "44.9.1",
+  "fixture": "tests/fixtures/gegenschlag-protocol/slice2.jsonl",
+  "initial": {
+    "opened": {
+      "open": true,
+      "alwaysOnTop": true,
+      "bounds": {
+        "x": 430,
+        "y": 232,
+        "width": 420,
+        "height": 560,
+        "displayId": 60
+      },
+      "displayId": 60
+    },
+    "bounds": {
+      "x": 430,
+      "y": 232,
+      "width": 420,
+      "height": 560
+    },
+    "alwaysOnTop": true,
+    "prefsFileExists": true,
+    "prefs": {
+      "bounds": {
+        "x": 430,
+        "y": 232,
+        "width": 420,
+        "height": 560,
+        "displayId": 60
+      },
+      "alwaysOnTop": true
+    }
+  },
+  "boundsPersistence": {
+    "requested": {
+      "x": 470,
+      "y": 262,
+      "width": 480,
+      "height": 620
+    },
+    "persisted": {
+      "x": 470,
+      "y": 262,
+      "width": 480,
+      "height": 620,
+      "displayId": 60
+    },
+    "reopened": {
+      "x": 470,
+      "y": 262,
+      "width": 480,
+      "height": 620
+    },
+    "reopenedState": {
+      "open": true,
+      "alwaysOnTop": true,
+      "bounds": {
+        "x": 470,
+        "y": 262,
+        "width": 480,
+        "height": 620,
+        "displayId": 60
+      },
+      "displayId": 60
+    },
+    "alwaysOnTopAfterReopen": true
+  },
+  "pin": {
+    "pinnedBeforeClick": true,
+    "afterUnpin": {
+      "state": {
+        "open": true,
+        "alwaysOnTop": false,
+        "bounds": {
+          "x": 470,
+          "y": 262,
+          "width": 480,
+          "height": 620,
+          "displayId": 60
+        },
+        "displayId": 60
+      },
+      "native": false,
+      "buttonText": "Pin"
+    },
+    "afterRepin": {
+      "state": {
+        "open": true,
+        "alwaysOnTop": true,
+        "bounds": {
+          "x": 470,
+          "y": 262,
+          "width": 480,
+          "height": 620,
+          "displayId": 60
+        },
+        "displayId": 60
+      },
+      "native": true
+    }
+  },
+  "domChecks": [
+    "Economy",
+    "Live",
+    "Pinned",
+    "Live local state",
+    "Dust2",
+    "Actual loadout",
+    "Affordability",
+    "OBS capture",
+    "Format / width",
+    "#1",
+    "Trigger",
+    "Timed",
+    "GSI corr.",
+    "Within tolerance",
+    "Local OBS display capture only",
+    "Team force / save guidance",
+    "Prior buy",
+    "Inferred/manual feeds calculations",
+    "Unknowns & warnings",
+    "exclusive fullscreen"
+  ],
+  "capture": {
+    "previewLoaded": true,
+    "calls": [
+      "frameGet",
+      "status",
+      "preflight",
+      "stop",
+      "status",
+      "start",
+      "status",
+      "screenshot",
+      "frameGet",
+      "status",
+      "frameGet",
+      "status",
+      "frameGet"
+    ],
+    "preflightConfirmed": true,
+    "stopConfirmed": true,
+    "startConfirmed": true,
+    "screenshotConfirmed": true
+  },
+  "screenshot": "fork_docs/artifacts/live-economy-capture/popout/popout.png",
+  "logs": [],
+  "emits": 5
+}

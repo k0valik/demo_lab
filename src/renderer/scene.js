@@ -61,13 +61,20 @@ const Scene = (() => {
     dots: { w: 26, h: 26, dots: true }
   };
   const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const patternCache = new Map();
   function patternTile(kind, color) {
     const p = PATTERNS[kind];
     if (!p) return null;
-    const body = p.dots
-      ? `<circle cx="${p.w / 2}" cy="${p.h / 2}" r="1.6" fill="${color}"/>`
-      : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
-    return { ...p, url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}">${body}</svg>`) };
+    const key = kind + '|' + color;
+    let tile = patternCache.get(key);
+    if (!tile) {
+      const body = p.dots
+        ? `<circle cx="${p.w / 2}" cy="${p.h / 2}" r="1.6" fill="${color}"/>`
+        : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
+      tile = { ...p, url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}">${body}</svg>`) };
+      patternCache.set(key, tile);
+    }
+    return tile;
   }
 
   // ---------- Neon logo ----------
@@ -88,6 +95,10 @@ const Scene = (() => {
       node.id = id;
       defs.append(node);
     }
+    // Re-rendering the theme gallery requests the same filters repeatedly; only rewrite changed filters.
+    const sig = `${color}|${k}|${look}`;
+    if (node.dataset.sig === sig) return `url(#${id})`;
+    node.dataset.sig = sig;
     node.setAttribute('x', '-30%');
     node.setAttribute('y', '-30%');
     node.setAttribute('width', '160%');
@@ -318,20 +329,25 @@ const Scene = (() => {
   let target = 0,
     cur = 0,
     raf = 0;
+  const scrollPositions = new WeakMap();
   document.addEventListener(
     'scroll',
     e => {
       const s = e.target;
-      if (!(s instanceof Element) || s.clientHeight < innerHeight * 0.45 || s.closest('.demo-list')) return;
+      if (!(s instanceof Element)) return;
+      scrollPositions.set(s, s.scrollTop);
+      if (s.clientHeight < innerHeight * 0.45 || s.closest('.demo-list')) return;
       target = s.scrollTop;
       kick();
     },
     { capture: true, passive: true }
   );
-  // After switching pages: follow the scroll position of the page now showing.
+  // After switching pages: follow the scroll position of the page now showing. Use the known
+  // scroll container and the last observed offset instead of probing scrollHeight/clientHeight,
+  // which forced a synchronous layout of the just-rendered page on every navigation.
   function follow(view) {
-    const s = [view, ...view.querySelectorAll('.detail-scroll')].find(x => x.scrollHeight > x.clientHeight + 1);
-    target = s ? s.scrollTop : 0;
+    const s = view && view.id === 'view-matches' ? view.querySelector('.detail-scroll') : view;
+    target = (s && scrollPositions.get(s)) || 0;
     kick();
   }
   function kick() {

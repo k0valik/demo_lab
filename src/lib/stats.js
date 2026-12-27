@@ -1,22 +1,54 @@
 // Scoreboard and duel statistics for a whole match, computed from the cached demo data
 // (see demo.js), so changing a formula here never requires parsing demos again.
 
-const TRADE_SECONDS = 5; // a death is "traded" when a teammate kills the killer within this time
+// HLTV's published KAST rows only line up with an effective trade window of about 5.8 s
+// (the public stat wording says 5 s; local pro match pages admit ~5.78 s trades and reject
+// ~5.95 s ones). A trade also credits at most one victim: the killer's earliest victim still
+// inside the window, not every teammate killed by a multi-kill.
+const TRADE_SECONDS = 5.8;
 const UTILITY = new Set(['hegrenade', 'inferno', 'molotov', 'incgrenade']);
 const FIRE = new Set(['inferno', 'molotov', 'incgrenade']);
 const THROWN = { flashbang: 'flash', hegrenade: 'he', molotov: 'fire', incgrenade: 'fire', smokegrenade: 'smoke', decoy: 'decoy' };
 
 const enemyKill = k => k.attacker && k.attacker !== k.victim && k.attackerTeam && k.attackerTeam !== k.victimTeam;
 
-// HLTV Rating 2.0 is not published. This is the widely used community reconstruction; it usually
-// lands within about ±0.02 of HLTV's number. KAST is in percent, the rest per round.
+// HLTV Rating 2.0 reconstruction from flashed.gg's linear regression (2021-01-09, archived
+// 2024-12-18; see fork_docs/hltv-rating.md). HLTV never published the exact 2.0 formula, and
+// current HLTV pages use Rating 2.1/3.0 instead, so this is explicitly "≈ HLTV 2.0":
+//   Rating = 0.0073*KAST + 0.3591*KPR - 0.5329*DPR + 0.2372*Impact + 0.0032*ADR + 0.1587
+//   Impact = 2.13*KPR + 0.42*APR - 0.41  (the article's "dirty" Impact approximation)
+// KAST is percent (0..100), the rest per round; ADR is average damage per round. Full precision
+// is kept here and the UI formats to two decimals. APR is regular assists per round (flash
+// assists are tracked separately by HLTV's Assists stat and by this module).
+const RATING2 = Object.freeze({
+  kast: 0.0073,
+  kpr: 0.3591,
+  dpr: -0.5329,
+  impact: 0.2372,
+  adr: 0.0032,
+  intercept: 0.1587,
+  impactKpr: 2.13,
+  impactApr: 0.42,
+  impactIntercept: -0.41
+});
+
+function impact2(kpr, apr) {
+  return RATING2.impactKpr * kpr + RATING2.impactApr * apr + RATING2.impactIntercept;
+}
+
 function rating2(s) {
-  if (!s.rounds) return null;
+  if (!s || !s.rounds) return null;
   const kpr = s.kills / s.rounds,
     dpr = s.deaths / s.rounds,
-    apr = s.assists / s.rounds;
-  const impact = 2.13 * kpr + 0.42 * apr - 0.41;
-  return 0.0073 * s.kast + 0.3591 * kpr - 0.5329 * dpr + 0.2372 * impact + 0.0032 * s.adr + 0.1587;
+    apr = (s.assists || 0) / s.rounds;
+  return (
+    RATING2.kast * s.kast +
+    RATING2.kpr * kpr +
+    RATING2.dpr * dpr +
+    RATING2.impact * impact2(kpr, apr) +
+    RATING2.adr * s.adr +
+    RATING2.intercept
+  );
 }
 
 // Teams are the groups of players that start on the same side; they swap sides at halftime.
@@ -143,17 +175,35 @@ function buildMatchStats(core, events, mySteamId, opts = {}) {
       add(duels, k.attacker, k.victim);
       if (opening) add(openings, k.attacker, k.victim);
       if (k.assister && k.assisterTeam && k.assisterTeam !== k.victimTeam && on(k.assisterTeam) && S[k.assister]) {
-        k.flashAssist ? S[k.assister].flashAssists++ : S[k.assister].assists++;
-        kast.add(k.assister);
+        if (k.flashAssist) S[k.assister].flashAssists++;
+        else {
+          S[k.assister].assists++;
+          kast.add(k.assister);
+        }
       }
-      // Trade: a teammate of the victim kills this killer shortly after.
-      const trade = kills
-        .slice(i + 1)
-        .find(t => t.tick - k.tick <= TRADE_SECONDS * tr && enemyKill(t) && t.victim === k.attacker && t.attackerTeam === k.victimTeam);
-      if (trade && victimOn) {
-        st(trade.attacker).tradeKills++;
-        if (S[k.victim]) S[k.victim].tradedDeaths++;
-        kast.add(k.victim);
+      // Trade kill: this kill avenges the earliest teammate killed earlier in the round by
+      // k.victim, inside the trade window. Only that earliest victim gets the traded death
+      // and the avenger gets one trade kill (even if the killer had several victims).
+      if (on(k.attackerTeam) && S[k.attacker]) {
+        let traded = null;
+        for (let j = 0; j < i; j++) {
+          const prev = kills[j];
+          if (
+            !enemyKill(prev) ||
+            prev.attacker !== k.victim ||
+            prev.attackerTeam !== k.victimTeam ||
+            prev.victimTeam !== k.attackerTeam ||
+            k.tick - prev.tick > TRADE_SECONDS * tr
+          )
+            continue;
+          traded = prev;
+          break;
+        }
+        if (traded && S[traded.victim]) {
+          S[k.attacker].tradeKills++;
+          S[traded.victim].tradedDeaths++;
+          kast.add(traded.victim);
+        }
       }
     });
 
@@ -270,4 +320,4 @@ function buildMatchStats(core, events, mySteamId, opts = {}) {
   return out;
 }
 
-module.exports = { buildMatchStats, rating2, enemyKill, assignTeams };
+module.exports = { buildMatchStats, rating2, impact2, RATING2, TRADE_SECONDS, enemyKill, assignTeams };

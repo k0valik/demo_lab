@@ -1,0 +1,490 @@
+{
+  "schema": 1,
+  "release": {
+    "name": "CS2 DemoLab",
+    "version": "1.0.1"
+  },
+  "dependencies": [
+    {
+      "id": "demoparser2",
+      "title": "Demo parser (demoparser2)",
+      "kind": "parser",
+      "delivery": "bundled",
+      "executor": "bundled-verify",
+      "pin": {
+        "version": "0.42.0",
+        "commit": "857808f32a57e5d4b3ecc9e2ff3fa308cfdc3a17"
+      },
+      "source": "https://github.com/LaihoE/demoparser",
+      "license": "MIT",
+      "licenseFiles": [
+        "vendor/demoparser2/LICENSE"
+      ],
+      "featureGates": [
+        "analysis",
+        "replay2d",
+        "recording.helper"
+      ],
+      "targets": {
+        "win32-x64": {
+          "path": "vendor/demoparser2/demoparser2.win32-x64-msvc.node",
+          "size": 4448768,
+          "sha256": "fd33b67503e5712a8bb8d9029179093417f91ed92503ea29ab0437c7d82ea6c7"
+        },
+        "linux-x64": {
+          "path": "vendor/demoparser2/demoparser2.linux-x64-gnu.node",
+          "size": 4973136,
+          "sha256": "3cdf19a5f7cfc2aefce497763f0ff8fa6eb19dbfb4be4822b1c1c35909f1ce40"
+        }
+      },
+      "probe": {
+        "type": "bundled",
+        "requiredFiles": [
+          "vendor/demoparser2/SHA256SUMS"
+        ]
+      }
+    },
+    {
+      "id": "fraglight-engine",
+      "title": "FragLight recording engine",
+      "kind": "sidecar",
+      "delivery": "bundled",
+      "executor": "bundled-verify",
+      "pin": {
+        "version": "0.28.0",
+        "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0"
+      },
+      "source": "https://github.com/k0vaclanker/FragLight",
+      "license": "MIT",
+      "licenseFiles": [
+        "vendor/fraglight/LICENSE"
+      ],
+      "featureGates": [
+        "recording"
+      ],
+      "targets": {
+        "win32-x64": {
+          "path": "resources/recording-engine/fraglight-engine.exe"
+        }
+      },
+      "probe": {
+        "type": "hello",
+        "requiredFiles": [
+          "LICENSE",
+          "pov/AfxHookSource2.dll"
+        ],
+        "expectProtocol": 1,
+        "expectFeatures": [
+          "record",
+          "autoStart",
+          "pov-target",
+          "assets",
+          "effects.v2",
+          "camera.v2",
+          "hud.none"
+        ]
+      }
+    },
+    {
+      "id": "pov-hook",
+      "title": "Patched HLAE POV hook",
+      "kind": "asset",
+      "delivery": "bundled",
+      "executor": "bundled-verify",
+      "pin": {
+        "version": "hlae-v2.193.2-mirv_pov+clipforge-parts"
+      },
+      "source": "https://github.com/k0vaclanker/FragLight",
+      "license": "MIT / HLAE",
+      "featureGates": [
+        "recording.hud.game"
+      ],
+      "targets": {
+        "win32-x64": {
+          "path": "resources/recording-engine/pov/AfxHookSource2.dll",
+          "sha256": "3f4bbbefcfb429608bf4fcaebd1e890a0ceb3833c202faf425078567db0f9a10",
+          "size": 5622784
+        }
+      }
+    },
+    {
+      "id": "hlae",
+      "title": "HLAE",
+      "kind": "asset",
+      "delivery": "download",
+      "executor": "fraglight-assets",
+      "origin": "hlae",
+      "pin": {
+        "version": "v2.193.2",
+        "tag": "v2.193.2",
+        "repository": "advancedfx/advancedfx"
+      },
+      "source": "https://github.com/advancedfx/advancedfx/releases/tag/v2.193.2",
+      "license": "MIT",
+      "licenseFiles": [
+        "vendor/recording-assets/LICENSE-HLAE.txt"
+      ],
+      "featureGates": [
+        "recording.hlae"
+      ],
+      "managedDir": "hlae",
+      "targets": {
+        "win32-x64": {
+          "url": "https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip",
+          "size": 9137061,
+          "sha256": "44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86",
+          "archive": "zip",
+          "executable": "HLAE.exe",
+          "files": [
+            "HLAE.exe",
+            "x64/AfxHookSource2.dll"
+          ]
+        }
+      },
+      "probe": {
+        "type": "executable",
+        "executable": "HLAE.exe",
+        "requiredFiles": [
+          "HLAE.exe",
+          "x64/AfxHookSource2.dll"
+        ]
+      }
+    },
+    {
+      "id": "ffmpeg",
+      "title": "FFmpeg",
+      "kind": "tool",
+      "delivery": "download",
+      "executor": "fraglight-assets",
+      "origin": "ffmpeg",
+      "pin": {
+        "version": "N-130505-g065ec55e1d",
+        "tag": "autobuild-2026-12-21-12-44",
+        "repository": "FFmpeg-Builds/FFmpeg-Builds"
+      },
+      "source": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-21-12-44",
+      "license": "GPLv3",
+      "licenseFiles": [
+        "vendor/recording-assets/LICENSE-FFMPEG.txt"
+      ],
+      "featureGates": [
+        "recording.ffmpeg",
+        "clips.export",
+        "clips.thumbnail"
+      ],
+      "managedDir": "ffmpeg",
+      "targets": {
+        "win32-x64": {
+          "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared.zip",
+          "size": 92959975,
+          "sha256": "81085b0f9ab1bebfa9cb4431d81a3843213ceac813d132cb05ac94510ae26117",
+          "archive": "zip",
+          "root": "ffmpeg-N-130505-g065ec55e1d-win64-gpl-shared",
+          "executable": "bin/ffmpeg.exe",
+          "files": [
+            "bin/ffmpeg.exe",
+            "bin/avcodec-63.dll",
+            "bin/avdevice-63.dll",
+            "bin/avfilter-12.dll",
+            "bin/avformat-63.dll",
+            "bin/avutil-61.dll",
+            "bin/swresample-7.dll",
+            "bin/swscale-10.dll",
+            "LICENSE.txt"
+          ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/ffmpeg-N-130505-g065ec55e1d-linux64-gpl.tar.xz",
+          "size": 65144148,
+          "sha256": "097ae9eb4215e26109643a845649faa13fa54777fb9fae33431737f248ae1898",
+          "archive": "tar.xz",
+          "root": "ffmpeg-N-130505-g065ec55e1d-linux64-gpl",
+          "executable": "bin/ffmpeg",
+          "files": [
+            "bin/ffmpeg",
+            "LICENSE.txt"
+          ]
+        }
+      },
+      "probe": {
+        "type": "executable",
+        "executable": "bin/ffmpeg.exe"
+      }
+    },
+    {
+      "id": "recording-helper",
+      "title": "Recording helper (Node + hud.cjs)",
+      "kind": "helper",
+      "delivery": "bundled",
+      "executor": "bundled-verify",
+      "optional": true,
+      "pin": {
+        "version": "22.12.0",
+        "commit": "2eea2c437e2505f1970d7e1ebb5aaddc2cf9f0e0"
+      },
+      "source": "https://nodejs.org/dist/v22.12.0/",
+      "license": "MIT",
+      "licenseFiles": [
+        "vendor/node/LICENSE",
+        "vendor/demoparser2/LICENSE",
+        "vendor/fraglight/LICENSE"
+      ],
+      "featureGates": [
+        "recording.hud.match",
+        "recording.keys"
+      ],
+      "targets": {
+        "win32-x64": {
+          "path": "resources/recording-helper/node.exe"
+        }
+      },
+      "probe": {
+        "type": "files",
+        "requiredFiles": [
+          "node.exe",
+          "scripts/hud.cjs",
+          "node_modules/@laihoe/demoparser2/index.js",
+          "node_modules/@laihoe/demoparser2-win32-x64-msvc/demoparser2.win32-x64-msvc.node"
+        ]
+      }
+    },
+    {
+      "id": "replay3d",
+      "title": "3D replay viewer",
+      "kind": "tool",
+      "delivery": "bundled",
+      "executor": "bundled-verify",
+      "optional": true,
+      "pin": {
+        "version": "0.1.0"
+      },
+      "source": "https://github.com/k0valik/demo_lab",
+      "license": "MIT",
+      "featureGates": [
+        "replay3d"
+      ],
+      "targets": {
+        "win32-x64": {
+          "path": "resources/replay/dust-replay.exe"
+        },
+        "linux-x64": {
+          "path": "resources/replay/dust-replay"
+        }
+      }
+    },
+    {
+      "id": "geometry",
+      "title": "Map collision geometry",
+      "kind": "asset",
+      "delivery": "download",
+      "executor": "builtin-download",
+      "origin": "awpy-data",
+      "optional": true,
+      "pin": {
+        "version": "2000955",
+        "tag": "2000955",
+        "repository": "pnxenopoulos/awpy-data"
+      },
+      "source": "https://github.com/pnxenopoulos/awpy-data/releases/tag/2000955",
+      "license": "MIT",
+      "featureGates": [
+        "analysis.lineOfSight",
+        "integrity.geometry"
+      ],
+      "managedDir": "dependencies/geometry",
+      "targets": {
+        "win32-x64": {
+          "url": "https://github.com/pnxenopoulos/awpy-data/releases/download/2000955/geometry.zip",
+          "size": 47446596,
+          "sha256": "d24bb0ec592bf188eaedbe8d6d370f034a0bf489b4648e3d4f597c5263659db1",
+          "archive": "zip",
+          "files": [
+            "manifest.json"
+          ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/pnxenopoulos/awpy-data/releases/download/2000955/geometry.zip",
+          "size": 47446596,
+          "sha256": "d24bb0ec592bf188eaedbe8d6d370f034a0bf489b4648e3d4f597c5263659db1",
+          "archive": "zip",
+          "files": [
+            "manifest.json"
+          ]
+        }
+      }
+    },
+    {
+      "id": "obs",
+      "title": "OBS Studio (display capture)",
+      "kind": "runtime",
+      "delivery": "download",
+      "executor": "builtin-download",
+      "origin": "obs",
+      "optional": true,
+      "pin": {
+        "version": "33.0.3",
+        "tag": "33.0.3",
+        "repository": "obsproject/obs-studio"
+      },
+      "source": "https://github.com/obsproject/obs-studio/releases/tag/33.0.3",
+      "license": "GPL-2.0-or-later",
+      "featureGates": [
+        "economy.capture"
+      ],
+      "managedDir": "dependencies/obs",
+      "targets": {
+        "win32-x64": {
+          "url": "https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Windows-x64.zip",
+          "size": 123456789,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "archive": "zip",
+          "root": "obs-studio",
+          "executable": "bin/64bit/obs64.exe",
+          "files": [
+            "bin/64bit/obs64.exe"
+          ]
+        },
+        "linux-x64": {
+          "delivery": "external",
+          "executor": "external-probe",
+          "probe": {
+            "type": "external"
+          }
+        }
+      },
+      "probe": {
+        "type": "external",
+        "expectVersion": "33.0.3"
+      }
+    },
+    {
+      "id": "gegenschlag-engine",
+      "title": "Gegenschlag live economy engine",
+      "kind": "sidecar",
+      "delivery": "download",
+      "executor": "builtin-download",
+      "origin": "gegenschlag",
+      "pin": {
+        "version": "0.1.0",
+        "tag": "v0.1.0",
+        "repository": "k0vaclanker/Gegenschlag",
+        "commit": "1111111111111111111111111111111111111111"
+      },
+      "source": "https://github.com/k0vaclanker/Gegenschlag/releases/tag/v0.1.0",
+      "license": "MIT",
+      "featureGates": [
+        "economy.live"
+      ],
+      "managedDir": "dependencies/gegenschlag-engine",
+      "targets": {
+        "win32-x64": {
+          "url": "https://github.com/k0vaclanker/Gegenschlag/releases/download/v0.1.0/gegenschlag-engine-windows-x64.zip",
+          "size": 2222222,
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive": "zip",
+          "executable": "gegenschlag-engine.exe",
+          "files": [
+            "gegenschlag-engine.exe",
+            "LICENSE"
+          ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/k0vaclanker/Gegenschlag/releases/download/v0.1.0/gegenschlag-engine-linux-x64.tar.gz",
+          "size": 2000000,
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "archive": "tar.gz",
+          "executable": "gegenschlag-engine",
+          "files": [
+            "gegenschlag-engine",
+            "LICENSE"
+          ]
+        }
+      },
+      "probe": {
+        "type": "hello",
+        "executable": "gegenschlag-engine",
+        "expectProtocol": 0
+      }
+    },
+    {
+      "id": "ocr-small",
+      "title": "PP-OCRv6 small models",
+      "kind": "model",
+      "delivery": "download",
+      "executor": "builtin-download",
+      "origin": "ocr-rs",
+      "optional": true,
+      "pin": {
+        "version": "664a945953e46186b37203fa4902a20d60a32809",
+        "tag": "v0.1.0",
+        "repository": "k0vaclanker/ocr-rs"
+      },
+      "source": "https://github.com/k0vaclanker/ocr-rs/releases/tag/v0.1.0",
+      "license": "Apache-2.0",
+      "featureGates": [
+        "economy.vision"
+      ],
+      "managedDir": "dependencies/ocr-small",
+      "targets": {
+        "win32-x64": {
+          "url": "https://github.com/k0vaclanker/ocr-rs/releases/download/v0.1.0/ppocrv6-small-models.zip",
+          "size": 15600000,
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "archive": "zip",
+          "files": [
+            "PP-OCRv6_small_det.mnn",
+            "PP-OCRv6_small_rec.mnn",
+            "ppocr_keys_v6_small.txt"
+          ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/k0vaclanker/ocr-rs/releases/download/v0.1.0/ppocrv6-small-models.zip",
+          "size": 15600000,
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "archive": "zip",
+          "files": [
+            "PP-OCRv6_small_det.mnn",
+            "PP-OCRv6_small_rec.mnn",
+            "ppocr_keys_v6_small.txt"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cs2",
+      "title": "Counter-Strike 2 game files",
+      "kind": "prerequisite",
+      "delivery": "prerequisite",
+      "executor": "external-probe",
+      "pin": {
+        "version": "installed"
+      },
+      "source": "https://store.steampowered.com/app/730/",
+      "license": "Valve",
+      "featureGates": [
+        "analysis.demos",
+        "recording",
+        "replay3d",
+        "training"
+      ],
+      "targets": {
+        "win32-x64": {
+          "probe": {
+            "type": "prerequisite",
+            "requiredFiles": [
+              "game/csgo/steam.inf"
+            ]
+          }
+        },
+        "linux-x64": {
+          "probe": {
+            "type": "prerequisite",
+            "requiredFiles": [
+              "game/csgo/steam.inf"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

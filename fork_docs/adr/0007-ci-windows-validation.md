@@ -16,7 +16,7 @@ Development happens on Linux; the friend runs Windows 10/11 and this machine has
 - Windows validation path: user supplies real CS2 demos in gitignored `/demos/`; a Windows Docker image/container (or Windows host) can parse them and inspect normalized output. Linux cannot run Windows containers; a Windows host/runner with Windows containers enabled is required.
 - Full app/Steam/HLAE/recording validation uses the Windows host with CS2/Steam installed; a minimal Windows container may not cover Steam/HLAE/GPU. Keep parse/analysis container checks separate from host recording smoke tests.
 - Recording via HLAE/CS2 remains a manual Windows smoke test, not CI-automatable for now. Real Steam login, real-demo and HLAE/CS2 validation are deferred during the static-first phase (ADR-0017), but the Windows Docker/demo-corpus path is the planned first runtime validation step.
-- The Rust 3D viewer is inherited/frozen (ADR-0015); do not add Cargo CI by default unless we start touching it.
+- Updated 2026-12-25: the Rust 3D replay viewer (`replay/`) is unfrozen/first-party intended work; add Linux and Windows Cargo CI (fmt/check/test/build) while runtime GPU/CS2-asset checks remain opt-in.
 - When the parser rebuild lands, validate the pinned parser build on Windows CI or a documented Windows build step.
 - Tagged release builds, GitHub OIDC verified-build attestations and release artifacts are covered by ADR-0018.
 

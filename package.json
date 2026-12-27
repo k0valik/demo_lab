@@ -12,11 +12,14 @@
     "release": "node scripts/release.js",
     "test": "node scripts/test.js",
     "screenshots": "node scripts/screenshots.js",
+    "screenshots:recording": "node scripts/screenshots-recording.js",
+    "replay:shots": "node scripts/replay-shots.js",
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "prepare": "simple-git-hooks",
-    "check": "pnpm run lint && pnpm run format:check && pnpm run test"
+    "check": "pnpm run lint && pnpm run format:check && pnpm run check:deps && pnpm run test",
+    "check:deps": "node scripts/runtime-dependencies.js --validate"
   },
   "dependencies": {
     "@laihoe/demoparser2": "0.42.0",
@@ -62,7 +65,10 @@
       "src/**/*",
       "vendor/demoparser2/**",
       "THIRD-PARTY-NOTICES.md",
-      "package.json"
+      "package.json",
+      "vendor/recording-assets/**",
+      "vendor/runtime-dependencies/**",
+      "vendor/gegenschlag/**"
     ],
     "win": {
       "target": [
@@ -76,27 +82,31 @@
       "icon": "build/icon.png",
       "extraResources": [
         {
-          "from": "build/ffmpeg",
-          "to": "ffmpeg",
-          "filter": [
-            "ffmpeg.exe",
-            "*.dll",
-            "LICENSE.txt"
-          ]
-        },
-        {
-          "from": "build/hlae",
-          "to": "hlae",
-          "filter": [
-            "hlae_*.zip",
-            "LICENSE"
-          ]
-        },
-        {
           "from": "replay/target/release",
           "to": "replay",
           "filter": [
             "dust-replay.exe"
+          ]
+        },
+        {
+          "from": "build/recording-engine",
+          "to": "recording-engine",
+          "filter": [
+            "fraglight-engine.exe",
+            "manifest.json",
+            "LICENSE",
+            "pov/**"
+          ]
+        },
+        {
+          "from": "build/recording-helper",
+          "to": "recording-helper",
+          "filter": [
+            "node.exe",
+            "scripts/**",
+            "node_modules/**",
+            "LICENSE*",
+            "manifest.json"
           ]
         }
       ]
@@ -115,11 +125,31 @@
       "artifactName": "CS2-DemoLab-${version}.${ext}",
       "extraResources": [
         {
-          "from": "build/ffmpeg",
-          "to": "ffmpeg",
+          "from": "build/recording-engine",
+          "to": "recording-engine",
           "filter": [
-            "ffmpeg",
-            "LICENSE.txt"
+            "fraglight-engine",
+            "manifest.json",
+            "LICENSE",
+            "pov/**"
+          ]
+        },
+        {
+          "from": "build/recording-helper",
+          "to": "recording-helper",
+          "filter": [
+            "node",
+            "scripts/**",
+            "node_modules/**",
+            "LICENSE*",
+            "manifest.json"
+          ]
+        },
+        {
+          "from": "replay/target/release",
+          "to": "replay",
+          "filter": [
+            "dust-replay"
           ]
         }
       ]

@@ -1,0 +1,12 @@
+PASS hello/status + no-payload edges
+PASS gsi.configure/gsi.uninstall (observer sections, unique cfg, training cfg untouched, no BOM, loopback URI)
+PASS wrong auth rejected without state pollution
+PASS synthetic GSI POST -> snapshot event, provenance, session files
+PASS capture status/preflight/configure/stop + session frame errors (no OBS launch)
+PASS real OBS display capture (OBS 32.1.0 / obs-websocket 5.7.2, source xshm_input_v2, 1366x768, frame #2)
+PASS manual override round-trip (additive fields, custom buy tag, assumptions string, notes split, conflicts)
+PASS session.replay + explicit session lookup errors
+PASS session boundary, historical read-only reject, historical manual.get/replay
+PASS overrides clear, stop, no token leakage in renderer/log/session artifacts
+PASS multi-payload round transitions (19 payloads -> 2 sessions, main 18 frames / 7 rounds / 7 round.recorded, deterministic replay + events.ndjson recomputable)
+SMOKE OK

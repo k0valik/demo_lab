@@ -1,0 +1,89 @@
+{
+  "outputDir": "C:\\Users\\demo\\Videos\\CS2 Clips",
+  "assetsDir": "C:\\Users\\demo\\AppData\\Local\\clipforge",
+  "hlae": {
+    "dir": "C:\\Users\\demo\\AppData\\Local\\clipforge\\hlae",
+    "exe": "HLAE.exe",
+    "version": "v2.193.2",
+    "source": "managed"
+  },
+  "ffmpeg": {
+    "path": "C:\\Users\\demo\\AppData\\Local\\clipforge\\ffmpeg\\bin\\ffmpeg.exe",
+    "version": "N-130505-g065ec55e1d",
+    "source": "managed"
+  },
+  "pov": {
+    "available": true,
+    "path": "C:\\Users\\demo\\AppData\\Local\\clipforge\\pov\\AfxHookSource2.dll"
+  },
+  "check": {
+    "hlae": {
+      "current": "v2.193.2",
+      "latest": "v2.193.2",
+      "updateAvailable": false,
+      "url": null
+    },
+    "ffmpeg": {
+      "current": "N-130505-g065ec55e1d",
+      "latest": "N-130505-g065ec55e1d",
+      "updateAvailable": false,
+      "url": null
+    }
+  },
+  "update": {
+    "asset": "hlae",
+    "check": {
+      "current": "v2.192.0",
+      "latest": "v2.193.2",
+      "updateAvailable": true,
+      "url": "https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip"
+    },
+    "progress": {
+      "asset": "hlae",
+      "step": "download",
+      "progress": 0.63,
+      "done": 12000000,
+      "total": 19000000
+    },
+    "log": ["Downloading HLAE v2.193.2…"]
+  },
+  "queue": {
+    "presets": ["death-orbit", "frag-pop", "match-hud", "pov-only"],
+    "defaultPresetId": "frag-pop"
+  },
+  "customPreset": {
+    "mode": "create",
+    "id": "deathtour-lite",
+    "name": "Death tour lite",
+    "description": "Slow-mo kill with kill flash, match HUD and a short victim orbit.",
+    "effects": {
+      "slowmo": 0.5,
+      "hud": "match",
+      "killFlash": true,
+      "flashColor": "gold",
+      "voice": "team"
+    },
+    "camera": {
+      "mode": "orbit",
+      "anchor": "victim-death",
+      "target": "victim",
+      "startDelaySec": 0.15,
+      "durationSec": 1.4,
+      "distance": 140,
+      "height": 50,
+      "orbitDeg": 120,
+      "fovStart": 90,
+      "fovEnd": 70,
+      "easing": "ease-out"
+    }
+  },
+  "progressPreview": {
+    "step": "Recording clip 2 / 4 · de_inferno",
+    "progress": 0.42,
+    "logs": [
+      "Recording queue started · 4 clips · 3 demos",
+      "Sidecar fraglight-engine 0.28.0 ready",
+      "Preparing demo playback for de_inferno…"
+    ]
+  }
+}

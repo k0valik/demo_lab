@@ -8,7 +8,7 @@ const { Settings } = require('../src/lib/settings');
 const ClipTiming = require('../src/lib/clipTiming');
 
 const root = path.join(__dirname, '..');
-const appSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'app.js'), 'utf8');
+const settingsUiSource = fs.readFileSync(path.join(root, 'src', 'renderer', 'settings-ui.js'), 'utf8');
 
 function renderSettingsFor(capabilities) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demolab-settings-render-'));
@@ -25,6 +25,8 @@ function renderSettingsFor(capabilities) {
       settings,
       env: {
         capabilities,
+        assetPins: { hlae: { version: 'v2.193.2' }, ffmpeg: { version: 'N-130505-g065ec55e1d' } },
+        assetOverrideWarning: '',
         hlae: { dir: 'C:\\Program Files\\DemoLab\\hlae', installed: true, version: '2.193.2' },
         ffmpeg: 'C:\\Program Files\\DemoLab\\ffmpeg\\ffmpeg.exe',
         encoder: 'h264_nvenc',
@@ -60,17 +62,17 @@ function renderSettingsFor(capabilities) {
     refreshEnv: async () => {},
     loadDemos: async () => {},
     renderSettings: () => {},
-    hlaeUpdateCtl: () => h('ctl', { id: 'hlae-updates' }),
+    renderDependenciesSettingsCard: () => h('div', { id: 'settings-dependencies-body' }, h('div', { class: 'dep-empty' }, 'Dependencies loaded')),
+    DependencyActions: { load: () => {} },
     appUpdateCard: () => h('card', { id: 'updates' }),
     autoProcessCard: () => h('card', { id: 'auto-process' }),
     console
   };
   try {
-    const start = appSource.indexOf('function renderSettings() {');
-    const end = appSource.indexOf('// ---------- Downloads ----------', start);
-    assert.ok(start >= 0 && end > start, 'renderSettings is present');
+    const start = settingsUiSource.indexOf('function renderSettings() {');
+    assert.ok(start >= 0, 'renderSettings is present');
     vm.createContext(context);
-    vm.runInContext(appSource.slice(start, end), context);
+    vm.runInContext(settingsUiSource.slice(start), context);
     context.renderSettings();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -104,6 +106,15 @@ test('Settings renders all Windows-only recording and update cards', () => {
   assert.ok(copy.includes('Clip timing'), 'renders Clip timing');
   assert.ok(copy.includes('Before') && copy.includes('After'), 'renders both clip timing fields');
   assert.match(JSON.stringify(page), /"min":1\.5/);
+  assert.match(JSON.stringify(page), /"id":"settingsDependenciesCard"/, 'renders the shared Dependencies card');
+  assert.match(JSON.stringify(page), /"id":"settings-dependencies-body"/, 'renders the shared dependency list body');
+  assert.ok(copy.includes('dependencies.settings_title'), 'localized Dependencies heading');
+  assert.ok(copy.includes('dependencies.settings_desc'), 'localized Dependencies description');
+  assert.ok(copy.includes('dependencies.settings_recording_note'), 'redirects recording components to the shared view');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"recording-components"/, 'no duplicated recording-components control');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"hlae-updates"/, 'no duplicated HLAE update row');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"pov-hook"/, 'no duplicated POV hook row');
+  assert.doesNotMatch(JSON.stringify(page), /"id":"ffmpeg-assets"/, 'no duplicated FFmpeg asset row');
 });
 
 test('Settings still renders on Linux capability gating', () => {

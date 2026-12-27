@@ -1,4 +1,4 @@
-/* global pickWeapon, pickSvg, PICK_ICONS, sideIcon, $, api, state, h, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, barList, big, select, toggle,
+/* global CommunityBaselineUI, pickWeapon, pickSvg, PICK_ICONS, sideIcon, $, api, state, h, icon, ICONS, toast, guard, mapName, fmtDate, fmtDur, clamp, pct, fmtNum, spinner, card, barList, big, select, toggle,
    modal, closeModal, renderDetail, showInReplay, viewInCs2Button, openDemo, showView, loadDemos, loadUtility, renderUtility, utFiltered,
    copyText, mapThumb, avatar, aggregate, per, PERIODS, shownProfile, povId, placeLabel, AIM_STATS, aimValues, aimLevel, ratingClass, row, save,
    NADE_COLOR, utLabel, UT_TYPES, renderOverview, openPlayer, ago, artImg, mapIconUrl, PlayerRank, renderContent */
@@ -521,7 +521,10 @@ function aimRank(s, v) {
 }
 
 let cmpCloseMenu = null;
+let cmpRefreshMenu = null;
 let cmpMenuId = 0;
+const cmpLabelText = value =>
+  typeof I18n !== 'undefined' && (I18n.isLoc?.(value) || I18n.isComputed?.(value)) ? String(I18n.resolve(value)) : String(value ?? '');
 function cmpFilterIcon(key, value) {
   let svg;
   if (key === 'map') svg = CMP_ICONS.map;
@@ -543,8 +546,12 @@ function cmpFilterIcon(key, value) {
 
 // Also the menu behind every long select() in the app: cls styles the button, noun names what the search looks for.
 function cmpMenu({ value, items, onpick, trigger, search = false, right = false, cls, noun = 'players' }) {
-  const selected = items.find(p => p.value === value);
+  // `items` may be a thunk: the Compare player picker then only asks for the player/benchmark list
+  // when the menu actually opens instead of fetching and re-rendering the page on every load.
+  const itemList = typeof items === 'function' ? items : () => items;
+  const selected = typeof items === 'function' && trigger ? null : itemList().find(p => p.value === value);
   const players = search && !cls;
+  const nounValue = typeof I18n !== 'undefined' && (I18n.isLoc?.(noun) || I18n.isComputed?.(noun)) ? noun : noun;
   const btn = h(
     'button',
     {
@@ -571,14 +578,14 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
       id,
       role: 'listbox',
       tabindex: '-1',
-      'aria-label': players ? 'Players' : btn.textContent
+      'aria-label': players ? loc('review.players') : btn.textContent
     });
     const input = search
       ? h('input', {
           class: 'cmp-menu-search',
           type: 'search',
-          placeholder: `Search ${noun}...`,
-          'aria-label': `Search ${noun}`,
+          placeholder: loc('review.search_var', { noun: nounValue }),
+          'aria-label': loc('review.search_var', { noun: nounValue }),
           role: 'combobox',
           'aria-autocomplete': 'list',
           'aria-controls': id,
@@ -590,7 +597,8 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
     const focus = input || list;
     let visible = [],
       rows = [],
-      active = -1;
+      active = -1,
+      allItems = itemList();
     const highlight = i => {
       active = i;
       rows.forEach((row, n) => row.classList.toggle('active', n === active));
@@ -605,10 +613,10 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
     };
     const draw = () => {
       const query = (input?.value || '').trim().toLocaleLowerCase();
-      visible = items.filter(
+      visible = allItems.filter(
         p =>
           (!p.hideUntilSearch || query || p.value === value) &&
-          `${p.group || ''} ${p.label} ${p.search || ''}`.toLocaleLowerCase().includes(query)
+          `${cmpLabelText(p.group)} ${cmpLabelText(p.label)} ${cmpLabelText(p.search)}`.toLocaleLowerCase().includes(query)
       );
       rows = visible.map((p, i) =>
         h(
@@ -616,7 +624,7 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
           {
             type: 'button',
             class: `cmp-menu-row ${p.value === value ? 'selected' : ''} ${p.hideUntilSearch ? 'low-shared' : ''}`,
-            title: p.hideUntilSearch ? p.title || 'Few shared matches · search to find this player' : p.title,
+            title: p.hideUntilSearch ? p.title || loc('review.few_shared_matches_search_to_find_this_player') : p.title,
             id: `${id}-${i}`,
             role: 'option',
             'aria-selected': String(p.value === value),
@@ -642,7 +650,10 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
         if (p.group && p.group !== visible[i - 1]?.group) nodes.push(h('div', { class: 'cmp-menu-group', role: 'presentation' }, p.group));
         nodes.push(rows[i]);
       });
-      list.replaceChildren(...nodes, !rows.length ? h('div', { class: 'cmp-menu-empty' }, `No ${noun} found`) : '');
+      list.replaceChildren(
+        ...nodes,
+        !rows.length ? h('div', { class: 'cmp-menu-empty' }, loc('review.no_var_found', { noun: nounValue })) : ''
+      );
       highlight(
         Math.max(
           0,
@@ -687,6 +698,10 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
         pick(visible[active]);
       }
     };
+    const refreshItems = () => {
+      allItems = itemList();
+      draw();
+    };
     const view = btn.closest('.view') || $('#overlay'); // pickers in dialogs live in the overlay
     const gone = () => !btn.isConnected || (view.id === 'overlay' ? view.classList.contains('hidden') : !view.classList.contains('active'));
     const observer = new MutationObserver(() => {
@@ -702,10 +717,12 @@ function cmpMenu({ value, items, onpick, trigger, search = false, right = false,
       btn.setAttribute('aria-expanded', 'false');
       btn.removeAttribute('aria-controls');
       if (cmpCloseMenu === close) cmpCloseMenu = null;
+      if (cmpRefreshMenu === refreshItems) cmpRefreshMenu = null;
       close = null;
       if (restore && btn.isConnected) btn.focus({ preventScroll: true });
     };
     cmpCloseMenu = close;
+    cmpRefreshMenu = refreshItems;
     btn.setAttribute('aria-expanded', 'true');
     btn.setAttribute('aria-controls', id);
     document.body.append(menu);
@@ -751,11 +768,14 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
   }
   const known = (c.players?.players || []).filter(p => p.steamid !== c.players?.self).sort(PlayerRank.compare);
   const demos = c.players?.demos || 0;
-  const myName = state.env?.steamUser?.name || 'You';
+  const myName = state.env?.steamUser?.name || trKey('review.you');
   const self = {
     value: me,
-    label: `${myName} (you)`,
-    content: () => [avatar(myName, me, 'sm'), h('span', { class: 'cmp-menu-name' }, `${myName} (you)`)]
+    label: loc('review.var_you', { name: myName }),
+    content: () => [
+      avatar(myName, me, 'sm'),
+      h('span', { class: 'cmp-menu-name' }, loc('review.var_you', { name: myName }))
+    ]
   };
   const opts = (cur, extra) => {
     const list = known.slice();
@@ -764,7 +784,7 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
         'span',
         {
           class: `cmp-menu-count ${teamed ? 'teamed' : 'against'} ${n ? '' : 'zero'}`,
-          title: teamed ? `${n} matches on your team` : `${n} matches against you`
+          title: loc(teamed ? 'review.var_matches_on_your_team' : 'review.var_matches_against_you', { n })
         },
         icon(teamed ? CMP_ICONS.teamed : CMP_ICONS.crosshair, 'aria-hidden="true"'),
         h('span', {}, n)
@@ -786,36 +806,39 @@ function playerMenu({ value = state.who, onpick = selectPlayer, right = false, t
       }))
     ];
   };
-  const players = bench ? 'Players in your demos' : undefined;
-  const extra = [
-    ...(lobby
-      ? [
-          {
-            value: 'lobby',
-            label: 'Your lobbies (the median player)',
-            group: bench ? 'Your lobbies' : undefined,
-            content: () => [
-              h('span', { class: 'cmp-menu-lobby' }, icon(CMP_ICONS.chart, 'aria-hidden="true"')),
-              h('span', { class: 'cmp-menu-name' }, 'Your lobbies (the median player)')
-            ]
-          }
-        ]
-      : []),
-    ...(bench ? benchItems() : []),
-    ...(you ? [{ ...self, group: players }] : [])
-  ];
+  const players = bench ? loc('review.players_in_your_demos') : undefined;
+  const menuItems = () => {
+    const extra = [
+      ...(lobby
+        ? [
+            {
+              value: 'lobby',
+              label: loc('review.your_lobbies_the_median_player'),
+              group: bench ? loc('review.your_lobbies') : undefined,
+              content: () => [
+                h('span', { class: 'cmp-menu-lobby' }, icon(CMP_ICONS.chart, 'aria-hidden="true"')),
+                h('span', { class: 'cmp-menu-name' }, loc('review.your_lobbies_the_median_player'))
+              ]
+            }
+          ]
+        : []),
+      ...(bench ? benchItems() : []),
+      ...(you ? [{ ...self, group: players }] : [])
+    ];
+    return opts(value, extra);
+  };
   value = value || me;
   return cmpMenu({
     value,
-    items: opts(value, extra),
+    items: menuItems,
     search: true,
     right,
     onpick,
-    noun: bench ? 'players, ranks or pros' : 'players',
+    noun: bench ? loc('review.players_ranks_or_pros') : loc('review.players'),
     trigger:
       trigger ||
       (value === 'lobby'
-        ? 'Your lobbies'
+        ? loc('review.your_lobbies')
         : isBench(value)
           ? benchOf(value)?.name || 'Benchmark'
           : value === me
@@ -843,7 +866,9 @@ function benchData() {
         c.bench = { ref: null, hltv: null };
       })
       .finally(() => {
-        if (state.view === 'compare') renderCompare();
+        // Refresh an open picker in place; only re-render the page if a benchmark is already selected.
+        if (cmpRefreshMenu) cmpRefreshMenu();
+        else if (state.view === 'compare' && isBench(state.cmp.b)) renderCompare();
       });
   }
   return c.bench;
@@ -1441,6 +1466,18 @@ function renderCompare() {
     );
 
   const empty = !la.length || (B && !lb.length);
+  const localPool =
+    typeof CommunityBaselineUI !== 'undefined'
+      ? CommunityBaselineUI.compareSection({
+          aId,
+          aName: nameA,
+          aDemoIds: la.map(m => m.id),
+          bId: B ? c.b : null,
+          bName: nameB,
+          bDemoIds: lb.map(m => m.id),
+          benchMode: !B
+        })
+      : [];
   page(
     h(
       'div',
@@ -1475,7 +1512,26 @@ function renderCompare() {
     ),
     !lobby
       ? h('div', { class: 'hint' }, spinner(10), ' Reading everyone’s numbers in your demos (only the first time takes a few seconds)…')
-      : null,
+      : lobby.error
+        ? h(
+            'div',
+            { class: 'err-box', role: 'alert' },
+            lobby.error,
+            h(
+              'button',
+              {
+                class: 'link-btn',
+                type: 'button',
+                onclick: () => {
+                  state.cmp.lobby = null;
+                  state.cmp.lobbyAsked = false;
+                  renderCompare();
+                }
+              },
+              trKey('common.try_again')
+            )
+          )
+        : null,
     lobby?.pending
       ? h(
           'div',
@@ -1483,6 +1539,7 @@ function renderCompare() {
           `${lobby.pending} demo${lobby.pending > 1 ? 's are' : ' is'} not read yet and not in the lobby numbers.`
         )
       : null,
+    ...localPool,
     !empty
       ? h(
           'div',
@@ -1533,9 +1590,11 @@ function showAuto(st) {
   const r = st?.running;
   autoChip.classList.toggle('hidden', !r && !st?.waiting);
   autoChip.replaceChildren(
-    spinner(11),
-    h('span', {}, r ? (r.step === 'measuring' ? 'Measuring new match…' : 'Reading new match…') : 'New match queued…'),
-    st?.waiting > 1 ? h('span', { class: 'tab-count' }, st.waiting) : null
+    ...[
+      spinner(11),
+      h('span', {}, r ? (r.step === 'measuring' ? 'Measuring new match…' : 'Reading new match…') : 'New match queued…'),
+      st?.waiting > 1 ? h('span', { class: 'tab-count' }, st.waiting) : null
+    ].filter(Boolean)
   );
 }
 api.onAuto(showAuto);
